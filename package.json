@@ -11,6 +11,8 @@
     "dev": "pnpm --filter @venzini/web dev",
     "dev:api": "pnpm --filter @venzini/api dev",
     "start:api": "pnpm --filter @venzini/api start",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose down",
     "build": "pnpm -r --if-present build",
     "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",

@@ -661,3 +661,52 @@ Entry 28 – P1-T2 Config service
 * What Claude Code gave back (1–2 lines): Read SDD 5.11.1, 5.11.2, 6.4 and Appendix B, then showed a plan that flagged the differences: NODE_ENV and PORT are not in the SDD 5.11.2 table (port 3000 is fixed in 5.11.1), the SDD has Compose read .env so the API reads the root .env itself only outside Docker, .env.example lists only the variables used today, and .env was already git-ignored. After the OK: added apps/api/src/core/config/ (config.schema.ts with the Zod schema and typed AppConfig: NODE_ENV development|production|test default development, PORT whole number 1–65535 default 3000, blank counts as unset; config.ts that loads the repo-root .env with Node's process.loadEnvFile outside production, validates once and caches, and throws a ConfigError naming each bad variable and its reason, never the value; config.module.ts, a global module providing the APP_CONFIG token, imported and exported by CoreModule). main.ts validates before Nest starts, prints the problems and exits with code 1, and listens on config.port. Added .env.example at the repo root and zod ^4.6.7 to apps/api (same version as packages/contracts). No change to apps/web.
 * What I accepted / rejected / changed: Accepted the plan as shown, including NODE_ENV and PORT outside the SDD table and the .env.example with only today's variables. Accepted the result after the summary.
 * How I verified it (tests, manual trace, diff): pnpm lint, pnpm format:check, pnpm typecheck and pnpm build pass. git check-ignore shows .env is ignored and .env.example is not. With PORT unset the built API started (ConfigModule initialized) on port 3000 and GET /api/v1/anything returned Nest's JSON 404. PORT=abc printed "Venzini API cannot start. Invalid configuration: - PORT: must be a whole number between 1 and 65535" and exited with code 1. NODE_ENV=staging PORT=99999 listed both variables and exited with code 1. PORT=3001 answered on 3001. A temporary .env with PORT=3002 was picked up (answered on 3002), and PORT=abc on the command line still won over it; the temporary .env was then deleted. git status shows no change under apps/web. Prompts copied from the session transcript.
+
+
+Entry 29 – P1-T3 Database and Prisma
+
+* Prompt (exact):
+
+  ```text
+  Task P1-T3 (Phase 1 – Foundation setup): database container, database roles, Prisma connection.
+
+  Read SDD sections 5.5 (data, the two roles), 5.11 (deployment, ports, environment variables) and ADR-03 first. Check them against the repo and show me your plan before writing code.
+
+  Do:
+  1. docker-compose.yml at the repo root (where the SDD puts it) with only the db service for now: postgres:17-alpine, a named volume for the data, a healthcheck, port 5432 inside Docker and 5433 on my PC as the SDD's dev setup says. The api and web services come in later tasks.
+  2. An init script that runs on the first start and creates the two roles from the SDD: venzini_owner (owns the schema, used only for migrations) and venzini_app (used by the API at runtime, read/write on tables, no right to change the schema). Passwords come from environment variables, never hard-coded. The extra decision-log protection comes in Phase 2.
+  3. Prisma in apps/api: schema.prisma with the datasource and client generator only, no tables yet (Phase 2). Use the current Prisma version and make sure it works with our CommonJS + Node 26 setup. Use the SDD's environment variable names, with separate connection strings for the runtime role and the migration role if the SDD calls for it.
+  4. A PrismaService in src/core that connects using the app role and disconnects cleanly on shutdown. Follow the SDD for what happens if the database is down at startup; if the SDD doesn't say, propose an option in your plan.
+  5. Add the new
+  ```
+
+  Second part, after the message was cut off (exact):
+
+  ```text
+  Here is the rest of the task (my message was cut off), plus my answers.
+
+  5. Add the new variables to the Zod config schema (P1-T2) and to .env.example with safe placeholder values. Real passwords go only in my local .env: create it for me from .env.example with strong random passwords (it must stay git-ignored).
+  6. Root scripts to start and stop the database (for example db:up and db:down).
+
+  Answers: fail fast (yes). docker/db/init/ is fine. Publishing 5433 always is fine for now. Your other choices are approved: Prisma 7.10.1 stable, venzini_owner as the POSTGRES_USER per the SDD, generated client git-ignored, MIGRATE_DATABASE_URL kept out of the API config.
+
+  Do NOT touch apps/web. Don't commit yet.
+
+  When done:
+  - Run lint, format:check, typecheck and build.
+  - Run the checks from your plan (healthy container, both roles, CREATE TABLE refused for venzini_app, owner table readable/writable by venzini_app then dropped, API connects, clean Ctrl+C, database stopped gives exit code 1, missing DATABASE_URL gives a config error), then stop the API and the database.
+  - Give me a short summary, then STOP and wait for my OK.
+  - After my OK: add Entry 29 to docs/prompt_log.md (filled in from your checks, with both parts of this prompt), commit with "feat(api): P1-T3 database and Prisma" (no AI attribution), push, and run graphify update .
+
+  Go ahead.
+  ```
+
+  Follow-up after the summary (exact):
+
+  ```text
+  OK, approved. I verified it myself: db:up healthy, build generated the Prisma client, start:api connected as the runtime role, Ctrl+C disconnected cleanly, db:down stopped it. Add that to Entry 29's "How verified", then go ahead with the commit, the push and graphify update.
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 5.2.1, 5.5, 5.10, 5.11, ADR-03 and Appendix B, noticed the first message was cut off at item 5, and showed a plan that flagged the differences: 5433 is "dev profile only" in the SDD, the postgres image makes venzini_owner (POSTGRES_USER) a superuser, the SDD names no folder for the init script, npm's "latest" Prisma tag is a release candidate (8.0.0-rc.36) so the stable 7.10.1 was proposed, Prisma 7 moves the URL to prisma.config.ts and needs the @prisma/adapter-pg driver, and the SDD does not say what the API does when the database is down (fail fast proposed). After the answers: docker-compose.yml (db only, postgres:17-alpine, named volume, pg_isready healthcheck, restart unless-stopped, 5433:5432), docker/db/init/01-roles.sh (public schema owned by venzini_owner, CREATE on public revoked from PUBLIC, venzini_app with LOGIN, CONNECT and USAGE only, default privileges SELECT/INSERT/UPDATE/DELETE on the owner's future tables and USAGE/SELECT on its sequences, password from APP_DB_PASSWORD through a psql variable), apps/api/prisma/schema.prisma (datasource and a CommonJS prisma-client generator writing to the git-ignored src/generated/prisma), apps/api/prisma.config.ts (MIGRATE_DATABASE_URL for the Prisma CLI only), PrismaService and a global PrismaModule in src/core/prisma (venzini_app through DATABASE_URL, pool of 10, one SELECT 1 at start, DatabaseUnavailableError with a redacted reason, disconnect on shutdown), main.ts with abortOnError false, shutdown hooks and a clean exit 1 when the database is down, DATABASE_URL as a required postgresql:// URL in the config schema, every new key in .env.example with placeholders, a local .env with random passwords, root scripts db:up and db:down, build and typecheck running prisma generate, the generated client ignored by Git, ESLint and Prettier, and Prisma's install scripts allowed in pnpm-workspace.yaml. No change to apps/web.
+* What I accepted / rejected / changed: Sent the cut-off part of the task. Chose fail fast, accepted docker/db/init/, publishing 5433 always for now, Prisma 7.10.1 stable, venzini_owner as POSTGRES_USER, the git-ignored generated client and MIGRATE_DATABASE_URL kept out of the API config. Accepted the result after the summary.
+* How I verified it (tests, manual trace, diff): pnpm lint, pnpm format:check, pnpm typecheck and pnpm build pass (run again after the last PrismaService change). git check-ignore shows .env is ignored; the generated .env has no placeholder left and its passwords were never printed. pnpm db:up: the container reported healthy and the init log showed ALTER SCHEMA, CREATE ROLE, GRANT and ALTER DEFAULT PRIVILEGES. pg_roles: venzini_app is not a superuser; public is owned by venzini_owner. As venzini_app, CREATE TABLE was refused ("permission denied for schema public"). venzini_owner created a test table; venzini_app inserted, updated, selected and deleted rows in it and got "must be owner" on ALTER and DROP; the owner then dropped it (0 tables left). From the host through port 5433, both roles connected with their passwords and wrong passwords were refused (inside the container the postgres image trusts local connections). The built API logged "Connected to the database as the runtime role" and returned Nest's JSON 404; a Ctrl+C sent to its console logged "Disconnected from the database" and left nothing on port 3000 (exit code 1, Windows' code after Ctrl+C). With the database stopped it printed "The database is not reachable (DATABASE_URL): (ECONNREFUSED)" with the pnpm db:up hint and exited with code 1 (the first run showed an empty reason, fixed by reading Prisma's error code). An empty DATABASE_URL and NODE_ENV=production without .env both printed "DATABASE_URL: is missing" with exit code 1; a mysql:// URL printed "must be a postgresql:// connection URL" without its password. A wrong password in DATABASE_URL printed "password authentication failed for user venzini_app" with exit code 1 and without the URL. pnpm db:down removed the container and kept the volume; nothing listened on 3000 or 5433 afterwards. git status shows no change under apps/web. Mido ran pnpm db:up (healthy), pnpm build (generated the Prisma client), pnpm start:api (connected as the runtime role), stopped it with Ctrl+C (disconnected cleanly) and ran pnpm db:down (stopped the database). Prompts copied from the session transcript.

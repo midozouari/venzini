@@ -1,0 +1,31 @@
+# Venzini local deployment (SDD 5.11). Only the database for now; api and web join in later tasks.
+# Values come from the repo-root .env (copy .env.example). Start: pnpm db:up. Stop: pnpm db:down.
+name: venzini
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      # SDD 5.11.2: venzini_owner owns the database and schema and is used only for migrations.
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Read by docker/db/init/01-roles.sh to create the runtime role venzini_app.
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+    volumes:
+      - venzini-db-data:/var/lib/postgresql/data
+      # Runs only on the first start, when the data volume is empty.
+      - ./docker/db/init:/docker-entrypoint-initdb.d:ro
+    # SDD 5.11.1: container port 5432; host port 5433 (published always until the api service joins).
+    ports:
+      - '5433:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  venzini-db-data:
