@@ -35,6 +35,15 @@ export const envSchema = z.object({
       .string({ error: 'is missing' })
       .regex(/^postgres(ql)?:\/\/\S+$/, { error: 'must be a postgresql:// connection URL' }),
   ),
+  // SDD 5.11.2: pino log level.
+  LOG_LEVEL: z.preprocess(
+    blankToUndefined,
+    z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'], {
+        error: 'must be one of fatal, error, warn, info, debug, trace, silent',
+      })
+      .default('info'),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -44,6 +53,7 @@ export interface AppConfig {
   readonly nodeEnv: Env['NODE_ENV'];
   readonly port: number;
   readonly databaseUrl: string;
+  readonly logLevel: Env['LOG_LEVEL'];
 }
 
 export function toAppConfig(env: Env): AppConfig {
@@ -51,5 +61,6 @@ export function toAppConfig(env: Env): AppConfig {
     nodeEnv: env.NODE_ENV,
     port: env.PORT,
     databaseUrl: env.DATABASE_URL,
+    logLevel: env.LOG_LEVEL,
   });
 }

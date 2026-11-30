@@ -1,5 +1,7 @@
 import 'reflect-metadata';
+import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { ConfigError, getConfig } from './core/config/config';
 import type { AppConfig } from './core/config/config.schema';
@@ -21,14 +23,38 @@ function loadConfigOrExit(): AppConfig {
   }
 }
 
+/**
+ * Ctrl+C or a container stop closes the app (PrismaService disconnects) and exits with code 0.
+ * Used instead of Nest's enableShutdownHooks, which re-sends the signal after closing; on Windows
+ * that ends the process with code 1 even after a clean shutdown.
+ */
+function closeOnSignals(app: INestApplication): void {
+  let closing = false;
+  const shutdown = (signal: NodeJS.Signals) => {
+    if (closing) return;
+    closing = true;
+    app.get(Logger).log(`${signal} received, shutting down`, 'Bootstrap');
+    app.close().then(
+      () => process.exit(0),
+      (error: unknown) => {
+        console.error('Venzini API did not shut down cleanly.', error);
+        process.exit(1);
+      },
+    );
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
 async function bootstrap(): Promise<void> {
   const config = loadConfigOrExit();
   // abortOnError: false lets a start-up failure reach the catch below instead of aborting the process.
-  const app = await NestFactory.create(AppModule, { abortOnError: false });
+  // bufferLogs: Nest's own start-up messages wait for the pino logger, so they are JSON lines too.
+  const app = await NestFactory.create(AppModule, { abortOnError: false, bufferLogs: true });
+  app.useLogger(app.get(Logger));
   // SDD 5.6: every endpoint lives under /api/v1.
   app.setGlobalPrefix('api/v1');
-  // Ctrl+C or a container stop closes the app, so PrismaService disconnects cleanly.
-  app.enableShutdownHooks();
+  closeOnSignals(app);
   try {
     // Runs onModuleInit: PrismaService checks the database here (fail fast).
     await app.init();

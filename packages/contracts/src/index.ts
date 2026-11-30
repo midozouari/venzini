@@ -6,6 +6,7 @@ export const API_BASE_PATH = '/api/v1';
 
 export * from './common';
 export * from './errors';
+export * from './validation';
 export * from './rules';
 export * from './rbac';
 export * from './format';
