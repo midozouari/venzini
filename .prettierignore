@@ -6,5 +6,5 @@ coverage/
 playwright-report/
 test-results/
 packages/sample-data/fixtures/
-# Graphify (a local code-graph tool), not part of Venzini
-graphify/
+# Graphify output (a local code-graph tool), not part of Venzini
+graphify-out/

@@ -581,3 +581,28 @@ Entry 26 – P1-T1 Scaffold the API
 * What Claude Code gave back (1–2 lines): Read the root configs, packages/config, CI and SDD Appendix B, showed a plan and flagged the conflicts (CLAUDE.md "MVP only / no NestJS", Node 24 vs 26, the log template, no commit). After the OK: created apps/api (@venzini/api, NestJS 12, CommonJS output, strict tsconfig extending the shared base, global prefix /api/v1, PORT default 3000, empty CoreModule in src/core, scripts dev/build/start/lint/typecheck), root scripts dev:api and start:api, .nvmrc 26, engines node >=26, and replaced the scope lines in CLAUDE.md and AGENTS.md with "v1 backend in progress, built phase by phase (Phase 1: Foundation)". Found that graphify/ is the Graphify tool's own source code (a cloned Git repository, Python project), not generated graph output, so it was added only to the ESLint and Prettier ignore lists, not to .gitignore, and was not committed.
 * What I accepted / rejected / changed: Accepted the plan and the scaffold as is. Kept CommonJS. Kept the follow-up in the same entry. Excluded graphify/ from lint and format checks.
 * How I verified it (tests, manual trace, diff): pnpm install; pnpm lint and pnpm format:check (pass after excluding graphify/); pnpm typecheck; pnpm test (108 unit tests pass); pnpm build; pnpm e2e: the first run had 4 Firefox teardown timeouts ("Tearing down context exceeded the test timeout of 60000ms": two login tests, one history test, one devtools test; 256 passed, 1 skipped) that passed on a clean single-worker Firefox rerun (86 passed, 1 skipped, exit code 0); the built API returned Nest's JSON 404 for GET http://localhost:3000/api/v1/anything; PORT=3001 pnpm dev:api answered on port 3001; git status shows no change under apps/web. Mido ran pnpm dev:api, opened http://localhost:3000/api/v1/test in the browser, saw the JSON 404, then stopped the server. Prompts copied from the session transcript.
+
+
+Entry 27 – Graphify knowledge graph and doc fixes
+
+* Prompt (exact):
+
+  ```text
+  /graphify .
+  ```
+
+  Follow-up after the graph (exact):
+
+  ```text
+  Don't trace anything. Instead:
+  1. Run "graphify claude install" in this project so you consult the graph before searching files.
+  2. Add graphify-out/ to .gitignore. In the ESLint and Prettier ignore lists, replace the old graphify/ entries with graphify-out/.
+  3. Add one rule to CLAUDE.md: "The Graphify graph is for navigation only. Requirement IDs, business rules and numbers must always be checked against the SRS/SDD and docs/, never taken from the graph."
+  4. Fix the two inconsistencies you found: remove FR-26 from "Not planned" in docs/backlog.md (Entry 25 already removed it from the never-implement rule), and mark Steps 2d and 3 as done in AGENTS.md to match CLAUDE.md.
+  5. Add Entry 27 to docs/prompt_log.md covering both prompts ("/graphify ." and this one), with "Accepted/rejected/changed" and "How verified" filled in from your own checks.
+  6. Run lint and format:check, then commit with "chore: set up Graphify and fix doc inconsistencies" (no AI attribution) and push.
+  ```
+
+* What Claude Code gave back (1–2 lines): Built a Graphify knowledge graph of the repo in graphify-out/ (2010 nodes, 5057 edges, 96 named communities, from 232 code files read structurally and 11 docs, 4 PDFs and 5 images read by 9 extraction agents), with graph.html and GRAPH_REPORT.md. The doc agents flagged two inconsistencies: docs/backlog.md still listed FR-26 as "Not planned (SRS §20)", and AGENTS.md lacked the done marks on Steps 2d and 3. Then, after the follow-up: ran graphify claude install (a graphify section in CLAUDE.md and graph-check hooks in .claude/settings.json), ignored graphify-out/ in Git, ESLint and Prettier instead of graphify/, added the navigation-only rule to CLAUDE.md, set FR-26 to "v1" in the backlog table and removed it from the "Not planned" list, and marked Steps 2d and 3 done in AGENTS.md.
+* What I accepted / rejected / changed: Did not trace the suggested graph question. Asked for the Claude Code integration, the ignore entries, the navigation-only rule, the two doc fixes and this entry, then a commit and push.
+* How I verified it (tests, manual trace, diff): Graph build: every doc and PDF chunk reported full coverage (all 583 prompt-log lines, all 107 SRS and 120 SDD pages), and the build health check reported 52 dangling edges, 2 self-loops and 179 collapsed duplicate edges. FR-26 checked against Entry 25 and the backlog status legend. pnpm lint passes. pnpm format:check first flagged the two files written by graphify claude install (CLAUDE.md, .claude/settings.json); after prettier --write on them (one blank line in CLAUDE.md) it passes. The diff was reviewed, and git status shows graphify-out/ no longer listed. Prompts copied from the session transcript.

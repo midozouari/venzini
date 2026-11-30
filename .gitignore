@@ -32,3 +32,6 @@ private-data/
 
 # Local tool folders
 .qodo/
+
+# Graphify knowledge graph (local navigation aid, rebuilt on each machine)
+graphify-out/

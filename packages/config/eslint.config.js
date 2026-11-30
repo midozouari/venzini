@@ -17,8 +17,8 @@ export default tseslint.config(
       '**/playwright-report/**',
       '**/test-results/**',
       '**/public/mockServiceWorker.js',
-      // Graphify (a local code-graph tool) lives in the repo folder but is not part of Venzini.
-      'graphify/**',
+      // Graphify output (a local code-graph tool) is not part of Venzini.
+      'graphify-out/**',
     ],
   },
   js.configs.recommended,

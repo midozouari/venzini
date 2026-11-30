@@ -71,7 +71,7 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 | FR-23 | Uncertain forecast flag | Must | — | Done in MVP |
 | FR-24 | Station risk level | Must | US-04 | Done in MVP |
 | FR-25 | Delivery priority | Must | — | Engine: v1 (MVP shows prepared results) |
-| FR-26 | Yield-management allocation | Should | — | Not planned (SRS §20) |
+| FR-26 | Yield-management allocation | Should | — | v1 |
 | FR-27 | Reasons for urgency | Must | US-04 | Done in MVP |
 | FR-28 | Recommended litres per station and fuel type | Must | US-06 | Done in MVP |
 | FR-29 | Never above free storage | Must | — | Engine: v1 (MVP shows prepared results) |
@@ -134,7 +134,7 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 ## 3. Not planned (SRS §20)
 
-Never part of Venzini: price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or warehouse stock; loading at another warehouse; split deliveries; mobile apps, live tracking or real integrations; FR-10 and FR-26; plan handover to drivers.
+Never part of Venzini: price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or warehouse stock; loading at another warehouse; split deliveries; mobile apps, live tracking or real integrations; FR-10; plan handover to drivers.
 
 ## 4. Related documents
 
