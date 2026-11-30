@@ -6,6 +6,8 @@ packages:
 allowBuilds:
   # Prisma CLI and engines (apps/api): download the schema engine used by prisma migrate.
   '@prisma/engines': true
+  # Install-time download statistics pulled in by swagger-ui-dist (@nestjs/swagger); not needed.
+  '@scarf/scarf': false
   esbuild: false
   # Downloads the ffmpeg binary used by the demo video (scripts/demo-video).
   ffmpeg-static: true

@@ -73,4 +73,12 @@ export const Reference = z.object({
 });
 export type Reference = z.infer<typeof Reference>;
 
-export const Health = z.object({ status: z.literal('ok') });
+/**
+ * API-P4 GET /health: 200 whenever the server is up (SRS 9). The real API also reports whether the
+ * database answered a quick check; the MVP mock omits it, so the field is optional.
+ */
+export const Health = z.object({
+  status: z.literal('ok'),
+  database: z.enum(['up', 'down']).optional(),
+});
+export type Health = z.infer<typeof Health>;

@@ -4,6 +4,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { stdTimeFunctions } from 'pino';
 import { APP_CONFIG } from '../config/config.module';
 import type { AppConfig } from '../config/config.schema';
+import { HEALTH_ROUTE } from '../health/health.controller';
 import { correlationId } from './correlation';
 
 /**
@@ -72,7 +73,9 @@ export function routeOf(req: IncomingMessage): string {
           // quiet mode; the request line carries only the OBS-L1 fields below, so drop them entirely.
           serializers: { req: () => undefined, res: () => undefined },
           // OBS-L1 request line: user ID and role stay null until authentication exists (Phase 3).
-          customLogLevel: () => 'info',
+          // Successful container health checks (every few seconds) are not logged; failures are.
+          customLogLevel: (req: IncomingMessage, res: ServerResponse, err?: Error) =>
+            routeOf(req) === HEALTH_ROUTE && res.statusCode < 400 && !err ? 'silent' : 'info',
           customSuccessMessage: () => 'request completed',
           customErrorMessage: () => 'request completed',
           customSuccessObject: (req: IncomingMessage, res: ServerResponse, value: object) =>
