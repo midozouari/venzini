@@ -5,10 +5,12 @@
   "description": "Venzini – An AI-Assisted Yield Management Platform for Data-Driven Optimization in the Petroleum Industry (MVP)",
   "packageManager": "pnpm@12.4.2",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
     "dev": "pnpm --filter @venzini/web dev",
+    "dev:api": "pnpm --filter @venzini/api dev",
+    "start:api": "pnpm --filter @venzini/api start",
     "build": "pnpm -r --if-present build",
     "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",

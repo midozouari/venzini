@@ -492,3 +492,92 @@ Entry 25 – CLAUDE.md and AGENTS.md checked against the updated SRS
 * What Claude Code gave back (1–2 lines): One contradiction found: the "Never implement (SRS §20)" line listed FR-26, but the new SRS §20 "DO NOT IMPLEMENT" list does not, and FR-26 (yield-management allocation, Should) is planned for v1 Step 3. FR-26 was removed from that line in CLAUDE.md and AGENTS.md; committed with the updated SRS PDF. No code changed.
 * What I accepted / rejected / changed: Accepted. The same prompt was sent a second time; the SRS had not changed, so no new entry was added for it.
 * How I verified it (tests, manual trace, diff): Read the new SRS's text (§20 lists, FR-10, FR-26, FR-38, BR-09, BR-10, BR-24, AC-21, UI-01–UI-08, precedence lines) against every SRS reference in both files; format check; the diff (two files, one line each, the SRS PDF and this log); prompt copied from the session transcript.
+
+
+Entry 26 – P1-T1 Scaffold the API
+
+* Prompt (exact):
+
+  ```text
+  Task P1-T1 (Phase 1 – Foundation setup): scaffold the backend API.
+
+  Context: Venzini is a pnpm monorepo. The frontend MVP lives in apps/web and must not be changed. Before writing anything, read CLAUDE.md, the root package.json, pnpm-workspace.yaml, eslint.config.js, prettier.config.js, packages/config and .github/workflows/ci.yml, and follow the conventions already in place.
+
+  Do:
+  1. Create a NestJS app in apps/api (package name consistent with the other workspace packages). TypeScript strict mode, extending the shared tsconfig/ESLint/Prettier setup from packages/config and the root configs.
+  2. Global route prefix /api/v1. Listen on PORT from the environment, default 3000 (no config service yet, that is P1-T2).
+  3. Create src/core/ with an empty CoreModule imported by AppModule. Use the folder layout from the SDD (src/core, later src/auth, src/admin, …) but only create core for now.
+  4. Scripts in apps/api: dev (watch mode), build, start, lint, typecheck. Add a root script so the API can be started from the root, without breaking the existing web scripts.
+  5. Node version: add a .nvmrc with 26 at the repo root and "engines": { "node": ">=26" } in the root package.json. (The SDD says Node 24; the project deliberately moved to 26.)
+  6. Use only what this task needs: no database, Prisma, logging, Swagger or Docker yet; those are later tasks.
+
+  Do NOT: touch apps/web, commit, or add any AI attribution anywhere.
+
+  When done:
+  - Run install, lint, typecheck and build, and fix anything that fails.
+  - Start the API and confirm it listens on port 3000 (any request should return Nest's JSON 404).
+  - Give me a short summary: files created or changed, commands to run, and anything you were unsure about.
+  - Append a draft entry to docs/prompt_log.md (create it if missing) in this format: "Entry N – P1-T1 Scaffold the API", the exact prompt, what you produced, and leave "Accepted/rejected/changed:" and "How verified:" blank for me to fill in.
+  ```
+
+  Follow-up after the plan (exact):
+
+  ```text
+  Plan approved. Answers:
+  1. Yes, update CLAUDE.md and AGENTS.md: replace the "MVP only / do not build a backend" scope with "v1 backend in progress, built phase by phase (Phase 1: Foundation)". Change only the scope lines, nothing else.
+  2. Leave ci.yml as is. CI changes come in task P1-T8.
+  3. Keep "Accepted/rejected/changed" and "How verified" blank in Entry 26. I fill those in after I review.
+  4. No commit. I'll tell you to commit after I review.
+  Go ahead.
+  ```
+
+  Follow-up after the scaffold (exact):
+
+  ```text
+  Answers to your 3 points:
+  1. Keep CommonJS.
+  2. One entry for the plan and the approval is fine.
+  3. graphify/ belongs to Graphify, a tool I use on purpose to cut token usage. Do NOT delete or move it. First tell me what it contains: the generated graph output (graph files, GRAPH_REPORT.md…) or the tool's own source code. Then:
+     - Add graphify/ to the ESLint and Prettier ignore lists, and rerun pnpm lint and pnpm format:check until both pass.
+     - If it is generated graph output, also add it to .gitignore (it stays on my machine and Claude Code keeps using it; it just isn't committed).
+     - If it is the tool's source code, don't touch .gitignore and tell me, because the tool probably belongs outside the repo.
+
+  Then:
+  4. Report the result of the end-to-end tests. If any failed, stop and tell me before doing anything else.
+  5. Run git status and confirm nothing under apps/web changed.
+  6. Fill in the blanks of Entry 26 in docs/prompt_log.md:
+     - Accepted/rejected/changed: "Accepted the plan and the scaffold as is. Kept CommonJS. Kept the follow-up in the same entry. Excluded graphify/ from lint and format checks."
+     - How verified: list your checks (install, lint, format:check, typecheck, unit tests, build, end-to-end, the 404 response, the PORT test, git status) plus mine: "Mido ran pnpm dev:api, opened http://localhost:3000/api/v1/test in the browser, saw the JSON 404, then stopped the server."
+  7. If steps 4 and 5 are clean, commit everything with the message "feat(api): P1-T1 scaffold NestJS API" (no AI attribution) and push the branch phase-1-foundation.
+  ```
+
+  Follow-up after the first end-to-end run (exact):
+
+  ```text
+  Yes, rerun only the Firefox end-to-end tests, with one worker and nothing else running (make sure no API or dev server is still running).
+  - If they all pass: continue with steps 5–7, and in "How verified" note that the first run had 4 Firefox teardown timeouts that passed on a clean single-worker rerun.
+  - If any fail again: stop, show me the error, and don't commit.
+  Also tell me what you found inside graphify/ (step 3) and what you changed for it.
+  ```
+
+  Follow-up on graphify/ (exact):
+
+  ```text
+  Noted on graphify/: leave it untouched and don't commit it. I'll move it out of the repo myself after P1-T1 is pushed. Keep the ESLint and Prettier ignore entries for now. Just finish the Firefox rerun and steps 5–7 as planned.
+  ```
+
+  Status question (exact):
+
+  ```text
+  is the Firefox rerun done?
+  ```
+
+  Status question (exact):
+
+  ```text
+  is it done now?
+  ```
+
+* What Claude Code gave back (1–2 lines): Read the root configs, packages/config, CI and SDD Appendix B, showed a plan and flagged the conflicts (CLAUDE.md "MVP only / no NestJS", Node 24 vs 26, the log template, no commit). After the OK: created apps/api (@venzini/api, NestJS 12, CommonJS output, strict tsconfig extending the shared base, global prefix /api/v1, PORT default 3000, empty CoreModule in src/core, scripts dev/build/start/lint/typecheck), root scripts dev:api and start:api, .nvmrc 26, engines node >=26, and replaced the scope lines in CLAUDE.md and AGENTS.md with "v1 backend in progress, built phase by phase (Phase 1: Foundation)". Found that graphify/ is the Graphify tool's own source code (a cloned Git repository, Python project), not generated graph output, so it was added only to the ESLint and Prettier ignore lists, not to .gitignore, and was not committed.
+* What I accepted / rejected / changed: Accepted the plan and the scaffold as is. Kept CommonJS. Kept the follow-up in the same entry. Excluded graphify/ from lint and format checks.
+* How I verified it (tests, manual trace, diff): pnpm install; pnpm lint and pnpm format:check (pass after excluding graphify/); pnpm typecheck; pnpm test (108 unit tests pass); pnpm build; pnpm e2e: the first run had 4 Firefox teardown timeouts ("Tearing down context exceeded the test timeout of 60000ms": two login tests, one history test, one devtools test; 256 passed, 1 skipped) that passed on a clean single-worker Firefox rerun (86 passed, 1 skipped, exit code 0); the built API returned Nest's JSON 404 for GET http://localhost:3000/api/v1/anything; PORT=3001 pnpm dev:api answered on port 3001; git status shows no change under apps/web. Mido ran pnpm dev:api, opened http://localhost:3000/api/v1/test in the browser, saw the JSON 404, then stopped the server. Prompts copied from the session transcript.

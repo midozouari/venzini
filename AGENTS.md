@@ -1,6 +1,6 @@
 # AGENTS.md: working rules for Venzini
 
-Venzini is a fuel demand forecasting and delivery planning web platform. This repo currently builds **the MVP only**.
+Venzini is a fuel demand forecasting and delivery planning web platform. The MVP is built; the **v1 backend is in progress, built phase by phase (Phase 1: Foundation)**.
 
 ## Source documents (read before each step)
 
@@ -10,10 +10,10 @@ Venzini is a fuel demand forecasting and delivery planning web platform. This re
 - **Precedence: the SDD wins** over the SRS, as the SDD itself states ("Where this SDD and the SRS differ, this SDD applies"). Always tell the user when they differ.
 - Never invent features that are in neither document. If something is unclear, **ask first**.
 
-## Scope: MVP only (SDD ch. 7, AC-21, D-26)
+## Scope: MVP built, v1 backend in progress (SDD ch. 7, AC-21, D-26)
 
 - Build the real frontend, answered by **Mock Service Worker** in the browser with fake fixtures. Nothing is saved; reload resets the state.
-- **Do not build:** a backend, NestJS, Prisma, a database, Docker, or nginx.
+- **v1 backend in progress**, built phase by phase (Phase 1: Foundation) in `apps/api`.
 - The mock handlers do no real calculations: they return scripted outcomes (SDD 7.1, 7.2).
 - Never implement (SRS §20): price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or stock; loading at another warehouse; split deliveries; mobile, live tracking or real integrations; FR-10; plan handover to drivers.
 
