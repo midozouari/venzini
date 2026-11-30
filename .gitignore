@@ -33,5 +33,8 @@ private-data/
 # Local tool folders
 .qodo/
 
+# Claude Code personal settings (machine-specific paths, such as the Graphify hooks)
+.claude/settings.local.json
+
 # Graphify knowledge graph (local navigation aid, rebuilt on each machine)
 graphify-out/
