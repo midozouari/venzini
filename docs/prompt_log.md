@@ -616,3 +616,48 @@ Entry 27 – Graphify knowledge graph and doc fixes
 * What Claude Code gave back (1–2 lines): Built a Graphify knowledge graph of the repo in graphify-out/ (2010 nodes, 5057 edges, 96 named communities, from 232 code files read structurally and 11 docs, 4 PDFs and 5 images read by 9 extraction agents), with graph.html and GRAPH_REPORT.md. The doc agents flagged two inconsistencies: docs/backlog.md still listed FR-26 as "Not planned (SRS §20)", and AGENTS.md lacked the done marks on Steps 2d and 3. Then, after the follow-up: ran graphify claude install (a graphify section in CLAUDE.md and graph-check hooks in .claude/settings.json), ignored graphify-out/ in Git, ESLint and Prettier instead of graphify/, added the navigation-only rule to CLAUDE.md, set FR-26 to "v1" in the backlog table and removed it from the "Not planned" list, and marked Steps 2d and 3 done in AGENTS.md. It pointed out that the hooks in .claude/settings.json use a path that exists only on this machine, and that AGENTS.md had no graphify section. After the second follow-up: moved the hooks to .claude/settings.local.json (now git-ignored) and removed .claude/settings.json from the repo, copied the graphify section with the navigation-only rule into AGENTS.md, and added the rule "After every task commit, run graphify update . to refresh the code graph" to both files.
 * What I accepted / rejected / changed: Did not trace the suggested graph question. Asked for the Claude Code integration, the ignore entries, the navigation-only rule, the two doc fixes and this entry, then a commit and push. After the setup commit: kept the Graphify hooks local instead of committed, made AGENTS.md match CLAUDE.md, and added the graph refresh after every task commit.
 * How I verified it (tests, manual trace, diff): Graph build: every doc and PDF chunk reported full coverage (all 583 prompt-log lines, all 107 SRS and 120 SDD pages), and the build health check reported 52 dangling edges, 2 self-loops and 179 collapsed duplicate edges. FR-26 checked against Entry 25 and the backlog status legend. pnpm lint passes. pnpm format:check first flagged the two files written by graphify claude install (CLAUDE.md, .claude/settings.json); after prettier --write on them (one blank line in CLAUDE.md) it passes. The diff was reviewed, and git status shows graphify-out/ no longer listed. Second follow-up: git check-ignore confirms .claude/settings.local.json is ignored; git status shows .claude/settings.json deleted from the repo; the diff shows the graphify sections in CLAUDE.md and AGENTS.md are identical; pnpm lint and pnpm format:check pass. Prompts copied from the session transcript.
+
+
+Entry 28 – P1-T2 Config service
+
+* Prompt (exact):
+
+  ```text
+  Task P1-T2 (Phase 1 – Foundation setup): config service.
+
+  Read SDD sections 5.11.2 (environment variables) and 6.4 (configuration) first, check them against the real repo, and show me your plan before writing code.
+
+  Goal: all runtime settings come from environment variables, are validated once at startup with Zod, and a missing or invalid value stops the API immediately with a clear message (not at the first request).
+
+  Do:
+  1. Create the config service in apps/api/src/core/config/: a Zod schema, a typed config object, and a provider so other modules can inject it. Use the same Zod version the repo already uses.
+  2. For now, only include the variables the API uses today (NODE_ENV and PORT). Design it so later tasks just add fields (DATABASE_URL in P1-T3, LOG_LEVEL in P1-T4).
+  3. Make main.ts use the config for the port instead of reading process.env directly.
+  4. Error message on bad config: list every invalid or missing variable with the reason, then exit with a non-zero code. Never print secret values.
+  5. Load a local .env file in development. Create .env.example (where the SDD puts it) listing every variable with a short comment and a safe default. Make sure .env is git-ignored.
+  6. Unit tests come in P1-T7, so no test setup now.
+
+  Do NOT touch apps/web. Don't commit yet.
+
+  When done:
+  - Run lint, format:check, typecheck and build.
+  - Prove it works: start the API normally, then start it with PORT=abc and show me the error output, then with PORT unset to confirm the default.
+  - Give me a short summary, then STOP and wait for my OK.
+  - After my OK: add Entry 28 to docs/prompt_log.md (filled in from your checks), commit with "feat(api): P1-T2 config service" (no AI attribution), push, and run graphify update .
+  ```
+
+  Follow-up after the plan (exact):
+
+  ```text
+  plan approved. go ahead.
+  ```
+
+  Follow-up after the summary (exact):
+
+  ```text
+  OK, approved. Go ahead with Entry 28, the commit, the push and graphify update.
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 5.11.1, 5.11.2, 6.4 and Appendix B, then showed a plan that flagged the differences: NODE_ENV and PORT are not in the SDD 5.11.2 table (port 3000 is fixed in 5.11.1), the SDD has Compose read .env so the API reads the root .env itself only outside Docker, .env.example lists only the variables used today, and .env was already git-ignored. After the OK: added apps/api/src/core/config/ (config.schema.ts with the Zod schema and typed AppConfig: NODE_ENV development|production|test default development, PORT whole number 1–65535 default 3000, blank counts as unset; config.ts that loads the repo-root .env with Node's process.loadEnvFile outside production, validates once and caches, and throws a ConfigError naming each bad variable and its reason, never the value; config.module.ts, a global module providing the APP_CONFIG token, imported and exported by CoreModule). main.ts validates before Nest starts, prints the problems and exits with code 1, and listens on config.port. Added .env.example at the repo root and zod ^4.6.7 to apps/api (same version as packages/contracts). No change to apps/web.
+* What I accepted / rejected / changed: Accepted the plan as shown, including NODE_ENV and PORT outside the SDD table and the .env.example with only today's variables. Accepted the result after the summary.
+* How I verified it (tests, manual trace, diff): pnpm lint, pnpm format:check, pnpm typecheck and pnpm build pass. git check-ignore shows .env is ignored and .env.example is not. With PORT unset the built API started (ConfigModule initialized) on port 3000 and GET /api/v1/anything returned Nest's JSON 404. PORT=abc printed "Venzini API cannot start. Invalid configuration: - PORT: must be a whole number between 1 and 65535" and exited with code 1. NODE_ENV=staging PORT=99999 listed both variables and exited with code 1. PORT=3001 answered on 3001. A temporary .env with PORT=3002 was picked up (answered on 3002), and PORT=abc on the command line still won over it; the temporary .env was then deleted. git status shows no change under apps/web. Prompts copied from the session transcript.

@@ -1,0 +1,45 @@
+import { z } from 'zod';
+
+/** An empty value (`PORT=`) counts as unset, so the default applies. */
+const blankToUndefined = (value: unknown): unknown => (value === '' ? undefined : value);
+
+/**
+ * Every environment variable the API reads (SDD 5.11.2, 6.4), validated once at start.
+ * Later tasks add one field each here and in `toAppConfig` (DATABASE_URL in P1-T3, LOG_LEVEL in P1-T4).
+ * Messages name the rule only, never the value, so a secret can never be printed.
+ */
+export const envSchema = z.object({
+  NODE_ENV: z.preprocess(
+    blankToUndefined,
+    z
+      .enum(['development', 'production', 'test'], {
+        error: 'must be one of development, production, test',
+      })
+      .default('development'),
+  ),
+  // SDD 5.11.1: the API listens on container port 3000.
+  PORT: z.preprocess(
+    blankToUndefined,
+    z.coerce
+      .number({ error: 'must be a whole number between 1 and 65535' })
+      .int({ error: 'must be a whole number between 1 and 65535' })
+      .min(1, { error: 'must be a whole number between 1 and 65535' })
+      .max(65535, { error: 'must be a whole number between 1 and 65535' })
+      .default(3000),
+  ),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/** The typed settings other modules inject (token `APP_CONFIG`). */
+export interface AppConfig {
+  readonly nodeEnv: Env['NODE_ENV'];
+  readonly port: number;
+}
+
+export function toAppConfig(env: Env): AppConfig {
+  return Object.freeze({
+    nodeEnv: env.NODE_ENV,
+    port: env.PORT,
+  });
+}
