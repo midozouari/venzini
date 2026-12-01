@@ -1,11 +1,16 @@
-# Venzini local deployment (SDD 5.11). Only the database for now; api and web join in later tasks.
-# Values come from the repo-root .env (copy .env.example). Start: pnpm db:up. Stop: pnpm db:down.
+# Venzini local deployment (SDD 5.11), default profile: production mode, no published ports.
+# The web (nginx) container joins in P8-T3 and will publish 8080. The dev profile is
+# docker-compose.dev.yml (development mode, api on 3000 and db on 5433, local machine only).
+# Values come from the repo-root .env (copy .env.example). Scripts: pnpm stack:up, pnpm stack:up:dev,
+# pnpm stack:down, pnpm stack:health, pnpm stack:logs; pnpm db:up / db:down for the database alone.
 name: venzini
 
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    # SDD 5.10: the db container is sized at 512 MB.
+    mem_limit: 512m
     environment:
       # SDD 5.11.2: venzini_owner owns the database and schema and is used only for migrations.
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
@@ -17,9 +22,7 @@ services:
       - venzini-db-data:/var/lib/postgresql/data
       # Runs only on the first start, when the data volume is empty.
       - ./docker/db/init:/docker-entrypoint-initdb.d:ro
-    # SDD 5.11.1: container port 5432; host port 5433 (published always until the api service joins).
-    ports:
-      - '5433:5432'
+    # SDD 5.11.1: container port 5432, internal only; host port 5433 only in the dev profile.
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 5s
@@ -27,5 +30,55 @@ services:
       retries: 10
       start_period: 10s
 
+  # One-shot: prisma migrate deploy as the owner role (SDD 5.11.4 step 4), later also the Phase 2 seed;
+  # exits when done. Only this container receives the owner password.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrate
+    image: venzini-api-migrate
+    restart: 'no'
+    mem_limit: 512m
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MIGRATE_DATABASE_URL: postgresql://${POSTGRES_USER:?set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: api
+    image: venzini-api
+    restart: unless-stopped
+    # SDD 5.10: the api container is sized at 512 MB.
+    mem_limit: 512m
+    # SDD 5.11.4: the api starts once the database is healthy and the migrations finished successfully.
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    # Only what the API needs, not the whole .env (no owner password). Inside Docker the database is db:5432.
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # SDD 6.3: log files in the api-logs volume (rotated daily, 90 kept).
+      LOG_FILE_DIR: /app/logs
+      DATABASE_URL: postgresql://venzini_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}
+    volumes:
+      - venzini-api-logs:/app/logs
+    # SDD 5.11.1: container port 3000, internal only; host port 3000 only in the dev profile.
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://localhost:3000/api/v1/health || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
 volumes:
   venzini-db-data:
+  venzini-api-logs:

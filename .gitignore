@@ -34,6 +34,7 @@ private-data/
 
 # Local tool folders
 .qodo/
+.codex/
 
 # Claude Code personal settings (machine-specific paths, such as the Graphify hooks)
 .claude/settings.local.json

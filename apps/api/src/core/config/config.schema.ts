@@ -44,6 +44,15 @@ export const envSchema = z.object({
       })
       .default('info'),
   ),
+  // Folder for rotated log files (the api-logs volume in Docker, SDD 6.3). Unset: stdout only.
+  // Not in SDD 5.11.2; added in P1-T6.
+  LOG_FILE_DIR: z.preprocess(
+    blankToUndefined,
+    z
+      .string()
+      .regex(/^(\/|[A-Za-z]:[\\/])/, { error: 'must be an absolute folder path' })
+      .optional(),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -54,6 +63,7 @@ export interface AppConfig {
   readonly port: number;
   readonly databaseUrl: string;
   readonly logLevel: Env['LOG_LEVEL'];
+  readonly logFileDir: string | undefined;
 }
 
 export function toAppConfig(env: Env): AppConfig {
@@ -62,5 +72,6 @@ export function toAppConfig(env: Env): AppConfig {
     port: env.PORT,
     databaseUrl: env.DATABASE_URL,
     logLevel: env.LOG_LEVEL,
+    logFileDir: env.LOG_FILE_DIR,
   });
 }
