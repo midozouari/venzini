@@ -38,12 +38,13 @@ export default defineConfig({
         },
       },
     ],
-    // Reported only for now; the 80% gate comes in Phase 5 (SDD 8.1, NFR-28).
+    // Reported only for now; the 80% gate comes in Phase 5 (SDD 8.1, NFR-28). json-summary feeds the
+    // GitHub run summary in CI (scripts/coverage-summary.mjs).
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
       exclude: ['src/generated/**', 'src/types/**', 'src/**/*.spec.ts'],
-      reporter: ['text', 'text-summary', 'html'],
+      reporter: ['text', 'text-summary', 'html', 'json-summary'],
       reportsDirectory: 'coverage',
     },
   },
