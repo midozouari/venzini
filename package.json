@@ -23,6 +23,8 @@
     "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
+    "test:api": "pnpm --filter @venzini/api test:api",
+    "test:cov": "pnpm --filter @venzini/api test:cov",
     "size": "pnpm --filter @venzini/web size",
     "e2e": "pnpm --filter @venzini/e2e e2e",
     "demo:video": "pnpm --filter @venzini/demo-video demo:video",

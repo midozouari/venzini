@@ -4,11 +4,10 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { setupApp } from './app.setup';
 import { ConfigError, getConfig } from './core/config/config';
 import type { AppConfig } from './core/config/config.schema';
-import { notFoundFallback } from './core/errors/not-found.fallback';
 import { DatabaseUnavailableError } from './core/prisma/prisma.service';
-import { setupSwagger } from './core/swagger/swagger';
 
 /** Prints why the API cannot start and stops it with a non-zero exit code. */
 function stop(message: string): never {
@@ -57,17 +56,10 @@ async function bootstrap(): Promise<void> {
     abortOnError: false,
     bufferLogs: true,
   });
-  app.useLogger(app.get(Logger));
-  // No X-Powered-By header: it only tells a client which framework runs here (OWASP A05).
-  app.disable('x-powered-by');
-  // SDD 5.6: every endpoint lives under /api/v1.
-  app.setGlobalPrefix('api/v1');
-  // Swagger UI at /api/docs only outside production (SDD 5.11.4 "dev profile only", OWASP A05).
-  if (config.nodeEnv !== 'production') setupSwagger(app);
   closeOnSignals(app);
   try {
-    // Runs onModuleInit: PrismaService checks the database here (fail fast).
-    await app.init();
+    // Logger, headers, prefix, Swagger, init (PrismaService checks the database: fail fast), fallback.
+    await setupApp(app, config);
   } catch (error) {
     if (error instanceof DatabaseUnavailableError) {
       await app.close().catch(() => undefined);
@@ -75,9 +67,6 @@ async function bootstrap(): Promise<void> {
     }
     throw error;
   }
-  // Registered after init, so it comes after every route, Swagger included: unknown paths outside
-  // /api/v1 get ERR-API-01 in the JSON error body instead of Express's HTML page.
-  app.use(notFoundFallback);
   await app.listen(config.port);
 }
 

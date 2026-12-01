@@ -8,6 +8,9 @@ allowBuilds:
   '@prisma/engines': true
   # Install-time download statistics pulled in by swagger-ui-dist (@nestjs/swagger); not needed.
   '@scarf/scarf': false
+  # SWC (Vitest decorators in apps/api): its native binary comes as an optional dependency; the install
+  # script only re-checks it.
+  '@swc/core': false
   esbuild: false
   # Downloads the ffmpeg binary used by the demo video (scripts/demo-video).
   ffmpeg-static: true
