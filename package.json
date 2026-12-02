@@ -5,14 +5,26 @@
   "description": "Venzini – An AI-Assisted Yield Management Platform for Data-Driven Optimization in the Petroleum Industry (MVP)",
   "packageManager": "pnpm@12.4.2",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
     "dev": "pnpm --filter @venzini/web dev",
+    "dev:api": "pnpm --filter @venzini/contracts build && pnpm --filter @venzini/contracts --filter @venzini/api --parallel --reporter-hide-prefix dev",
+    "dev:api:pretty": "pnpm dev:api | pino-pretty",
+    "start:api": "pnpm --filter @venzini/api start",
+    "db:up": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait db",
+    "db:down": "docker compose down",
+    "stack:up": "docker compose up -d --build --wait api",
+    "stack:up:dev": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait api",
+    "stack:down": "docker compose down",
+    "stack:health": "docker compose exec api wget -q -O - http://localhost:3000/api/v1/health",
+    "stack:logs": "docker compose logs -f api",
     "build": "pnpm -r --if-present build",
     "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
+    "test:api": "pnpm --filter @venzini/api test:api",
+    "test:cov": "pnpm --filter @venzini/api test:cov",
     "size": "pnpm --filter @venzini/web size",
     "e2e": "pnpm --filter @venzini/e2e e2e",
     "demo:video": "pnpm --filter @venzini/demo-video demo:video",
@@ -28,6 +40,7 @@
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.13.0",
+    "pino-pretty": "^13.2.0",
     "prettier": "^3.9.10",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.1"

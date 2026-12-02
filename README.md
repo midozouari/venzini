@@ -41,7 +41,7 @@ This repository holds the **MVP** (minimum viable product) described in chapter 
 ### What you need first
 
 1. **Git**, to download the project: [git-scm.com](https://git-scm.com/). To check, open a terminal and type `git --version`.
-2. **Node.js 24 or newer (the "LTS" version)**: [nodejs.org](https://nodejs.org/). Node.js runs the development tools. To check, type `node --version`.
+2. **Node.js 26 or newer**: [nodejs.org](https://nodejs.org/). Node.js runs the development tools. To check, type `node --version`.
 3. **pnpm 12**, which downloads the project's libraries. After installing Node.js, run this once:
 
    ```bash
@@ -168,13 +168,53 @@ The end-to-end suite clicks through every screen and use case for each role (AC-
 - **How the budget is read:** the map library Leaflet (about 46 kB gzipped) loads _after_ the page appears, on the network overview and the delivery planner, so it is **not counted** in the 250 kB. `pnpm size` lists it separately. With Leaflet, the planner page totals about **285 kB**.
 - The **MVP mock API** (Mock Service Worker plus all the sample data, about 190 kB gzipped) loads once at start. It is **not counted** in the page budget, because it is not part of version 1. `pnpm size` reports it on its own line.
 
-The same checks run automatically on GitHub on every push ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+The same checks run automatically on GitHub on every pull request into `main` and every push to `main` ([.github/workflows/ci.yml](.github/workflows/ci.yml)), as two jobs: **Web** (the checks above) and **API** (the backend's checks and tests, section 7).
 
-## 7. Folder structure
+## 7. Backend (v1 API, in progress)
+
+`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phase 1 is the foundation: configuration, logging, error handling, a health check, the API documentation (Swagger), Docker and tests. The web app still uses the mock API; it is connected to the server in a later phase.
+
+### What you need first
+
+- **Node.js 26** and **pnpm 12** (see section 3).
+- **Docker Desktop**, installed and running: [docker.com](https://www.docker.com/products/docker-desktop/). To check, type `docker --version`.
+
+### First-time setup
+
+```bash
+cp .env.example .env   # makes your own settings file (works in PowerShell, macOS and Linux)
+```
+
+Open `.env` and replace every `change-me` password with your own, using the same values inside the URLs below them. `.env` is never committed. The database roles are created only on the very first `pnpm db:up`, so changing a password later needs a fresh database volume.
+
+### Commands
+
+| Command                               | What it does                                                                                                       |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `pnpm db:up` / `pnpm db:down`         | Starts / stops the database alone in Docker, on `localhost:5433`. The data is kept.                                |
+| `pnpm dev:api`                        | Runs the API on your computer with automatic reload, on port 3000. Needs `pnpm db:up` first.                       |
+| `pnpm dev:api:pretty`                 | The same, with easy-to-read logs.                                                                                  |
+| `pnpm stack:up:dev`                   | Builds and starts the whole backend in Docker in development mode (ports 3000 and 5433, on this computer only).    |
+| `pnpm stack:up`                       | The same in production mode: no port is opened on your computer and Swagger is off.                                |
+| `pnpm stack:health`                   | Asks the running API container for its health check (useful in production mode).                                   |
+| `pnpm stack:logs` / `pnpm stack:down` | Follows the API container's logs (`Ctrl + C` to stop following) / stops the whole backend. The data is kept.       |
+| `pnpm test`                           | Unit tests of every package, including the API. No Docker needed.                                                  |
+| `pnpm test:api`                       | API tests against a real database. Needs `pnpm db:up`; uses the separate `venzini_test` database, never your data. |
+| `pnpm test:cov`                       | All API tests with a coverage report; open `apps/api/coverage/index.html` in a browser for the details.            |
+
+`pnpm dev:api` and `pnpm stack:up:dev` both use port 3000: run only one at a time.
+
+### Addresses (with `pnpm dev:api` or `pnpm stack:up:dev`)
+
+- Health check: **http://localhost:3000/api/v1/health** (answers `{"status":"ok","database":"up"}`)
+- API documentation (Swagger): **http://localhost:3000/api/docs** (development mode only)
+
+## 8. Folder structure
 
 ```
 venzini/
 ├─ apps/
+│  ├─ api/                 # the version 1 server (NestJS, Prisma, tests in test/), Dockerfile
 │  └─ web/                 # the React web app (all screens)
 │     ├─ public/           # static files: logo, favicon, mock service worker
 │     ├─ scripts/          # size.mjs: the page size budget check
@@ -191,11 +231,14 @@ venzini/
 │  ├─ contracts/           # shapes of every API request and response (Zod schemas), error messages, roles
 │  ├─ sample-data/         # generator of the fake sample data (seed 42) and the generated fixtures
 │  └─ config/              # shared ESLint, Prettier and TypeScript settings
+├─ docker/db/init/         # database setup scripts run on the first start (roles, test database)
 ├─ e2e/                    # end-to-end tests (Playwright) and the AC-21 checklist
 ├─ scripts/demo-video/     # the automated demo video pipeline (pnpm demo:video)
 ├─ docs/                   # project documents, backlog, AI usage log, prompt log
 ├─ .github/workflows/      # continuous integration (GitHub Actions)
-├─ CLAUDE.md               # working rules for the AI coding assistant
+├─ CLAUDE.md, AGENTS.md    # working rules for the AI coding assistants
+├─ docker-compose.yml      # the backend in Docker (docker-compose.dev.yml adds the dev profile)
+├─ .env.example            # the settings to copy into your own .env
 ├─ .gitignore              # keeps out of Git: node_modules, builds, test reports, .env, private-data/, *.dump, demo-output/
 ├─ package.json            # root commands (pnpm dev, lint, test, build, e2e, demo:video…)
 ├─ pnpm-workspace.yaml     # the packages of the monorepo
@@ -204,7 +247,7 @@ venzini/
 
 The sample data files are in `packages/sample-data/fixtures/` and are saved in Git. They are never edited by hand: if the generator changes, rebuild them with `pnpm --filter @venzini/sample-data generate` (a test fails when they are out of date).
 
-## 8. Documents
+## 9. Documents
 
 The project documents are in [docs/](docs/). [docs/README.md](docs/README.md) is an index of all of them. It also lists where each diagram is: UML use case, activity, class, sequence and state diagrams, ERDs and more.
 

@@ -1,0 +1,71 @@
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../../generated/prisma/client';
+import { APP_CONFIG } from '../config/config.module';
+import type { AppConfig } from '../config/config.schema';
+
+/** Raised when the database cannot be reached at start; main.ts prints it and exits (fail fast). */
+export class DatabaseUnavailableError extends Error {
+  constructor(reason: string) {
+    super(`The database is not reachable (DATABASE_URL): ${reason}`);
+    this.name = 'DatabaseUnavailableError';
+  }
+}
+
+/** Never let a connection string (and its password) reach a message. */
+function redact(text: string): string {
+  return text.replace(/postgres(?:ql)?:\/\/\S+/gi, '<DATABASE_URL>');
+}
+
+/** Prisma puts the useful part in `code` (e.g. ECONNREFUSED) and wraps the message in an invocation header. */
+function describe(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const code = (error as { code?: unknown }).code;
+  const detail = error.message
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('Invalid `'))
+    .join(' ');
+  const parts = [detail, typeof code === 'string' ? `(${code})` : ''].filter(Boolean);
+  return parts.length > 0 ? parts.join(' ') : error.name;
+}
+
+/**
+ * The only database client of the API (SDD 5.5, ADR-03). Connects as the runtime role venzini_app
+ * through DATABASE_URL, with a pool of 10 connections (SDD 5.10). Checked once at start; closed on shutdown.
+ */
+@Injectable()
+export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(PrismaService.name);
+
+  constructor(@Inject(APP_CONFIG) config: AppConfig) {
+    super({
+      adapter: new PrismaPg({
+        connectionString: config.databaseUrl,
+        max: 10,
+        connectionTimeoutMillis: 5000,
+      }),
+    });
+  }
+
+  async onModuleInit(): Promise<void> {
+    try {
+      // The pool connects lazily, so run one query to prove the database answers now.
+      await this.$queryRaw`SELECT 1`;
+    } catch (error) {
+      throw new DatabaseUnavailableError(redact(describe(error)));
+    }
+    this.logger.log('Connected to the database as the runtime role');
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.$disconnect();
+    this.logger.log('Disconnected from the database');
+  }
+}

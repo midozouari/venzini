@@ -492,3 +492,489 @@ Entry 25 – CLAUDE.md and AGENTS.md checked against the updated SRS
 * What Claude Code gave back (1–2 lines): One contradiction found: the "Never implement (SRS §20)" line listed FR-26, but the new SRS §20 "DO NOT IMPLEMENT" list does not, and FR-26 (yield-management allocation, Should) is planned for v1 Step 3. FR-26 was removed from that line in CLAUDE.md and AGENTS.md; committed with the updated SRS PDF. No code changed.
 * What I accepted / rejected / changed: Accepted. The same prompt was sent a second time; the SRS had not changed, so no new entry was added for it.
 * How I verified it (tests, manual trace, diff): Read the new SRS's text (§20 lists, FR-10, FR-26, FR-38, BR-09, BR-10, BR-24, AC-21, UI-01–UI-08, precedence lines) against every SRS reference in both files; format check; the diff (two files, one line each, the SRS PDF and this log); prompt copied from the session transcript.
+
+
+Entry 26 – P1-T1 Scaffold the API
+
+* Prompt (exact):
+
+  ```text
+  Task P1-T1 (Phase 1 – Foundation setup): scaffold the backend API.
+
+  Context: Venzini is a pnpm monorepo. The frontend MVP lives in apps/web and must not be changed. Before writing anything, read CLAUDE.md, the root package.json, pnpm-workspace.yaml, eslint.config.js, prettier.config.js, packages/config and .github/workflows/ci.yml, and follow the conventions already in place.
+
+  Do:
+  1. Create a NestJS app in apps/api (package name consistent with the other workspace packages). TypeScript strict mode, extending the shared tsconfig/ESLint/Prettier setup from packages/config and the root configs.
+  2. Global route prefix /api/v1. Listen on PORT from the environment, default 3000 (no config service yet, that is P1-T2).
+  3. Create src/core/ with an empty CoreModule imported by AppModule. Use the folder layout from the SDD (src/core, later src/auth, src/admin, …) but only create core for now.
+  4. Scripts in apps/api: dev (watch mode), build, start, lint, typecheck. Add a root script so the API can be started from the root, without breaking the existing web scripts.
+  5. Node version: add a .nvmrc with 26 at the repo root and "engines": { "node": ">=26" } in the root package.json. (The SDD says Node 24; the project deliberately moved to 26.)
+  6. Use only what this task needs: no database, Prisma, logging, Swagger or Docker yet; those are later tasks.
+
+  Do NOT: touch apps/web, commit, or add any AI attribution anywhere.
+
+  When done:
+  - Run install, lint, typecheck and build, and fix anything that fails.
+  - Start the API and confirm it listens on port 3000 (any request should return Nest's JSON 404).
+  - Give me a short summary: files created or changed, commands to run, and anything you were unsure about.
+  - Append a draft entry to docs/prompt_log.md (create it if missing) in this format: "Entry N – P1-T1 Scaffold the API", the exact prompt, what you produced, and leave "Accepted/rejected/changed:" and "How verified:" blank for me to fill in.
+  ```
+
+  Follow-up after the plan (exact):
+
+  ```text
+  Plan approved. Answers:
+  1. Yes, update CLAUDE.md and AGENTS.md: replace the "MVP only / do not build a backend" scope with "v1 backend in progress, built phase by phase (Phase 1: Foundation)". Change only the scope lines, nothing else.
+  2. Leave ci.yml as is. CI changes come in task P1-T8.
+  3. Keep "Accepted/rejected/changed" and "How verified" blank in Entry 26. I fill those in after I review.
+  4. No commit. I'll tell you to commit after I review.
+  Go ahead.
+  ```
+
+  Follow-up after the scaffold (exact):
+
+  ```text
+  Answers to your 3 points:
+  1. Keep CommonJS.
+  2. One entry for the plan and the approval is fine.
+  3. graphify/ belongs to Graphify, a tool I use on purpose to cut token usage. Do NOT delete or move it. First tell me what it contains: the generated graph output (graph files, GRAPH_REPORT.md…) or the tool's own source code. Then:
+     - Add graphify/ to the ESLint and Prettier ignore lists, and rerun pnpm lint and pnpm format:check until both pass.
+     - If it is generated graph output, also add it to .gitignore (it stays on my machine and Claude Code keeps using it; it just isn't committed).
+     - If it is the tool's source code, don't touch .gitignore and tell me, because the tool probably belongs outside the repo.
+
+  Then:
+  4. Report the result of the end-to-end tests. If any failed, stop and tell me before doing anything else.
+  5. Run git status and confirm nothing under apps/web changed.
+  6. Fill in the blanks of Entry 26 in docs/prompt_log.md:
+     - Accepted/rejected/changed: "Accepted the plan and the scaffold as is. Kept CommonJS. Kept the follow-up in the same entry. Excluded graphify/ from lint and format checks."
+     - How verified: list your checks (install, lint, format:check, typecheck, unit tests, build, end-to-end, the 404 response, the PORT test, git status) plus mine: "Mido ran pnpm dev:api, opened http://localhost:3000/api/v1/test in the browser, saw the JSON 404, then stopped the server."
+  7. If steps 4 and 5 are clean, commit everything with the message "feat(api): P1-T1 scaffold NestJS API" (no AI attribution) and push the branch phase-1-foundation.
+  ```
+
+  Follow-up after the first end-to-end run (exact):
+
+  ```text
+  Yes, rerun only the Firefox end-to-end tests, with one worker and nothing else running (make sure no API or dev server is still running).
+  - If they all pass: continue with steps 5–7, and in "How verified" note that the first run had 4 Firefox teardown timeouts that passed on a clean single-worker rerun.
+  - If any fail again: stop, show me the error, and don't commit.
+  Also tell me what you found inside graphify/ (step 3) and what you changed for it.
+  ```
+
+  Follow-up on graphify/ (exact):
+
+  ```text
+  Noted on graphify/: leave it untouched and don't commit it. I'll move it out of the repo myself after P1-T1 is pushed. Keep the ESLint and Prettier ignore entries for now. Just finish the Firefox rerun and steps 5–7 as planned.
+  ```
+
+  Status question (exact):
+
+  ```text
+  is the Firefox rerun done?
+  ```
+
+  Status question (exact):
+
+  ```text
+  is it done now?
+  ```
+
+* What Claude Code gave back (1–2 lines): Read the root configs, packages/config, CI and SDD Appendix B, showed a plan and flagged the conflicts (CLAUDE.md "MVP only / no NestJS", Node 24 vs 26, the log template, no commit). After the OK: created apps/api (@venzini/api, NestJS 12, CommonJS output, strict tsconfig extending the shared base, global prefix /api/v1, PORT default 3000, empty CoreModule in src/core, scripts dev/build/start/lint/typecheck), root scripts dev:api and start:api, .nvmrc 26, engines node >=26, and replaced the scope lines in CLAUDE.md and AGENTS.md with "v1 backend in progress, built phase by phase (Phase 1: Foundation)". Found that graphify/ is the Graphify tool's own source code (a cloned Git repository, Python project), not generated graph output, so it was added only to the ESLint and Prettier ignore lists, not to .gitignore, and was not committed.
+* What I accepted / rejected / changed: Accepted the plan and the scaffold as is. Kept CommonJS. Kept the follow-up in the same entry. Excluded graphify/ from lint and format checks.
+* How I verified it (tests, manual trace, diff): pnpm install; pnpm lint and pnpm format:check (pass after excluding graphify/); pnpm typecheck; pnpm test (108 unit tests pass); pnpm build; pnpm e2e: the first run had 4 Firefox teardown timeouts ("Tearing down context exceeded the test timeout of 60000ms": two login tests, one history test, one devtools test; 256 passed, 1 skipped) that passed on a clean single-worker Firefox rerun (86 passed, 1 skipped, exit code 0); the built API returned Nest's JSON 404 for GET http://localhost:3000/api/v1/anything; PORT=3001 pnpm dev:api answered on port 3001; git status shows no change under apps/web. Mido ran pnpm dev:api, opened http://localhost:3000/api/v1/test in the browser, saw the JSON 404, then stopped the server. Prompts copied from the session transcript.
+
+
+Entry 27 – Graphify knowledge graph and doc fixes
+
+* Prompt (exact):
+
+  ```text
+  /graphify .
+  ```
+
+  Follow-up after the graph (exact):
+
+  ```text
+  Don't trace anything. Instead:
+  1. Run "graphify claude install" in this project so you consult the graph before searching files.
+  2. Add graphify-out/ to .gitignore. In the ESLint and Prettier ignore lists, replace the old graphify/ entries with graphify-out/.
+  3. Add one rule to CLAUDE.md: "The Graphify graph is for navigation only. Requirement IDs, business rules and numbers must always be checked against the SRS/SDD and docs/, never taken from the graph."
+  4. Fix the two inconsistencies you found: remove FR-26 from "Not planned" in docs/backlog.md (Entry 25 already removed it from the never-implement rule), and mark Steps 2d and 3 as done in AGENTS.md to match CLAUDE.md.
+  5. Add Entry 27 to docs/prompt_log.md covering both prompts ("/graphify ." and this one), with "Accepted/rejected/changed" and "How verified" filled in from your own checks.
+  6. Run lint and format:check, then commit with "chore: set up Graphify and fix doc inconsistencies" (no AI attribution) and push.
+  ```
+
+  Follow-up after the setup commit (exact):
+
+  ```text
+  Decisions:
+  1. Move the graphify hooks from .claude/settings.json to .claude/settings.local.json (make sure settings.local.json is git-ignored), and remove .claude/settings.json from the repo.
+  2. Add the graphify section and the "navigation only" rule to AGENTS.md too, so it matches CLAUDE.md.
+  3. Add one rule to CLAUDE.md and AGENTS.md: "After every task commit, run graphify update . to refresh the code graph."
+  Then add these prompts to Entry 27 as a follow-up, run lint and format:check, commit with "chore: keep Graphify hooks local and sync agent rules" (no AI attribution), push, and run graphify update . once.
+  ```
+
+* What Claude Code gave back (1–2 lines): Built a Graphify knowledge graph of the repo in graphify-out/ (2010 nodes, 5057 edges, 96 named communities, from 232 code files read structurally and 11 docs, 4 PDFs and 5 images read by 9 extraction agents), with graph.html and GRAPH_REPORT.md. The doc agents flagged two inconsistencies: docs/backlog.md still listed FR-26 as "Not planned (SRS §20)", and AGENTS.md lacked the done marks on Steps 2d and 3. Then, after the follow-up: ran graphify claude install (a graphify section in CLAUDE.md and graph-check hooks in .claude/settings.json), ignored graphify-out/ in Git, ESLint and Prettier instead of graphify/, added the navigation-only rule to CLAUDE.md, set FR-26 to "v1" in the backlog table and removed it from the "Not planned" list, and marked Steps 2d and 3 done in AGENTS.md. It pointed out that the hooks in .claude/settings.json use a path that exists only on this machine, and that AGENTS.md had no graphify section. After the second follow-up: moved the hooks to .claude/settings.local.json (now git-ignored) and removed .claude/settings.json from the repo, copied the graphify section with the navigation-only rule into AGENTS.md, and added the rule "After every task commit, run graphify update . to refresh the code graph" to both files.
+* What I accepted / rejected / changed: Did not trace the suggested graph question. Asked for the Claude Code integration, the ignore entries, the navigation-only rule, the two doc fixes and this entry, then a commit and push. After the setup commit: kept the Graphify hooks local instead of committed, made AGENTS.md match CLAUDE.md, and added the graph refresh after every task commit.
+* How I verified it (tests, manual trace, diff): Graph build: every doc and PDF chunk reported full coverage (all 583 prompt-log lines, all 107 SRS and 120 SDD pages), and the build health check reported 52 dangling edges, 2 self-loops and 179 collapsed duplicate edges. FR-26 checked against Entry 25 and the backlog status legend. pnpm lint passes. pnpm format:check first flagged the two files written by graphify claude install (CLAUDE.md, .claude/settings.json); after prettier --write on them (one blank line in CLAUDE.md) it passes. The diff was reviewed, and git status shows graphify-out/ no longer listed. Second follow-up: git check-ignore confirms .claude/settings.local.json is ignored; git status shows .claude/settings.json deleted from the repo; the diff shows the graphify sections in CLAUDE.md and AGENTS.md are identical; pnpm lint and pnpm format:check pass. Prompts copied from the session transcript.
+
+
+Entry 28 – P1-T2 Config service
+
+* Prompt (exact):
+
+  ```text
+  Task P1-T2 (Phase 1 – Foundation setup): config service.
+
+  Read SDD sections 5.11.2 (environment variables) and 6.4 (configuration) first, check them against the real repo, and show me your plan before writing code.
+
+  Goal: all runtime settings come from environment variables, are validated once at startup with Zod, and a missing or invalid value stops the API immediately with a clear message (not at the first request).
+
+  Do:
+  1. Create the config service in apps/api/src/core/config/: a Zod schema, a typed config object, and a provider so other modules can inject it. Use the same Zod version the repo already uses.
+  2. For now, only include the variables the API uses today (NODE_ENV and PORT). Design it so later tasks just add fields (DATABASE_URL in P1-T3, LOG_LEVEL in P1-T4).
+  3. Make main.ts use the config for the port instead of reading process.env directly.
+  4. Error message on bad config: list every invalid or missing variable with the reason, then exit with a non-zero code. Never print secret values.
+  5. Load a local .env file in development. Create .env.example (where the SDD puts it) listing every variable with a short comment and a safe default. Make sure .env is git-ignored.
+  6. Unit tests come in P1-T7, so no test setup now.
+
+  Do NOT touch apps/web. Don't commit yet.
+
+  When done:
+  - Run lint, format:check, typecheck and build.
+  - Prove it works: start the API normally, then start it with PORT=abc and show me the error output, then with PORT unset to confirm the default.
+  - Give me a short summary, then STOP and wait for my OK.
+  - After my OK: add Entry 28 to docs/prompt_log.md (filled in from your checks), commit with "feat(api): P1-T2 config service" (no AI attribution), push, and run graphify update .
+  ```
+
+  Follow-up after the plan (exact):
+
+  ```text
+  plan approved. go ahead.
+  ```
+
+  Follow-up after the summary (exact):
+
+  ```text
+  OK, approved. Go ahead with Entry 28, the commit, the push and graphify update.
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 5.11.1, 5.11.2, 6.4 and Appendix B, then showed a plan that flagged the differences: NODE_ENV and PORT are not in the SDD 5.11.2 table (port 3000 is fixed in 5.11.1), the SDD has Compose read .env so the API reads the root .env itself only outside Docker, .env.example lists only the variables used today, and .env was already git-ignored. After the OK: added apps/api/src/core/config/ (config.schema.ts with the Zod schema and typed AppConfig: NODE_ENV development|production|test default development, PORT whole number 1–65535 default 3000, blank counts as unset; config.ts that loads the repo-root .env with Node's process.loadEnvFile outside production, validates once and caches, and throws a ConfigError naming each bad variable and its reason, never the value; config.module.ts, a global module providing the APP_CONFIG token, imported and exported by CoreModule). main.ts validates before Nest starts, prints the problems and exits with code 1, and listens on config.port. Added .env.example at the repo root and zod ^4.6.7 to apps/api (same version as packages/contracts). No change to apps/web.
+* What I accepted / rejected / changed: Accepted the plan as shown, including NODE_ENV and PORT outside the SDD table and the .env.example with only today's variables. Accepted the result after the summary.
+* How I verified it (tests, manual trace, diff): pnpm lint, pnpm format:check, pnpm typecheck and pnpm build pass. git check-ignore shows .env is ignored and .env.example is not. With PORT unset the built API started (ConfigModule initialized) on port 3000 and GET /api/v1/anything returned Nest's JSON 404. PORT=abc printed "Venzini API cannot start. Invalid configuration: - PORT: must be a whole number between 1 and 65535" and exited with code 1. NODE_ENV=staging PORT=99999 listed both variables and exited with code 1. PORT=3001 answered on 3001. A temporary .env with PORT=3002 was picked up (answered on 3002), and PORT=abc on the command line still won over it; the temporary .env was then deleted. git status shows no change under apps/web. Prompts copied from the session transcript.
+
+
+Entry 29 – P1-T3 Database and Prisma
+
+* Prompt (exact):
+
+  ```text
+  Task P1-T3 (Phase 1 – Foundation setup): database container, database roles, Prisma connection.
+
+  Read SDD sections 5.5 (data, the two roles), 5.11 (deployment, ports, environment variables) and ADR-03 first. Check them against the repo and show me your plan before writing code.
+
+  Do:
+  1. docker-compose.yml at the repo root (where the SDD puts it) with only the db service for now: postgres:17-alpine, a named volume for the data, a healthcheck, port 5432 inside Docker and 5433 on my PC as the SDD's dev setup says. The api and web services come in later tasks.
+  2. An init script that runs on the first start and creates the two roles from the SDD: venzini_owner (owns the schema, used only for migrations) and venzini_app (used by the API at runtime, read/write on tables, no right to change the schema). Passwords come from environment variables, never hard-coded. The extra decision-log protection comes in Phase 2.
+  3. Prisma in apps/api: schema.prisma with the datasource and client generator only, no tables yet (Phase 2). Use the current Prisma version and make sure it works with our CommonJS + Node 26 setup. Use the SDD's environment variable names, with separate connection strings for the runtime role and the migration role if the SDD calls for it.
+  4. A PrismaService in src/core that connects using the app role and disconnects cleanly on shutdown. Follow the SDD for what happens if the database is down at startup; if the SDD doesn't say, propose an option in your plan.
+  5. Add the new
+  ```
+
+  Second part, after the message was cut off (exact):
+
+  ```text
+  Here is the rest of the task (my message was cut off), plus my answers.
+
+  5. Add the new variables to the Zod config schema (P1-T2) and to .env.example with safe placeholder values. Real passwords go only in my local .env: create it for me from .env.example with strong random passwords (it must stay git-ignored).
+  6. Root scripts to start and stop the database (for example db:up and db:down).
+
+  Answers: fail fast (yes). docker/db/init/ is fine. Publishing 5433 always is fine for now. Your other choices are approved: Prisma 7.10.1 stable, venzini_owner as the POSTGRES_USER per the SDD, generated client git-ignored, MIGRATE_DATABASE_URL kept out of the API config.
+
+  Do NOT touch apps/web. Don't commit yet.
+
+  When done:
+  - Run lint, format:check, typecheck and build.
+  - Run the checks from your plan (healthy container, both roles, CREATE TABLE refused for venzini_app, owner table readable/writable by venzini_app then dropped, API connects, clean Ctrl+C, database stopped gives exit code 1, missing DATABASE_URL gives a config error), then stop the API and the database.
+  - Give me a short summary, then STOP and wait for my OK.
+  - After my OK: add Entry 29 to docs/prompt_log.md (filled in from your checks, with both parts of this prompt), commit with "feat(api): P1-T3 database and Prisma" (no AI attribution), push, and run graphify update .
+
+  Go ahead.
+  ```
+
+  Follow-up after the summary (exact):
+
+  ```text
+  OK, approved. I verified it myself: db:up healthy, build generated the Prisma client, start:api connected as the runtime role, Ctrl+C disconnected cleanly, db:down stopped it. Add that to Entry 29's "How verified", then go ahead with the commit, the push and graphify update.
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 5.2.1, 5.5, 5.10, 5.11, ADR-03 and Appendix B, noticed the first message was cut off at item 5, and showed a plan that flagged the differences: 5433 is "dev profile only" in the SDD, the postgres image makes venzini_owner (POSTGRES_USER) a superuser, the SDD names no folder for the init script, npm's "latest" Prisma tag is a release candidate (8.0.0-rc.36) so the stable 7.10.1 was proposed, Prisma 7 moves the URL to prisma.config.ts and needs the @prisma/adapter-pg driver, and the SDD does not say what the API does when the database is down (fail fast proposed). After the answers: docker-compose.yml (db only, postgres:17-alpine, named volume, pg_isready healthcheck, restart unless-stopped, 5433:5432), docker/db/init/01-roles.sh (public schema owned by venzini_owner, CREATE on public revoked from PUBLIC, venzini_app with LOGIN, CONNECT and USAGE only, default privileges SELECT/INSERT/UPDATE/DELETE on the owner's future tables and USAGE/SELECT on its sequences, password from APP_DB_PASSWORD through a psql variable), apps/api/prisma/schema.prisma (datasource and a CommonJS prisma-client generator writing to the git-ignored src/generated/prisma), apps/api/prisma.config.ts (MIGRATE_DATABASE_URL for the Prisma CLI only), PrismaService and a global PrismaModule in src/core/prisma (venzini_app through DATABASE_URL, pool of 10, one SELECT 1 at start, DatabaseUnavailableError with a redacted reason, disconnect on shutdown), main.ts with abortOnError false, shutdown hooks and a clean exit 1 when the database is down, DATABASE_URL as a required postgresql:// URL in the config schema, every new key in .env.example with placeholders, a local .env with random passwords, root scripts db:up and db:down, build and typecheck running prisma generate, the generated client ignored by Git, ESLint and Prettier, and Prisma's install scripts allowed in pnpm-workspace.yaml. No change to apps/web.
+* What I accepted / rejected / changed: Sent the cut-off part of the task. Chose fail fast, accepted docker/db/init/, publishing 5433 always for now, Prisma 7.10.1 stable, venzini_owner as POSTGRES_USER, the git-ignored generated client and MIGRATE_DATABASE_URL kept out of the API config. Accepted the result after the summary.
+* How I verified it (tests, manual trace, diff): pnpm lint, pnpm format:check, pnpm typecheck and pnpm build pass (run again after the last PrismaService change). git check-ignore shows .env is ignored; the generated .env has no placeholder left and its passwords were never printed. pnpm db:up: the container reported healthy and the init log showed ALTER SCHEMA, CREATE ROLE, GRANT and ALTER DEFAULT PRIVILEGES. pg_roles: venzini_app is not a superuser; public is owned by venzini_owner. As venzini_app, CREATE TABLE was refused ("permission denied for schema public"). venzini_owner created a test table; venzini_app inserted, updated, selected and deleted rows in it and got "must be owner" on ALTER and DROP; the owner then dropped it (0 tables left). From the host through port 5433, both roles connected with their passwords and wrong passwords were refused (inside the container the postgres image trusts local connections). The built API logged "Connected to the database as the runtime role" and returned Nest's JSON 404; a Ctrl+C sent to its console logged "Disconnected from the database" and left nothing on port 3000 (exit code 1, Windows' code after Ctrl+C). With the database stopped it printed "The database is not reachable (DATABASE_URL): (ECONNREFUSED)" with the pnpm db:up hint and exited with code 1 (the first run showed an empty reason, fixed by reading Prisma's error code). An empty DATABASE_URL and NODE_ENV=production without .env both printed "DATABASE_URL: is missing" with exit code 1; a mysql:// URL printed "must be a postgresql:// connection URL" without its password. A wrong password in DATABASE_URL printed "password authentication failed for user venzini_app" with exit code 1 and without the URL. pnpm db:down removed the container and kept the volume; nothing listened on 3000 or 5433 afterwards. git status shows no change under apps/web. Mido ran pnpm db:up (healthy), pnpm build (generated the Prisma client), pnpm start:api (connected as the runtime role), stopped it with Ctrl+C (disconnected cleanly) and ran pnpm db:down (stopped the database). Prompts copied from the session transcript.
+
+
+Entry 30 – P1-T4 Core plumbing
+
+* Prompt (exact):
+
+  ```text
+  Task P1-T4 (Phase 1 – Foundation setup): logging, correlation ID, error format, validation.
+
+  Read SDD sections 6.2 (errors), 6.3 (logging and metrics), 6.4, 5.6.1 (common API rules: error body, correlation ID) and the SRS error catalogue (section 14) first. Check them against the repo and show me your plan before writing code.
+
+  Do:
+  1. Logging with nestjs-pino: one JSON object per line on stdout, with the OBS-L1 request fields from the SDD (time, correlation ID, user ID, role, method, route, status, duration). User ID and role stay empty until auth exists (Phase 3). Redact passwords, password hashes, cookies, the authorization header and JWTs from every line. Add LOG_LEVEL to the Zod config and .env.example. If you think readable (pretty) logs in development would help, propose it in your plan, but JSON must stay the default. The api-logs Docker volume comes in P1-T6.
+  2. Correlation ID: accept X-Correlation-Id from the request or generate one, return it on every response, and put it on every log line of that request.
+  3. One global exception filter: every error returns the SDD error body {"error": {"code", "message", "field"?, "details"?}} with the right HTTP status and SDD error codes (unknown route → the SDD's not-found code, unexpected crash → the SDD's internal error code). Never a stack trace in the response. Log errors as OBS-L2 (code, level, route, correlation ID, safe context).
+  4. A Zod validation pipe so request bodies are checked against Zod schemas, returning the SDD validation error with the field name. Pick an approach that also lets us generate Swagger docs from the same Zod schemas in P1-T5 (for example nestjs-zod), so we don't redo this.
+  5. Small fix: on Windows, a normal Ctrl+C should shut down cleanly and exit with code 0 (right now pnpm reports exit code 1 after a clean shutdown).
+
+  Do NOT touch apps/web. Don't commit yet. Any temporary test routes you use for checking must be removed before the summary.
+
+  When done:
+  - Run lint, format:check, typecheck and build.
+  - Prove it works with real requests: an unknown route returns the SDD error body plus an X-Correlation-Id header; a request sending its own X-Correlation-Id gets the same ID back and in the log; a temporary route that throws returns the internal error body with no stack trace; a temporary route with a Zod schema returns the validation error with the field name; a request with an Authorization header shows it redacted in the log; Ctrl+C exits with code 0. Show me sample log lines.
+  - Give me a short summary, then STOP and wait for my OK.
+  - After my OK: add Entry 30 to docs/prompt_log.md (filled in from your checks), commit with "feat(api): P1-T4 core plumbing" (no AI attribution), push, and run graphify update .
+  ```
+
+  Follow-up after the plan (exact):
+
+  ```text
+  Decisions:
+  1. Option (a): build packages/contracts as a CommonJS bundle with tsup for the API. Also make sure that during development (pnpm dev:api) changes to contracts are picked up automatically (for example tsup in watch mode), so I never need a manual rebuild.
+  2. Our own ZodValidationPipe + @ZodBody(schema) decorator, ready to feed Swagger via z.toJSONSchema() in P1-T5.
+  3. Keep headers out of the request log. Prove it with "token appears in no log line" plus the redaction check.
+  4. Use a generic message for unexpected crashes, e.g. "Something went wrong on our side. Please try again.", and keep the current FR-57 wording only for failed plan edits (Phase 7). Choose the cleanest way to do that in the catalogue, but first check whether apps/web, its mocks or the e2e tests depend on the current ERR-SYS-01 text; if they do, tell me before changing it. apps/web itself must stay untouched.
+  The rest of your plan is approved, including the dev:api:pretty script and the correlation ID safety rule. Go ahead.
+  ```
+
+  Answer to the ERR-SYS-01 question (picked option): "Variant, default kept (Recommended)".
+
+  Follow-up after the summary (exact):
+
+  ```text
+  Before committing, run the full end-to-end suite, because packages/contracts changed and the web app uses it. If only Firefox shows the same teardown timeouts as in P1-T1, rerun Firefox alone with one worker, like last time. If anything else fails, stop and show me.
+  If everything passes: add Entry 30 to docs/prompt_log.md (filled in from your checks, including the e2e result), commit with "feat(api): P1-T4 core plumbing" (no AI attribution), push, and run graphify update .
+  ```
+
+  Status question (exact):
+
+  ```text
+  is the e2e run done?
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 5.6.1, 6.2, 6.3, 6.4 and SRS 14 (re-extracted 14.2 in reading order for the log levels), found that packages/contracts already holds the SRS 14.2 catalogue, and showed a plan with four decisions: how the CommonJS API can use the ES-module contracts (loading them directly fails with ERR_MODULE_NOT_FOUND), nestjs-zod 5.6.0 supporting only Nest 10–11, keeping headers out of the request log, and ERR-SYS-01's FR-57 wording for every crash. Before changing ERR-SYS-01 it reported that the mock's forced plan-edit error, an e2e test (devtools.spec.ts) and the login page use the current text. Then built: a tsup CommonJS bundle of packages/contracts for the API ("require" condition; web keeps the TS source), built before the API's build and typecheck and once at the start of pnpm dev:api, then by scripts/watch.mjs (tsup in watch mode, exits 0 on Ctrl+C); SRS 14.2 log levels on every catalogue entry and an "unexpected" variant for ERR-SYS-01 ("Something went wrong on our side. Please try again.") with the FR-57 text kept as the default; toValidationFailure in contracts (same rules as the mocks); nestjs-pino 5.3.2 logging in src/core/logging (JSON lines, OBS-L1 fields only, no headers, body or query, redaction list as a second layer, Nest's start-up messages as JSON); the correlation ID rule (incoming ID reused only if 1–100 characters of letters, digits and -_.:, else a UUID); VenziniError and one global exception filter (ERR-API-01 for unknown routes, ERR-VAL-02 for unreadable JSON, ERR-SYS-01 "unexpected" for crashes, OBS-L2 log once with the stack only in the log); ZodValidationPipe and @ZodBody(schema), which records the schema for P1-T5; LOG_LEVEL in the config and .env.example; root scripts dev:api (contracts watcher plus Nest watcher) and dev:api:pretty (pino-pretty); its own SIGINT/SIGTERM handler instead of Nest's shutdown hooks so Ctrl+C exits with code 0. Fixed during the checks: pino-http still added the full req and res objects (with headers) to the request line, unknown routes logged Nest's catch-all pattern "/api/v1*path", and the first dev:api start raced because tsup deleted dist while Nest compiled. No change to apps/web.
+* What I accepted / rejected / changed: Chose option (a) for contracts, with automatic rebuilds during pnpm dev:api; our own ZodValidationPipe and @ZodBody instead of nestjs-zod; headers kept out of the request log; a generic message for unexpected crashes, added as an ERR-SYS-01 variant while the FR-57 text stays the default because apps/web and the e2e tests use it. Approved the rest of the plan, including dev:api:pretty and the correlation ID rule. Asked for the full e2e suite before the commit.
+* How I verified it (tests, manual trace, diff): pnpm lint, pnpm format:check, pnpm typecheck and pnpm build pass, also starting from a deleted packages/contracts/dist (a fresh pnpm install skipped the prepare hook, so the contracts build was made explicit in the API scripts); pnpm test passes (11, 25 and 72 tests). Real requests against pnpm start:api with temporary check routes (removed before the summary; the former crash route now returns 404): an unknown route returned 404 {"error":{"code":"ERR-API-01","message":"We couldn't find this item. It may have been removed."}} with an X-Correlation-Id header; X-Correlation-Id: mido-check-001 came back unchanged and was on both log lines of that request; an unsafe ID (space and quote) was replaced by a UUID; the crash route returned 500 {"error":{"code":"ERR-SYS-01","message":"Something went wrong on our side. Please try again."}} with the stack only in the log; the Zod route returned ERR-VAL-02 "Capacity: Too small: expected number to be >0" with field capacity_l, ERR-VAL-01 "Name is required." with field name, and "Color: this field is not allowed" for an extra field; the contracts LoginRequest returned ERR-VAL-01 "Password is required." with field password; broken JSON returned ERR-VAL-02 "Request body: must be valid JSON". With an Authorization bearer token and a session cookie, the token and cookie appeared in 0 log lines and no request line carried req, res or headers; a route that logged the raw headers showed "authorization":"[Redacted]" and "cookie":"[Redacted]". A real Ctrl+C sent to the console gave exit code 0 for pnpm start:api, pnpm dev:api and pnpm dev:api:pretty, with "SIGINT received, shutting down" and "Disconnected from the database", and no process left. With pnpm dev:api running, a temporary change to a contracts message reached the running API in about 9 s and its revert in about 11 s, without a manual rebuild (checked again with the watch script and dev:api:pretty). pnpm e2e (Chrome, Firefox, Edge): 260 passed, 1 skipped, exit code 0 in 11.3 min; no Firefox teardown timeouts, so no rerun was needed. pnpm db:down stopped the database; git status shows no change under apps/web. Prompts copied from the session transcript.
+
+
+Entry 31 – P1-T5 Health check and Swagger
+
+* Prompt (exact):
+
+  ```text
+  Task P1-T5 (Phase 1 – Foundation setup): health check endpoint and Swagger docs.
+
+  Read SDD sections 5.6 (interface view, API-P4, OpenAPI at /api/docs), 5.11 (deployment and container healthcheck) and ADR-04 first. Check them against the repo and show me your plan before writing code.
+
+  Do:
+  1. GET /api/v1/health (API-P4) in CoreModule: public, returns 200 with a small JSON body when the API is up. Follow the SDD on whether it also reports the database; if the SDD doesn't say, propose an option in your plan (for example a quick SELECT 1 with "database": "up"/"down"). Define the response schema in packages/contracts with Zod, like the other contracts.
+  2. Swagger docs at /api/docs, generated from the Zod schemas via the @ZodBody metadata from P1-T4 and z.toJSONSchema(), using @nestjs/swagger. Request and response schemas both appear, and the shared error body is documented. Title "Venzini API", version from the API package.
+  3. Tell me in your plan whether /api/docs should be available in every environment or only outside production, with your recommendation.
+  4. Nothing else: no auth, no other endpoints.
+
+  Do NOT touch apps/web. Don't commit yet.
+
+  When done:
+  - Run lint, format:check, typecheck and build.
+  - Prove it works: start the database and the API, call /api/v1/health and show the response and headers (including X-Correlation-Id), show what /api/v1/health returns if the database stops while the API is running, open /api/docs and confirm the health endpoint and its schema are listed, then stop everything.
+  - Give me a short summary and tell me exactly which URLs I should open in my browser to check it myself, then STOP and wait for my OK.
+  - After my OK: add Entry 31 to docs/prompt_log.md (filled in from your checks), commit with "feat(api): P1-T5 health check and Swagger" (no AI attribution), push, and run graphify update .
+  ```
+
+  Follow-up after the plan (exact):
+
+  ```text
+  All three recommendations approved: always 200 with the optional database field, no log lines for successful health checks, Swagger only outside production. Keep version 0.0.0 for now. Go ahead.
+  ```
+
+  Follow-up after the summary (exact):
+
+  ```text
+  Approved. Two additions in this task:
+  1. Yes, add the fallback: every unknown path outside /api/v1 (including /api/docs in production) returns ERR-API-01 in our JSON error body with a correlation ID.
+  2. Remove the X-Powered-By header from all responses.
+  Re-run the relevant checks (unknown path outside /api/v1, /api/docs in production, health headers without X-Powered-By).
+  I checked it myself: /api/v1/health returned status ok with database up, and I executed GET /api/v1/health from Swagger UI. Add that to Entry 31's "How verified".
+  Then add Entry 31 to docs/prompt_log.md, commit with "feat(api): P1-T5 health check and Swagger" (no AI attribution), push, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 5.6, 5.11.4, ADR-04, the OWASP A05 row and SRS 9 (API-P4: public, "200 when the server is up"; the SDD gives no body and does not mention the database; Swagger "in the dev profile only"), found the existing Health contract {status: 'ok'} used by the MVP mock, and proposed: always 200 with an optional "database": "up"/"down" from a SELECT 1 limited to 1 s, no log lines for successful health checks, and Swagger only outside production. After the OK: HealthController in CoreModule (GET /api/v1/health, public, @ZodResponse(200, Health)); Health in packages/contracts with the optional database field; @nestjs/swagger 12.1.3 setup in src/core/swagger (title "Venzini API", version 0.0.0 from apps/api/package.json, /api/docs and /api/docs-json, ErrorBody as a shared schema and the default error response of every operation, X-Correlation-Id header on requests and responses); @ZodBody now also documents the request body and a new @ZodResponse documents responses, both through z.toJSONSchema with the openapi-3.0 target; Swagger only when NODE_ENV is not production; the @scarf/scarf install script (download statistics pulled in by swagger-ui-dist) blocked in pnpm-workspace.yaml. It reported that the docs pages are outside /api/v1, so they get no X-Correlation-Id and no log line (left as is: SDD 5.6.1 rules are for API endpoints), and that paths outside /api/v1 got Express's HTML 404. After the second follow-up: a last handler (core/errors/not-found.fallback.ts, registered after init) that answers every unknown path outside /api/v1, including /api/docs in production, with ERR-API-01 in the JSON error body, an X-Correlation-Id and its own OBS-L2 and OBS-L1 log lines; X-Powered-By disabled. No change to apps/web.
+* What I accepted / rejected / changed: Accepted always 200 with the optional database field, no log lines for successful health checks, Swagger only outside production, and version 0.0.0 for now. After the summary, asked for the fallback for unknown paths outside /api/v1 and for removing the X-Powered-By header in the same task.
+* How I verified it (tests, manual trace, diff): pnpm lint, pnpm format:check, pnpm typecheck and pnpm build pass (again after the two additions); the web unit tests pass (72) after the Health contract change. With the database and the API running: GET /api/v1/health returned 200 {"status":"ok","database":"up"} with X-Correlation-Id: mido-health-1 echoed (a UUID when none was sent), Content-Type application/json, ETag, Date, Connection and Keep-Alive. With the database stopped while the API ran, it returned 200 {"status":"ok","database":"down"} in about 10 ms and the API kept running; after pnpm db:up the next call said "up". Successful health checks wrote no request line (only Nest's start-up route lines mention health). /api/docs returned the Swagger UI page and all its assets (200); /api/docs-json was OpenAPI 3.0.0 "Venzini API" 0.0.0 listing /api/v1/health with summary "API-P4 Container health check (public)", tag Core, the Zod response schema, the X-Correlation-Id response header and the default error response pointing to the ErrorBody schema; a temporary POST route with the contracts LoginRequest (removed before the summary) showed its request body schema from @ZodBody (login 3–40, password 1–200). After the additions: /, /favicon.ico, /api/other?x=1, /api/docsx and a POST to /api/whatever returned 404 {"error":{"code":"ERR-API-01","message":"We couldn't find this item. It may have been removed."}} as application/json with an X-Correlation-Id (a sent ID echoed), with OBS-L2 and OBS-L1 log lines and no query string in the route; /api/v1/nope still came from the exception filter; /api/docs and /api/docs-json still answered in development. With NODE_ENV=production, /api/docs and /api/docs-json returned the same ERR-API-01 JSON body with an X-Correlation-Id instead of Express's HTML page, and health still returned 200. X-Powered-By appeared on none of the responses checked (health, /api/v1/nope, /, /api/docs, /api/docs-json, a Swagger UI asset). pnpm db:down stopped the database; nothing listened on 3000 or 5433 afterwards; git status shows no change under apps/web. Mido opened /api/v1/health (status ok, database up) and executed GET /api/v1/health from Swagger UI. Prompts copied from the session transcript.
+
+
+Entry 32 – P1-T6 Dockerize the API
+
+* Prompt (exact):
+
+  ```text
+  Task P1-T6 (Phase 1 – Foundation setup): run the API in Docker.
+
+  Read SDD sections 5.2.1 (containers), 5.11 (deployment: profiles, ports, healthchecks, restart policy, startup order), 6.3 (the api-logs volume) and Appendix B (.dockerignore) first. Check them against the repo and show me your plan before writing code.
+
+  Do:
+  1. apps/api/Dockerfile: multi-stage build on node:26-alpine (the project uses Node 26, not the SDD's 24). It must build the contracts bundle and the Prisma client inside the image, install only production dependencies in the final stage, and run as a non-root user. Keep the image reasonably small.
+  2. Add the api service to docker-compose.yml: depends on db being healthy, healthcheck calling /api/v1/health, the SDD restart policy, the api-logs volume, and DATABASE_URL pointing to db:5432 inside Docker. Port 3000 stays internal as the SDD says. Since the web/nginx container only comes in P8-T3, propose in your plan how I can reach the API from my browser until then (for example publishing 3000 only in the dev profile).
+  3. Profiles as the SDD describes: the default profile runs NODE_ENV=production (no Swagger), the dev profile runs development and publishes the dev ports (5433 for db moves behind the dev profile now, as you noted in P1-T3). Follow the SDD on database migrations at container start; there are no tables yet, so just prepare it if the SDD calls for it.
+  4. A root .dockerignore matching the SDD (.env, .git, node_modules, tests, docs, …) so no secrets or local files end up in the image.
+  5. Root scripts to start and stop the full stack in both profiles. Keep pnpm db:up / db:down working.
+
+  Do NOT touch apps/web. Don't commit yet.
+
+  When done:
+  - Run lint, format:check, typecheck and build.
+  - Prove it works: docker compose up --build in the dev profile, show both containers healthy, call /api/v1/health from my PC and open /api/docs; then the default profile: both healthy, health reachable the way you proposed, /api/docs returns our JSON 404; show the image size, that the container runs as non-root, and that no .env is inside the image; check the logs land in the api-logs volume; then stop everything.
+  - Give me a short summary, the exact commands I should run to check it myself, then STOP and wait for my OK.
+  - After my OK: add Entry 32 to docs/prompt_log.md (filled in from your checks), commit with "feat(api): P1-T6 dockerize the API" (no AI attribution), push, and run graphify update .
+  ```
+
+  Follow-up after the plan (exact):
+
+  ```text
+  All recommendations approved: the dev override file bound to 127.0.0.1, dev profile for browser access and pnpm stack:health for the default profile, migrate-then-start with the owner URL removed before the API starts, LOG_FILE_DIR with pino-roll, and the 512 MB limits. Go ahead.
+  ```
+
+  Follow-up after the first summary (exact):
+
+  ```text
+  Option 3: move migrations into a one-shot migrate service (same Dockerfile, separate target that includes the Prisma CLI; the api image without it, and the api never receives MIGRATE_DATABASE_URL), and prune the non-PostgreSQL Prisma engines, making sure the Prisma client still works. api must start only after migrate finishes successfully. Prepare the migrate service so the Phase 2 seed can run there later.
+  Also add .codex/ to .gitignore.
+  Rerun the affected checks (both profiles healthy, migrate runs then exits successfully, health, docs in dev and JSON 404 in production, whoami, no .env in either image, MIGRATE_DATABASE_URL absent from the api container, logs in the volume), show me both image sizes, update the "To check it yourself" steps, then STOP and wait for my OK.
+  ```
+
+  Follow-up after the second summary (exact):
+
+  ```text
+  Approved. I checked it myself: stack:up:dev built both images, migrate exited (0), api and db healthy, health and docs opened in my browser, then stack:up switched to production, stack:health returned ok, the browser could no longer reach port 3000, whoami printed node. Add that to Entry 32's "How verified", then commit with "feat(api): P1-T6 dockerize the API" (no AI attribution), push, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 5.2.1, 5.10, 5.11, 6.3, 5.5.5 and Appendix B (api internal on 3000, db 5433 and api 3000 only in the dev profile, migrate deploy then seed then server at api start, logs to stdout and the api-logs volume kept 90 days with rotation, 512 MB containers, no named restart policy value), and proposed: a dev override file (Compose profiles cannot change ports or environment) bound to 127.0.0.1, the dev profile for browser access and pnpm stack:health for the default profile, migrate-then-start in the API start script with the owner URL removed before the API starts, LOG_FILE_DIR with pino-roll, and 512 MB limits. Built: apps/api/Dockerfile (node:26-alpine, pnpm 12.4.2, frozen-lockfile install, contracts bundle + Prisma client + Nest build, pnpm deploy, non-root node user), the api service and docker-compose.dev.yml, the root .dockerignore, LOG_FILE_DIR in the config and .env.example (daily api.<date>.<n>.log in the volume, 90 kept, current.log link, synchronous writes), and the stack:up, stack:up:dev, stack:down, stack:health and stack:logs scripts, with db:up using the dev override. The first image was 806 MB, mostly the Prisma CLI tree and unused Prisma engines, so it proposed four size options. After option 3: a one-shot migrate service from a separate migrate target with the Prisma CLI (docker-migrate.sh runs prisma migrate deploy as venzini_owner, with a marked place for the Phase 2 seed) that alone receives MIGRATE_DATABASE_URL; the api target without the CLI, starting only after migrate completes successfully and running node dist/main.js; the non-PostgreSQL, ES-module and source-map Prisma engine files removed; apps/api/scripts/prune-unreachable.mjs, which keeps only packages the API reaches through required dependencies (removed 135 packages that pnpm had linked as optional peers: the Prisma CLI, engines, Studio, effect, TypeScript); prisma back in devDependencies; stack scripts waiting on api; .codex/ in .gitignore and .dockerignore. No change to apps/web.
+* What I accepted / rejected / changed: Accepted the dev override bound to 127.0.0.1, browser access through the dev profile and pnpm stack:health for the default profile, LOG_FILE_DIR with pino-roll and the 512 MB limits. After the size report, changed migrate-then-start in the API container to option 3: a separate one-shot migrate service with the Prisma CLI (the api never receives MIGRATE_DATABASE_URL) plus pruning the non-PostgreSQL Prisma engines, a migrate service ready for the Phase 2 seed, and .codex/ in .gitignore.
+* How I verified it (tests, manual trace, diff): pnpm lint, pnpm format:check, pnpm typecheck and pnpm build pass; docker compose config is valid for both profiles, and MIGRATE_DATABASE_URL is defined only for migrate. Dev profile (pnpm stack:up:dev): api and db healthy on 127.0.0.1:3000 and 127.0.0.1:5433; migrate printed "No migration found in prisma/migrations / No pending migrations to apply. / migrate: done", exited with code 0 and finished before the api started; from the PC, GET /api/v1/health returned 200 {"status":"ok","database":"up"} with X-Correlation-Id: mido-docker-dev-3 (a real Prisma query, so the pruned client works); /api/docs, its swagger-ui-bundle.js and /api/docs-json (Venzini API 0.0.0, /api/v1/health, ErrorBody) answered. Default profile (pnpm stack:up): api and db healthy with no published port (3000 and 5433 unreachable from the PC), migrate exited (0), NODE_ENV=production; pnpm stack:health returned {"status":"ok","database":"up"}; /api/docs inside the api container returned 404 {"error":{"code":"ERR-API-01",...}} as application/json with X-Correlation-Id and no X-Powered-By. Both images run as node (uid 1000) and contain no .env file anywhere; the api image has no Prisma CLI, engines, Studio, effect or TypeScript (prune-unreachable removed 135 packages and 4 dangling links) and no non-PostgreSQL engine files; MIGRATE_DATABASE_URL is absent from the api container's configuration and process in both profiles, and DATABASE_URL uses venzini_app. Image sizes as listed by Docker: venzini-api 806 MB before, 370 MB after (node_modules 421 MB to 100 MB); venzini-api-migrate 833 MB (one-shot); node:26-alpine base 252 MB. Logs: requests from both profiles were found in api.2026-12-01.1.log through current.log in the api-logs volume (read from a separate container) and on stdout. pnpm db:up started db alone on 127.0.0.1:5433 and pnpm db:down stopped it with both volumes kept; pnpm stack:down left no container and nothing on 3000 or 5433; git status shows no change under apps/web. Mido ran pnpm stack:up:dev (both images built, migrate exited (0), api and db healthy), opened health and docs in the browser, then ran pnpm stack:up (switched to production), pnpm stack:health returned ok, the browser could no longer reach port 3000, and docker compose exec api whoami printed node. Prompts copied from the session transcript.
+
+
+Entry 33 – P1-T7 Unit and API tests
+
+* Prompt (exact):
+
+  ```text
+  Task P1-T7 (Phase 1 – Foundation setup): automated tests for everything built so far.
+
+  Read SDD section 8 (testing strategy: levels, tools, folders, the test database) first, check it against the repo, and show me your plan before writing code.
+
+  Do:
+  1. Set up the API test tooling the SDD names (Jest for unit tests, Supertest for API tests, with the SDD's folder layout). Remember NestJS 12 ships as ES modules and the API is CommonJS: if Jest can't load it cleanly, tell me in your plan and propose the fix or an alternative (for example Vitest, which the web app already uses) with your recommendation.
+  2. Unit tests (no database): the config schema (valid values, defaults, invalid PORT and NODE_ENV, missing or wrong DATABASE_URL, and that error messages never contain secret values), the correlation ID rule (safe IDs kept, unsafe ones replaced), and anything else from P1-T2 to P1-T5 that has logic worth testing.
+  3. API tests with Supertest against a real PostgreSQL, as the SDD says: health returns 200 with database up; unknown routes inside and outside /api/v1 return ERR-API-01 with an X-Correlation-Id; a sent correlation ID comes back; a crash returns ERR-SYS-01 with no stack trace; a Zod validation failure returns ERR-VAL-01/02 with the field; no X-Powered-By header; Swagger available outside production and a JSON 404 in production. Use a test-only module for the crash and validation routes, never routes in the real app.
+  4. Use a separate test database so tests never touch my dev data, and propose how it gets created (and how CI will provide it in P1-T8).
+  5. Propose how the scripts are split (for example unit tests in pnpm test, database tests in a separate script) so pnpm test still works without Docker running.
+  6. Turn on coverage reporting for the API. The 80% gate comes later in Phase 5, so just report it now.
+
+  Do NOT touch apps/web. Don't commit yet.
+
+  When done:
+  - Run lint, format:check, typecheck, build and every test script, and show me the results and the coverage summary.
+  - Prove the tests really catch problems: temporarily break one thing (for example make the health endpoint return 500), show the test failing, then undo it.
+  - Give me a short summary, the exact commands I should run myself, then STOP and wait for my OK.
+  - After my OK: add Entry 33 to docs/prompt_log.md (filled in from your checks), commit with "test(api): P1-T7 unit and API tests" (no AI attribution), push, and run graphify update .
+  ```
+
+  Follow-up after the plan (exact):
+
+  ```text
+  Approved, with one change on point 1: prefer Vitest (with unplugin-swc for decorators) over Jest + --experimental-vm-modules, so the whole monorepo uses one test tool with no experimental flag. First prove it with a throwaway test that boots a real Nest app and makes a Supertest request. If that works, use Vitest with v8 coverage and keep the SDD's file names and folders (*.spec.ts in src, test/api/*.e2e-spec.ts). If Vitest can't load Nest 12 cleanly, fall back to your Jest plan and tell me why.
+  Everything else is approved as proposed: venzini_test with one schema per test file, the prepare script and 02-test-db.sh, TEST_DATABASE_URL and TEST_MIGRATE_DATABASE_URL, the script split, the app.setup.ts refactor, test-only routes in test/support, LOG_LEVEL=silent in tests.
+  Go ahead.
+  ```
+
+  Follow-up after the summary (exact):
+
+  ```text
+  Approved. I checked it myself: pnpm test passed without Docker, pnpm test:api passed 26 tests, pnpm test:cov showed the coverage table and I opened the HTML report. Add that to Entry 33's "How verified", then commit with "test(api): P1-T7 unit and API tests" (no AI attribution), push, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 8 (Jest unit tests in src/**/*.spec.ts, Supertest API tests in test/api/*.e2e-spec.ts, one database schema per API test file created from migrations, 80% overall coverage reported), probed Jest 30 with a throwaway test (default mode fails with "Must use import to load ES Module" because NestJS 12 is ES-module only; with --experimental-vm-modules it booted a Nest app) and proposed Jest with the flag, Vitest as the alternative, a venzini_test database with one schema per file, the script split and an app.setup.ts refactor. After the change to Vitest: a throwaway Vitest test (deleted) booted a real Nest app with type-based injection and answered a Supertest request; then vitest.config.mts (unplugin-swc with decorator metadata, unit and api projects, v8 coverage), src/app.setup.ts shared by main.ts and the tests, 56 unit tests (config, correlation ID, routeOf and the redaction paths with a real pino logger, ZodValidationPipe and @ZodBody, PrismaService fail-fast with the password redacted, health up/down/1 s timeout with fake timers), contracts tests (toValidationFailure, field labels and paths, the ERR-SYS-01 variant, log levels), 26 API tests in health, errors and swagger e2e-spec files with test-only routes in test/support, prepare-test-db.ts and docker/db/init/02-test-db.sh for venzini_test, a TestSchema helper (own schema per file, prisma migrate deploy into it, dropped afterwards), TEST_DATABASE_URL and TEST_MIGRATE_DATABASE_URL in .env.example and the local .env, test/tsconfig.json in pnpm typecheck, the pnpm test / test:api / test:cov scripts, and the @swc/core install script blocked. Fixed during the checks: a Vite source-map bug ("code.charCodeAt is not a function") hid the global setup's message when the database was down. No change to apps/web.
+* What I accepted / rejected / changed: Changed point 1 to Vitest with unplugin-swc instead of Jest with --experimental-vm-modules (one test tool, no experimental flag), on condition of a throwaway proof with a real Nest app and a Supertest request, keeping the SDD's file names and folders and v8 coverage. Accepted everything else as proposed: venzini_test with one schema per test file, the prepare script and 02-test-db.sh, the two test URLs, the script split, the app.setup.ts refactor, test-only routes in test/support and LOG_LEVEL=silent in tests.
+* How I verified it (tests, manual trace, diff): pnpm lint, pnpm format:check, pnpm typecheck (now including test/) and pnpm build pass; the API build contains no test files. The throwaway Vitest proof passed (1 test, 1.5 s) and was deleted. pnpm test with the database stopped: contracts 26, sample-data 25, API 56 and web 72 tests passed. pnpm test:api: 26 tests in 3 files passed; venzini_test did not exist before and was created by the prepare script; afterwards 0 test schemas were left and the dev database venzini was untouched (its only table, _prisma_migrations with 0 rows, comes from the P1-T6 migrate container). pnpm test:cov: 82 tests passed; API coverage lines 78.8%, statements 76.58%, branches 70.33%, functions 81.96% (main.ts 0%, getConfig's .env loading and the log-file branch not covered). With the health endpoint temporarily throwing, 3 unit tests failed ("promise rejected ... instead of resolving") and 3 API tests failed ("expected 500 to be 200"), both with exit code 1; after undoing it everything passed again and git diff showed the file unchanged. With the database stopped, pnpm test:api printed "The test database server is not reachable (ECONNREFUSED). Start it with pnpm db:up, then run pnpm test:api again." and exited with 1; test URLs pointing at the dev database printed "TEST_DATABASE_URL must point at the venzini_test database, never at dev data." git status shows no change under apps/web. Mido ran pnpm test without Docker (passed), pnpm test:api (26 tests passed) and pnpm test:cov (coverage table), and opened the HTML coverage report. Prompts copied from the session transcript.
+
+
+Entry 34 – P1-T8 Add the API to CI
+
+* Prompt (exact):
+
+  ```text
+  Task P1-T8 (Phase 1 – Foundation setup): add the backend to CI.
+
+  Context: this is a fresh session. Before planning, read CLAUDE.md, the last entries of docs/prompt_log.md (Entries 29–33: database, core plumbing, health/Swagger, Docker, tests), the current .github/workflows/ci.yml, the root and apps/api package.json scripts, docker/db/init/ and apps/api/test/support/prepare-test-db.ts. Then show me your plan before writing code.
+
+  Do:
+  1. Add an api job to .github/workflows/ci.yml that runs on the same triggers as the existing web job: Node from .nvmrc (26), pnpm with caching, a postgres:17-alpine service container, the database roles from docker/db/init/01-roles.sh and the test database prepared the same way as locally, then lint, typecheck, unit tests (pnpm test), API tests (pnpm test:api), coverage (pnpm test:cov, report only, no threshold yet; show the summary in the job output or the GitHub run summary) and build.
+  2. CI passwords and URLs are throwaway values defined in the workflow itself, never my real .env values and no GitHub secrets needed.
+  3. Switch the existing web job from node-version lts/* to the same .nvmrc, so everything runs on Node 26. Don't change what the web job tests.
+  4. Don't add Docker image builds yet; that's P8-T6.
+
+  Do NOT touch apps/web code. Don't commit yet.
+
+  When done:
+  - Validate the workflow file syntax locally if you can, and run the same commands locally (with pnpm db:up) to show they pass.
+  - Give me a short summary, then STOP and wait for my OK.
+  - After my OK: add Entry 34 to docs/prompt_log.md (filled in from your checks), commit with "ci: P1-T8 add api job to CI" (no AI attribution), push, then watch the GitHub Actions run (with the gh CLI if available, otherwise tell me where to look) and report whether every job is green. If anything fails in CI, stop and show me the error.
+  - Then run graphify update . and tell me exactly how to turn on branch protection for main in the GitHub settings, requiring the CI jobs to pass.
+  ```
+
+  Follow-up after the plan (exact):
+
+  ```text
+  Plan approved: rename the job to web/"Web", the new api/"API" job, the filtered @venzini/api commands, and the coverage summary script. For triggering CI, option A: after my OK, commit, push, open a draft pull request phase-1-foundation → main titled "Phase 1 – Foundation setup" (no AI attribution in the description), watch both jobs, and don't merge. Go ahead.
+  ```
+
+  Follow-up after the summary (exact):
+
+  ```text
+  OK, approved. Go ahead: Entry 34, the commit, the push, the draft pull request, watch both jobs, graphify update, then the branch protection steps.
+  ```
+
+* What Claude Code gave back (1–2 lines): Read the CI workflow, the root and API scripts, docker/db/init and prepare-test-db.ts, and proposed renaming the existing job to web/"Web", a new api/"API" job with a postgres:17-alpine service container, the two init scripts run through the runner's psql (service containers start before the checkout, so they cannot mount docker/db/init), throwaway CI values in the workflow, @venzini/api-filtered lint, typecheck, unit tests and build (the web job already runs them for the whole repo), and a coverage summary in the GitHub run summary; it pointed out that CI only runs on pushes to main and pull requests into main, so pushing phase-1-foundation alone starts no run, and offered three options. Built: .github/workflows/ci.yml (web job on Node from .nvmrc with unchanged steps; api job on Node from .nvmrc with pnpm caching, the db service with a pg_isready health check, 01-roles.sh and 02-test-db.sh, TEST_DATABASE_URL and TEST_MIGRATE_DATABASE_URL on localhost:5432, lint, typecheck, unit tests, test:api, test:cov, coverage summary with if: always(), build), the json-summary reporter in apps/api/vitest.config.mts and apps/api/scripts/coverage-summary.mjs (Markdown table to $GITHUB_STEP_SUMMARY, a note and exit 0 when no summary exists). No Docker image builds (P8-T6) and no change to apps/web.
+* What I accepted / rejected / changed: Accepted the plan as proposed: the web/"Web" rename, the api/"API" job, the filtered @venzini/api commands and the coverage summary script. For triggering CI, picked option A: a draft pull request phase-1-foundation → main titled "Phase 1 – Foundation setup" (no AI attribution), watched but not merged. Approved the summary as it was, then turned on branch protection for main myself (ruleset "Protect main", requiring Web and API).
+* How I verified it (tests, manual trace, diff): actionlint (rhysd/actionlint Docker image, including shellcheck on the run scripts) reported no problems. With pnpm db:up: pnpm lint, pnpm typecheck, pnpm test (contracts 26, sample-data 25, API 56, web 72) and pnpm build pass; pnpm format:check first flagged the new script's line wrapping, fixed with Prettier, then passed. The api job's commands pass locally: pnpm --filter @venzini/api lint, typecheck, test and build, pnpm test:api (26 tests in 3 files) and pnpm test:cov (82 tests); coverage-summary.mjs wrote the table (lines 78.8%, statements 76.58%, branches 70.33%, functions 81.96%) to a test GITHUB_STEP_SUMMARY file, and with the summary file missing it printed its note and exited with 0. CI database step reproduced: a throwaway postgres:17-alpine with the CI passwords on port 5434, both init scripts run from a second container over the network (exit 0; roles venzini_owner and venzini_app, databases venzini and venzini_test), then pnpm test:api with the CI URLs passed 26 tests (the set variables win over the local .env); the container was removed. git status shows no change under apps/web. After the commit (37c312b) and push, draft pull request #1 (https://github.com/midozouari/venzini/pull/1) started CI run 46757419771 (https://github.com/midozouari/venzini/actions/runs/46757419771): both jobs green on the first try, API in 58 s (Node v26.13.1, 02-test-db.sh created venzini_test, 56 unit, 26 API and 82 coverage tests passed, the coverage table in the run summary matched the local one) and Web in 10 min 13 s. graphify update . refreshed the graph. Prompts copied from the session transcript.
+
+
+Entry 35 – P1-T9 Wrap up Phase 1
+
+* Prompt (exact):
+
+  ```text
+  Task P1-T9 (Phase 1 – Foundation setup): wrap up the phase. Branch protection for main is now active (ruleset "Protect main", requiring Web and API).
+
+  Do:
+  1. Entry 34: add the green CI run (both jobs, times, link) to "How I verified it" and fill in "Accepted / rejected / changed".
+  2. Update CLAUDE.md and AGENTS.md (identical wording) for the new workflow: each phase gets its own branch (phase-N-name), every task is committed and pushed to that branch, CI runs on the phase's pull request, and the pull request is merged into main only when the phase is done and CI is green. Never push directly to main.
+  3. README: add a "Backend" section: what apps/api is, prerequisites (Node 26, pnpm, Docker Desktop), first-time setup (.env from .env.example), and the main commands (db:up/db:down, dev:api, dev:api:pretty, stack:up/stack:up:dev/stack:down/stack:health/stack:logs, test, test:api, test:cov), plus the health and Swagger URLs. Keep it short and accurate: verify every command you list actually exists.
+  4. Show me the plan for points 2 and 3 first, then STOP and wait for my OK.
+
+  After my OK:
+  - Run lint and format:check, add Entry 35 to docs/prompt_log.md (filled in), commit with "docs: P1-T9 wrap up Phase 1" (no AI attribution), push, and wait for CI on the pull request.
+  - When both jobs are green: mark pull request #1 as ready for review, merge it with a regular merge commit (keep every task commit in main's history), delete the remote branch, switch my local repo to main and pull, then run graphify update .
+  - If anything fails, stop and show me.
+  ```
+
+  Follow-up after the plan (exact):
+
+  ```text
+  Approved: points 2 and 3 as proposed, the "Phase 1: Foundation ✅ merged" line, and the three small README fixes (Node 26, the CI trigger wording, the folder tree). Go ahead with the rest of the task: lint and format:check, Entry 35, the commit, push, wait for CI, then mark PR #1 ready, merge with a regular merge commit, delete the remote branch, switch my local repo to main and pull, and run graphify update. Stop and show me if anything fails.
+  ```
+
+* What Claude Code gave back (1–2 lines): Proposed the new Git rules for CLAUDE.md and AGENTS.md (one phase-N-name branch per phase, every task committed and pushed to it, CI on the phase's draft pull request, merged into main with a regular merge commit only when the phase is done and Web and API are green, then the remote branch deleted, never a direct push to main), the "Phase 1: Foundation ✅ merged" line, and a README "Backend" section with every command checked against package.json, the compose files and the API routes; it also found three README statements that were now wrong (Node 24, CI "on every push", apps/api, docker/ and the compose files missing from the folder tree). Built: the Git rules and the Phase 1 line in CLAUDE.md and AGENTS.md (identical wording apart from Claude/Codex), README section 7 "Backend (v1 API, in progress)" (what apps/api is, Node 26, pnpm 12 and Docker Desktop, .env from .env.example and the note that roles are created on the first db:up only, the db, dev:api, stack and test commands, the port 3000 note, the health and Swagger addresses), the sections renumbered (Folder structure 8, Documents 9), Node 26 in section 3, the CI wording (pull requests into main and pushes to main, Web and API jobs) and apps/api/, docker/db/init/, docker-compose.yml, .env.example and AGENTS.md in the folder tree; Entry 34 completed with the green CI run.
+* What I accepted / rejected / changed: Accepted points 2 and 3 as proposed, the "Phase 1: Foundation ✅ merged" line and the three small README fixes (Node 26, the CI trigger wording, the folder tree).
+* How I verified it (tests, manual trace, diff): pnpm lint and pnpm format:check pass. Every README command exists in the root package.json (db:up, db:down, dev:api, dev:api:pretty, stack:up, stack:up:dev, stack:down, stack:health, stack:logs, test, test:api, test:cov); the addresses match the code (health controller under /api/v1, Swagger at api/docs only outside production) and the compose files (3000 and 5433 published only by docker-compose.dev.yml, on 127.0.0.1); no README link pointed at the old section numbers. A diff of CLAUDE.md and AGENTS.md shows the same new wording in both, apart from the assistant name. Prompts copied from the session transcript.

@@ -1,6 +1,6 @@
 # CLAUDE.md: working rules for Venzini
 
-Venzini is a fuel demand forecasting and delivery planning web platform. This repo currently builds **the MVP only**.
+Venzini is a fuel demand forecasting and delivery planning web platform. The MVP is built; the **v1 backend is in progress, built phase by phase (Phase 1: Foundation ✅ merged; next phases on their own branches)**.
 
 ## Source documents (read before each step)
 
@@ -10,10 +10,10 @@ Venzini is a fuel demand forecasting and delivery planning web platform. This re
 - **Precedence: the SDD wins** over the SRS, as the SDD itself states ("Where this SDD and the SRS differ, this SDD applies"). Always tell the user when they differ.
 - Never invent features that are in neither document. If something is unclear, **ask first**.
 
-## Scope: MVP only (SDD ch. 7, AC-21, D-26)
+## Scope: MVP built, v1 backend in progress (SDD ch. 7, AC-21, D-26)
 
 - Build the real frontend, answered by **Mock Service Worker** in the browser with fake fixtures. Nothing is saved; reload resets the state.
-- **Do not build:** a backend, NestJS, Prisma, a database, Docker, or nginx.
+- **v1 backend in progress**, built phase by phase (Phase 1: Foundation ✅ merged; next phases on their own branches) in `apps/api`.
 - The mock handlers do no real calculations: they return scripted outcomes (SDD 7.1, 7.2).
 - Never implement (SRS §20): price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or stock; loading at another warehouse; split deliveries; mobile, live tracking or real integrations; FR-10; plan handover to drivers.
 
@@ -77,7 +77,12 @@ Venzini is a fuel demand forecasting and delivery planning web platform. This re
 
 1. **One step at a time.** Before each step, show a short plan and **wait for the user's OK**.
 2. After each step, run `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm e2e`, then fix failures. Give a short summary: what was built, which SDD/SRS IDs it covers, and how to try it.
-3. **Git:** when a step passes, commit with a conventional message (`feat:`, `fix:`, `docs:`, `chore:`) and push to `main`.
+3. **Git:**
+   - **One branch per phase:** `phase-N-name` (for example `phase-1-foundation`), created from an up-to-date `main`.
+   - **Every task** is committed with a conventional message (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `ci:`) and pushed to the phase branch.
+   - **CI runs on the phase's pull request** into `main` (a draft until the phase is done).
+   - **The pull request is merged into `main` only when the phase is done and CI (Web and API) is green**, with a regular merge commit so every task commit stays in `main`'s history. Then the remote branch is deleted.
+   - **Never push directly to `main`** (the ruleset "Protect main" also blocks it).
    - **Never force-push.**
    - **Never commit secrets.**
    - **Commit messages never contain a `Co-Authored-By` line or any Claude/AI attribution.**
@@ -110,3 +115,17 @@ Venzini is a fuel demand forecasting and delivery planning web platform. This re
 - Step 1: contracts, sample-data generator and fixtures, MSW handlers with role checks and in-memory session state (SDD 7.1, 7.2). ✅
 - Step 2: screens of SDD 7.3: (a) app shell, login, network ✅; (b) forecast and totals, resources and trips ✅; (c) planner and approvals with the scripted edit outcomes ✅; (d) history and administration ✅.
 - Step 3: hidden developer toolbar (scenarios, forced errors, and quick scenario buttons for the 5 demo flows of the README "Demo script" plus a reset), the Playwright MVP suite (every screen and flow per role, AC-21), the final README ✅.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+
+- The Graphify graph is for navigation only. Requirement IDs, business rules and numbers must always be checked against the SRS/SDD and docs/, never taken from the graph.
+- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- After every task commit, run `graphify update .` to refresh the code graph.
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.

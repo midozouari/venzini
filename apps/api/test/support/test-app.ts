@@ -1,0 +1,101 @@
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import { Client } from 'pg';
+import { AppModule } from '../../src/app.module';
+import { setupApp } from '../../src/app.setup';
+import { APP_CONFIG } from '../../src/core/config/config.module';
+import type { AppConfig } from '../../src/core/config/config.schema';
+import { TestRoutesModule } from './test-routes.module';
+import { testDatabaseUrls } from './test-env';
+
+const apiRoot = resolve(__dirname, '../..');
+
+/** A database URL whose connections use the given schema (PostgreSQL search_path). */
+function withSchema(url: string, schema: string): string {
+  const parsed = new URL(url);
+  parsed.searchParams.set('options', `-c search_path=${schema}`);
+  return parsed.toString();
+}
+
+/** Runs the API's migrations into one schema, as the owner role (SDD 8.2: created from migrations). */
+function migrate(ownerUrl: string, schema: string): void {
+  const prismaCli = createRequire(resolve(apiRoot, 'package.json')).resolve(
+    'prisma/build/index.js',
+  );
+  const url = new URL(ownerUrl);
+  url.searchParams.set('schema', schema);
+  execFileSync(process.execPath, [prismaCli, 'migrate', 'deploy'], {
+    cwd: apiRoot,
+    env: { ...process.env, MIGRATE_DATABASE_URL: url.toString() },
+    stdio: 'pipe',
+  });
+}
+
+/**
+ * SDD 8.2: each API test file gets its own schema in venzini_test, created from the migrations and
+ * dropped at the end, so test files never share state.
+ */
+export class TestSchema {
+  readonly name = `t_${randomBytes(6).toString('hex')}`;
+  private readonly urls = testDatabaseUrls();
+
+  /** Connection string of the runtime role, bound to this schema. */
+  get appUrl(): string {
+    return withSchema(this.urls.app, this.name);
+  }
+
+  async create(): Promise<void> {
+    await this.asOwner(async (client) => {
+      await client.query(`CREATE SCHEMA ${this.name}`);
+      await client.query(`GRANT USAGE ON SCHEMA ${this.name} TO venzini_app`);
+    });
+    migrate(this.urls.owner, this.name);
+  }
+
+  async drop(): Promise<void> {
+    await this.asOwner((client) => client.query(`DROP SCHEMA IF EXISTS ${this.name} CASCADE`));
+  }
+
+  private async asOwner<T>(work: (client: Client) => Promise<T>): Promise<T> {
+    const client = new Client({ connectionString: this.urls.owner });
+    await client.connect();
+    try {
+      return await work(client);
+    } finally {
+      await client.end();
+    }
+  }
+}
+
+export interface TestAppOptions {
+  schema: TestSchema;
+  nodeEnv?: AppConfig['nodeEnv'];
+}
+
+/**
+ * The real API (AppModule, set up by the same setupApp as main.ts) plus the test-only routes, with a
+ * test configuration: the test schema, silent logs, no log files.
+ */
+export async function createTestApp({
+  schema,
+  nodeEnv = 'development',
+}: TestAppOptions): Promise<NestExpressApplication> {
+  const config: AppConfig = {
+    nodeEnv,
+    port: 0,
+    databaseUrl: schema.appUrl,
+    logLevel: 'silent',
+    logFileDir: undefined,
+  };
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule, TestRoutesModule] })
+    .overrideProvider(APP_CONFIG)
+    .useValue(config)
+    .compile();
+  const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
+  await setupApp(app, config);
+  return app;
+}

@@ -1,0 +1,52 @@
+# Kept out of every Docker build context (SDD Appendix B): secrets, Git data, installed libraries,
+# builds, tests, docs, reports, private data and local tool folders.
+
+# Secrets (only .env.example is shared, and the image does not need it either)
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Git and editor or tool folders
+.git
+.github
+.vscode
+.idea
+.qodo
+.codex
+.claude
+graphify-out
+
+# Installed libraries and build outputs (rebuilt inside the image)
+**/node_modules
+**/dist
+**/build
+**/*.tsbuildinfo
+**/.vite
+apps/api/src/generated
+
+# Tests, reports and docs
+**/*.test.ts
+**/*.test.tsx
+**/*.spec.ts
+coverage
+playwright-report
+test-results
+docs
+demo-output
+
+# Private data and database dumps (never in an image)
+private-data
+*.dump
+**/*.log
+
+# Workspace packages the API does not use: only their package.json stays, so the
+# pnpm lockfile install sees the whole workspace.
+apps/web/*
+!apps/web/package.json
+e2e/*
+!e2e/package.json
+scripts/demo-video/*
+!scripts/demo-video/package.json
+packages/sample-data/*
+!packages/sample-data/package.json

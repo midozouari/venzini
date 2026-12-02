@@ -1,0 +1,77 @@
+import { z } from 'zod';
+
+/** An empty value (`PORT=`) counts as unset, so the default applies. */
+const blankToUndefined = (value: unknown): unknown => (value === '' ? undefined : value);
+
+/**
+ * Every environment variable the API reads (SDD 5.11.2, 6.4), validated once at start.
+ * Later tasks add one field each here and in `toAppConfig` (DATABASE_URL in P1-T3, LOG_LEVEL in P1-T4).
+ * Messages name the rule only, never the value, so a secret can never be printed.
+ */
+export const envSchema = z.object({
+  NODE_ENV: z.preprocess(
+    blankToUndefined,
+    z
+      .enum(['development', 'production', 'test'], {
+        error: 'must be one of development, production, test',
+      })
+      .default('development'),
+  ),
+  // SDD 5.11.1: the API listens on container port 3000.
+  PORT: z.preprocess(
+    blankToUndefined,
+    z.coerce
+      .number({ error: 'must be a whole number between 1 and 65535' })
+      .int({ error: 'must be a whole number between 1 and 65535' })
+      .min(1, { error: 'must be a whole number between 1 and 65535' })
+      .max(65535, { error: 'must be a whole number between 1 and 65535' })
+      .default(3000),
+  ),
+  // SDD 5.11.2: runtime connection as venzini_app. Required; it holds a password, so it is never printed.
+  // MIGRATE_DATABASE_URL (venzini_owner) is read only by the Prisma CLI, never by the API.
+  DATABASE_URL: z.preprocess(
+    blankToUndefined,
+    z
+      .string({ error: 'is missing' })
+      .regex(/^postgres(ql)?:\/\/\S+$/, { error: 'must be a postgresql:// connection URL' }),
+  ),
+  // SDD 5.11.2: pino log level.
+  LOG_LEVEL: z.preprocess(
+    blankToUndefined,
+    z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'], {
+        error: 'must be one of fatal, error, warn, info, debug, trace, silent',
+      })
+      .default('info'),
+  ),
+  // Folder for rotated log files (the api-logs volume in Docker, SDD 6.3). Unset: stdout only.
+  // Not in SDD 5.11.2; added in P1-T6.
+  LOG_FILE_DIR: z.preprocess(
+    blankToUndefined,
+    z
+      .string()
+      .regex(/^(\/|[A-Za-z]:[\\/])/, { error: 'must be an absolute folder path' })
+      .optional(),
+  ),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/** The typed settings other modules inject (token `APP_CONFIG`). */
+export interface AppConfig {
+  readonly nodeEnv: Env['NODE_ENV'];
+  readonly port: number;
+  readonly databaseUrl: string;
+  readonly logLevel: Env['LOG_LEVEL'];
+  readonly logFileDir: string | undefined;
+}
+
+export function toAppConfig(env: Env): AppConfig {
+  return Object.freeze({
+    nodeEnv: env.NODE_ENV,
+    port: env.PORT,
+    databaseUrl: env.DATABASE_URL,
+    logLevel: env.LOG_LEVEL,
+    logFileDir: env.LOG_FILE_DIR,
+  });
+}

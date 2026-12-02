@@ -1,0 +1,13 @@
+# Venzini dev profile (SDD 5.11.1): added on top of docker-compose.yml by pnpm stack:up:dev and
+# pnpm db:up. Development mode (Swagger at http://localhost:3000/api/docs) and the dev ports,
+# published on 127.0.0.1 only, so they are reachable from this computer and nowhere else.
+services:
+  db:
+    ports:
+      - '127.0.0.1:5433:5432'
+
+  api:
+    environment:
+      NODE_ENV: development
+    ports:
+      - '127.0.0.1:3000:3000'

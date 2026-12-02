@@ -1,0 +1,13 @@
+// Venzini database schema (SDD 5.5, ADR-03). Tables come in Phase 2.
+// The connection URL is not here: prisma.config.ts gives the CLI MIGRATE_DATABASE_URL (venzini_owner),
+// and the API connects at runtime with DATABASE_URL (venzini_app) through PrismaService.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
