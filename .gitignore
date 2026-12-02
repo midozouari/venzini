@@ -19,6 +19,8 @@ test-results/
 
 # Generated demo video, voice-over clips and captured frames (pnpm demo:video)
 demo-output/
+# CSV export of the sample history (pnpm --filter @venzini/sample-data export:csv)
+packages/sample-data/out/
 
 # Logs
 *.log

@@ -2,16 +2,18 @@
   "name": "@venzini/sample-data",
   "version": "0.0.0",
   "private": true,
-  "description": "Deterministic sample-data generator (seed 42) producing the MVP fixtures (SDD 7.2)",
+  "description": "Deterministic sample-data generator (seed 42): the MVP fixtures (SDD 7.2) and the v1 data set for the database seed",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./fixtures": "./fixtures/index.ts"
+    "./fixtures": "./fixtures/index.ts",
+    "./dataset": "./src/dataset/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "generate": "tsx src/cli.ts"
+    "generate": "tsx src/cli.ts",
+    "export:csv": "tsx src/dataset/export-csv.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
