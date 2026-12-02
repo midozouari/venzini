@@ -26,4 +26,11 @@ export {
   STATION_PROFILES,
   WEEKLY_PROFILE,
 } from './rules';
+export {
+  applyScenario,
+  isScenario,
+  SCENARIO_DESCRIPTIONS,
+  SCENARIOS,
+  type Scenario,
+} from './scenarios';
 export * from './types';

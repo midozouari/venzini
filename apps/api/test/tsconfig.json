@@ -2,7 +2,11 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "rootDir": "..",
-    "noEmit": true
+    "noEmit": true,
+    // Type-checks the tests and the prisma/ scripts the way they run (Vitest, tsx): bundler resolution,
+    // so the seed can import @venzini/sample-data, whose ES-module sources omit file extensions.
+    "module": "preserve",
+    "moduleResolution": "bundler"
   },
-  "include": ["../src", "."]
+  "include": ["../src", "../prisma/**/*.ts", "."]
 }

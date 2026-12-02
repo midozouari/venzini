@@ -1,6 +1,6 @@
 #!/bin/sh
-# One-shot "migrate" container (SDD 5.11.4 step 4, first half): database migrations as the owner role
-# venzini_owner, then it exits. The api container starts only after this finishes successfully, and
+# One-shot "migrate" container (SDD 5.11.4 step 4, first half): database migrations, then the seed of an
+# empty database, both as the owner role venzini_owner, then it exits. The api container starts only after this finishes successfully, and
 # never receives MIGRATE_DATABASE_URL.
 set -e
 
@@ -12,7 +12,12 @@ fi
 # prisma.config.ts gives the CLI MIGRATE_DATABASE_URL (venzini_owner).
 ./node_modules/.bin/prisma migrate deploy
 
-# Phase 2: seed an empty database here when SEED_ON_START is true (SEED_SCENARIO, DEMO_PASSWORD;
-# SDD 5.11.2, 5.11.3), still as the owner role and before the api starts.
+# Seed (SDD 5.11.2-5.11.4, P2-T6): only an empty database; a filled one is skipped. The seed loads demo
+# accounts with the shared DEMO_PASSWORD, so SEED_ON_START must be false in any real deployment.
+if [ "${SEED_ON_START:-true}" = "true" ]; then
+  ./node_modules/.bin/tsx prisma/seed.ts --scenario "${SEED_SCENARIO:-SC-01}" --skip-if-seeded
+else
+  echo "migrate: SEED_ON_START is not true, no seed"
+fi
 
 echo "migrate: done"

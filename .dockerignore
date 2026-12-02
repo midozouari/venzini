@@ -50,3 +50,5 @@ scripts/demo-video/*
 !scripts/demo-video/package.json
 packages/sample-data/*
 !packages/sample-data/package.json
+# The seed (migrate image only) builds the sample data set from these sources (P2-T6).
+!packages/sample-data/src

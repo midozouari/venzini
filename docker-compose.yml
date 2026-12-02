@@ -30,8 +30,9 @@ services:
       retries: 10
       start_period: 10s
 
-  # One-shot: prisma migrate deploy as the owner role (SDD 5.11.4 step 4), later also the Phase 2 seed;
-  # exits when done. Only this container receives the owner password.
+  # One-shot: prisma migrate deploy, then the seed if the database is empty (SDD 5.11.4 step 4), as the
+  # owner role; exits when done. Only this container receives the owner and demo passwords.
+  # SEED_ON_START must be false in any real deployment: the seed loads demo accounts.
   migrate:
     build:
       context: .
@@ -45,6 +46,10 @@ services:
         condition: service_healthy
     environment:
       MIGRATE_DATABASE_URL: postgresql://${POSTGRES_USER:?set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}
+      # SDD 5.11.2: seed an empty database with a scenario set; DEMO_PASSWORD is checked by the seed.
+      SEED_ON_START: ${SEED_ON_START:-true}
+      SEED_SCENARIO: ${SEED_SCENARIO:-SC-01}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
 
   api:
     build:
