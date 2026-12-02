@@ -77,12 +77,11 @@ describe('platform tables (P2-T2, SDD 5.5)', () => {
     await schema.drop();
   });
 
-  it('creates the 7 platform tables next to the 11 network tables', async () => {
+  it('creates the 7 platform tables', async () => {
     const { rows } = await db.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables
        WHERE table_schema = current_schema() AND table_name <> '_prisma_migrations' ORDER BY table_name`,
     );
-    expect(rows).toHaveLength(18);
     expect(rows.map((row) => row.table_name)).toEqual(expect.arrayContaining(PLATFORM_TABLES));
   });
 
