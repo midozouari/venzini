@@ -1,6 +1,11 @@
-// Venzini database schema (SDD 5.5, ADR-03). Tables come in Phase 2.
+// Venzini database schema (SDD 5.5, ADR-03).
 // The connection URL is not here: prisma.config.ts gives the CLI MIGRATE_DATABASE_URL (venzini_owner),
 // and the API connects at runtime with DATABASE_URL (venzini_app) through PrismaService.
+//
+// Naming (decided in P2-T1): PascalCase model names mapped to the SDD's snake_case tables, and
+// snake_case fields identical to the database columns and to @venzini/contracts.
+// Prisma cannot express CHECK constraints or triggers: they are raw SQL in the migrations
+// (SDD Appendix B), listed next to each model below.
 
 generator client {
   provider     = "prisma-client"
@@ -10,4 +15,218 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Enum types (SDD 5.5.1). Others come with their tables in P2-T2 and P2-T3.
+// ---------------------------------------------------------------------------------------------------
+
+enum RecordStatus {
+  active
+  inactive
+
+  @@map("record_status")
+}
+
+enum DataSource {
+  simulated
+  real
+
+  @@map("data_source")
+}
+
+enum FactorKind {
+  weather
+  event
+  calendar
+
+  @@map("factor_kind")
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Network tables (P2-T1). Foreign keys: ON DELETE RESTRICT (SDD 5.5.1: master data is never deleted,
+// only set to inactive, SRS 8.5).
+// ---------------------------------------------------------------------------------------------------
+
+/// TBL-04 fuel_type, DE-04. Owner: DATA.
+model FuelType {
+  fuel_type_id  String   @id @db.VarChar(12)
+  name          String   @unique @db.VarChar(40)
+  display_order Int      @db.SmallInt
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  tanks Tank[]
+
+  @@map("fuel_type")
+}
+
+/// TBL-05 warehouse, DE-05. Owner: DATA. Mutable.
+/// CHECK: latitude -90..90, longitude -180..180.
+model Warehouse {
+  warehouse_id String       @id @db.VarChar(12)
+  name         String       @db.VarChar(80)
+  latitude     Decimal      @db.Decimal(9, 6)
+  longitude    Decimal      @db.Decimal(9, 6)
+  status       RecordStatus @default(active)
+  source       DataSource
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
+
+  served_stations Station[]
+  tankers         Tanker[]
+  drivers         Driver[]
+
+  @@map("warehouse")
+}
+
+/// TBL-06 station, DE-02. Owner: DATA (written by ADMIN through StationService). Mutable.
+/// CHECK: latitude -90..90, longitude -180..180, window_open < window_close.
+/// serving_warehouse_id: closest warehouse (BR-17), derived and stored.
+model Station {
+  station_id           String       @id @db.VarChar(12)
+  name                 String       @db.VarChar(80)
+  latitude             Decimal      @db.Decimal(9, 6)
+  longitude            Decimal      @db.Decimal(9, 6)
+  region               String       @db.VarChar(40)
+  window_open          DateTime     @db.Time(6)
+  window_close         DateTime     @db.Time(6)
+  serving_warehouse_id String?      @db.VarChar(12)
+  status               RecordStatus @default(active)
+  source               DataSource
+  created_at           DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
+
+  serving_warehouse Warehouse? @relation(fields: [serving_warehouse_id], references: [warehouse_id], onDelete: Restrict)
+  tanks             Tank[]
+
+  @@index([status])
+  @@index([serving_warehouse_id])
+  @@map("station")
+}
+
+/// TBL-07 tank, DE-03. Owner: DATA. Mutable. One tank per station and fuel type.
+/// CHECK: capacity_l > 0; 0 <= safety_stock_l < capacity_l; 0 <= current_level_l <= capacity_l when set.
+/// Deviation from the SDD (approved in P2-T1): current_level_l and level_updated_at may be null, both
+/// together, for a station whose level is missing ("Data unavailable", ERR-DATA-01, SRS; ST017).
+model Tank {
+  station_id       String    @db.VarChar(12)
+  fuel_type_id     String    @db.VarChar(12)
+  capacity_l       Int
+  safety_stock_l   Int
+  current_level_l  Int?
+  level_updated_at DateTime? @db.Timestamptz(6)
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+
+  station       Station        @relation(fields: [station_id], references: [station_id], onDelete: Restrict)
+  fuel_type     FuelType       @relation(fields: [fuel_type_id], references: [fuel_type_id], onDelete: Restrict)
+  sales_history SalesHistory[]
+
+  @@id([station_id, fuel_type_id])
+  @@map("tank")
+}
+
+/// TBL-08 tanker, DE-07. Owner: DATA. Mutable.
+/// CHECK: capacity_l > 0, consumption_l_per_km > 0.
+/// Deferred constraint trigger: capacity_l = sum of its compartments (DE-07, BR-31).
+model Tanker {
+  tanker_id            String       @id @db.VarChar(12)
+  capacity_l           Int
+  consumption_l_per_km Decimal      @db.Decimal(6, 3)
+  home_warehouse_id    String       @db.VarChar(12)
+  status               RecordStatus @default(active)
+  source               DataSource
+  created_at           DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
+
+  home_warehouse Warehouse           @relation(fields: [home_warehouse_id], references: [warehouse_id], onDelete: Restrict)
+  compartments   TankerCompartment[]
+
+  @@map("tanker")
+}
+
+/// TBL-09 tanker_compartment, DE-07 (D-19). Owner: DATA.
+/// CHECK: position >= 1, size_l > 0 (maximum litres, BR-31).
+model TankerCompartment {
+  tanker_id  String   @db.VarChar(12)
+  position   Int      @db.SmallInt
+  size_l     Int
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  tanker Tanker @relation(fields: [tanker_id], references: [tanker_id], onDelete: Restrict)
+
+  @@id([tanker_id, position])
+  @@map("tanker_compartment")
+}
+
+/// TBL-10 driver, DE-09. Owner: DATA. Mutable. No contact data (NFR-07, D-22).
+model Driver {
+  driver_id         String       @id @db.VarChar(12)
+  full_name         String       @db.VarChar(80)
+  home_warehouse_id String       @db.VarChar(12)
+  status            RecordStatus @default(active)
+  created_at        DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
+
+  home_warehouse Warehouse @relation(fields: [home_warehouse_id], references: [warehouse_id], onDelete: Restrict)
+
+  @@map("driver")
+}
+
+/// TBL-15 sales_history, DE-12. Owner: DATA. One row per tank and day; missing days allowed (SRS 8.7).
+/// CHECK: litres_sold >= 0.
+model SalesHistory {
+  station_id   String     @db.VarChar(12)
+  fuel_type_id String     @db.VarChar(12)
+  sale_date    DateTime   @db.Date
+  litres_sold  Int
+  source       DataSource
+  created_at   DateTime   @default(now()) @db.Timestamptz(6)
+
+  tank Tank @relation(fields: [station_id, fuel_type_id], references: [station_id, fuel_type_id], onDelete: Restrict)
+
+  @@id([station_id, fuel_type_id, sale_date])
+  @@map("sales_history")
+}
+
+/// TBL-16 external_factor, DE-13. Owner: DATA. No foreign key: area uses the same values as
+/// station.region. value is checked by Zod on write (weather, event or calendar shape).
+model ExternalFactor {
+  factor_date DateTime   @db.Date
+  area        String     @db.VarChar(40)
+  kind        FactorKind
+  value       Json
+  source      DataSource
+  created_at  DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@id([factor_date, area, kind])
+  @@map("external_factor")
+}
+
+/// TBL-25 distance_entry, DE-21. Owner: DATA. No foreign key: a point is a station or a warehouse.
+/// CHECK: km > 0, minutes > 0, from_point_id <> to_point_id (one entry per ordered pair, P2-T1).
+model DistanceEntry {
+  from_point_id String     @db.VarChar(12)
+  to_point_id   String     @db.VarChar(12)
+  km            Decimal    @db.Decimal(8, 2)
+  minutes       Int
+  source        DataSource
+  created_at    DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@id([from_point_id, to_point_id])
+  @@map("distance_entry")
+}
+
+/// TBL-26 parameter, DE-22. Owner: DATA. History by valid_from: the value in force is the latest
+/// valid_from <= now. changed_by is null for seed values; its foreign key to app_user comes in P2-T2.
+model Parameter {
+  key        String   @db.VarChar(60)
+  valid_from DateTime @db.Timestamptz(6)
+  value      Decimal  @db.Decimal(12, 4)
+  unit       String   @db.VarChar(20)
+  changed_by String?  @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([key, valid_from])
+  @@map("parameter")
 }
