@@ -18,7 +18,7 @@ datasource db {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Enum types (SDD 5.5.1). Others come with their tables in P2-T2 and P2-T3.
+// Enum types (SDD 5.5.1). The plan and decision enums come with their tables in P2-T3.
 // ---------------------------------------------------------------------------------------------------
 
 enum RecordStatus {
@@ -43,6 +43,21 @@ enum FactorKind {
   @@map("factor_kind")
 }
 
+enum UserRole {
+  manager
+  dispatcher
+  admin
+
+  @@map("user_role")
+}
+
+enum UserStatus {
+  active
+  inactive
+
+  @@map("user_status")
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Network tables (P2-T1). Foreign keys: ON DELETE RESTRICT (SDD 5.5.1: master data is never deleted,
 // only set to inactive, SRS 8.5).
@@ -55,7 +70,8 @@ model FuelType {
   display_order Int      @db.SmallInt
   created_at    DateTime @default(now()) @db.Timestamptz(6)
 
-  tanks Tank[]
+  tanks           Tank[]
+  warehouse_stock WarehouseStock[]
 
   @@map("fuel_type")
 }
@@ -75,6 +91,7 @@ model Warehouse {
   served_stations Station[]
   tankers         Tanker[]
   drivers         Driver[]
+  stock           WarehouseStock[]
 
   @@map("warehouse")
 }
@@ -139,8 +156,9 @@ model Tanker {
   created_at           DateTime     @default(now()) @db.Timestamptz(6)
   updated_at           DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
 
-  home_warehouse Warehouse           @relation(fields: [home_warehouse_id], references: [warehouse_id], onDelete: Restrict)
+  home_warehouse Warehouse            @relation(fields: [home_warehouse_id], references: [warehouse_id], onDelete: Restrict)
   compartments   TankerCompartment[]
+  availability   TankerAvailability[]
 
   @@map("tanker")
 }
@@ -168,7 +186,8 @@ model Driver {
   created_at        DateTime     @default(now()) @db.Timestamptz(6)
   updated_at        DateTime     @default(now()) @updatedAt @db.Timestamptz(6)
 
-  home_warehouse Warehouse @relation(fields: [home_warehouse_id], references: [warehouse_id], onDelete: Restrict)
+  home_warehouse Warehouse            @relation(fields: [home_warehouse_id], references: [warehouse_id], onDelete: Restrict)
+  availability   DriverAvailability[]
 
   @@map("driver")
 }
@@ -218,7 +237,7 @@ model DistanceEntry {
 }
 
 /// TBL-26 parameter, DE-22. Owner: DATA. History by valid_from: the value in force is the latest
-/// valid_from <= now. changed_by is null for seed values; its foreign key to app_user comes in P2-T2.
+/// valid_from <= now. changed_by is null for seed values (foreign key added in P2-T2).
 model Parameter {
   key        String   @db.VarChar(60)
   valid_from DateTime @db.Timestamptz(6)
@@ -227,6 +246,139 @@ model Parameter {
   changed_by String?  @db.Uuid
   created_at DateTime @default(now()) @db.Timestamptz(6)
 
+  changed_by_user AppUser? @relation(fields: [changed_by], references: [id], onDelete: Restrict)
+
   @@id([key, valid_from])
   @@map("parameter")
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Platform tables (P2-T2): users and sessions (AUTH), the dispatcher's versioned daily resources (RES).
+// Foreign keys: ON DELETE RESTRICT.
+// ---------------------------------------------------------------------------------------------------
+
+/// TBL-01 app_user, DE-01. Owner: AUTH. Mutable. Passwords are stored only as an Argon2id hash
+/// (hashing comes in Phase 3); no column ever holds a password.
+/// Raw SQL: unique index on lower(login); CHECK char_length(login) 3..40.
+model AppUser {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  full_name     String     @db.VarChar(80)
+  login         String     @db.VarChar(40)
+  password_hash String
+  role          UserRole
+  status        UserStatus @default(active)
+  locked_until  DateTime?  @db.Timestamptz(6)
+  created_at    DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime   @default(now()) @updatedAt @db.Timestamptz(6)
+
+  sessions           Session[]
+  login_attempts     LoginAttempt[]
+  resource_versions  ResourceVersion[]
+  changed_parameters Parameter[]
+
+  @@map("app_user")
+}
+
+/// TBL-02 session. Owner: AUTH. Mutable. id is created by AuthService and carried as sid in the JWT.
+/// last_seen_at: updated at most once a minute; idle limit 30 min (NFR-22).
+model Session {
+  id           String    @id @db.Uuid
+  user_id      String    @db.Uuid
+  last_seen_at DateTime  @db.Timestamptz(6)
+  revoked_at   DateTime? @db.Timestamptz(6)
+  ip           String?   @db.Inet
+  user_agent   String?   @db.VarChar(200)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+
+  user AppUser @relation(fields: [user_id], references: [id], onDelete: Restrict)
+
+  @@index([user_id])
+  @@index([last_seen_at])
+  @@map("session")
+}
+
+/// TBL-03 login_attempt. Owner: AUTH. Append-only (purged after 90 days). id is an identity column
+/// (raw SQL). Index (login, at desc) counts failures in the last 15 minutes (NFR-21).
+model LoginAttempt {
+  id         BigInt   @id @default(autoincrement())
+  login      String   @db.VarChar(40)
+  user_id    String?  @db.Uuid
+  success    Boolean
+  ip         String?  @db.Inet
+  at         DateTime @db.Timestamptz(6)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  user AppUser? @relation(fields: [user_id], references: [id], onDelete: Restrict)
+
+  @@index([login, at(sort: Desc)])
+  @@map("login_attempt")
+}
+
+/// TBL-11 resource_version, DE-11. Owner: RES. A new version is a full copy of the day's tanker, driver
+/// and stock rows (AI-18). resource_version_id: "RV-" + sequence, from next_resource_version_id().
+/// Raw SQL: CHECK version_no >= 1 (P2-T2); BR-30 trigger "resource_day_locked": once the day's latest
+/// version is locked, the day's resources are read-only (no new version, no change, no unlock).
+model ResourceVersion {
+  resource_version_id String   @id @default(dbgenerated("next_resource_version_id()")) @db.VarChar(16)
+  delivery_day        DateTime @db.Date
+  version_no          Int
+  saved_by            String   @db.Uuid
+  saved_at            DateTime @db.Timestamptz(6)
+  locked              Boolean  @default(false)
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+
+  saved_by_user       AppUser              @relation(fields: [saved_by], references: [id], onDelete: Restrict)
+  tanker_availability TankerAvailability[]
+  driver_availability DriverAvailability[]
+  warehouse_stock     WarehouseStock[]
+
+  @@unique([delivery_day, version_no])
+  @@index([delivery_day, version_no(sort: Desc)])
+  @@map("resource_version")
+}
+
+/// TBL-12 tanker_availability, DE-08. Owner: RES. The day comes from the resource version.
+model TankerAvailability {
+  resource_version_id String   @db.VarChar(16)
+  tanker_id           String   @db.VarChar(12)
+  available           Boolean
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+
+  resource_version ResourceVersion @relation(fields: [resource_version_id], references: [resource_version_id], onDelete: Restrict)
+  tanker           Tanker          @relation(fields: [tanker_id], references: [tanker_id], onDelete: Restrict)
+
+  @@id([resource_version_id, tanker_id])
+  @@map("tanker_availability")
+}
+
+/// TBL-13 driver_availability, DE-10. Owner: RES.
+model DriverAvailability {
+  resource_version_id String   @db.VarChar(16)
+  driver_id           String   @db.VarChar(12)
+  available           Boolean
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+
+  resource_version ResourceVersion @relation(fields: [resource_version_id], references: [resource_version_id], onDelete: Restrict)
+  driver           Driver          @relation(fields: [driver_id], references: [driver_id], onDelete: Restrict)
+
+  @@id([resource_version_id, driver_id])
+  @@map("driver_availability")
+}
+
+/// TBL-14 warehouse_stock, DE-06. Owner: RES. Caps deliveries from that warehouse (BR-08).
+/// Raw SQL: CHECK stock_l >= 0.
+model WarehouseStock {
+  resource_version_id String   @db.VarChar(16)
+  warehouse_id        String   @db.VarChar(12)
+  fuel_type_id        String   @db.VarChar(12)
+  stock_l             Int
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+
+  resource_version ResourceVersion @relation(fields: [resource_version_id], references: [resource_version_id], onDelete: Restrict)
+  warehouse        Warehouse       @relation(fields: [warehouse_id], references: [warehouse_id], onDelete: Restrict)
+  fuel_type        FuelType        @relation(fields: [fuel_type_id], references: [fuel_type_id], onDelete: Restrict)
+
+  @@id([resource_version_id, warehouse_id, fuel_type_id])
+  @@map("warehouse_stock")
 }

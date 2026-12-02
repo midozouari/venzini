@@ -81,12 +81,12 @@ describe('network tables (P2-T1, SDD 5.5)', () => {
     await schema.drop();
   });
 
-  it('creates exactly the 11 network tables, with no other table yet', async () => {
+  it('creates the 11 network tables', async () => {
     const { rows } = await db.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.tables
        WHERE table_schema = current_schema() AND table_name <> '_prisma_migrations' ORDER BY table_name`,
     );
-    expect(rows.map((row) => row.table_name)).toEqual(NETWORK_TABLES);
+    expect(rows.map((row) => row.table_name)).toEqual(expect.arrayContaining(NETWORK_TABLES));
   });
 
   it('accepts a valid network and fills the defaults', async () => {
