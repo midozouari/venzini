@@ -508,6 +508,8 @@ model Forecast {
 }
 
 /// TBL-18 plan, DE-15. Owner: ROUTE (status changes by DEC through PlanService). Mutable until decided.
+/// Raw SQL (P2-T4): once decided, a plan and its routes, stops, quantities, risks and edits are
+/// read-only (plan_decided_read_only, SRS DE-15), except the dispatcher's trip columns of its routes.
 /// parent_plan_id: edited plan -> its optimal plan; re-plan -> the plan it replaced.
 /// Raw SQL: partial unique index (delivery_day) WHERE is_current (one current plan per day, DE-15).
 model Plan {
@@ -669,8 +671,10 @@ model PlanEdit {
   @@map("plan_edit")
 }
 
-/// TBL-24 decision_log_entry, DE-17. Owner: DEC. Append-only; its database protection (trigger and
-/// grants) comes in P2-T4. Snapshots, not references: stop_id and station_id are kept as text.
+/// TBL-24 decision_log_entry, DE-17. Owner: DEC. Append-only, protected in the database (ADR-08, P2-T4):
+/// a trigger refuses UPDATE, DELETE and TRUNCATE for every role (decision_log_append_only), and
+/// venzini_app has INSERT and SELECT only. Its links to plan and app_user are ON UPDATE RESTRICT, so a
+/// changed ID can never rewrite an entry. Snapshots, not references: stop_id and station_id are text.
 /// correlation_id: varchar(100) with the API's safe-ID rule instead of the SDD's uuid, because the API
 /// keeps safe client IDs (P1-T4) (decided in P2-T3).
 /// Raw SQL: CHECK stop_id set when scope = action; CHECK correlation_id matches the safe-ID rule.
@@ -697,8 +701,8 @@ model DecisionLogEntry {
   correlation_id          String        @db.VarChar(100)
   created_at              DateTime      @default(now()) @db.Timestamptz(6)
 
-  user AppUser @relation(fields: [user_id], references: [id], onDelete: Restrict)
-  plan Plan    @relation(fields: [plan_id], references: [plan_id], onDelete: Restrict)
+  user AppUser @relation(fields: [user_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  plan Plan    @relation(fields: [plan_id], references: [plan_id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([decided_at(sort: Desc)])
   @@index([station_id, decided_at(sort: Desc)])

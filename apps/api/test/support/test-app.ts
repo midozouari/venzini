@@ -48,6 +48,11 @@ export class TestSchema {
     return withSchema(this.urls.app, this.name);
   }
 
+  /** Connection string of the owner role, bound to this schema (tests of the database protection). */
+  get ownerUrl(): string {
+    return withSchema(this.urls.owner, this.name);
+  }
+
   async create(): Promise<void> {
     await this.asOwner(async (client) => {
       await client.query(`CREATE SCHEMA ${this.name}`);
