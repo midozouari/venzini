@@ -1,6 +1,6 @@
 # CLAUDE.md: working rules for Venzini
 
-Venzini is a fuel demand forecasting and delivery planning web platform. The MVP is built; the **v1 backend is in progress, built phase by phase (Phase 1: Foundation)**.
+Venzini is a fuel demand forecasting and delivery planning web platform. The MVP is built; the **v1 backend is in progress, built phase by phase (Phase 1: Foundation ✅ merged; next phases on their own branches)**.
 
 ## Source documents (read before each step)
 
@@ -13,7 +13,7 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 ## Scope: MVP built, v1 backend in progress (SDD ch. 7, AC-21, D-26)
 
 - Build the real frontend, answered by **Mock Service Worker** in the browser with fake fixtures. Nothing is saved; reload resets the state.
-- **v1 backend in progress**, built phase by phase (Phase 1: Foundation) in `apps/api`.
+- **v1 backend in progress**, built phase by phase (Phase 1: Foundation ✅ merged; next phases on their own branches) in `apps/api`.
 - The mock handlers do no real calculations: they return scripted outcomes (SDD 7.1, 7.2).
 - Never implement (SRS §20): price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or stock; loading at another warehouse; split deliveries; mobile, live tracking or real integrations; FR-10; plan handover to drivers.
 
@@ -77,7 +77,12 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 
 1. **One step at a time.** Before each step, show a short plan and **wait for the user's OK**.
 2. After each step, run `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm e2e`, then fix failures. Give a short summary: what was built, which SDD/SRS IDs it covers, and how to try it.
-3. **Git:** when a step passes, commit with a conventional message (`feat:`, `fix:`, `docs:`, `chore:`) and push to `main`.
+3. **Git:**
+   - **One branch per phase:** `phase-N-name` (for example `phase-1-foundation`), created from an up-to-date `main`.
+   - **Every task** is committed with a conventional message (`feat:`, `fix:`, `docs:`, `chore:`, `test:`, `ci:`) and pushed to the phase branch.
+   - **CI runs on the phase's pull request** into `main` (a draft until the phase is done).
+   - **The pull request is merged into `main` only when the phase is done and CI (Web and API) is green**, with a regular merge commit so every task commit stays in `main`'s history. Then the remote branch is deleted.
+   - **Never push directly to `main`** (the ruleset "Protect main" also blocks it).
    - **Never force-push.**
    - **Never commit secrets.**
    - **Commit messages never contain a `Co-Authored-By` line or any Claude/AI attribution.**
