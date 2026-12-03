@@ -1472,6 +1472,50 @@ Entry 49 – P3-T1 Snyk findings (mysql2 override, code scan always runs)
   Go ahead with both: add the mysql2 override (^3.26.1), documented in the checklist like the others with the remove-later note, and let the Snyk code scan run even when the dependency scan fails (the job still fails if either finds something). Rerun all checks, add the prompt log entry, commit "fix(security): P3-T1 Snyk findings", push, and report the new CI result for all three jobs, including the first Snyk code-scan result.
   ```
 
+  Follow-up after the CI result (exact):
+
+  ```text
+  Snyk Code is now enabled. Rerun the failed job (gh run rerun 47127355589 --failed) and report the result, including the Snyk code-scan findings. If there are high findings, list them and wait for my decision.
+  ```
+
 * What Claude Code gave back (1–2 lines): Reported CI on draft PR #5 (commit for Entry 48): Web and API passed; Security failed because the first Snyk dependency scan found 1 critical issue, SQL injection in mysql2 3.24.4 (SNYK-JS-MYSQL2-23188839, fixed in 3.25.0), pinned by prisma 7.10.1 and not reported by pnpm audit; gitleaks, pnpm audit and knip passed; the Snyk code scan was skipped after the failure. Proposed the override and the always-run code scan. Built: override mysql2@<3.25.0 to ^3.26.1 in pnpm-workspace.yaml (now 3.26.1), documented in docs/security-checklist.md with the remove-later note; the Snyk code scan step now runs when the dependency scan failed (if: !cancelled() and the token is set), and the job still fails if either scan finds something.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted both changes. The rerun showed Snyk Code was not enabled for the Snyk organization (SNYK-CODE-0005, 403); I enabled Snyk Code and approved rerunning only the failed job (gh run rerun 47127355589 --failed). Result: all three jobs green on PR #5; Snyk dependency scan 0 issues, Snyk code scan 0 high.
 * How I verified it (tests, manual trace, diff): pnpm why mysql2: only 3.26.1. Run one after another: pnpm lint, format:check, typecheck, build, knip and audit (no known vulnerabilities) pass; pnpm test passes (config 2, contracts 36, sample-data 52, api 78, web 72, guard 82); pnpm test:api 214/214; pnpm e2e 260 passed, 1 skipped. Prompt copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 50 – P3-T2 Passwords and lockout
+
+* Prompt (exact):
+
+  ```text
+  P3-T2 Passwords + lockout. Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md and SDD 6.1.2 / NFR-06 / NFR-21 first. No HTTP endpoint yet (login is P3-T3); build the services and their tests.
+
+  Scope:
+  1. PasswordService: Argon2id with the SDD parameters (19 MiB memory, 2 iterations, parallelism 1), the same ones the seed uses. Password rule for new passwords: at least 10 characters, max 200. Never log or return a password or hash.
+  2. LockoutService using the existing login attempts table: 5 failed attempts within 15 minutes lock the account for 15 minutes (ERR-AUTH-03 with details.retry_after_min). A successful login resets the counter. Use an injectable clock so time can be tested.
+  3. Credential check that will back the login: the same error (ERR-AUTH-01) for an unknown login and a wrong password, and run a dummy Argon2id verify for unknown logins so response time does not reveal which logins exist. Inactive account gives ERR-AUTH-02.
+  4. Tests, named by STQA technique:
+     - Boundary Value Analysis: password length 9 / 10 / 200 / 201; failed attempts 4 / 5 / 6; lock window at 14:59 vs 15:00, lock end at 14:59 vs 15:00.
+     - Equivalence partitioning: valid password, too short, too long, unknown login, wrong password, inactive account.
+     - State-transition: unlocked → locked → unlocked after 15 minutes; success resets.
+     - Gray box: no plain-text password anywhere in the database after the seed (TC-SEC-02).
+  5. Update docs/security-checklist.md (items 1 and 5), plus the two follow-ups from P3-T1: the Snyk Code row ("0 high, PR #5") and Entry 49's note that I enabled Snyk Code and approved the rerun.
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(auth): P3-T2 passwords and lockout", push, check CI on PR #5 (all three jobs), and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  OK, go ahead with A and B as recommended, and C as you said (security log in P3-T5). The SDD class names win. One addition: prove the salting with a test: hashing the same password twice gives two different hashes, both verify, and each contains its own salt. Mention salting in checklist item 5.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK, including the refinement, on one condition: P3-T5 must log every attempt refused because of a lock in the security log; note that in docs/security-checklist.md (item 8) so it isn't forgotten. Add the prompt log entry, commit "feat(auth): P3-T2 passwords and lockout", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 6.1.2, 5.3.1 (PasswordHasher, LockoutPolicy, AuthService), SEQ-01 and 5.8 (AuthService sets locked_until), SRS NFR-06, NFR-21, DE-01 and the ERR-AUTH messages; said the SDD class names win over PasswordService/LockoutService and asked three decisions (unknown logins lock too; ERR-AUTH-02 only after the right password; the security log stays in P3-T5). Built in apps/api: an injectable Clock (SystemClock; test-only FixedClock outside the build and coverage), PASSWORD_HASH_OPTIONS shared with the seed, PasswordHasher (Argon2id 19 MiB / 2 / 1, salt per hash, rule 10 to 200 characters from the contracts' Password schema now exported, ERR-VAL-02; dummy verify for unknown logins), LockoutPolicy (pure: 5 failures in 15 min lock for 15 min, replayed from the last 30 min of attempts, success and lock end reset, stored locked_until honoured), LoginAttemptRepository (Prisma only; case-insensitive login re-checked exactly, so _ and % are never wildcards) and AuthService.verifyCredentials (ERR-AUTH-03 with details.retry_after_min, ERR-AUTH-01 for unknown login and wrong password, ERR-AUTH-02 only after the right password, the 5th failure stores locked_until), in a new AuthModule. Refinement reported: attempts refused by a lock are not stored in login_attempt, so the replay is exact (unknown logins have no app_user row). Tests by technique: BVA (password 9/10/200/201, failures 4/5/6, window 14:59/15:00, lock end 14:59/15:00), equivalence partitioning, state transition, salting, and the gray-box TC-SEC-02 on PostgreSQL. Lint first failed on complexity 13 in verifyCredentials; split into small steps.
+* What I accepted / rejected / changed: Accepted the plan with A (unknown logins lock too) and B (ERR-AUTH-02 only after the right password) as recommended, and C (security log in P3-T5); the SDD class names win. Added a salting test (two hashes of the same password differ, each with its own salt, both verify) and salting in checklist item 5. Accepted the refinement on one condition: P3-T5 must log every attempt refused because of a lock in the security log, noted in checklist item 8.
+* How I verified it (tests, manual trace, diff): Run one after another: pnpm lint, format:check, typecheck, build and knip pass; pnpm test passes (config 2, contracts 36, sample-data 52, api 119 with 41 new auth and clock tests, web 72, guard 82); pnpm test:api 222/222 (8 new in auth-credentials.e2e-spec.ts); pnpm test:cov passes: statements 89.0%, branches 80.1%, every new auth file at 100%. Prompts copied from the session transcript. CI on PR #5 checked after the push.

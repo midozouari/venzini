@@ -46,7 +46,7 @@ export default defineConfig({
     coverage: {
       provider: 'istanbul',
       include: ['src/**/*.ts'],
-      exclude: ['src/generated/**', 'src/types/**', 'src/**/*.spec.ts'],
+      exclude: ['src/generated/**', 'src/types/**', 'src/**/*.spec.ts', 'src/testing/**'],
       reporter: ['text', 'text-summary', 'html', 'json-summary'],
       reportsDirectory: 'coverage',
       thresholds: {

@@ -16,9 +16,7 @@ import {
   type SequenceMaxima,
 } from '@venzini/sample-data/dataset';
 import { Client } from 'pg';
-
-/** Argon2id with the SDD parameters (PasswordHasher: memory 19 MiB, 2 iterations, ADR-07, NFR-06). */
-export const PASSWORD_HASH_OPTIONS = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
+import { PASSWORD_HASH_OPTIONS } from '../src/auth/password-hash-options';
 
 /** Rows per INSERT statement. */
 const BATCH_SIZE = 5_000;

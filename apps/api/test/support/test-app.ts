@@ -9,6 +9,7 @@ import { AppModule } from '../../src/app.module';
 import { setupApp } from '../../src/app.setup';
 import { APP_CONFIG } from '../../src/core/config/config.module';
 import type { AppConfig } from '../../src/core/config/config.schema';
+import { Clock } from '../../src/core/clock/clock';
 import { TestRoutesModule } from './test-routes.module';
 import { testDatabaseUrls } from './test-env';
 
@@ -86,6 +87,8 @@ export class TestSchema {
 export interface TestAppOptions {
   schema: TestSchema;
   nodeEnv?: AppConfig['nodeEnv'];
+  /** Replaces the system clock (for example a FixedClock), for tests of time windows. */
+  clock?: Clock;
 }
 
 /**
@@ -95,6 +98,7 @@ export interface TestAppOptions {
 export async function createTestApp({
   schema,
   nodeEnv = 'development',
+  clock,
 }: TestAppOptions): Promise<NestExpressApplication> {
   const config: AppConfig = {
     nodeEnv,
@@ -104,10 +108,11 @@ export async function createTestApp({
     logFileDir: undefined,
     providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
   };
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule, TestRoutesModule] })
+  const builder = Test.createTestingModule({ imports: [AppModule, TestRoutesModule] })
     .overrideProvider(APP_CONFIG)
-    .useValue(config)
-    .compile();
+    .useValue(config);
+  if (clock) builder.overrideProvider(Clock).useValue(clock);
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   await setupApp(app, config);
   return app;

@@ -7,20 +7,20 @@ Sources: SDD 6.1 (security), 5.6.1 (common API rules) and 6.1.4 (OWASP Top 10 ba
 **Status:** `done` = built and verified · `planned` = assigned to a later task · `N/A` = does not apply to
 Venzini (reason given).
 
-Last updated: P3-T1 (03 Dec 2026).
+Last updated: P3-T2 (03 Dec 2026).
 
 ## Checklist
 
 | #   | Item                                                                                                   | Status  | Task                     | How it is verified                                                                                   |
 | --- | ------------------------------------------------------------------------------------------------------ | ------- | ------------------------ | ---------------------------------------------------------------------------------------------------- |
-| 1   | Authentication: password rules (≥ 10 characters), lockout after 5 failures in 15 min for 15 min, server-side session | planned | P3-T2, P3-T3, P3-T4      | API tests                                                                                            |
+| 1   | Authentication: password rules (≥ 10 characters), lockout after 5 failures in 15 min for 15 min, server-side session | planned | P3-T2 (done), P3-T3, P3-T4 | P3-T2 done: password rule 10 to 200 characters (`PasswordHasher.checkPolicy`, ERR-VAL-02) and `LockoutPolicy` (5 failures in 15 min lock for 15 min, ERR-AUTH-03 with `details.retry_after_min`; a success resets; unknown logins lock too), with BVA, equivalence and state-transition tests (`src/auth/*.spec.ts`) and the PostgreSQL test `auth-credentials.e2e-spec.ts`. Server-side session: P3-T3, P3-T4 |
 | 2   | API keys server-side only                                                                              | done    | by design (`.env`)       | gitleaks in CI on every pull request (P3-T1)                                                         |
 | 3   | Database access locked: default-deny role guard (adapted from "owner-only rows" to role-based access, SDD 6.1.1) plus database roles | planned | P3-T5, P3-T9             | RBAC matrix test (TC-SEC-01)                                                                         |
 | 4   | HTTPS (TLS 1.2+)                                                                                       | planned | Phase 8 (P8-T3, nginx)   | Request test against the deployed stack                                                              |
-| 5   | Argon2id password hashing                                                                              | planned | P3-T2 (seed already uses it) | Test: no plain-text passwords stored                                                             |
+| 5   | Argon2id password hashing, salted                                                                      | done    | P3-T2 (seed already used it) | `PasswordHasher`: Argon2id, 19 MiB, 2 iterations, parallelism 1 (shared `PASSWORD_HASH_OPTIONS` with the seed); a new random 16-byte salt per hash, stored in the PHC string: the same password hashed twice gives two different hashes with different salts, and both verify (`password-hasher.spec.ts`). TC-SEC-02 (gray box): after the seed no text, varchar or JSON column of any table contains the demo password, and every hash has its own salt (`auth-credentials.e2e-spec.ts`) |
 | 6   | Server-side validation (Zod on every request)                                                          | done    | continuous               | Checked on every new endpoint (API tests)                                                            |
 | 7   | XSS: React escaping, lint ban on `dangerouslySetInnerHTML`, CSP                                        | planned | P3-T1 (lint), P3-T5 (CSP), P3-T9 and P8 (ZAP) | Lint: done in P3-T1 (`react/no-danger` as error, proved by `packages/config/eslint.config.test.mjs`); CSP and ZAP pending |
-| 8   | Security log (OBS-L3) and an alert on failed-login patterns                                            | planned | P3-T5                    | API tests                                                                                            |
+| 8   | Security log (OBS-L3) and an alert on failed-login patterns                                            | planned | P3-T5                    | API tests. **Must include (agreed in P3-T2):** every login attempt refused because of a lock (ERR-AUTH-03) is written to the security log, because since P3-T2 those attempts are not stored in `login_attempt` (the lock is replayed from it) |
 | 9   | Admin routes admin-only                                                                                | planned | P3-T5, P3-T6             | RBAC matrix test                                                                                     |
 | 10  | Parameterized queries (Prisma; raw SQL only as tagged templates)                                       | done    | Phase 2                  | Code review (SDD 6.1.3)                                                                              |
 | 11  | Secrets in environment variables only (no `NEXT_PUBLIC_` in this stack)                                | done    | by design                | gitleaks in CI (P3-T1)                                                                               |
@@ -68,7 +68,7 @@ reports no known vulnerabilities.
 | gitleaks       | CI `Security` job                        | any secret                                  | Full history: 0 leaks                                           |
 | pnpm audit     | CI `Security` job                        | high or critical                            | 0 vulnerabilities (after the overrides above)                   |
 | Snyk (deps)    | CI `Security` job, needs `SNYK_TOKEN`    | high or critical                            | First run (PR #5): 1 critical, `mysql2` (fixed by the override above) |
-| Snyk Code      | CI `Security` job, needs `SNYK_TOKEN`    | high                                        | First run on the Phase 3 pull request                                    |
+| Snyk Code      | CI `Security` job, needs `SNYK_TOKEN`    | high                                        | 0 high (PR #5, after Snyk Code was enabled)                      |
 | knip           | CI `Security` job                        | unused, unlisted or unresolved dependencies | 0 issues                                                        |
 | ESLint         | CI `Web` and `API` jobs                  | `react/no-danger` (and every other error)   | 0 errors                                                        |
 | Dependabot     | GitHub, weekly                           | opens pull requests                         | Configured in `.github/dependabot.yml`                          |
