@@ -1,8 +1,9 @@
-// Writes the fixtures to packages/sample-data/fixtures (run: pnpm --filter @venzini/sample-data generate).
+// Writes the fixtures to packages/sample-data/fixtures and the simulated road network to the API
+// (run: pnpm --filter @venzini/sample-data generate).
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generateFixtures } from './fixtures';
+import { generateFixtures, ROAD_NETWORK_FILE, roadNetworkFile } from './fixtures';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures');
 const write = (file: string, data: unknown) => {
@@ -60,3 +61,13 @@ export const rawFixtures = {
 `;
 writeFileSync(join(root, 'index.ts'), index);
 console.log(`Fixtures written to ${root}`);
+
+// The simulated road network read by the API's distance adapter (ALG-09, IF-DIST).
+const roadFile = join(root, '..', '..', '..', ROAD_NETWORK_FILE);
+mkdirSync(dirname(roadFile), { recursive: true });
+writeFileSync(
+  roadFile,
+  `${JSON.stringify(roadNetworkFile(), null, 2)}
+`,
+);
+console.log(`Road network written to ${roadFile}`);

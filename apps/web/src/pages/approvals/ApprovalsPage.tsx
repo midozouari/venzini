@@ -85,6 +85,7 @@ export function ApprovalsPage() {
   );
 }
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (24)
 function Approvals({ day, view }: { day: string; view: PlanView }) {
   const stopDecision = useStopDecision(day);
   const planDecision = usePlanDecision(day);
@@ -388,6 +389,7 @@ function RouteGroup({
   );
 }
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
 function ActionRow({
   stop: s,
   route,

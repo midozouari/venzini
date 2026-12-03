@@ -13,6 +13,7 @@ import { useDayStore } from '@/stores/day';
 import { useDevStore } from '@/stores/dev';
 import { MENU, screenFor } from './routes';
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (14)
 export function Shell() {
   const { data: me } = useMe();
   const location = useLocation();

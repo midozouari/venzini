@@ -46,7 +46,29 @@ export default tseslint.config(
     },
   },
   {
+    // The sample-data generator must give the same output on every run (NFR-13, P2-T5): randomness
+    // only from its seeded Rng, never from Math.random, and no reading of the clock.
+    files: ['packages/sample-data/src/**/*.ts'],
     rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'Math', property: 'random', message: 'Use the seeded Rng (src/prng.ts).' },
+        { object: 'Date', property: 'now', message: 'Use the fixed demo dates (src/master.ts).' },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+          message: 'new Date() reads the clock; use the fixed demo dates (src/master.ts).',
+        },
+      ],
+    },
+  },
+  {
+    rules: {
+      // Static analysis (P2-T8): cyclomatic complexity at most 10 per function. MVP functions above it
+      // carry a one-line exception "MVP baseline P2-T8 (N)"; new code never does.
+      complexity: ['error', 10],
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },

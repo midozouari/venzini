@@ -10,6 +10,7 @@ Every document of the Venzini project, in reading order, and where to find each 
 | [Venzini 1 - Requirement Elicitation FV.pdf](Venzini%201%20-%20Requirement%20Elicitation%20FV.pdf) | Stakeholders, user needs (UN), user stories (US-01 to US-21, §9) and use cases (UC-01 to UC-11, §10). |
 | [Venzini 2 - SRS FV.pdf](Venzini%202%20-%20SRS%20FV.pdf) | Software Requirements Specification: what the system must do. Functional requirements FR-01 to FR-85 (§6), business rules, data, screens UI-01 to UI-08 (§13), tests (§16) and acceptance criteria (§17). |
 | [Venzini 3 - SDD FV.pdf](Venzini%203%20-%20SDD%20FV.pdf) | Software Design Document: how it is built. Architecture and views (§5), security (§6), the MVP (§7), testing (§8), design rationale (§9) and the repository structure (Appendix B). |
+| [sdd-deviations.md](sdd-deviations.md) | The approved deviations from the SDD and the SRS: what differs, why, and in which task. |
 | [backlog.md](backlog.md) | Product backlog: every user story and requirement, with its priority and its status (done in the MVP, v1, not planned). |
 | [ai-usage-log.md](ai-usage-log.md) | How AI tools were used in the project, and the rules followed. |
 | [prompt_log.md](prompt_log.md) | Every prompt sent to Claude Code while building the MVP, what came back, what was decided and how it was checked. |

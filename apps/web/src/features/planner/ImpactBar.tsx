@@ -23,6 +23,7 @@ import { formatDuration } from './RouteList';
 
 const signedUsd = (n: number) => `${n < 0 ? '−' : '+'}${formatUsd(Math.abs(n))}`;
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (11)
 export function ImpactBar({
   view,
   pending,

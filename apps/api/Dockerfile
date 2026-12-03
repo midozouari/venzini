@@ -1,5 +1,5 @@
 # Venzini API images (SDD 5.2.1, 5.11). Build from the repo root; two targets:
-#   docker build -f apps/api/Dockerfile --target migrate .   one-shot migrations (and later the seed)
+#   docker build -f apps/api/Dockerfile --target migrate .   one-shot migrations, then the seed if empty
 #   docker build -f apps/api/Dockerfile --target api .       the API server
 # Node 26, not the SDD's node:24: the project moved to Node 26 in P1-T1.
 
@@ -20,9 +20,11 @@ COPY e2e/package.json e2e/
 COPY scripts/demo-video/package.json scripts/demo-video/
 RUN pnpm install --frozen-lockfile --filter "@venzini/api..."
 
-# Sources the API needs: itself, the contracts it imports and the shared TypeScript config.
+# Sources the API needs: itself, the contracts it imports and the shared TypeScript config, plus the
+# sample-data generator, a devDependency used only by the seed (in the migrate image, not the api image).
 COPY packages/config packages/config
 COPY packages/contracts packages/contracts
+COPY packages/sample-data packages/sample-data
 COPY apps/api apps/api
 # Builds the contracts CommonJS bundle, generates the Prisma client, then compiles the API.
 RUN pnpm --filter @venzini/api build
@@ -48,7 +50,7 @@ RUN cd /out/node_modules/.pnpm \
          -o -name '*sqlserver*' -o -name '*.mjs' -o -name '*.map' \) -delete; \
      done
 
-# ---- migrate: one-shot container that runs prisma migrate deploy as the owner role ----
+# ---- migrate: one-shot container: prisma migrate deploy, then the seed of an empty database ----
 FROM node:26-alpine AS migrate
 # Prisma's migration engine needs OpenSSL on Alpine.
 RUN apk add --no-cache openssl

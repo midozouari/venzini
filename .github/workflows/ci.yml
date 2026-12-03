@@ -1,7 +1,8 @@
 # Continuous integration on every push to main and every pull request into main (SDD 8.1).
 # - web: lint, format, type-check, unit tests, build, page size budget and end-to-end tests (the MVP).
-# - api: the v1 backend (P1-T8): lint, type-check, unit tests, API tests against a real PostgreSQL,
-#   coverage (reported only, no threshold yet) and build.
+# - api: the v1 backend (P1-T8, P2-T8): lint, type-check, unit tests, database checks (migrations on a
+#   fresh database, schema drift, seed and second seed), API tests against a real PostgreSQL, coverage
+#   with thresholds (Istanbul), a run summary and build.
 # Both run on the Node version in .nvmrc.
 name: CI
 
@@ -81,6 +82,9 @@ jobs:
       # API tests (SDD 8.2): the separate venzini_test database, one schema per test file.
       TEST_DATABASE_URL: postgresql://venzini_app:ci-app-password@localhost:5432/venzini_test
       TEST_MIGRATE_DATABASE_URL: postgresql://venzini_owner:ci-owner-password@localhost:5432/venzini_test
+      # Database checks (P2-T8): migrations and the seed on the empty venzini database, as the owner.
+      MIGRATE_DATABASE_URL: postgresql://venzini_owner:ci-owner-password@localhost:5432/venzini
+      DEMO_PASSWORD: ci-demo-password-only
       LOG_LEVEL: silent
     services:
       db:
@@ -133,13 +137,35 @@ jobs:
       - name: Unit tests
         run: pnpm --filter @venzini/api test
 
+      # Database checks (P2-T8, SDD 5.11.4): the steps a deployment runs, on a fresh database.
+      - name: Apply all migrations to a fresh database
+        run: pnpm db:migrate
+
+      - name: Schema drift (schema.prisma against the migrated database)
+        run: pnpm --filter @venzini/api db:drift
+
+      - name: Seed (SC-01, the default scenario)
+        run: pnpm seed
+
+      - name: Row counts after the seed
+        run: pnpm --filter @venzini/api db:check-seed
+
+      - name: Second seed is safe (refused by pnpm seed, skipped on start, nothing duplicated)
+        run: |
+          if pnpm seed; then
+            echo "A second pnpm seed was not refused."
+            exit 1
+          fi
+          pnpm seed --skip-if-seeded
+          pnpm --filter @venzini/api db:check-seed
+
       - name: API tests (Supertest against PostgreSQL)
         run: pnpm test:api
 
-      - name: Coverage (report only, no threshold yet)
+      - name: Coverage (Istanbul; statements 80%, branches 70%, engine lines 80%)
         run: pnpm test:cov
 
-      - name: Coverage summary
+      - name: Run summary (coverage, BVA tests, complexity)
         if: always()
         working-directory: apps/api
         run: node scripts/coverage-summary.mjs

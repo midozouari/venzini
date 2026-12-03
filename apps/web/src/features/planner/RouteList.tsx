@@ -179,6 +179,7 @@ function StopNumber({ route, n }: { route: Route; n: number }) {
   );
 }
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (20)
 function RouteCard({
   route,
   view,

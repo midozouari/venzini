@@ -12,15 +12,20 @@
     "typecheck": "pnpm --filter @venzini/contracts build && prisma generate && tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json",
     "test": "prisma generate && vitest run --project unit",
     "test:api": "prisma generate && vitest run --project api",
-    "test:cov": "prisma generate && vitest run --coverage",
+    "test:cov": "prisma generate && vitest run --coverage --reporter=default --reporter=json --outputFile.json=coverage/test-results.json",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate deploy"
+    "prisma:migrate": "prisma migrate deploy",
+    "seed": "tsx prisma/seed.ts",
+    "db:reset": "tsx prisma/db-reset.ts",
+    "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
+    "db:check-seed": "tsx prisma/check-seed.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
     "@nestjs/swagger": "12.1.3",
+    "@node-rs/argon2": "2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@venzini/contracts": "workspace:*",
@@ -39,10 +44,12 @@
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
-    "@vitest/coverage-v8": "5.0.5",
+    "@venzini/sample-data": "workspace:*",
+    "@vitest/coverage-istanbul": "5.0.5",
     "pg": "^8.23.1",
     "prisma": "7.10.1",
     "supertest": "7.3.2",
+    "tsx": "^4.23.15",
     "unplugin-swc": "2.0.0",
     "vitest": "^5.0.5"
   }

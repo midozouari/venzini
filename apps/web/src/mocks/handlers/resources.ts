@@ -69,6 +69,7 @@ export const resourceHandlers = [
 
   http.put<{ day: string }>(
     api('/resources/:day'),
+    // eslint-disable-next-line complexity -- MVP baseline P2-T8 (14)
     route('API-07', async ({ request, params, user }) => {
       const day = params.day;
       if (!LocalDate.safeParse(day).success)
@@ -171,6 +172,7 @@ export const resourceHandlers = [
 
   http.patch<{ routeId: string }>(
     api('/trips/:routeId'),
+    // eslint-disable-next-line complexity -- MVP baseline P2-T8 (16)
     route('API-08', async ({ request, params }) => {
       const trip = store.state.trips.find((t) => t.route_id === params.routeId);
       if (!trip) return fail('ERR-API-01');

@@ -19,6 +19,8 @@ import {
   type RiskLevel,
   type Route,
   type Stop,
+  distanceBetween,
+  type DistanceMatrixResult,
 } from '@venzini/contracts';
 import { addDays, hhmmToMinutes, localMinutesToIso, minutesToHhmm } from './dates';
 import type { ForecastResult } from './forecast';
@@ -40,7 +42,6 @@ import {
   type StationSpec,
   type TankerSpec,
 } from './master';
-import { distance, type DistanceMatrix } from './roads';
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const tankKey = (station: string, fuel: string) => `${station}|${fuel}`;
@@ -78,6 +79,7 @@ export interface TankState {
   forecast: ForecastResult;
 }
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (12)
 export function computeTanks(forecasts: Map<string, ForecastResult>): Map<string, TankState> {
   const tanks = new Map<string, TankState>();
   for (const st of STATIONS)
@@ -136,7 +138,7 @@ export function computeTanks(forecasts: Map<string, ForecastResult>): Map<string
 // ---------- Planning context ----------
 
 export interface PlanContext {
-  matrix: DistanceMatrix;
+  matrix: DistanceMatrixResult;
   serving: Map<string, string>;
   tanks: Map<string, TankState>;
   /** Warehouse stock per warehouse and fuel on the delivery day. */
@@ -190,7 +192,7 @@ export function priorityRanks(ctx: PlanContext): Map<string, number> {
         1,
         r.hours ?? Infinity,
         -sum(neededFuels(ctx, s.id).map((n) => n.litres)),
-        distance(ctx.matrix, ctx.serving.get(s.id)!, s.id).km,
+        distanceBetween(ctx.matrix, ctx.serving.get(s.id)!, s.id).km,
       ],
     };
   });
@@ -289,7 +291,7 @@ export function buildRoutes(ctx: PlanContext, specs: RouteSpec[], routeIds: stri
     const segments: RouteCalc['segments'] = [];
     const stops: StopCalc[] = [];
     for (const sid of spec.stations) {
-      const leg = distance(ctx.matrix, prev, sid);
+      const leg = distanceBetween(ctx.matrix, prev, sid);
       segments.push({ from: prev, to: sid, km: round1(leg.km), minutes: leg.minutes });
       const s = station(sid);
       const arrival = Math.max(hhmmToMinutes(s.open), clock + leg.minutes); // Eq. (20)
@@ -302,7 +304,7 @@ export function buildRoutes(ctx: PlanContext, specs: RouteSpec[], routeIds: stri
       clock = arrival + unload;
       prev = sid;
     }
-    const back = distance(ctx.matrix, prev, home);
+    const back = distanceBetween(ctx.matrix, prev, home);
     segments.push({ from: prev, to: home, km: round1(back.km), minutes: back.minutes });
     const ret = clock + back.minutes;
     returns.set(spec.tanker, ret);
@@ -338,6 +340,7 @@ export function buildRoutes(ctx: PlanContext, specs: RouteSpec[], routeIds: stri
 }
 
 /** Hard-rule check of a recommended plan (PlanValidator, FR-29 to FR-33): throws on a violation. */
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
 export function validatePlan(ctx: PlanContext, plan: PlanCalc): void {
   for (const r of plan.routes) {
     const t = tanker(r.spec.tanker);
@@ -722,6 +725,7 @@ export function analyseEdit(
 
 // ---------- ALG-07: maximum quantity for a stop and fuel ----------
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
 export function quantityLimits(
   ctx: PlanContext,
   plan: PlanCalc,

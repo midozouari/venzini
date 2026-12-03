@@ -248,6 +248,7 @@ function RouteLines({
   const dash = route.trip_no === 2 ? '8 9' : undefined;
   return (
     <>
+      {/* eslint-disable-next-line complexity -- MVP baseline P2-T8 (13) */}
       {legs.map(({ from, to, index, seg }) => {
         const a = where.get(from)?.at;
         const b = where.get(to)?.at;

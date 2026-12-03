@@ -187,6 +187,7 @@ function snapshot(view: PlanView, routeStop: { route: Route; stop: Stop } | null
 }
 
 /** One append-only decision log entry (FR-72, TBL-24). */
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (20)
 function logDecision(
   day: string,
   dp: DayPlan,
@@ -284,6 +285,7 @@ const unknownLimits = (station: string): Limits => ({
 export const planHandlers = [
   http.post(
     api('/plans'),
+    // eslint-disable-next-line complexity -- MVP baseline P2-T8 (15)
     endpoint('API-11', async ({ request }) => {
       const body = await readBody(request, GeneratePlanRequest);
       if ('error' in body) return body.error;
@@ -356,6 +358,7 @@ export const planHandlers = [
 
   http.post<{ id: string }>(
     api('/plans/:id/edits'),
+    // eslint-disable-next-line complexity -- MVP baseline P2-T8 (40)
     endpoint('API-13', async ({ request, params }) => {
       const body = await readBody(request, EditRequest);
       if ('error' in body) return body.error;
@@ -534,6 +537,7 @@ export const planHandlers = [
 
   http.post<{ id: string; stopId: string }>(
     api('/plans/:id/stops/:stopId/decision'),
+    // eslint-disable-next-line complexity -- MVP baseline P2-T8 (19)
     endpoint('API-15', async ({ request, params, user }) => {
       const body = await readBody(request, StopDecisionRequest);
       if ('error' in body) return body.error;
@@ -679,6 +683,7 @@ export const planHandlers = [
 
   http.post<{ id: string }>(
     api('/plans/:id/decision'),
+    // eslint-disable-next-line complexity -- MVP baseline P2-T8 (14)
     endpoint('API-16', async ({ request, params, user }) => {
       const body = await readBody(request, PlanDecisionRequest);
       if ('error' in body) return body.error;

@@ -1,7 +1,19 @@
+import { ProviderSource } from '@venzini/contracts';
 import { z } from 'zod';
 
 /** An empty value (`PORT=`) counts as unset, so the default applies. */
 const blankToUndefined = (value: unknown): unknown => (value === '' ? undefined : value);
+
+/** PROVIDER_*: the adapter bound to one provider interface; only `simulated` exists in v1. */
+const providerSetting = () =>
+  z.preprocess(
+    blankToUndefined,
+    z
+      .enum(ProviderSource.options, {
+        error: `must be one of ${ProviderSource.options.join(', ')}`,
+      })
+      .default('simulated'),
+  );
 
 /**
  * Every environment variable the API reads (SDD 5.11.2, 6.4), validated once at start.
@@ -53,6 +65,11 @@ export const envSchema = z.object({
       .regex(/^(\/|[A-Za-z]:[\\/])/, { error: 'must be an absolute folder path' })
       .optional(),
   ),
+  // SDD 5.6.6, 5.11.2: adapter bound to each provider interface (NFR-12, NFR-15). v1 has only the
+  // simulated adapters; a real one adds a value here and a case in DataModule.
+  PROVIDER_WEATHER: providerSetting(),
+  PROVIDER_EVENTS: providerSetting(),
+  PROVIDER_DIST: providerSetting(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -64,6 +81,12 @@ export interface AppConfig {
   readonly databaseUrl: string;
   readonly logLevel: Env['LOG_LEVEL'];
   readonly logFileDir: string | undefined;
+  /** Adapter bound to IF-WEATHER, IF-EVENTS and IF-DIST (SDD 5.6.6). */
+  readonly providers: Readonly<{
+    weather: ProviderSource;
+    events: ProviderSource;
+    distance: ProviderSource;
+  }>;
 }
 
 export function toAppConfig(env: Env): AppConfig {
@@ -73,5 +96,10 @@ export function toAppConfig(env: Env): AppConfig {
     databaseUrl: env.DATABASE_URL,
     logLevel: env.LOG_LEVEL,
     logFileDir: env.LOG_FILE_DIR,
+    providers: Object.freeze({
+      weather: env.PROVIDER_WEATHER,
+      events: env.PROVIDER_EVENTS,
+      distance: env.PROVIDER_DIST,
+    }),
   });
 }

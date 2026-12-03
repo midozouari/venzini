@@ -31,6 +31,7 @@ const out = join(root, 'demo-output');
 const args = new Set(process.argv.slice(2));
 const log = (msg: string) => console.log(`[demo] ${msg}`);
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (11)
 async function main() {
   const scenes = readScript(join(root, 'docs', 'demo-script.md'));
   // The robot's actions must match the script's scenes; a changed script needs scenes.ts updated.

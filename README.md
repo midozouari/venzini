@@ -187,11 +187,18 @@ cp .env.example .env   # makes your own settings file (works in PowerShell, macO
 
 Open `.env` and replace every `change-me` password with your own, using the same values inside the URLs below them. `.env` is never committed. The database roles are created only on the very first `pnpm db:up`, so changing a password later needs a fresh database volume.
 
+`PROVIDER_WEATHER`, `PROVIDER_EVENTS` and `PROVIDER_DIST` choose where weather, local events and road distances come from. Version 1 only has `simulated` (the sample data in the database), so leave them as they are.
+
+`DEMO_PASSWORD` is the password of every sample account (`sara.m`, `karim.b`, `nadia.a`, …) once the database is seeded: at least 10 characters, stored only as an Argon2id hash, never printed. Choose your own; the browser-only MVP keeps its documented demo password.
+
 ### Commands
 
 | Command                               | What it does                                                                                                       |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `pnpm db:up` / `pnpm db:down`         | Starts / stops the database alone in Docker, on `localhost:5433`. The data is kept.                                |
+| `pnpm db:migrate`                     | Applies new database migrations to the dev database.                                                               |
+| `pnpm seed`                           | Fills an **empty** database with the sample data (3 years of history, the demo day). Refuses a filled database.    |
+| `pnpm db:reset`                       | Deletes the local dev database, rebuilds it from the migrations and seeds it. Refuses any other database.          |
 | `pnpm dev:api`                        | Runs the API on your computer with automatic reload, on port 3000. Needs `pnpm db:up` first.                       |
 | `pnpm dev:api:pretty`                 | The same, with easy-to-read logs.                                                                                  |
 | `pnpm stack:up:dev`                   | Builds and starts the whole backend in Docker in development mode (ports 3000 and 5433, on this computer only).    |
@@ -202,7 +209,13 @@ Open `.env` and replace every `change-me` password with your own, using the same
 | `pnpm test:api`                       | API tests against a real database. Needs `pnpm db:up`; uses the separate `venzini_test` database, never your data. |
 | `pnpm test:cov`                       | All API tests with a coverage report; open `apps/api/coverage/index.html` in a browser for the details.            |
 
+**Quality gates (P2-T8).** `pnpm test:cov` fails below 80% of statements or 70% of branches in the API, or below 80% of lines in its `engine` folders (SDD 8.1, NFR-28). `pnpm lint` refuses any function with a cyclomatic complexity above 10; the older MVP functions above it carry a one-line `MVP baseline P2-T8` exception. In CI, the API job also applies all migrations to an empty database, checks that `schema.prisma` matches them (`pnpm --filter @venzini/api db:drift`), seeds it, checks the row counts (`db:check-seed`) and proves that a second seed changes nothing.
+
 `pnpm dev:api` and `pnpm stack:up:dev` both use port 3000: run only one at a time.
+
+**Scenarios.** `pnpm db:reset --scenario SC-02` (or `pnpm seed --scenario SC-02` on an empty database) loads a test scenario instead of the normal day: SC-02 tanker shortage, SC-03a/b/c missing drivers / tankers / stock, SC-04 tight windows and long distances, SC-05 edits, SC-06 data gaps, SC-07 risk boundaries, SC-08 fairness (SRS 16.1). The rules of the sample history are in [docs/sample-data-rules.md](docs/sample-data-rules.md).
+
+**Docker start.** The one-shot `migrate` container applies the migrations, then seeds the database only if it is empty (`SEED_ON_START=true`, scenario `SEED_SCENARIO`). **Set `SEED_ON_START=false` in any real deployment:** the seed loads demo accounts that all share the demo password.
 
 ### Addresses (with `pnpm dev:api` or `pnpm stack:up:dev`)
 

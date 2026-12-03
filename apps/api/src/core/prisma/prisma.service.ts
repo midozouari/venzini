@@ -37,6 +37,19 @@ function describe(error: unknown): string {
 }
 
 /**
+ * Prisma's `?schema=` URL parameter (default public): the driver adapter puts it in every query, and it
+ * is removed from the connection string given to node-postgres. Used by the API tests (one schema per
+ * test file, SDD 8.2); the dev and Docker databases use public.
+ */
+export function splitSchema(databaseUrl: string): { connectionString: string; schema?: string } {
+  const url = new URL(databaseUrl);
+  const schema = url.searchParams.get('schema');
+  if (!schema) return { connectionString: databaseUrl };
+  url.searchParams.delete('schema');
+  return { connectionString: url.toString(), schema };
+}
+
+/**
  * The only database client of the API (SDD 5.5, ADR-03). Connects as the runtime role venzini_app
  * through DATABASE_URL, with a pool of 10 connections (SDD 5.10). Checked once at start; closed on shutdown.
  */
@@ -45,12 +58,12 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   private readonly logger = new Logger(PrismaService.name);
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
+    const { connectionString, schema } = splitSchema(config.databaseUrl);
     super({
-      adapter: new PrismaPg({
-        connectionString: config.databaseUrl,
-        max: 10,
-        connectionTimeoutMillis: 5000,
-      }),
+      adapter: new PrismaPg(
+        { connectionString, max: 10, connectionTimeoutMillis: 5000 },
+        schema ? { schema } : undefined,
+      ),
     });
   }
 

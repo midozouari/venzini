@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../config/config.schema';
-import { DatabaseUnavailableError, PrismaService } from './prisma.service';
+import { DatabaseUnavailableError, PrismaService, splitSchema } from './prisma.service';
 
 const config: AppConfig = {
   nodeEnv: 'test',
@@ -10,6 +10,7 @@ const config: AppConfig = {
   databaseUrl: 'postgresql://venzini_app:app-secret-123@127.0.0.1:1/venzini',
   logLevel: 'silent',
   logFileDir: undefined,
+  providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
 };
 
 /** A PrismaService whose $queryRaw is replaced by the given fake. */
@@ -62,5 +63,20 @@ describe('PrismaService start-up check (fail fast)', () => {
   it('keeps a useful reason from a non-Error value', async () => {
     const thrown = await startupError(serviceWith(() => Promise.reject('socket closed')));
     expect(thrown.message).toContain('socket closed');
+  });
+});
+
+describe('splitSchema (Prisma schema parameter)', () => {
+  it('keeps a URL without schema as it is (public)', () => {
+    expect(splitSchema(config.databaseUrl)).toEqual({ connectionString: config.databaseUrl });
+  });
+
+  it('takes the schema out of the connection string for the adapter', () => {
+    const { connectionString, schema } = splitSchema(
+      'postgresql://u:p@localhost:5433/venzini_test?options=-c+search_path%3Dt_1&schema=t_1',
+    );
+    expect(schema).toBe('t_1');
+    expect(new URL(connectionString).searchParams.has('schema')).toBe(false);
+    expect(new URL(connectionString).searchParams.get('options')).toBe('-c search_path=t_1');
   });
 });

@@ -12,6 +12,10 @@ import {
   type Resources,
   type Station,
   type Trip,
+  buildDistanceMatrix,
+  distanceBetween,
+  type DistanceMatrixResult,
+  type Road,
 } from '@venzini/contracts';
 import { addDays, localMinutesToIso } from './dates';
 import { forecastPair, toForecast, type ForecastResult } from './forecast';
@@ -51,7 +55,7 @@ import {
   type RouteSpec,
 } from './planning';
 import { rngFor, SAMPLE_DATA_SEED } from './prng';
-import { buildRoads, distance, floydWarshall, type DistanceMatrix } from './roads';
+import { buildRoads, type Point } from './roads';
 import type { Fixtures, PlanOutcome } from './schemas';
 
 export const OPTIMAL_PLAN_ID = 'PL-2211';
@@ -72,7 +76,7 @@ const OPTIMAL_ASSIGNMENT: RouteSpec[] = [
 const UNAVAILABLE_TANKER_DEMO = 'T-06';
 
 export interface GeneratorState {
-  matrix: DistanceMatrix;
+  matrix: DistanceMatrixResult;
   ctx: PlanContext;
   forecasts: Map<string, ForecastResult>;
   optimal: PlanCalc;
@@ -80,12 +84,12 @@ export interface GeneratorState {
 }
 
 /** Closest warehouse by road distance; ties → lower warehouse ID (BR-17, FR-34). */
-function servingWarehouses(matrix: DistanceMatrix): Map<string, string> {
+function servingWarehouses(matrix: DistanceMatrixResult): Map<string, string> {
   return new Map(
     STATIONS.map((s) => {
       const best = WAREHOUSES.map((w) => ({
         id: w.warehouse_id,
-        km: distance(matrix, w.warehouse_id, s.id).km,
+        km: distanceBetween(matrix, w.warehouse_id, s.id).km,
       })).sort((a, b) => a.km - b.km || a.id.localeCompare(b.id))[0]!;
       return [s.id, best.id];
     }),
@@ -97,7 +101,7 @@ function orderByInsertion(ctx: PlanContext, spec: RouteSpec): RouteSpec {
   const home = tanker(spec.tanker).warehouse;
   const byPriority = [...spec.stations].sort((a, b) => ctx.rank.get(a)! - ctx.rank.get(b)!);
   const order: string[] = [];
-  const km = (x: string, y: string) => distance(ctx.matrix, x, y).km;
+  const km = (x: string, y: string) => distanceBetween(ctx.matrix, x, y).km;
   for (const s of byPriority) {
     let best = 0;
     let bestCost = Infinity;
@@ -115,6 +119,32 @@ function orderByInsertion(ctx: PlanContext, spec: RouteSpec): RouteSpec {
   return { ...spec, stations: order };
 }
 
+/** The simulated road network behind ALG-09 (SDD 5.9.9): the 23 points and their roads. */
+export function generateRoadNetwork(): { points: Point[]; roads: Road[] } {
+  const points = [
+    ...WAREHOUSES.map((w) => ({ id: w.warehouse_id, lat: w.latitude, lon: w.longitude })),
+    ...STATIONS.map((s) => ({ id: s.id, lat: s.lat, lon: s.lon })),
+  ];
+  return { points, roads: buildRoads(points, rngFor('roads')) };
+}
+
+/** Where `generate` writes the road network for the API's simulated distance adapter (IF-DIST). */
+export const ROAD_NETWORK_FILE = 'apps/api/src/data/simulated/road-network.json';
+
+/**
+ * The road network file: points with their coordinates (to notice a moved station) and the roads, both
+ * in ID order. Generated, never edited by hand.
+ */
+export function roadNetworkFile() {
+  const { points, roads } = generateRoadNetwork();
+  return {
+    generated_by:
+      'pnpm --filter @venzini/sample-data generate (seed 42). Do not edit. Fake sample data only.',
+    points: [...points].sort((a, b) => a.id.localeCompare(b.id)),
+    roads,
+  };
+}
+
 export function buildState(): GeneratorState {
   const ext = generateExternal();
   const sales = generateSales(ext);
@@ -124,12 +154,8 @@ export function buildState(): GeneratorState {
       forecasts.set(tankKeyOf(st.id, fuel), forecastPair(st, fuel, sales, ext));
   const tanks = computeTanks(forecasts);
 
-  const points = [
-    ...WAREHOUSES.map((w) => ({ id: w.warehouse_id, lat: w.latitude, lon: w.longitude })),
-    ...STATIONS.map((s) => ({ id: s.id, lat: s.lat, lon: s.lon })),
-  ];
-  const roads = buildRoads(points, rngFor('roads'));
-  const matrix = floydWarshall(points.map((p) => p.id).sort(), roads);
+  const { points, roads } = generateRoadNetwork();
+  const matrix = buildDistanceMatrix(points.map((p) => p.id).sort(), roads);
 
   // Driver pairing: same home warehouse, ID order (FR-35).
   const drivers = new Map<string, { driver_id: string; full_name: string }>();
@@ -549,6 +575,7 @@ function decisionsFixture(users: Fixtures['users']): DecisionEntry[] {
     const j = rng.int(0, i);
     [labels[i], labels[j]] = [labels[j]!, labels[i]!];
   }
+  // eslint-disable-next-line complexity -- MVP baseline P2-T8 (21)
   const entries: DecisionEntry[] = labels.map((label, i) => {
     const day = addDays(PAST_DAY, -Math.floor(i * 0.66)); // 30 entries over 20 delivery days
     const decidedAt = localMinutesToIso(addDays(day, -1), rng.int(15 * 60, 18 * 60));

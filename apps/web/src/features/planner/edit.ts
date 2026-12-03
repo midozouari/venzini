@@ -52,6 +52,23 @@ export function moveTargets(view: PlanView, routeId: string): Route[] {
 export type DropResult =
   { kind: 'edit'; edit: EditRequest } | { kind: 'refused'; warehouse: string } | { kind: 'none' };
 
+/** The route and position a stop is dropped at: before a stop, or at the end of a route card. */
+function dropTarget(
+  view: PlanView,
+  from: Route,
+  overId: string,
+): { target: Route; position: number } | null {
+  if (overId.startsWith('route:')) {
+    const target = view.routes.find((r) => r.route_id === overId.slice('route:'.length));
+    if (!target) return null;
+    const position =
+      target.route_id === from.route_id ? target.stops.length : target.stops.length + 1;
+    return { target, position };
+  }
+  const over = findStop(view, overId);
+  return over ? { target: over.route, position: over.stop.stop_order } : null;
+}
+
 /**
  * Turns a drag-and-drop into an edit. `overId` is a stop id (drop before or onto that stop) or a
  * route card id (drop at the end of that route).
@@ -60,19 +77,9 @@ export function dropToEdit(view: PlanView, stopId: string, overId: string | null
   const loc = findStop(view, stopId);
   if (!loc || !overId || overId === stopId) return { kind: 'none' };
   const version = view.plan.version;
-  let target: Route | undefined;
-  let position: number;
-  if (overId.startsWith('route:')) {
-    target = view.routes.find((r) => r.route_id === overId.slice('route:'.length));
-    if (!target) return { kind: 'none' };
-    position =
-      target.route_id === loc.route.route_id ? target.stops.length : target.stops.length + 1;
-  } else {
-    const over = findStop(view, overId);
-    if (!over) return { kind: 'none' };
-    target = over.route;
-    position = over.stop.stop_order;
-  }
+  const drop = dropTarget(view, loc.route, overId);
+  if (!drop) return { kind: 'none' };
+  const { target, position } = drop;
   if (target.route_id === loc.route.route_id) {
     if (position === loc.stop.stop_order) return { kind: 'none' };
     return {

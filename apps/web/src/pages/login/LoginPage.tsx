@@ -27,6 +27,7 @@ const LoginForm = z.object({
 });
 type LoginForm = z.infer<typeof LoginForm>;
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (14)
 export function LoginPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();

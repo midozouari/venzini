@@ -114,6 +114,7 @@ export function PlannerPage() {
 
 type Notice = { tone: 'alert' | 'status'; text: string } | null;
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (18)
 function Planner({
   day,
   view: base,

@@ -1,0 +1,16 @@
+{
+  "format": ["typescript", "tsx", "javascript"],
+  "reporters": ["console"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "**/generated/**",
+    "**/playwright-report/**",
+    "**/test-results/**",
+    "graphify-out/**",
+    "apps/web/public/mockServiceWorker.js",
+    "apps/web/src/mocks/fixtures/**"
+  ],
+  "gitignore": true
+}

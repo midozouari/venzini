@@ -159,6 +159,7 @@ const impact = (r: ForecastResult, k: keyof DayResult['m']) =>
   round1(mean(r.days.map((d) => d.m[k] - 1)) * 100);
 
 /** Builds the API-10 forecast (DE-14), with factor sentences from the template catalogue. */
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (15)
 export function toForecast(
   r: ForecastResult,
   ext: External,
