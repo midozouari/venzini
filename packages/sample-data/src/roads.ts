@@ -42,6 +42,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * Simulated roads: each point is linked to its 3 nearest neighbours; a road is longer than the
  * straight line by a seeded winding factor (1.15–1.40). Extra roads join any separate parts.
  */
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
 export function buildRoads(points: Point[], rng: Rng, neighbours = 3): Road[] {
   const pairs = new Map<string, Road>();
   const addRoad = (a: Point, b: Point) => {

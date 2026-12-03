@@ -78,6 +78,7 @@ export interface TankState {
   forecast: ForecastResult;
 }
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (12)
 export function computeTanks(forecasts: Map<string, ForecastResult>): Map<string, TankState> {
   const tanks = new Map<string, TankState>();
   for (const st of STATIONS)
@@ -338,6 +339,7 @@ export function buildRoutes(ctx: PlanContext, specs: RouteSpec[], routeIds: stri
 }
 
 /** Hard-rule check of a recommended plan (PlanValidator, FR-29 to FR-33): throws on a violation. */
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
 export function validatePlan(ctx: PlanContext, plan: PlanCalc): void {
   for (const r of plan.routes) {
     const t = tanker(r.spec.tanker);
@@ -722,6 +724,7 @@ export function analyseEdit(
 
 // ---------- ALG-07: maximum quantity for a stop and fuel ----------
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
 export function quantityLimits(
   ctx: PlanContext,
   plan: PlanCalc,

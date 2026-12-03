@@ -82,6 +82,7 @@ async function send(method: Method, path: string, body: unknown): Promise<Respon
 /** Every answer of the Venzini API carries a correlation ID (SDD 5.6.1). */
 const fromApi = (res: Response | null): boolean => !!res?.headers.get(CORRELATION_HEADER);
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (15)
 export async function request<S extends z.ZodType>(
   method: Method,
   path: string,

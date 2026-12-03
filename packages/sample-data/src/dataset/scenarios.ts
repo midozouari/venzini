@@ -120,6 +120,7 @@ function setHours(d: Dataset, station: string, fuel: string, hours: number): Dat
 }
 
 /** Returns the data set of a scenario. The base set is never changed in place. */
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
 export function applyScenario(base: Dataset, scenario: Scenario): Dataset {
   const id = scenario === 'SC-03' ? 'SC-03a' : scenario;
   if (id === 'SC-01' || id === 'SC-05') return base;

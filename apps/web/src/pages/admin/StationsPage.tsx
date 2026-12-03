@@ -219,6 +219,7 @@ interface TankDraft {
 const toNumber = (v: string) => (v.trim() === '' ? undefined : Number(v));
 const toText = (n: number | null) => (n === null ? '' : String(n));
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (28)
 function StationDialog({
   station,
   onClose,

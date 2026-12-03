@@ -83,6 +83,7 @@ export const adminHandlers = [
 
   http.patch<{ id: string }>(
     api('/users/:id'),
+    // eslint-disable-next-line complexity -- MVP baseline P2-T8 (14)
     route('API-04', async ({ request, params, user: me }) => {
       const user = store.state.users.find((u) => u.id === params.id);
       if (!user) return fail('ERR-API-01');

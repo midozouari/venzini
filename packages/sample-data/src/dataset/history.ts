@@ -102,6 +102,7 @@ function weatherFactor(w: WeatherValue | undefined): number {
 }
 
 /** Weather, events and calendar rows: generated for the history, the MVP's values for the forecast week. */
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (17)
 function generateExternalRows(): {
   rows: ExternalFactorRow[];
   weather: Map<string, WeatherValue>;
@@ -195,6 +196,7 @@ function generateExternalRows(): {
   return { rows, weather, events };
 }
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (20)
 export function generateHistory(): HistoryResult {
   const { rows: external, weather, events } = generateExternalRows();
   const sales: SalesHistoryRow[] = [];

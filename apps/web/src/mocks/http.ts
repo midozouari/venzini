@@ -68,6 +68,14 @@ function fieldPath(path: PropertyKey[]): string {
   );
 }
 
+/** A value that was not given: absent, or an empty text box (SRS 14.2 ERR-VAL-01). */
+function isMissing(issue: z.core.$ZodIssue): boolean {
+  return (
+    (issue.code === 'invalid_type' && issue.message.includes('received undefined')) ||
+    (issue.code === 'too_small' && issue.origin === 'string' && Number(issue.minimum) === 1)
+  );
+}
+
 /** Turns the first Zod issue into ERR-VAL-01 (missing) or ERR-VAL-02 (rule broken), naming the field. */
 export function validationError(error: z.ZodError) {
   const issue = error.issues[0]!;
@@ -79,10 +87,7 @@ export function validationError(error: z.ZodError) {
   const last = [...issue.path].reverse().find((p) => typeof p === 'string');
   const name = label(typeof last === 'string' ? last : 'Request');
   const field = issue.path.length ? fieldPath(issue.path) : undefined;
-  const missing =
-    (issue.code === 'invalid_type' && issue.message.includes('received undefined')) ||
-    // An empty text box is a missing value too (SRS 14.2 ERR-VAL-01).
-    (issue.code === 'too_small' && issue.origin === 'string' && Number(issue.minimum) === 1);
+  const missing = isMissing(issue);
   if (missing) return fail('ERR-VAL-01', { field: name }, field ? { field } : {});
   return fail('ERR-VAL-02', { field: name, rule: issue.message }, field ? { field } : {});
 }

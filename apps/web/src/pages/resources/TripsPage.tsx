@@ -26,6 +26,7 @@ import { ResourcesTabs, toRecord } from './ResourcesTabs';
 
 type Action = { kind: 'departure' | 'return'; trip: Trip } | { kind: 'cancel'; trip: Trip };
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (11)
 export function TripsPage() {
   const day = useDayStore((s) => s.day);
   const trips = useTrips(day);

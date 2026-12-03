@@ -121,6 +121,15 @@ describe('decision log protection and decided plans (P2-T4)', () => {
       expect(Number(count)).toBe(3);
     });
 
+    it('still lets the owner add and read entries (the triggers stop only changes)', async () => {
+      await owner.query(logEntrySql(planId, 'c-owner'));
+      const count = await value<string>(
+        owner,
+        "SELECT count(*) FROM decision_log_entry WHERE correlation_id = 'c-owner'",
+      );
+      expect(Number(count)).toBe(1);
+    });
+
     it('gives venzini_app no right to change, delete or empty the log, not even per column', async () => {
       const { rows } = await owner.query(`SELECT
           has_table_privilege('venzini_app', 'decision_log_entry', 'SELECT') AS can_select,
@@ -164,7 +173,7 @@ describe('decision log protection and decided plans (P2-T4)', () => {
         owner,
         'SELECT count(*) FROM decision_log_entry WHERE note IS NULL',
       );
-      expect(Number(notes)).toBe(3);
+      expect(Number(notes)).toBe(4);
     });
 
     it('keeps both triggers in place and enabled', async () => {
@@ -299,6 +308,16 @@ describe('decision log protection and decided plans (P2-T4)', () => {
         `SELECT trip_status FROM route WHERE route_id = '${decided.route}'`,
       );
       expect(status).toBe('returned');
+    });
+
+    it('lets the owner record the same trip columns too', async () => {
+      await owner.query(`UPDATE route SET time_gap_min = 35, trip_updated_at = now()
+        WHERE route_id = '${decided.route}'`);
+      const gap = await value<number>(
+        owner,
+        `SELECT time_gap_min FROM route WHERE route_id = '${decided.route}'`,
+      );
+      expect(gap).toBe(35);
     });
 
     it('lets a cancelled trip carry its reason (SM-03)', async () => {

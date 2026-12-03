@@ -29,6 +29,7 @@ export function ViewOnly() {
   );
 }
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (11)
 export function EntryPanel({
   entryId,
   open,

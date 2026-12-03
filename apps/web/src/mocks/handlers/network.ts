@@ -8,6 +8,7 @@ import { store } from '../store';
 export const networkHandlers = [
   http.get(
     api('/network'),
+    // eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
     route('API-09', ({ request }) => {
       const q = readQuery(request, NetworkQuery);
       if ('error' in q) return q.error;

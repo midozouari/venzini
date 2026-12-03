@@ -578,6 +578,7 @@ function decisionsFixture(users: Fixtures['users']): DecisionEntry[] {
     const j = rng.int(0, i);
     [labels[i], labels[j]] = [labels[j]!, labels[i]!];
   }
+  // eslint-disable-next-line complexity -- MVP baseline P2-T8 (21)
   const entries: DecisionEntry[] = labels.map((label, i) => {
     const day = addDays(PAST_DAY, -Math.floor(i * 0.66)); // 30 entries over 20 delivery days
     const decidedAt = localMinutesToIso(addDays(day, -1), rng.int(15 * 60, 18 * 60));

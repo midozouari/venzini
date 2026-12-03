@@ -56,6 +56,7 @@ export function eventFactor(events: LocalEvent[]): number {
   return 1 + events.reduce((sum, e) => sum + e.impact_pct, 0) / 100;
 }
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (14)
 export function generateExternal(): External {
   const weather = new Map<string, WeatherDay | null>();
   const events = new Map<string, LocalEvent[]>();
@@ -117,6 +118,7 @@ export interface SalesHistory {
   deliveryRatio: Map<string, number>;
 }
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
 export function generateSales(ext: External): SalesHistory {
   const series = new Map<string, Series>();
   const base = new Map<string, number>();

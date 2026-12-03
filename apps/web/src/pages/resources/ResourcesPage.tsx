@@ -84,6 +84,7 @@ export function ResourcesPage() {
   );
 }
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (12)
 function ResourcesForm({
   resources: r,
   editable,

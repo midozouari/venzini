@@ -28,6 +28,7 @@ import { DecisionChip } from '@/features/planner/parts';
 import { formatCostDiff, formatInstant, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
 export function HistoryPage() {
   const [params, setParams] = useSearchParams();
   const { entryId } = useParams();

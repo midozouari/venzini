@@ -23,6 +23,7 @@ import {
 import { formatDayLong, formatLitres, formatSignedPct } from '@/lib/format';
 import { ForecastTabs } from './ForecastTabs';
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (22)
 export function ForecastPage() {
   const [params, setParams] = useSearchParams();
   const stations = useStations();

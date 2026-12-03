@@ -43,23 +43,26 @@ export interface Change {
 
 const availability = (v: boolean) => (v ? 'available' : 'not available');
 
+/** A tanker switched to the other availability, with WARN-RES-01 when it is still on a trip. */
+function tankerChange(t: Resources['tankers'][number]): Change {
+  return {
+    label: t.tanker_id,
+    from: availability(t.available),
+    to: availability(!t.available),
+    openTrip:
+      !t.available && t.open_trip
+        ? formatMessage('WARN-RES-01', { tanker: t.tanker_id, trip: t.open_trip.route_id })
+        : undefined,
+  };
+}
+
 export function changesOf(
   r: Resources,
   d: Draft,
   names: { warehouse: (id: string) => string; fuel: (id: string) => string },
 ): Change[] {
   const out: Change[] = [];
-  for (const t of r.tankers)
-    if (d.tankers[t.tanker_id] !== t.available)
-      out.push({
-        label: t.tanker_id,
-        from: availability(t.available),
-        to: availability(!t.available),
-        openTrip:
-          !t.available && t.open_trip
-            ? formatMessage('WARN-RES-01', { tanker: t.tanker_id, trip: t.open_trip.route_id })
-            : undefined,
-      });
+  for (const t of r.tankers) if (d.tankers[t.tanker_id] !== t.available) out.push(tankerChange(t));
   for (const dr of r.drivers)
     if (d.drivers[dr.driver_id] !== dr.available)
       out.push({

@@ -86,27 +86,41 @@ export function buildDistanceMatrix(pointIds: string[], roads: Road[]): Distance
     }
   }
 
-  for (let k = 0; k < n; k++)
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < n; j++) {
-        const via = km[i]![k]! + km[k]![j]!;
-        if (via < km[i]![j]!) {
-          km[i]![j] = via;
-          minutes[i]![j] = minutes[i]![k]! + minutes[k]![j]!;
-          next[i]![j] = next[i]![k]!;
-        }
-      }
+  for (let k = 0; k < n; k++) relaxThrough(k, km, minutes, next);
+  return { ids, km, minutes, next, unreachable: unreachablePoints(ids, km) };
+}
 
-  // The main network is the largest group of points joined by roads (ties: the group holding the lowest
-  // ID); every point outside it is unreachable.
+/** Equation (41) for one stopover k: every pair i → j that is shorter through k takes that road. */
+function relaxThrough(
+  k: number,
+  km: number[][],
+  minutes: number[][],
+  next: (number | null)[][],
+): void {
+  const n = km.length;
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++) {
+      const via = km[i]![k]! + km[k]![j]!;
+      if (via < km[i]![j]!) {
+        km[i]![j] = via;
+        minutes[i]![j] = minutes[i]![k]! + minutes[k]![j]!;
+        next[i]![j] = next[i]![k]!;
+      }
+    }
+}
+
+/**
+ * The main network is the largest group of points joined by roads (ties: the group holding the lowest
+ * ID); every point outside it is unreachable.
+ */
+function unreachablePoints(ids: string[], km: number[][]): string[] {
   let main: number[] = [];
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < ids.length; i++) {
     const group = ids.flatMap((_, j) => (Number.isFinite(km[i]![j]!) ? [j] : []));
     if (group.length > main.length) main = group;
   }
   const inMain = new Set(main);
-  const unreachable = ids.filter((_, i) => !inMain.has(i));
-  return { ids, km, minutes, next, unreachable };
+  return ids.filter((_, i) => !inMain.has(i));
 }
 
 /** The points of the shortest road from one point to another, both included; [] when none. */

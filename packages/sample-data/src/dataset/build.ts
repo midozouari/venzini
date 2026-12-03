@@ -109,6 +109,7 @@ export interface DatasetResult {
   history: HistoryResult;
 }
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (33)
 export function buildDataset(): DatasetResult {
   const fx = generateFixtures();
   const state = buildState();

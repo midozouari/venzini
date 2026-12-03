@@ -68,6 +68,7 @@ const shareOf = (days: Day[]) => (date: string) => {
   ) : null;
 };
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (19)
 export function TotalsView({ levels, header }: { levels: Level[]; header?: ReactNode }) {
   const reference = useReference();
   const fuels = [...(reference.data?.fuel_types ?? [])].sort(

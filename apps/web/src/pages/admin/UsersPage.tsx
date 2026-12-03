@@ -215,6 +215,7 @@ function UserRow({
   );
 }
 
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (15)
 function UserDialog({
   user,
   onClose,

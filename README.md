@@ -209,6 +209,8 @@ Open `.env` and replace every `change-me` password with your own, using the same
 | `pnpm test:api`                       | API tests against a real database. Needs `pnpm db:up`; uses the separate `venzini_test` database, never your data. |
 | `pnpm test:cov`                       | All API tests with a coverage report; open `apps/api/coverage/index.html` in a browser for the details.            |
 
+**Quality gates (P2-T8).** `pnpm test:cov` fails below 80% of statements or 70% of branches in the API, or below 80% of lines in its `engine` folders (SDD 8.1, NFR-28). `pnpm lint` refuses any function with a cyclomatic complexity above 10; the older MVP functions above it carry a one-line `MVP baseline P2-T8` exception. In CI, the API job also applies all migrations to an empty database, checks that `schema.prisma` matches them (`pnpm --filter @venzini/api db:drift`), seeds it, checks the row counts (`db:check-seed`) and proves that a second seed changes nothing.
+
 `pnpm dev:api` and `pnpm stack:up:dev` both use port 3000: run only one at a time.
 
 **Scenarios.** `pnpm db:reset --scenario SC-02` (or `pnpm seed --scenario SC-02` on an empty database) loads a test scenario instead of the normal day: SC-02 tanker shortage, SC-03a/b/c missing drivers / tankers / stock, SC-04 tight windows and long distances, SC-05 edits, SC-06 data gaps, SC-07 risk boundaries, SC-08 fairness (SRS 16.1). The rules of the sample history are in [docs/sample-data-rules.md](docs/sample-data-rules.md).

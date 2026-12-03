@@ -22,17 +22,9 @@ export function selectMatrix(
 
   const remaining = new Set(points);
   const missing: string[] = [];
-  for (;;) {
-    let worst: { id: string; gaps: number } | null = null;
-    for (const p of remaining) {
-      let gaps = 0;
-      for (const q of remaining)
-        if (p !== q) gaps += (byPair.has(`${p}|${q}`) ? 0 : 1) + (byPair.has(`${q}|${p}`) ? 0 : 1);
-      if (gaps > 0 && (!worst || gaps > worst.gaps)) worst = { id: p, gaps };
-    }
-    if (!worst) break;
-    remaining.delete(worst.id);
-    missing.push(worst.id);
+  for (let worst = worstPoint(remaining, byPair); worst; worst = worstPoint(remaining, byPair)) {
+    remaining.delete(worst);
+    missing.push(worst);
   }
 
   const kept = points.filter((p) => remaining.has(p));
@@ -49,4 +41,22 @@ export function selectMatrix(
     pairs,
     missing: missing.sort().map((point_id) => ({ point_id, code: 'ERR-DATA-02' as const })),
   };
+}
+
+/** Number of pairs, both ways, that point p lacks with the other remaining points. */
+function gapsOf(p: string, remaining: Set<string>, byPair: Map<string, unknown>): number {
+  let gaps = 0;
+  for (const q of remaining)
+    if (p !== q) gaps += (byPair.has(`${p}|${q}`) ? 0 : 1) + (byPair.has(`${q}|${p}`) ? 0 : 1);
+  return gaps;
+}
+
+/** The remaining point with the most missing pairs (ties: lowest ID, as points are sorted); null if none. */
+function worstPoint(remaining: Set<string>, byPair: Map<string, unknown>): string | null {
+  let worst: { id: string; gaps: number } | null = null;
+  for (const p of remaining) {
+    const gaps = gapsOf(p, remaining, byPair);
+    if (gaps > 0 && (!worst || gaps > worst.gaps)) worst = { id: p, gaps };
+  }
+  return worst?.id ?? null;
 }
