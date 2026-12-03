@@ -23,7 +23,7 @@ import {
   WEATHER_PROVIDER,
 } from '../../src/data/data.module';
 import { DistanceMatrixService } from '../../src/data/distance-matrix.service';
-import { haversineKm } from '../../src/data/engine/distance-matrix';
+import { haversineKm } from '@venzini/contracts';
 import { NEW_ROAD_WINDING } from '../../src/data/engine/road-network';
 import { ReferenceDataRepository } from '../../src/data/reference-data.repository';
 import { createTestApp, TestSchema } from '../support/test-app';

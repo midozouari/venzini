@@ -119,112 +119,131 @@ function setHours(d: Dataset, station: string, fuel: string, hours: number): Dat
   };
 }
 
-/** Returns the data set of a scenario. The base set is never changed in place. */
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
-export function applyScenario(base: Dataset, scenario: Scenario): Dataset {
-  const id = scenario === 'SC-03' ? 'SC-03a' : scenario;
-  if (id === 'SC-01' || id === 'SC-05') return base;
-  let d = withoutDemoPlan(base);
-  const onDemoDay = (rv: string) => rv === DEMO_RV;
+const onDemoDay = (rv: string) => rv === DEMO_RV;
 
-  switch (id) {
-    case 'SC-02':
-      d = {
-        ...d,
-        tanker_availability: d.tanker_availability.map((a) =>
-          onDemoDay(a.resource_version_id) && SC02_UNAVAILABLE.includes(a.tanker_id)
-            ? { ...a, available: false }
-            : a,
-        ),
-      };
-      break;
-    case 'SC-03a':
-      d = {
-        ...d,
-        driver_availability: d.driver_availability.map((a) =>
-          onDemoDay(a.resource_version_id) ? { ...a, available: false } : a,
-        ),
-      };
-      break;
-    case 'SC-03b':
-      d = {
-        ...d,
-        tanker_availability: d.tanker_availability.map((a) =>
-          onDemoDay(a.resource_version_id) ? { ...a, available: false } : a,
-        ),
-      };
-      break;
-    case 'SC-03c':
-      d = {
-        ...d,
-        warehouse_stock: d.warehouse_stock.map((s) =>
-          onDemoDay(s.resource_version_id) && s.warehouse_id === 'WH-SUD'
-            ? { ...s, stock_l: 0 }
-            : s,
-        ),
-      };
-      break;
-    case 'SC-04': {
-      const far = new Set(SC04_FAR);
-      d = {
-        ...d,
-        station: d.station.map((s) => {
-          const w = SC04_WINDOWS[s.station_id];
-          return w ? { ...s, window_open: w[0], window_close: w[1] } : s;
-        }),
-        distance_entry: d.distance_entry.map((e) =>
-          far.has(e.from_point_id) || far.has(e.to_point_id)
-            ? {
-                ...e,
-                km: Math.round(e.km * SC04_DETOUR * 100) / 100,
-                minutes: Math.round(e.minutes * SC04_DETOUR),
-              }
-            : e,
-        ),
-      };
-      break;
-    }
-    case 'SC-06': {
-      const { station, fuel } = SC06.noHistory;
-      const week = new Set(dayRange(addDays(REFERENCE_DATE, 1), addDays(REFERENCE_DATE, 7)));
-      d = {
-        ...d,
-        sales_history: d.sales_history.filter(
-          (s) => !(s.station_id === station && s.fuel_type_id === fuel),
-        ),
-        // Its scripted forecast assumed history; v1 forecasts it from similar stations (FR-83).
-        forecast: d.forecast.filter((f) => !(f.station_id === station && f.fuel_type_id === fuel)),
-        external_factor: d.external_factor.filter(
-          (e) => !(e.kind === 'weather' && e.area === SC06.noWeather && week.has(e.factor_date)),
-        ),
-        distance_entry: d.distance_entry.filter(
-          (e) => e.from_point_id !== SC06.noDistances && e.to_point_id !== SC06.noDistances,
-        ),
-      };
-      break;
-    }
-    case 'SC-07': {
-      for (const h of SC07_HOURS) d = setHours(d, h.station, h.fuel, h.hours);
-      d = {
-        ...d,
-        forecast: d.forecast.map((f) => {
-          const c = SC07_CONFIDENCE.find(
-            (x) => x.station === f.station_id && x.fuel === f.fuel_type_id,
-          );
-          if (!c) return f;
-          // Overall confidence = the lowest daily confidence (FR-21): day 1 is set to it exactly.
-          const days = (f.daily_values as DailyValue[]).map((v, i) => ({
-            ...v,
-            confidence: i === 0 ? c.confidence : Math.max(v.confidence, c.confidence),
-          }));
-          return { ...f, daily_values: days, overall_confidence: c.confidence };
-        }),
-      };
-      break;
-    }
-    case 'SC-08':
-      d = setHours(d, SC08.station, SC08.fuel, SC08.hours);
-      break;
-  }
-  return d;
+/** SC-02: two tankers unavailable on the demo day. */
+function sc02(d: Dataset): Dataset {
+  return {
+    ...d,
+    tanker_availability: d.tanker_availability.map((a) =>
+      onDemoDay(a.resource_version_id) && SC02_UNAVAILABLE.includes(a.tanker_id)
+        ? { ...a, available: false }
+        : a,
+    ),
+  };
+}
+
+/** SC-03a: no driver available on the demo day. */
+function sc03a(d: Dataset): Dataset {
+  return {
+    ...d,
+    driver_availability: d.driver_availability.map((a) =>
+      onDemoDay(a.resource_version_id) ? { ...a, available: false } : a,
+    ),
+  };
+}
+
+/** SC-03b: no tanker available on the demo day. */
+function sc03b(d: Dataset): Dataset {
+  return {
+    ...d,
+    tanker_availability: d.tanker_availability.map((a) =>
+      onDemoDay(a.resource_version_id) ? { ...a, available: false } : a,
+    ),
+  };
+}
+
+/** SC-03c: no stock at WH-SUD on the demo day. */
+function sc03c(d: Dataset): Dataset {
+  return {
+    ...d,
+    warehouse_stock: d.warehouse_stock.map((s) =>
+      onDemoDay(s.resource_version_id) && s.warehouse_id === 'WH-SUD' ? { ...s, stock_l: 0 } : s,
+    ),
+  };
+}
+
+/** SC-04: tight delivery windows and longer roads to the far stations. */
+function sc04(d: Dataset): Dataset {
+  const far = new Set(SC04_FAR);
+  return {
+    ...d,
+    station: d.station.map((s) => {
+      const w = SC04_WINDOWS[s.station_id];
+      return w ? { ...s, window_open: w[0], window_close: w[1] } : s;
+    }),
+    distance_entry: d.distance_entry.map((e) =>
+      far.has(e.from_point_id) || far.has(e.to_point_id)
+        ? {
+            ...e,
+            km: Math.round(e.km * SC04_DETOUR * 100) / 100,
+            minutes: Math.round(e.minutes * SC04_DETOUR),
+          }
+        : e,
+    ),
+  };
+}
+
+/** SC-06: a series with no history, a region with no weather, a point with no distances. */
+function sc06(d: Dataset): Dataset {
+  const { station, fuel } = SC06.noHistory;
+  const week = new Set(dayRange(addDays(REFERENCE_DATE, 1), addDays(REFERENCE_DATE, 7)));
+  return {
+    ...d,
+    sales_history: d.sales_history.filter(
+      (s) => !(s.station_id === station && s.fuel_type_id === fuel),
+    ),
+    // Its scripted forecast assumed history; v1 forecasts it from similar stations (FR-83).
+    forecast: d.forecast.filter((f) => !(f.station_id === station && f.fuel_type_id === fuel)),
+    external_factor: d.external_factor.filter(
+      (e) => !(e.kind === 'weather' && e.area === SC06.noWeather && week.has(e.factor_date)),
+    ),
+    distance_entry: d.distance_entry.filter(
+      (e) => e.from_point_id !== SC06.noDistances && e.to_point_id !== SC06.noDistances,
+    ),
+  };
+}
+
+/** SC-07: several urgent tanks and low-confidence forecasts. */
+function sc07(base: Dataset): Dataset {
+  let d = base;
+  for (const h of SC07_HOURS) d = setHours(d, h.station, h.fuel, h.hours);
+  return {
+    ...d,
+    forecast: d.forecast.map((f) => {
+      const c = SC07_CONFIDENCE.find(
+        (x) => x.station === f.station_id && x.fuel === f.fuel_type_id,
+      );
+      if (!c) return f;
+      // Overall confidence = the lowest daily confidence (FR-21): day 1 is set to it exactly.
+      const days = (f.daily_values as DailyValue[]).map((v, i) => ({
+        ...v,
+        confidence: i === 0 ? c.confidence : Math.max(v.confidence, c.confidence),
+      }));
+      return { ...f, daily_values: days, overall_confidence: c.confidence };
+    }),
+  };
+}
+
+/** SC-08: one tank that runs out within the delivery day. */
+function sc08(d: Dataset): Dataset {
+  return setHours(d, SC08.station, SC08.fuel, SC08.hours);
+}
+
+/** The change each scenario makes after the demo plan is removed; SC-01 and SC-05 use the base set. */
+const SCENARIO_CHANGES: Partial<Record<Scenario, (d: Dataset) => Dataset>> = {
+  'SC-02': sc02,
+  'SC-03a': sc03a,
+  'SC-03b': sc03b,
+  'SC-03c': sc03c,
+  'SC-04': sc04,
+  'SC-06': sc06,
+  'SC-07': sc07,
+  'SC-08': sc08,
+};
+
+/** Returns the data set of a scenario. The base set is never changed in place. */
+export function applyScenario(base: Dataset, scenario: Scenario): Dataset {
+  const change = SCENARIO_CHANGES[scenario === 'SC-03' ? 'SC-03a' : scenario];
+  return change ? change(withoutDemoPlan(base)) : base;
 }

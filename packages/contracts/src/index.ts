@@ -19,3 +19,4 @@ export * from './network';
 export * from './forecasts';
 export * from './decisions';
 export * from './providers';
+export * from './road-distance';

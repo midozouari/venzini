@@ -3,6 +3,7 @@
 // plus the three-year history of dataset/history.ts. Built in memory, never written to the repo;
 // a pinned hash in the tests proves it never changes unnoticed. Fake data only.
 import { createHash } from 'node:crypto';
+import { distanceBetween, type DistanceMatrixResult, toDistanceEntries } from '@venzini/contracts';
 import { addDays, displayDate, localMinutesToIso } from '../dates';
 import { buildState, generateFixtures, OPTIMAL_PLAN_ID, PAST_PLAN_ID } from '../fixtures';
 import {
@@ -20,7 +21,7 @@ import {
   WAREHOUSES,
 } from '../master';
 import { rngFor } from '../prng';
-import { distance, type DistanceMatrix } from '../roads';
+import type { Fixtures } from '../schemas';
 import { generateHistory, type HistoryResult } from './history';
 import type {
   AppUserRow,
@@ -109,23 +110,78 @@ export interface DatasetResult {
   history: HistoryResult;
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (33)
+type DecisionEntry = Fixtures['decisions'][number];
+type MvpTrip = Fixtures['trips'][number];
+
+/** What every plan-building step reads. */
+interface BuildContext {
+  fx: Fixtures;
+  matrix: DistanceMatrixResult;
+  sara: string;
+  karim: string;
+  pairing: Map<string, string>;
+  modelVersions: PlanRow['model_versions'];
+  resourceOfDay: Map<string, string>;
+}
+
+function userIdOf(fx: Fixtures, login: string): string {
+  const u = fx.users.find((x) => x.login === login);
+  if (!u) throw new Error(`Unknown user ${login}`);
+  return u.id;
+}
+
+const dataVersion = (day: string) => `dv-${sha(`${REFERENCE_DATE}|${day}|sample-42`).slice(0, 32)}`;
+
 export function buildDataset(): DatasetResult {
   const fx = generateFixtures();
-  const state = buildState();
-  const matrix: DistanceMatrix = state.matrix;
+  const matrix = buildState().matrix;
   const history = generateHistory();
-  const userId = (login: string) => {
-    const u = fx.users.find((x) => x.login === login);
-    if (!u) throw new Error(`Unknown user ${login}`);
-    return u.id;
+  const karim = userIdOf(fx, 'karim.b');
+  const ref = referenceTables(fx, matrix);
+  const users = userTables(fx);
+  const res = resourceTables(fx, karim);
+  const plans = planTables({
+    fx,
+    matrix,
+    sara: userIdOf(fx, 'sara.m'),
+    karim,
+    pairing: driverPairing(),
+    modelVersions: { ...fx.demo.model_versions },
+    resourceOfDay: res.resourceOfDay,
+  });
+  const dataset: Dataset = {
+    fuel_type: ref.fuel_type,
+    warehouse: ref.warehouse,
+    station: ref.station,
+    tank: ref.tank,
+    tanker: ref.tanker,
+    tanker_compartment: ref.tanker_compartment,
+    driver: ref.driver,
+    sales_history: history.sales,
+    external_factor: history.external,
+    distance_entry: ref.distance_entry,
+    app_user: users.app_user,
+    parameter: ref.parameter,
+    session: users.session,
+    login_attempt: users.login_attempt,
+    resource_version: res.resource_version,
+    tanker_availability: res.tanker_availability,
+    driver_availability: res.driver_availability,
+    warehouse_stock: res.warehouse_stock,
+    forecast: forecastRows(fx),
+    plan: plans.plan,
+    route: plans.route,
+    stop: plans.stop,
+    stop_quantity: plans.stop_quantity,
+    risk: plans.risk,
+    plan_edit: plans.plan_edit,
+    decision_log_entry: plans.decision_log_entry,
   };
-  const sara = userId('sara.m');
-  const karim = userId('karim.b');
-  const pairing = driverPairing();
-  const modelVersions = { ...fx.demo.model_versions };
+  return { dataset, sequences: sequenceMaxima(dataset), history };
+}
 
-  // ---- Reference data (the MVP's values) ----
+// ---- Reference data (the MVP's values) ----
+function referenceTables(fx: Fixtures, matrix: DistanceMatrixResult) {
   const fuel_type = FUEL_TYPES.map((f) => ({ ...f }));
   const warehouse = WAREHOUSES.map((w) => ({
     ...w,
@@ -167,28 +223,31 @@ export function buildDataset(): DatasetResult {
     t.compartments.map((size, i) => ({ tanker_id: t.id, position: i + 1, size_l: size })),
   );
   const driver = DRIVERS.map((d) => ({ ...d, status: 'active' as const }));
-  const points = [...WAREHOUSES.map((w) => w.warehouse_id), ...STATIONS.map((s) => s.id)].sort();
-  const distance_entry = points.flatMap((from) =>
-    points
-      .filter((to) => to !== from)
-      .map((to) => {
-        const d = distance(matrix, from, to);
-        return {
-          from_point_id: from,
-          to_point_id: to,
-          km: round2(d.km),
-          minutes: Math.max(1, Math.round(d.minutes)),
-          source: 'simulated' as const,
-        };
-      }),
-  );
+  // ALG-09 rows with the one rounding rule shared with the API (@venzini/contracts).
+  const distance_entry = toDistanceEntries(matrix).map((r) => ({
+    ...r,
+    source: 'simulated' as const,
+  }));
   const parameter = [
     { key: 'fuel_price_usd_per_l', value: FUEL_PRICE_USD_PER_L, unit: 'USD/L' },
     { key: 'unloading_base_min', value: UNLOADING_BASE_MIN, unit: 'min' },
     { key: 'unloading_min_per_1000l', value: UNLOADING_MIN_PER_1000L, unit: 'min/1000 L' },
   ].map((p) => ({ ...p, valid_from: '2026-01-01T00:00:00Z', changed_by: null }));
+  return {
+    fuel_type,
+    warehouse,
+    station,
+    tank,
+    tanker,
+    tanker_compartment,
+    driver,
+    distance_entry,
+    parameter,
+  };
+}
 
-  // ---- Users, sessions, login attempts ----
+// ---- Users, sessions, login attempts ----
+function userTables(fx: Fixtures) {
   const app_user: AppUserRow[] = fx.users.map((u) => ({
     id: u.id,
     full_name: u.full_name,
@@ -207,18 +266,18 @@ export function buildDataset(): DatasetResult {
   ];
   const session: SessionRow[] = pastSessions.map(([login, start, end], i) => ({
     id: sessionRng.uuid(),
-    user_id: userId(login),
+    user_id: userIdOf(fx, login),
     last_seen_at: plusMinutes(end, -2),
     revoked_at: end,
     ip: `192.0.2.${10 + i}`,
     user_agent: 'Mozilla/5.0 (sample browser)',
     created_at: start,
   }));
-  const rania = userId('rania.m');
+  const rania = userIdOf(fx, 'rania.m');
   const login_attempt: LoginAttemptRow[] = [
     ...pastSessions.map(([login, start], i) => ({
       login,
-      user_id: userId(login),
+      user_id: userIdOf(fx, login),
       success: true,
       ip: `192.0.2.${10 + i}`,
       at: start,
@@ -239,8 +298,11 @@ export function buildDataset(): DatasetResult {
       at: plusMinutes(DEMO_NOW, -m),
     })),
   ].sort((a, b) => a.at.localeCompare(b.at));
+  return { app_user, session, login_attempt };
+}
 
-  // ---- Resource versions ----
+// ---- Resource versions ----
+function resourceTables(fx: Fixtures, karim: string) {
   const resource_version: ResourceVersionRow[] = [];
   const tanker_availability: TankerAvailabilityRow[] = [];
   const driver_availability: DriverAvailabilityRow[] = [];
@@ -305,9 +367,18 @@ export function buildDataset(): DatasetResult {
       day,
     );
   }
+  return {
+    resource_version,
+    tanker_availability,
+    driver_availability,
+    warehouse_stock,
+    resourceOfDay,
+  };
+}
 
-  // ---- Forecasts of the demo day (the MVP's fc-sim-1.1.0 values) ----
-  const forecast: ForecastRow[] = fx.forecasts.map((f) => ({
+// ---- Forecasts of the demo day (the MVP's fc-sim-1.1.0 values) ----
+function forecastRows(fx: Fixtures): ForecastRow[] {
+  return fx.forecasts.map((f) => ({
     forecast_id: f.forecast_id,
     station_id: f.station_id,
     fuel_type_id: f.fuel_type_id,
@@ -320,27 +391,56 @@ export function buildDataset(): DatasetResult {
     baseline: f.baseline,
     baseline_note: f.baseline_note,
   }));
+}
 
-  // ---- Plans, routes, stops, quantities, risks, edits ----
-  const plan: PlanRow[] = [];
-  const route: RouteRow[] = [];
-  const stop: StopRow[] = [];
-  const stop_quantity: StopQuantityRow[] = [];
-  const risk: RiskRow[] = [];
-  const plan_edit: PlanEditRow[] = [];
-  const dataVersion = (day: string) =>
-    `dv-${sha(`${REFERENCE_DATE}|${day}|sample-42`).slice(0, 32)}`;
+// ---- Plans, routes, stops, quantities, risks, edits, decision log ----
 
-  // The demo day: PL-2211, a draft optimal plan, exactly as the MVP shows it.
-  const view = fx.optimal.view;
-  plan.push({
+/** The planning tables, filled in row order, with the generator of fresh route, stop and risk IDs. */
+class PlanTables {
+  plan: PlanRow[] = [];
+  route: RouteRow[] = [];
+  stop: StopRow[] = [];
+  stop_quantity: StopQuantityRow[] = [];
+  risk: RiskRow[] = [];
+  plan_edit: PlanEditRow[] = [];
+  decision_log_entry: DecisionLogEntryRow[] = [];
+  // Fresh IDs for past plans: the MVP reuses R- and S- numbers across plans, which global keys forbid.
+  private nextRoute = 13; // R-01…R-06 (PL-2211) and R-07…R-12 (PL-2204 trips) are the MVP's
+  private nextStop = 0;
+  private nextRisk = 1;
+
+  /** Fresh stop IDs start after the demo day's stops. */
+  startFreshStops(): void {
+    this.nextStop = Math.max(...this.stop.map((s) => Number(s.stop_id.slice(2)))) + 1;
+  }
+  newRouteId = () => `R-${pad(this.nextRoute++, 2)}`;
+  newStopId = () => `S-${pad(this.nextStop++, 2)}`;
+  newRiskId = () => `RK-${pad(this.nextRisk++, 2)}`;
+}
+
+function planTables(ctx: BuildContext): PlanTables {
+  const t = new PlanTables();
+  addOptimalPlan(t, ctx);
+  t.startFreshStops();
+  addPastPlan(t, ctx);
+  addDecisionHistory(t, ctx);
+  t.plan.sort(
+    (a, b) => a.delivery_day.localeCompare(b.delivery_day) || a.plan_id.localeCompare(b.plan_id),
+  );
+  return t;
+}
+
+/** The demo day: PL-2211, a draft optimal plan, exactly as the MVP shows it. */
+function addOptimalPlan(t: PlanTables, ctx: BuildContext): void {
+  const view = ctx.fx.optimal.view;
+  t.plan.push({
     plan_id: OPTIMAL_PLAN_ID,
     delivery_day: view.plan.delivery_day,
     kind: view.plan.kind,
     parent_plan_id: view.plan.parent_plan_id,
     resource_version_id: view.plan.resource_version_id,
     data_version: dataVersion(DELIVERY_DAY),
-    model_versions: modelVersions,
+    model_versions: ctx.modelVersions,
     status: view.plan.status,
     is_current: true,
     version: view.plan.version,
@@ -350,63 +450,12 @@ export function buildDataset(): DatasetResult {
     total_minutes: view.plan.totals.minutes,
     total_litres: view.plan.totals.litres,
     total_cost_usd: view.plan.totals.cost_usd,
-    created_by: sara,
+    created_by: ctx.sara,
     created_at: '2026-11-02T06:30:00Z',
   });
-  for (const r of view.routes) {
-    route.push({
-      route_id: r.route_id,
-      plan_id: OPTIMAL_PLAN_ID,
-      tanker_id: r.tanker_id,
-      trip_no: r.trip_no,
-      driver_id: r.driver.driver_id,
-      color: r.color,
-      compartment_plan: r.load.compartments.map((c) => ({
-        position: c.position,
-        fuel_type_id: c.fuel_type_id,
-        litres: c.litres,
-      })),
-      est_departure: r.est_departure,
-      est_return: r.est_return,
-      km: r.totals.km,
-      minutes: r.totals.minutes,
-      litres: r.totals.litres,
-      cost_usd: r.totals.cost_usd,
-      actual_departure: null,
-      actual_return: null,
-      time_gap_min: null,
-      trip_status: 'planned',
-      cancel_reason: null,
-      trip_updated_by: null,
-      trip_updated_at: null,
-    });
-    for (const s of r.stops) {
-      stop.push({
-        stop_id: s.stop_id,
-        route_id: r.route_id,
-        plan_id: OPTIMAL_PLAN_ID,
-        station_id: s.station_id,
-        stop_order: s.stop_order,
-        est_arrival: s.est_arrival,
-        priority_rank: s.priority_rank,
-        risk_level: s.risk_level,
-        hours_to_stockout: s.hours_to_stockout,
-        reason: s.reason,
-        uncertain: s.uncertain,
-        decision_status: s.decision_status,
-        decided_at: null,
-      });
-      for (const q of s.quantities)
-        stop_quantity.push({
-          stop_id: s.stop_id,
-          fuel_type_id: q.fuel_type_id,
-          recommended_l: q.recommended_l,
-          final_l: q.final_l,
-        });
-    }
-  }
+  for (const r of view.routes) addOptimalRoute(t, r);
   for (const rk of view.risks)
-    risk.push({
+    t.risk.push({
       risk_id: rk.risk_id,
       plan_id: OPTIMAL_PLAN_ID,
       type: rk.type,
@@ -415,17 +464,63 @@ export function buildDataset(): DatasetResult {
       affected: rk.affected,
       reason: rk.reason,
     });
+}
 
-  // Fresh IDs for past plans: the MVP reuses R- and S- numbers across plans, which global keys forbid.
-  let nextRoute = 13; // R-01…R-06 (PL-2211) and R-07…R-12 (PL-2204 trips) are the MVP's
-  let nextStop = Math.max(...stop.map((s) => Number(s.stop_id.slice(2)))) + 1;
-  let nextRisk = 1;
-  const newRouteId = () => `R-${pad(nextRoute++, 2)}`;
-  const newStopId = () => `S-${pad(nextStop++, 2)}`;
-  const newRiskId = () => `RK-${pad(nextRisk++, 2)}`;
+function addOptimalRoute(t: PlanTables, r: Fixtures['optimal']['view']['routes'][number]): void {
+  t.route.push({
+    route_id: r.route_id,
+    plan_id: OPTIMAL_PLAN_ID,
+    tanker_id: r.tanker_id,
+    trip_no: r.trip_no,
+    driver_id: r.driver.driver_id,
+    color: r.color,
+    compartment_plan: r.load.compartments.map((c) => ({
+      position: c.position,
+      fuel_type_id: c.fuel_type_id,
+      litres: c.litres,
+    })),
+    est_departure: r.est_departure,
+    est_return: r.est_return,
+    km: r.totals.km,
+    minutes: r.totals.minutes,
+    litres: r.totals.litres,
+    cost_usd: r.totals.cost_usd,
+    actual_departure: null,
+    actual_return: null,
+    time_gap_min: null,
+    trip_status: 'planned',
+    cancel_reason: null,
+    trip_updated_by: null,
+    trip_updated_at: null,
+  });
+  for (const s of r.stops) {
+    t.stop.push({
+      stop_id: s.stop_id,
+      route_id: r.route_id,
+      plan_id: OPTIMAL_PLAN_ID,
+      station_id: s.station_id,
+      stop_order: s.stop_order,
+      est_arrival: s.est_arrival,
+      priority_rank: s.priority_rank,
+      risk_level: s.risk_level,
+      hours_to_stockout: s.hours_to_stockout,
+      reason: s.reason,
+      uncertain: s.uncertain,
+      decision_status: s.decision_status,
+      decided_at: null,
+    });
+    for (const q of s.quantities)
+      t.stop_quantity.push({
+        stop_id: s.stop_id,
+        fuel_type_id: q.fuel_type_id,
+        recommended_l: q.recommended_l,
+        final_l: q.final_l,
+      });
+  }
+}
 
-  // 01 Nov: PL-2204, the decided plan of the MVP trips (R-07…R-12), two approved stops per trip.
-  const pastRng = rngFor('v1-past-plan');
+/** Stations by serving warehouse, in fixture order. */
+function stationsByWarehouse(fx: Fixtures): Map<string, string[]> {
   const byWarehouse = new Map<string, string[]>();
   for (const s of fx.stations) {
     if (!s.serving_warehouse_id) continue;
@@ -433,11 +528,19 @@ export function buildDataset(): DatasetResult {
     list.push(s.station_id);
     byWarehouse.set(s.serving_warehouse_id, list);
   }
+  return byWarehouse;
+}
+
+const PAST_DECIDED_AT = '2026-10-31T16:30:00Z';
+
+/** 01 Nov: PL-2204, the decided plan of the MVP trips (R-07…R-12), two approved stops per trip. */
+function addPastPlan(t: PlanTables, ctx: BuildContext): void {
+  const pastRng = rngFor('v1-past-plan');
+  const byWarehouse = stationsByWarehouse(ctx.fx);
   const used = new Set<string>();
-  const pastDecidedAt = '2026-10-31T16:30:00Z';
-  let pastRank = 1;
-  for (const t of fx.trips) {
-    const spec = tankerSpec(t.tanker_id);
+  const rank = { next: 1 };
+  for (const trip of ctx.fx.trips) {
+    const spec = tankerSpec(trip.tanker_id);
     const stations = (byWarehouse.get(spec.warehouse) ?? [])
       .filter((s) => !used.has(s))
       .slice(0, 2);
@@ -446,82 +549,17 @@ export function buildDataset(): DatasetResult {
       P95: pastRng.int(30, 60) * 100,
       DIESEL: pastRng.int(30, 60) * 100,
     }));
-    const perFuel = new Map([
-      ['P95', loads.reduce((a, l) => a + l.P95, 0)],
-      ['DIESEL', loads.reduce((a, l) => a + l.DIESEL, 0)],
-    ]);
-    const path = [spec.warehouse, ...stations, spec.warehouse];
-    let km = 0;
-    let clock = t.est_departure;
-    stations.forEach((s, i) => {
-      const leg = distance(matrix, path[i]!, s);
-      km += leg.km;
-      clock = plusMinutes(clock, Math.round(leg.minutes));
-      const id = newStopId();
-      stop.push({
-        stop_id: id,
-        route_id: t.route_id,
-        plan_id: PAST_PLAN_ID,
-        station_id: s,
-        stop_order: i + 1,
-        est_arrival: clock,
-        priority_rank: pastRank++,
-        risk_level: 'low',
-        hours_to_stockout: null,
-        reason: `Delivery to ${stationName(s)} planned for ${displayDate(PAST_DAY)}.`,
-        uncertain: false,
-        decision_status: 'approved',
-        decided_at: pastDecidedAt,
-      });
-      const l = loads[i]!;
-      stop_quantity.push({
-        stop_id: id,
-        fuel_type_id: 'P95',
-        recommended_l: l.P95,
-        final_l: l.P95,
-      });
-      stop_quantity.push({
-        stop_id: id,
-        fuel_type_id: 'DIESEL',
-        recommended_l: l.DIESEL,
-        final_l: l.DIESEL,
-      });
-      clock = plusMinutes(clock, Math.round(unloading(l.P95 + l.DIESEL)));
-    });
-    km += distance(matrix, stations.at(-1) ?? spec.warehouse, spec.warehouse).km;
-    const recorded = t.actual_return ?? t.actual_departure;
-    route.push({
-      route_id: t.route_id,
-      plan_id: PAST_PLAN_ID,
-      tanker_id: t.tanker_id,
-      trip_no: t.trip_no,
-      driver_id: t.driver.driver_id,
-      color: `route-${fx.trips.indexOf(t) + 1}`,
-      compartment_plan: fillCompartments(spec.compartments, perFuel),
-      est_departure: t.est_departure,
-      est_return: t.est_return,
-      km: round2(km),
-      minutes: minutesBetween(t.est_departure, t.est_return),
-      litres: [...perFuel.values()].reduce((a, b) => a + b, 0),
-      cost_usd: null,
-      actual_departure: t.actual_departure,
-      actual_return: t.actual_return,
-      time_gap_min: t.time_gap_min,
-      trip_status: t.trip_status,
-      cancel_reason: t.cancel_reason,
-      trip_updated_by: recorded ? karim : null,
-      trip_updated_at: recorded,
-    });
+    addPastTrip(t, ctx, trip, stations, loads, rank);
   }
-  const pastRoutes = route.filter((r) => r.plan_id === PAST_PLAN_ID);
-  plan.push({
+  const pastRoutes = t.route.filter((r) => r.plan_id === PAST_PLAN_ID);
+  t.plan.push({
     plan_id: PAST_PLAN_ID,
     delivery_day: PAST_DAY,
     kind: 'optimal',
     parent_plan_id: null,
-    resource_version_id: resourceOfDay.get(PAST_DAY)!,
+    resource_version_id: ctx.resourceOfDay.get(PAST_DAY)!,
     data_version: dataVersion(PAST_DAY),
-    model_versions: modelVersions,
+    model_versions: ctx.modelVersions,
     status: 'decided',
     is_current: true,
     version: 1,
@@ -531,196 +569,298 @@ export function buildDataset(): DatasetResult {
     total_minutes: pastRoutes.reduce((a, r) => a + r.minutes, 0),
     total_litres: pastRoutes.reduce((a, r) => a + r.litres, 0),
     total_cost_usd: null,
-    created_by: sara,
+    created_by: ctx.sara,
     created_at: '2026-10-31T14:00:00Z',
   });
+}
 
-  // The decision history: one decided plan per MVP log entry, rebuilt from its snapshot.
-  const latestOfDay = new Map<string, { at: string; plan: string }>();
-  for (const e of fx.decisions) {
-    const cur = latestOfDay.get(e.delivery_day);
-    if (!cur || e.decided_at > cur.at)
-      latestOfDay.set(e.delivery_day, { at: e.decided_at, plan: e.plan_id });
-  }
-  const decision_log_entry: DecisionLogEntryRow[] = [];
-  for (const e of [...fx.decisions].sort((a, b) => a.decided_at.localeCompare(b.decided_at))) {
-    const isCurrent =
-      e.delivery_day !== PAST_DAY && latestOfDay.get(e.delivery_day)?.plan === e.plan_id;
-    const base = {
-      plan_id: e.plan_id,
-      delivery_day: e.delivery_day,
-      kind: e.was_edited ? ('edited' as const) : ('optimal' as const),
-      parent_plan_id: null,
-      resource_version_id: resourceOfDay.get(e.delivery_day)!,
-      data_version: dataVersion(e.delivery_day),
-      model_versions: modelVersions,
-      status: 'decided' as const,
-      is_current: isCurrent,
-      version: 1,
-      time_limited: false,
-      unserved: [],
-      total_cost_usd: e.cost_final,
-      created_by: e.manager.id,
-      created_at: plusMinutes(e.decided_at, -180),
-    };
-    let stopId: string | null = null;
+/** One MVP trip of 01 Nov: its stops in order, their quantities, then its route row. */
+function addPastTrip(
+  t: PlanTables,
+  ctx: BuildContext,
+  trip: MvpTrip,
+  stations: string[],
+  loads: { P95: number; DIESEL: number }[],
+  rank: { next: number },
+): void {
+  const spec = tankerSpec(trip.tanker_id);
+  const perFuel = new Map([
+    ['P95', loads.reduce((a, l) => a + l.P95, 0)],
+    ['DIESEL', loads.reduce((a, l) => a + l.DIESEL, 0)],
+  ]);
+  const path = [spec.warehouse, ...stations, spec.warehouse];
+  let km = 0;
+  let clock = trip.est_departure;
+  stations.forEach((s, i) => {
+    const leg = distanceBetween(ctx.matrix, path[i]!, s);
+    km += leg.km;
+    clock = plusMinutes(clock, Math.round(leg.minutes));
+    const l = loads[i]!;
+    addPastStop(t, trip.route_id, s, i + 1, clock, rank.next++, l);
+    clock = plusMinutes(clock, Math.round(unloading(l.P95 + l.DIESEL)));
+  });
+  km += distanceBetween(ctx.matrix, stations.at(-1) ?? spec.warehouse, spec.warehouse).km;
+  const recorded = trip.actual_return ?? trip.actual_departure;
+  t.route.push({
+    route_id: trip.route_id,
+    plan_id: PAST_PLAN_ID,
+    tanker_id: trip.tanker_id,
+    trip_no: trip.trip_no,
+    driver_id: trip.driver.driver_id,
+    color: `route-${ctx.fx.trips.indexOf(trip) + 1}`,
+    compartment_plan: fillCompartments(spec.compartments, perFuel),
+    est_departure: trip.est_departure,
+    est_return: trip.est_return,
+    km: round2(km),
+    minutes: minutesBetween(trip.est_departure, trip.est_return),
+    litres: [...perFuel.values()].reduce((a, b) => a + b, 0),
+    cost_usd: null,
+    actual_departure: trip.actual_departure,
+    actual_return: trip.actual_return,
+    time_gap_min: trip.time_gap_min,
+    trip_status: trip.trip_status,
+    cancel_reason: trip.cancel_reason,
+    trip_updated_by: recorded ? ctx.karim : null,
+    trip_updated_at: recorded,
+  });
+}
+
+function addPastStop(
+  t: PlanTables,
+  routeId: string,
+  stationId: string,
+  order: number,
+  arrival: string,
+  rank: number,
+  load: { P95: number; DIESEL: number },
+): void {
+  const id = t.newStopId();
+  t.stop.push({
+    stop_id: id,
+    route_id: routeId,
+    plan_id: PAST_PLAN_ID,
+    station_id: stationId,
+    stop_order: order,
+    est_arrival: arrival,
+    priority_rank: rank,
+    risk_level: 'low',
+    hours_to_stockout: null,
+    reason: `Delivery to ${stationName(stationId)} planned for ${displayDate(PAST_DAY)}.`,
+    uncertain: false,
+    decision_status: 'approved',
+    decided_at: PAST_DECIDED_AT,
+  });
+  for (const fuel of ['P95', 'DIESEL'] as const)
+    t.stop_quantity.push({
+      stop_id: id,
+      fuel_type_id: fuel,
+      recommended_l: load[fuel],
+      final_l: load[fuel],
+    });
+}
+
+/** The decision history: one decided plan per MVP log entry, rebuilt from its snapshot. */
+function addDecisionHistory(t: PlanTables, ctx: BuildContext): void {
+  const latestOfDay = latestPlanOfDay(ctx.fx.decisions);
+  const entries = [...ctx.fx.decisions].sort((a, b) => a.decided_at.localeCompare(b.decided_at));
+  for (const e of entries) {
+    const isCurrent = e.delivery_day !== PAST_DAY && latestOfDay.get(e.delivery_day) === e.plan_id;
+    const base = decidedPlanBase(ctx, e, isCurrent);
     if (e.scope === 'plan') {
       // A plan-level entry only records totals: summary-only plan row (the snapshot is the record).
       const snap = e.original_recommendation as { total_litres: number };
-      plan.push({ ...base, total_km: 0, total_minutes: 0, total_litres: snap.total_litres });
+      t.plan.push({ ...base, total_km: 0, total_minutes: 0, total_litres: snap.total_litres });
     } else {
-      const orig = e.original_recommendation as {
-        station_id: string;
-        tanker_id: string;
-        est_arrival: string;
-        quantities: { fuel_type_id: string; litres: number }[];
-      };
-      const fin = e.final_version as typeof orig;
-      const spec = tankerSpec(fin.tanker_id);
-      const leg = distance(matrix, spec.warehouse, fin.station_id);
-      const litres = fin.quantities.reduce((a, q) => a + q.litres, 0);
-      const departure = plusMinutes(fin.est_arrival, -Math.round(leg.minutes));
-      const back = plusMinutes(fin.est_arrival, Math.round(unloading(litres) + leg.minutes));
-      const approved = e.decision === 'approved';
-      const routeId = newRouteId();
-      stopId = newStopId();
-      route.push({
-        route_id: routeId,
-        plan_id: e.plan_id,
-        tanker_id: fin.tanker_id,
-        trip_no: 1,
-        driver_id: pairing.get(fin.tanker_id)!,
-        color: 'route-1',
-        compartment_plan: fillCompartments(
-          spec.compartments,
-          new Map(fin.quantities.map((q) => [q.fuel_type_id, q.litres])),
-        ),
-        est_departure: departure,
-        est_return: back,
-        km: round2(2 * leg.km),
-        minutes: minutesBetween(departure, back),
-        litres,
-        cost_usd: null,
-        actual_departure: approved ? departure : null,
-        actual_return: approved ? back : null,
-        time_gap_min: approved ? 0 : null,
-        trip_status: approved ? 'returned' : 'cancelled',
-        cancel_reason: approved ? null : 'Not dispatched: the manager rejected this delivery',
-        trip_updated_by: karim,
-        trip_updated_at: approved ? back : e.decided_at,
-      });
-      stop.push({
-        stop_id: stopId,
-        route_id: routeId,
-        plan_id: e.plan_id,
-        station_id: fin.station_id,
-        stop_order: 1,
-        est_arrival: fin.est_arrival,
-        priority_rank: 1,
-        risk_level: 'medium',
-        hours_to_stockout: null,
-        reason: `Delivery to ${stationName(fin.station_id)} on ${displayDate(e.delivery_day)}.`,
-        uncertain: false,
-        decision_status: e.decision,
-        decided_at: e.decided_at,
-      });
-      for (const q of fin.quantities) {
-        const rec =
-          orig.quantities.find((x) => x.fuel_type_id === q.fuel_type_id)?.litres ?? q.litres;
-        stop_quantity.push({
-          stop_id: stopId,
-          fuel_type_id: q.fuel_type_id,
-          recommended_l: rec,
-          final_l: q.litres,
-        });
-      }
-      plan.push({
-        ...base,
-        total_km: round2(2 * leg.km),
-        total_minutes: minutesBetween(departure, back),
-        total_litres: litres,
-      });
-      for (const rs of e.risks_shown as {
-        type: string;
-        severity: 'low' | 'medium' | 'high';
-        reason: string;
-      }[])
-        risk.push({
-          risk_id: newRiskId(),
-          plan_id: e.plan_id,
-          type: rs.type,
-          severity: rs.severity,
-          measured_value: null,
-          affected: { stops: [stopId], segments: [], routes: [routeId] },
-          reason: rs.reason,
-        });
-      for (const ed of e.edits as { edit_id: string; kind: PlanEditRow['kind']; at: string }[])
-        plan_edit.push({
-          edit_id: ed.edit_id,
-          plan_id: e.plan_id,
-          user_id: e.manager.id,
-          kind: ed.kind,
-          before: [{ station_id: orig.station_id, tanker_id: orig.tanker_id }],
-          after: [{ station_id: fin.station_id, tanker_id: fin.tanker_id }],
-          created_at: ed.at,
-        });
+      addDecidedStop(t, ctx, e, base);
     }
-    decision_log_entry.push({
-      entry_id: e.entry_id,
-      decided_at: e.decided_at,
-      user_id: e.manager.id,
-      scope: e.scope,
-      plan_id: e.plan_id,
-      // The MVP's stop ID is kept as text: the snapshot is the record (TBL-24).
-      stop_id: e.stop_id,
-      delivery_day: e.delivery_day,
-      station_id: e.station_id,
-      decision: e.decision,
-      original_recommendation: e.original_recommendation,
-      final_version: e.final_version,
-      was_edited: e.was_edited,
-      edits: e.edits,
-      risks_shown: e.risks_shown,
-      cost_optimal: e.cost_optimal,
-      cost_final: e.cost_final,
-      cost_diff_pct: e.cost_diff_pct,
-      note: e.note,
-      input_versions: e.input_versions,
-      correlation_id: e.correlation_id,
+    t.decision_log_entry.push(decisionLogRow(e));
+  }
+}
+
+/** The plan decided last on each delivery day. */
+function latestPlanOfDay(decisions: DecisionEntry[]): Map<string, string> {
+  const latest = new Map<string, { at: string; plan: string }>();
+  for (const e of decisions) {
+    const cur = latest.get(e.delivery_day);
+    if (!cur || e.decided_at > cur.at)
+      latest.set(e.delivery_day, { at: e.decided_at, plan: e.plan_id });
+  }
+  return new Map([...latest].map(([day, v]) => [day, v.plan]));
+}
+
+function decidedPlanBase(ctx: BuildContext, e: DecisionEntry, isCurrent: boolean) {
+  return {
+    plan_id: e.plan_id,
+    delivery_day: e.delivery_day,
+    kind: e.was_edited ? ('edited' as const) : ('optimal' as const),
+    parent_plan_id: null,
+    resource_version_id: ctx.resourceOfDay.get(e.delivery_day)!,
+    data_version: dataVersion(e.delivery_day),
+    model_versions: ctx.modelVersions,
+    status: 'decided' as const,
+    is_current: isCurrent,
+    version: 1,
+    time_limited: false,
+    unserved: [],
+    total_cost_usd: e.cost_final,
+    created_by: e.manager.id,
+    created_at: plusMinutes(e.decided_at, -180),
+  };
+}
+
+// A type alias, not an interface: it must be assignable from the snapshot's Record<string, unknown>.
+type StopSnapshot = {
+  station_id: string;
+  tanker_id: string;
+  est_arrival: string;
+  quantities: { fuel_type_id: string; litres: number }[];
+};
+
+/** A stop-level entry: a one-stop plan with its route, stop, quantities, risks and edits. */
+function addDecidedStop(
+  t: PlanTables,
+  ctx: BuildContext,
+  e: DecisionEntry,
+  base: ReturnType<typeof decidedPlanBase>,
+): void {
+  const orig = e.original_recommendation as StopSnapshot;
+  const fin = e.final_version as StopSnapshot;
+  const leg = distanceBetween(ctx.matrix, tankerSpec(fin.tanker_id).warehouse, fin.station_id);
+  const litres = fin.quantities.reduce((a, q) => a + q.litres, 0);
+  const departure = plusMinutes(fin.est_arrival, -Math.round(leg.minutes));
+  const back = plusMinutes(fin.est_arrival, Math.round(unloading(litres) + leg.minutes));
+  const routeId = t.newRouteId();
+  const stopId = t.newStopId();
+  t.route.push(decidedRoute(ctx, e, fin, { routeId, departure, back, km: leg.km, litres }));
+  t.stop.push({
+    stop_id: stopId,
+    route_id: routeId,
+    plan_id: e.plan_id,
+    station_id: fin.station_id,
+    stop_order: 1,
+    est_arrival: fin.est_arrival,
+    priority_rank: 1,
+    risk_level: 'medium',
+    hours_to_stockout: null,
+    reason: `Delivery to ${stationName(fin.station_id)} on ${displayDate(e.delivery_day)}.`,
+    uncertain: false,
+    decision_status: e.decision,
+    decided_at: e.decided_at,
+  });
+  for (const q of fin.quantities) {
+    const rec = orig.quantities.find((x) => x.fuel_type_id === q.fuel_type_id)?.litres ?? q.litres;
+    t.stop_quantity.push({
+      stop_id: stopId,
+      fuel_type_id: q.fuel_type_id,
+      recommended_l: rec,
+      final_l: q.litres,
     });
   }
-  plan.sort(
-    (a, b) => a.delivery_day.localeCompare(b.delivery_day) || a.plan_id.localeCompare(b.plan_id),
-  );
+  t.plan.push({
+    ...base,
+    total_km: round2(2 * leg.km),
+    total_minutes: minutesBetween(departure, back),
+    total_litres: litres,
+  });
+  addDecidedRisksAndEdits(t, e, orig, fin, { stopId, routeId });
+}
 
-  const dataset: Dataset = {
-    fuel_type,
-    warehouse,
-    station,
-    tank,
-    tanker,
-    tanker_compartment,
-    driver,
-    sales_history: history.sales,
-    external_factor: history.external,
-    distance_entry,
-    app_user,
-    parameter,
-    session,
-    login_attempt,
-    resource_version,
-    tanker_availability,
-    driver_availability,
-    warehouse_stock,
-    forecast,
-    plan,
-    route,
-    stop,
-    stop_quantity,
-    risk,
-    plan_edit,
-    decision_log_entry,
+/** The out-and-back route of a stop-level entry; returned when approved, cancelled when rejected. */
+function decidedRoute(
+  ctx: BuildContext,
+  e: DecisionEntry,
+  fin: StopSnapshot,
+  trip: { routeId: string; departure: string; back: string; km: number; litres: number },
+): RouteRow {
+  const approved = e.decision === 'approved';
+  return {
+    route_id: trip.routeId,
+    plan_id: e.plan_id,
+    tanker_id: fin.tanker_id,
+    trip_no: 1,
+    driver_id: ctx.pairing.get(fin.tanker_id)!,
+    color: 'route-1',
+    compartment_plan: fillCompartments(
+      tankerSpec(fin.tanker_id).compartments,
+      new Map(fin.quantities.map((q) => [q.fuel_type_id, q.litres])),
+    ),
+    est_departure: trip.departure,
+    est_return: trip.back,
+    km: round2(2 * trip.km),
+    minutes: minutesBetween(trip.departure, trip.back),
+    litres: trip.litres,
+    cost_usd: null,
+    actual_departure: approved ? trip.departure : null,
+    actual_return: approved ? trip.back : null,
+    time_gap_min: approved ? 0 : null,
+    trip_status: approved ? 'returned' : 'cancelled',
+    cancel_reason: approved ? null : 'Not dispatched: the manager rejected this delivery',
+    trip_updated_by: ctx.karim,
+    trip_updated_at: approved ? trip.back : e.decided_at,
   };
+}
+
+function addDecidedRisksAndEdits(
+  t: PlanTables,
+  e: DecisionEntry,
+  orig: StopSnapshot,
+  fin: StopSnapshot,
+  ids: { stopId: string; routeId: string },
+): void {
+  for (const rs of e.risks_shown as {
+    type: string;
+    severity: 'low' | 'medium' | 'high';
+    reason: string;
+  }[])
+    t.risk.push({
+      risk_id: t.newRiskId(),
+      plan_id: e.plan_id,
+      type: rs.type,
+      severity: rs.severity,
+      measured_value: null,
+      affected: { stops: [ids.stopId], segments: [], routes: [ids.routeId] },
+      reason: rs.reason,
+    });
+  for (const ed of e.edits as { edit_id: string; kind: PlanEditRow['kind']; at: string }[])
+    t.plan_edit.push({
+      edit_id: ed.edit_id,
+      plan_id: e.plan_id,
+      user_id: e.manager.id,
+      kind: ed.kind,
+      before: [{ station_id: orig.station_id, tanker_id: orig.tanker_id }],
+      after: [{ station_id: fin.station_id, tanker_id: fin.tanker_id }],
+      created_at: ed.at,
+    });
+}
+
+function decisionLogRow(e: DecisionEntry): DecisionLogEntryRow {
+  return {
+    entry_id: e.entry_id,
+    decided_at: e.decided_at,
+    user_id: e.manager.id,
+    scope: e.scope,
+    plan_id: e.plan_id,
+    // The MVP's stop ID is kept as text: the snapshot is the record (TBL-24).
+    stop_id: e.stop_id,
+    delivery_day: e.delivery_day,
+    station_id: e.station_id,
+    decision: e.decision,
+    original_recommendation: e.original_recommendation,
+    final_version: e.final_version,
+    was_edited: e.was_edited,
+    edits: e.edits,
+    risks_shown: e.risks_shown,
+    cost_optimal: e.cost_optimal,
+    cost_final: e.cost_final,
+    cost_diff_pct: e.cost_diff_pct,
+    note: e.note,
+    input_versions: e.input_versions,
+    correlation_id: e.correlation_id,
+  };
+}
+
+/** Highest number of each generated ID, so the database sequences continue after the seed. */
+function sequenceMaxima(d: Dataset): SequenceMaxima {
   const max = (ids: string[], prefix: string) =>
     Math.max(
       0,
@@ -729,33 +869,32 @@ export function buildDataset(): DatasetResult {
         .map((id) => Number(id.slice(prefix.length)))
         .filter(Number.isFinite),
     );
-  const sequences: SequenceMaxima = {
+  return {
     resource_version_seq: max(
-      resource_version.map((r) => r.resource_version_id),
+      d.resource_version.map((r) => r.resource_version_id),
       'RV-',
     ),
     plan_seq: max(
-      plan.map((p) => p.plan_id),
+      d.plan.map((p) => p.plan_id),
       'PL-',
     ),
     route_seq: max(
-      route.map((r) => r.route_id),
+      d.route.map((r) => r.route_id),
       'R-',
     ),
     stop_seq: max(
-      stop.map((s) => s.stop_id),
+      d.stop.map((s) => s.stop_id),
       'S-',
     ),
     risk_seq: max(
-      risk.map((r) => r.risk_id),
+      d.risk.map((r) => r.risk_id),
       'RK-',
     ),
     plan_edit_seq: max(
-      plan_edit.map((e) => e.edit_id),
+      d.plan_edit.map((e) => e.edit_id),
       'E-',
     ),
   };
-  return { dataset, sequences, history };
 }
 
 /** SHA-256 of the whole data set; pinned in the tests (same output on every run). */

@@ -1,7 +1,7 @@
 // The simulated road network behind IF-DIST (SDD 5.6.6, 5.9.9): the generated base network
 // (simulated/road-network.json) adapted to the stations and warehouses as they are now. Pure: no NestJS
 // or Prisma import (NFR-12).
-import { haversineKm, type Road, type RoadPoint, roadMinutes } from './distance-matrix';
+import { haversineKm, type Road, type RoadPoint, roadMinutes } from '@venzini/contracts';
 
 export interface RoadNetwork {
   points: RoadPoint[];

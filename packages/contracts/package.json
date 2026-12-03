@@ -17,11 +17,13 @@
     "build": "tsup",
     "dev": "node scripts/watch.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:cov": "vitest run --coverage"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@venzini/config": "workspace:*",
+    "@vitest/coverage-istanbul": "5.0.5",
     "tsup": "9.0.0",
     "typescript": "~6.0.3",
     "vitest": "^5.0.5"

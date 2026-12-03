@@ -11,7 +11,10 @@ file format in `docs/reviews/README.md`. Do not fix any finding: this command on
 - N = `$ARGUMENTS` (a whole number; stop and ask if it is missing or not a number).
 - Branch: the local or remote branch named `phase-N-*` (`git branch -a --list "*phase-N-*"`). If none
   exists and Phase N is already merged, stop and ask which commits to review.
-- Head SHA: `git rev-parse <branch>`; base SHA: `git merge-base main <branch>`.
+- Run `git fetch origin` first; if it fails, stop and tell the user (a stale local `main` would add
+  earlier phases to the review).
+- Head SHA: `git rev-parse <branch>`; base SHA: `git merge-base origin/main <branch>`. Always
+  `origin/main`, never the local `main`.
 - Date: today, written "DD Mon YYYY".
 - Check that the database for the API tests is reachable (`pnpm db:up` if needed), because nitpick runs
   `pnpm test:cov`.
@@ -32,8 +35,10 @@ Start `captain-drop` with phase N, head SHA and date. It writes `docs/reviews/ph
 
 ## 4. Report notes
 
-Start `scribble` with phase N, branch, base SHA, head SHA and date. It appends to
-`docs/report-notes.md`.
+Start `scribble` with phase N, branch, base SHA, head SHA and date. It has no write access: it returns
+its section as text. **You** append that text, unchanged, to `docs/report-notes.md` (create the file
+first with the title `# Report notes` and the line "Written by scribble, one short factual section per
+phase, as the source for the report drafters." if it does not exist).
 
 ## 5. Metrics log (done by you, not by an agent)
 

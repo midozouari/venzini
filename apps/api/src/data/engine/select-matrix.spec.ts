@@ -1,7 +1,7 @@
 // IF-DIST answer from stored rows: a missing pair leaves the station out with ERR-DATA-02 (SDD 5.6.6).
 import { DistanceMatrix } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
-import type { DistanceEntryRow } from './distance-matrix';
+import type { DistanceEntryRow } from '@venzini/contracts';
 import { selectMatrix } from './select-matrix';
 
 const full = (ids: string[]): DistanceEntryRow[] =>

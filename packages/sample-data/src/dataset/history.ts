@@ -101,56 +101,74 @@ function weatherFactor(w: WeatherValue | undefined): number {
   return f;
 }
 
-/** Weather, events and calendar rows: generated for the history, the MVP's values for the forecast week. */
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (17)
-function generateExternalRows(): {
-  rows: ExternalFactorRow[];
+/** Weather and event values by region|day, as the sales rules read them. */
+interface ExternalMaps {
   weather: Map<string, WeatherValue>;
   events: Map<string, EventValue>;
-} {
-  const rows: ExternalFactorRow[] = [];
-  const weather = new Map<string, WeatherValue>();
-  const events = new Map<string, EventValue>();
-  const rainChance = [0.3, 0.28, 0.22, 0.15, 0.08, 0.03, 0.01, 0.02, 0.1, 0.18, 0.15, 0.28];
+}
 
-  for (const region of REGIONS) {
-    const rng = rngFor('v1-external', region);
-    for (const day of dayRange(HISTORY_START, HISTORY_END)) {
-      // Fixed number of draws per day, so a change in one rule never shifts the others.
-      const z = rng.normal();
-      const uRain = rng.next();
-      const uCloud = rng.next();
-      const uMissing = rng.next();
-      const uEvent = rng.next();
-      const uEventType = rng.next();
-      const temp = Math.round(
-        19 + 10 * Math.cos((2 * Math.PI * (dayOfYear(day) - 205)) / 365.25) + 3 * z,
-      );
-      const month = Number(day.slice(5, 7));
-      const condition: Condition =
-        uRain < (rainChance[month - 1] ?? 0.1) ? 'rain' : uCloud < 0.4 ? 'cloudy' : 'sunny';
-      if (uMissing >= HISTORY_RULES.weatherMissingChance) {
-        const w = { temp_c: temp, condition };
-        weather.set(regionKey(region, day), w);
-        rows.push({
-          factor_date: day,
-          area: region,
-          kind: 'weather',
-          value: w,
-          source: 'simulated',
-        });
-      }
-      if (uEvent < HISTORY_RULES.eventChancePerRegionDay) {
-        const type = EVENT_TYPES[Math.floor(uEventType * EVENT_TYPES.length)] ?? EVENT_TYPES[0];
-        const e = { name: type.name, impact_pct: type.impact_pct };
-        events.set(regionKey(region, day), e);
-        rows.push({ factor_date: day, area: region, kind: 'event', value: e, source: 'simulated' });
-      }
+/** Chance of rain per month (January first). */
+const RAIN_CHANCE = [0.3, 0.28, 0.22, 0.15, 0.08, 0.03, 0.01, 0.02, 0.1, 0.18, 0.15, 0.28];
+
+/** Weather, events and calendar rows: generated for the history, the MVP's values for the forecast week. */
+function generateExternalRows(): { rows: ExternalFactorRow[] } & ExternalMaps {
+  const rows: ExternalFactorRow[] = [];
+  const maps: ExternalMaps = { weather: new Map(), events: new Map() };
+  for (const region of REGIONS) addRegionHistory(region, rows, maps);
+  addForecastWeek(rows);
+  addCalendarRows(rows);
+  rows.sort(
+    (a, b) =>
+      a.factor_date.localeCompare(b.factor_date) ||
+      a.area.localeCompare(b.area) ||
+      a.kind.localeCompare(b.kind),
+  );
+  return { rows, ...maps };
+}
+
+function simulatedTemp(day: string, z: number): number {
+  return Math.round(19 + 10 * Math.cos((2 * Math.PI * (dayOfYear(day) - 205)) / 365.25) + 3 * z);
+}
+
+function simulatedCondition(day: string, uRain: number, uCloud: number): Condition {
+  const month = Number(day.slice(5, 7));
+  if (uRain < (RAIN_CHANCE[month - 1] ?? 0.1)) return 'rain';
+  return uCloud < 0.4 ? 'cloudy' : 'sunny';
+}
+
+/** The generated weather and events of one region over the history. */
+function addRegionHistory(region: string, rows: ExternalFactorRow[], maps: ExternalMaps): void {
+  const rng = rngFor('v1-external', region);
+  for (const day of dayRange(HISTORY_START, HISTORY_END)) {
+    // Fixed number of draws per day, so a change in one rule never shifts the others.
+    const z = rng.normal();
+    const uRain = rng.next();
+    const uCloud = rng.next();
+    const uMissing = rng.next();
+    const uEvent = rng.next();
+    const uEventType = rng.next();
+    if (uMissing >= HISTORY_RULES.weatherMissingChance) {
+      const w = {
+        temp_c: simulatedTemp(day, z),
+        condition: simulatedCondition(day, uRain, uCloud),
+      };
+      maps.weather.set(regionKey(region, day), w);
+      rows.push({ factor_date: day, area: region, kind: 'weather', value: w, source: 'simulated' });
+    }
+    if (uEvent < HISTORY_RULES.eventChancePerRegionDay) {
+      const type = EVENT_TYPES[Math.floor(uEventType * EVENT_TYPES.length)] ?? EVENT_TYPES[0];
+      const e = { name: type.name, impact_pct: type.impact_pct };
+      maps.events.set(regionKey(region, day), e);
+      rows.push({ factor_date: day, area: region, kind: 'event', value: e, source: 'simulated' });
     }
   }
+}
 
-  // The forecast week (03–09 Nov) uses the MVP's weather and events, so the seeded forecasts'
-  // explanations match the stored factors.
+/**
+ * The forecast week (03–09 Nov) uses the MVP's weather and events, so the seeded forecasts'
+ * explanations match the stored factors.
+ */
+function addForecastWeek(rows: ExternalFactorRow[]): void {
   const mvp = generateMvpExternal();
   for (const region of REGIONS)
     for (const day of dayRange(addDays(REFERENCE_DATE, 1), addDays(REFERENCE_DATE, 7))) {
@@ -172,8 +190,10 @@ function generateExternalRows(): {
           source: 'simulated',
         });
     }
+}
 
-  // Calendar rows (national, written once per region so they join on station.region).
+/** Calendar rows (national, written once per region so they join on station.region). */
+function addCalendarRows(rows: ExternalFactorRow[]): void {
   for (const day of dayRange(HISTORY_START, addDays(REFERENCE_DATE, 7))) {
     const entry = calendarDay(day).entry;
     if (!entry) continue;
@@ -186,108 +206,131 @@ function generateExternalRows(): {
         source: 'simulated',
       });
   }
-
-  rows.sort(
-    (a, b) =>
-      a.factor_date.localeCompare(b.factor_date) ||
-      a.area.localeCompare(b.area) ||
-      a.kind.localeCompare(b.kind),
-  );
-  return { rows, weather, events };
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (20)
+type HistoryStation = (typeof STATIONS)[number];
+type StationProfile = NonNullable<(typeof STATION_PROFILES)[string]>;
+type SeriesOutput = Pick<HistoryResult, 'sales' | 'truth' | 'base'>;
+
 export function generateHistory(): HistoryResult {
   const { rows: external, weather, events } = generateExternalRows();
-  const sales: SalesHistoryRow[] = [];
-  const truth: TruthRow[] = [];
-  const base = new Map<string, number>();
-  const r = HISTORY_RULES;
-  const days = dayRange(HISTORY_START, HISTORY_END);
-  const shortFrom = addDays(HISTORY_END, -(r.shortHistory.days - 1));
-
+  const out: SeriesOutput = { sales: [], truth: [], base: new Map() };
   for (const st of STATIONS) {
     const profile = STATION_PROFILES[st.id];
     if (!profile) throw new Error(`No station profile for ${st.id}`);
-    for (const fuel of FUEL_IDS) {
-      const rng = rngFor('v1-sales', st.id, fuel);
-      const b = SIZE_PROFILE[st.size][fuel].daily * rng.uniform(r.baseSpread[0], r.baseSpread[1]);
-      base.set(`${st.id}|${fuel}`, b);
-      const sigma = profile.noise;
-      const rho = r.noiseAutocorrelation;
-      let e = 0;
-      for (const day of days) {
-        // Fixed number of draws per day (see generateExternalRows).
-        const z = rng.normal();
-        const uOutlier = rng.next();
-        const uOutlierType = rng.next();
-        const uOutlierSize = rng.next();
-        const uMissing = rng.next();
-
-        e = rho * e + Math.sqrt(1 - rho * rho) * sigma * z;
-        const noise = Math.exp(e - (sigma * sigma) / 2);
-        const trend = 1 + (r.networkTrendPerYear + profile.drift) * yearsFromEnd(day);
-        const angle = (2 * Math.PI * (dayOfYear(day) - r.yearly.peakDayOfYear)) / 365.25;
-        const yearly =
-          1 + r.yearly.a * profile.summer * Math.cos(angle) + r.yearly.b * Math.cos(2 * angle);
-        const weekly = WEEKLY_PROFILE[profile.archetype][weekdayIndex(day)] ?? 1;
-        const cal = calendarDay(day);
-        const w = weatherFactor(weather.get(regionKey(st.region, day)));
-        const ev = events.get(regionKey(st.region, day));
-        const eventF = ev ? 1 + ev.impact_pct / 100 : 1;
-        const expected = b * trend * yearly * weekly * cal.factor * w * eventF;
-
-        let outlier: TruthRow['outlier'] = null;
-        let outlierFactor = 1;
-        if (uOutlier < r.outlierChance) {
-          const [lo, hi] = uOutlierType < 0.5 ? r.outage : r.fleetFill;
-          outlier = uOutlierType < 0.5 ? 'pump_outage' : 'fleet_fill';
-          outlierFactor = lo + (hi - lo) * uOutlierSize;
-        }
-        const litres = Math.max(0, Math.round(expected * noise * outlierFactor));
-
-        const inGap =
-          st.id === r.outageGap.station && day >= r.outageGap.from && day <= r.outageGap.to;
-        const isShort =
-          st.id === r.shortHistory.station && fuel === r.shortHistory.fuel && day < shortFrom;
-        const missingReason: TruthRow['missing_reason'] = isShort
-          ? 'short_history'
-          : inGap
-            ? 'outage_gap'
-            : uMissing < r.missingChance
-              ? 'random'
-              : null;
-
-        if (!missingReason)
-          sales.push({
-            station_id: st.id,
-            fuel_type_id: fuel,
-            sale_date: day,
-            litres_sold: litres,
-            source: 'simulated',
-          });
-        truth.push({
-          station_id: st.id,
-          fuel_type_id: fuel,
-          sale_date: day,
-          split: day >= HOLDOUT_START ? 'holdout' : 'train',
-          litres_sold: missingReason ? null : litres,
-          missing_reason: missingReason,
-          expected_l: Math.round(expected * 100) / 100,
-          base_l: Math.round(b * 100) / 100,
-          trend: round4(trend),
-          yearly: round4(yearly),
-          weekly,
-          calendar: round4(cal.factor),
-          calendar_effects: cal.effects.join(' '),
-          weather: round4(w),
-          event: round4(eventF),
-          noise: round4(noise),
-          outlier,
-          outlier_factor: round4(outlierFactor),
-        });
-      }
-    }
+    for (const fuel of FUEL_IDS) generateSeries(st, fuel, profile, { weather, events }, out);
   }
-  return { sales, external, truth, base };
+  return { sales: out.sales, external, truth: out.truth, base: out.base };
+}
+
+/** One station and fuel over the history: a sales row per observed day, a truth row per day. */
+function generateSeries(
+  st: HistoryStation,
+  fuel: FuelId,
+  profile: StationProfile,
+  maps: ExternalMaps,
+  out: SeriesOutput,
+): void {
+  const r = HISTORY_RULES;
+  const rng = rngFor('v1-sales', st.id, fuel);
+  const b = SIZE_PROFILE[st.size][fuel].daily * rng.uniform(r.baseSpread[0], r.baseSpread[1]);
+  out.base.set(`${st.id}|${fuel}`, b);
+  const sigma = profile.noise;
+  const rho = r.noiseAutocorrelation;
+  let e = 0;
+  for (const day of dayRange(HISTORY_START, HISTORY_END)) {
+    // Fixed number of draws per day (see addRegionHistory).
+    const z = rng.normal();
+    const uOutlier = rng.next();
+    const uOutlierType = rng.next();
+    const uOutlierSize = rng.next();
+    const uMissing = rng.next();
+
+    e = rho * e + Math.sqrt(1 - rho * rho) * sigma * z;
+    const noise = Math.exp(e - (sigma * sigma) / 2);
+    const f = expectedLitres(st, profile, day, b, maps);
+    const o = drawOutlier(uOutlier, uOutlierType, uOutlierSize);
+    const litres = Math.max(0, Math.round(f.expected * noise * o.factor));
+    const missingReason = missingReasonOf(st.id, fuel, day, uMissing);
+
+    if (!missingReason)
+      out.sales.push({
+        station_id: st.id,
+        fuel_type_id: fuel,
+        sale_date: day,
+        litres_sold: litres,
+        source: 'simulated',
+      });
+    out.truth.push({
+      station_id: st.id,
+      fuel_type_id: fuel,
+      sale_date: day,
+      split: day >= HOLDOUT_START ? 'holdout' : 'train',
+      litres_sold: missingReason ? null : litres,
+      missing_reason: missingReason,
+      expected_l: Math.round(f.expected * 100) / 100,
+      base_l: Math.round(b * 100) / 100,
+      trend: round4(f.trend),
+      yearly: round4(f.yearly),
+      weekly: f.weekly,
+      calendar: round4(f.cal.factor),
+      calendar_effects: f.cal.effects.join(' '),
+      weather: round4(f.w),
+      event: round4(f.eventF),
+      noise: round4(noise),
+      outlier: o.outlier,
+      outlier_factor: round4(o.factor),
+    });
+  }
+}
+
+/** The true rules of one day: every factor, and the expected litres before noise and outliers. */
+function expectedLitres(
+  st: HistoryStation,
+  profile: StationProfile,
+  day: string,
+  b: number,
+  maps: ExternalMaps,
+) {
+  const r = HISTORY_RULES;
+  const trend = 1 + (r.networkTrendPerYear + profile.drift) * yearsFromEnd(day);
+  const angle = (2 * Math.PI * (dayOfYear(day) - r.yearly.peakDayOfYear)) / 365.25;
+  const yearly =
+    1 + r.yearly.a * profile.summer * Math.cos(angle) + r.yearly.b * Math.cos(2 * angle);
+  const weekly = WEEKLY_PROFILE[profile.archetype][weekdayIndex(day)] ?? 1;
+  const cal = calendarDay(day);
+  const w = weatherFactor(maps.weather.get(regionKey(st.region, day)));
+  const ev = maps.events.get(regionKey(st.region, day));
+  const eventF = ev ? 1 + ev.impact_pct / 100 : 1;
+  const expected = b * trend * yearly * weekly * cal.factor * w * eventF;
+  return { trend, yearly, weekly, cal, w, eventF, expected };
+}
+
+/** A pump outage or a fleet fill on a few days (HISTORY_RULES.outlierChance). */
+function drawOutlier(
+  uOutlier: number,
+  uOutlierType: number,
+  uOutlierSize: number,
+): { outlier: TruthRow['outlier']; factor: number } {
+  const r = HISTORY_RULES;
+  if (uOutlier >= r.outlierChance) return { outlier: null, factor: 1 };
+  const outage = uOutlierType < 0.5;
+  const [lo, hi] = outage ? r.outage : r.fleetFill;
+  return { outlier: outage ? 'pump_outage' : 'fleet_fill', factor: lo + (hi - lo) * uOutlierSize };
+}
+
+/** Why a day has no sales row: the short series, the outage gap, a random gap, or null (observed). */
+function missingReasonOf(
+  stationId: string,
+  fuel: FuelId,
+  day: string,
+  uMissing: number,
+): TruthRow['missing_reason'] {
+  const r = HISTORY_RULES;
+  const shortFrom = addDays(HISTORY_END, -(r.shortHistory.days - 1));
+  if (stationId === r.shortHistory.station && fuel === r.shortHistory.fuel && day < shortFrom)
+    return 'short_history';
+  if (stationId === r.outageGap.station && day >= r.outageGap.from && day <= r.outageGap.to)
+    return 'outage_gap';
+  return uMissing < r.missingChance ? 'random' : null;
 }

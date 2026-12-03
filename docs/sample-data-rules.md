@@ -216,7 +216,8 @@ The forecast week has the MVP's events: a football match in Tunis North on 05 No
 - **Sequences:** after the inserts, the seed moves each sequence (`resource_version_seq`, `plan_seq`, `route_seq`, `stop_seq`, `risk_seq`, `plan_edit_seq`) past the highest number in `sequences`.
 - **Distances (ALG-09, P2-T7):**
   - The simulated road network links each of the 23 points to its 3 nearest points. Each road is longer than the straight line by a seeded winding factor between 1.15 and 1.40, and extra roads join any separate parts.
-  - The 506 `distance_entry` rows are the Floyd–Warshall result on that network (km to 2 decimals, whole minutes, 50 km/h up to 12 km and 70 km/h above).
+  - The 506 `distance_entry` rows are the Floyd–Warshall result on that network (km to 2 decimals and at least 0.01, whole minutes and at least 1, 50 km/h up to 12 km and 70 km/h above).
+  - The generator and the API use the same ALG-09 code and rounding rule: `packages/contracts/src/road-distance.ts` (P2-T10, an approved SDD deviation, see `sdd-deviations.md`).
   - `pnpm --filter @venzini/sample-data generate` also writes the network itself to `apps/api/src/data/simulated/road-network.json` (points with their coordinates, and the roads). The API's simulated distance adapter uses it to run ALG-09 again when a station changes. A test fails when the file is out of date; never edit it by hand.
   - **Rule for a station that is new or moved** (not in the file, or at other coordinates): its roads from the file are dropped, and it gets roads to its 3 nearest points with the **midpoint winding factor 1.275**, so no random draw is needed. A point that no longer exists is dropped with its roads.
   - Run again on the unchanged sample network, the API's rebuild writes exactly the seeded 506 rows (checked by an API test).

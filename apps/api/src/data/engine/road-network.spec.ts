@@ -1,7 +1,7 @@
 // The simulated road network for stations that are new, moved or gone (P2-T7 midpoint rule).
 import { describe, expect, it } from 'vitest';
 import baseNetwork from '../simulated/road-network.json';
-import { buildDistanceMatrix, haversineKm, type RoadPoint, roadMinutes } from './distance-matrix';
+import { buildDistanceMatrix, haversineKm, type RoadPoint, roadMinutes } from '@venzini/contracts';
 import { NEW_ROAD_WINDING, type RoadNetwork, roadsFor } from './road-network';
 
 const base = baseNetwork as RoadNetwork;

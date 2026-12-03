@@ -1,7 +1,7 @@
 // The answer of IF-DIST for a set of points, from the stored distance_entry rows (SDD 5.6.6). Pure: no
 // NestJS or Prisma import (NFR-12).
 import type { DistanceMatrix } from '@venzini/contracts';
-import type { DistanceEntryRow } from './distance-matrix';
+import type { DistanceEntryRow } from '@venzini/contracts';
 
 /**
  * km and minutes for every ordered pair of the requested points. A point without its full set of pairs

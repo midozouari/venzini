@@ -12,6 +12,10 @@ import {
   type Resources,
   type Station,
   type Trip,
+  buildDistanceMatrix,
+  distanceBetween,
+  type DistanceMatrixResult,
+  type Road,
 } from '@venzini/contracts';
 import { addDays, localMinutesToIso } from './dates';
 import { forecastPair, toForecast, type ForecastResult } from './forecast';
@@ -51,14 +55,7 @@ import {
   type RouteSpec,
 } from './planning';
 import { rngFor, SAMPLE_DATA_SEED } from './prng';
-import {
-  buildRoads,
-  distance,
-  floydWarshall,
-  type DistanceMatrix,
-  type Point,
-  type Road,
-} from './roads';
+import { buildRoads, type Point } from './roads';
 import type { Fixtures, PlanOutcome } from './schemas';
 
 export const OPTIMAL_PLAN_ID = 'PL-2211';
@@ -79,7 +76,7 @@ const OPTIMAL_ASSIGNMENT: RouteSpec[] = [
 const UNAVAILABLE_TANKER_DEMO = 'T-06';
 
 export interface GeneratorState {
-  matrix: DistanceMatrix;
+  matrix: DistanceMatrixResult;
   ctx: PlanContext;
   forecasts: Map<string, ForecastResult>;
   optimal: PlanCalc;
@@ -87,12 +84,12 @@ export interface GeneratorState {
 }
 
 /** Closest warehouse by road distance; ties → lower warehouse ID (BR-17, FR-34). */
-function servingWarehouses(matrix: DistanceMatrix): Map<string, string> {
+function servingWarehouses(matrix: DistanceMatrixResult): Map<string, string> {
   return new Map(
     STATIONS.map((s) => {
       const best = WAREHOUSES.map((w) => ({
         id: w.warehouse_id,
-        km: distance(matrix, w.warehouse_id, s.id).km,
+        km: distanceBetween(matrix, w.warehouse_id, s.id).km,
       })).sort((a, b) => a.km - b.km || a.id.localeCompare(b.id))[0]!;
       return [s.id, best.id];
     }),
@@ -104,7 +101,7 @@ function orderByInsertion(ctx: PlanContext, spec: RouteSpec): RouteSpec {
   const home = tanker(spec.tanker).warehouse;
   const byPriority = [...spec.stations].sort((a, b) => ctx.rank.get(a)! - ctx.rank.get(b)!);
   const order: string[] = [];
-  const km = (x: string, y: string) => distance(ctx.matrix, x, y).km;
+  const km = (x: string, y: string) => distanceBetween(ctx.matrix, x, y).km;
   for (const s of byPriority) {
     let best = 0;
     let bestCost = Infinity;
@@ -158,7 +155,7 @@ export function buildState(): GeneratorState {
   const tanks = computeTanks(forecasts);
 
   const { points, roads } = generateRoadNetwork();
-  const matrix = floydWarshall(points.map((p) => p.id).sort(), roads);
+  const matrix = buildDistanceMatrix(points.map((p) => p.id).sort(), roads);
 
   // Driver pairing: same home warehouse, ID order (FR-35).
   const drivers = new Map<string, { driver_id: string; full_name: string }>();

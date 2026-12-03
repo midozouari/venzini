@@ -6,7 +6,7 @@ import {
   type DistanceEntryRow,
   type RoadPoint,
   toDistanceEntries,
-} from './engine/distance-matrix';
+} from '@venzini/contracts';
 import { type RoadNetwork, roadsFor } from './engine/road-network';
 import baseNetwork from './simulated/road-network.json';
 

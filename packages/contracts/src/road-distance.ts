@@ -1,6 +1,9 @@
-// ALG-09 Distance matrix (Floyd-Warshall), SDD 5.9.9. A pure engine: no NestJS or Prisma import, so it
-// can be tested alone and replaced (NFR-12). The sample-data generator has its own copy for the seed; an
-// API test proves both give the same 506 distance_entry rows.
+// ALG-09 Distance matrix (Floyd-Warshall), SDD 5.9.9: the one implementation, shared by the API
+// (MOD-DATA, IF-DIST) and the sample-data generator (MVP fixtures and the database seed).
+// SDD deviation (P2-T10): Appendix B and ADR-02 place engines in apps/api/src/<module>/engine/. ALG-09
+// lives here because contracts is the only package both sides can import (the API depends on
+// sample-data for its seed, and the API image leaves sample-data out). See docs/sdd-deviations.md.
+// Pure: no NestJS, Prisma or Node import (NFR-12). Covered by the engine coverage gate (80% lines).
 
 export interface RoadPoint {
   id: string;
@@ -17,7 +20,7 @@ export interface Road {
 }
 
 export interface DistanceMatrixResult {
-  /** Point IDs in code-unit order (the generator's order, so sums are added in the same order). */
+  /** Point IDs in code-unit order, so sums are always added in the same order. */
   ids: string[];
   km: number[][];
   minutes: number[][];
@@ -62,7 +65,7 @@ export function roadMinutes(km: number): number {
 /**
  * buildDistanceMatrix(V, E) of SDD 5.9.9: Equation (40) to start, every road both ways, then every
  * point as a stopover (relaxation, Equation 41), keeping the driving time of the path (Equation 42).
- * Roads to unknown points are ignored.
+ * Roads to unknown points and roads from a point to itself are ignored.
  */
 export function buildDistanceMatrix(pointIds: string[], roads: Road[]): DistanceMatrixResult {
   const ids = [...new Set(pointIds)].sort();
@@ -123,6 +126,29 @@ function unreachablePoints(ids: string[], km: number[][]): string[] {
   return ids.filter((_, i) => !inMain.has(i));
 }
 
+/**
+ * The one rounding rule of ALG-09 results: the same point is 0 km and 0 minutes; two different points
+ * get km to 2 decimals (at least 0.01) and whole minutes (at least 1), as TBL-25 requires (CHECK > 0).
+ */
+function rounded(km: number, minutes: number, samePoint: boolean): { km: number; minutes: number } {
+  if (samePoint) return { km: 0, minutes: 0 };
+  return { km: Math.max(0.01, round2(km)), minutes: Math.max(1, Math.round(minutes)) };
+}
+
+/** Rounded km and minutes between two points; throws for an unknown point or no road (ERR-DATA-02). */
+export function distanceBetween(
+  m: DistanceMatrixResult,
+  from: string,
+  to: string,
+): { km: number; minutes: number } {
+  const i = m.ids.indexOf(from);
+  const j = m.ids.indexOf(to);
+  if (i < 0 || j < 0) throw new Error(`Unknown point ${from} or ${to}`);
+  const km = m.km[i]![j]!;
+  if (!Number.isFinite(km)) throw new Error(`No road between ${from} and ${to} (ERR-DATA-02)`);
+  return rounded(km, m.minutes[i]![j]!, i === j);
+}
+
 /** The points of the shortest road from one point to another, both included; [] when none. */
 export function shortestPath(m: DistanceMatrixResult, from: string, to: string): string[] {
   let i = m.ids.indexOf(from);
@@ -137,9 +163,9 @@ export function shortestPath(m: DistanceMatrixResult, from: string, to: string):
 }
 
 /**
- * Every reachable ordered pair i ≠ j as a distance_entry row (506 for 23 points), rounded exactly as the
- * seed does: km to 2 decimals, whole minutes, at least 0.01 km and 1 minute (TBL-25 CHECK > 0).
- * Unreachable pairs get no row, so the provider reports them as missing (ERR-DATA-02).
+ * Every reachable ordered pair i ≠ j as a distance_entry row (506 for the 23 sample points), with the
+ * rounding rule above. Unreachable pairs get no row, so the provider reports them as missing
+ * (ERR-DATA-02).
  */
 export function toDistanceEntries(m: DistanceMatrixResult): DistanceEntryRow[] {
   const rows: DistanceEntryRow[] = [];
@@ -147,12 +173,7 @@ export function toDistanceEntries(m: DistanceMatrixResult): DistanceEntryRow[] {
     m.ids.forEach((to, j) => {
       const km = m.km[i]![j]!;
       if (i === j || !Number.isFinite(km)) return;
-      rows.push({
-        from_point_id: from,
-        to_point_id: to,
-        km: Math.max(0.01, round2(km)),
-        minutes: Math.max(1, Math.round(m.minutes[i]![j]!)),
-      });
+      rows.push({ from_point_id: from, to_point_id: to, ...rounded(km, m.minutes[i]![j]!, false) });
     }),
   );
   return rows;
