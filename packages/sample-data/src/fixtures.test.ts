@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { roundHalfEven } from '@venzini/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { buildState, generateFixtures } from './fixtures';
+import { buildState, generateFixtures, ROAD_NETWORK_FILE, roadNetworkFile } from './fixtures';
 import { FUEL_PRICE_USD_PER_L, STATIONS, TANKERS } from './master';
 import { fitsAnywhere, validatePlan } from './planning';
 import { Fixtures } from './schemas';
@@ -37,6 +37,13 @@ describe('determinism (NFR-13, SDD 7.2)', () => {
 
   it('passes every contract schema', () => {
     expect(() => Fixtures.parse(f)).not.toThrow();
+  });
+
+  it('matches the committed road network of the API (P2-T7; run "generate" if not)', () => {
+    const file = join(fixturesDir, '..', '..', '..', ROAD_NETWORK_FILE);
+    expect(readFileSync(file, 'utf8')).toBe(`${JSON.stringify(roadNetworkFile(), null, 2)}
+`);
+    expect(roadNetworkFile().points).toHaveLength(23);
   });
 });
 

@@ -29,6 +29,7 @@ describe('parseConfig (SDD 6.4)', () => {
       databaseUrl: DATABASE_URL,
       logLevel: 'debug',
       logFileDir: '/app/logs',
+      providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
     });
     expect(Object.isFrozen(config)).toBe(true);
   });
@@ -40,6 +41,7 @@ describe('parseConfig (SDD 6.4)', () => {
       databaseUrl: DATABASE_URL,
       logLevel: 'info',
       logFileDir: undefined,
+      providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
     });
   });
 
@@ -78,6 +80,19 @@ describe('parseConfig (SDD 6.4)', () => {
         'LOG_LEVEL: must be one of fatal, error, warn, info, debug, trace, silent',
         'LOG_FILE_DIR: must be an absolute folder path',
       ],
+    );
+  });
+
+  it('accepts only the simulated provider adapters in v1 (SDD 5.6.6, NFR-15)', () => {
+    expect(
+      configError({ DATABASE_URL, PROVIDER_WEATHER: 'openweather', PROVIDER_DIST: 'osrm' })
+        .problems,
+    ).toEqual([
+      'PROVIDER_WEATHER: must be one of simulated',
+      'PROVIDER_DIST: must be one of simulated',
+    ]);
+    expect(parseConfig({ DATABASE_URL, PROVIDER_EVENTS: 'simulated' }).providers.events).toBe(
+      'simulated',
     );
   });
 

@@ -51,7 +51,14 @@ import {
   type RouteSpec,
 } from './planning';
 import { rngFor, SAMPLE_DATA_SEED } from './prng';
-import { buildRoads, distance, floydWarshall, type DistanceMatrix } from './roads';
+import {
+  buildRoads,
+  distance,
+  floydWarshall,
+  type DistanceMatrix,
+  type Point,
+  type Road,
+} from './roads';
 import type { Fixtures, PlanOutcome } from './schemas';
 
 export const OPTIMAL_PLAN_ID = 'PL-2211';
@@ -115,6 +122,32 @@ function orderByInsertion(ctx: PlanContext, spec: RouteSpec): RouteSpec {
   return { ...spec, stations: order };
 }
 
+/** The simulated road network behind ALG-09 (SDD 5.9.9): the 23 points and their roads. */
+export function generateRoadNetwork(): { points: Point[]; roads: Road[] } {
+  const points = [
+    ...WAREHOUSES.map((w) => ({ id: w.warehouse_id, lat: w.latitude, lon: w.longitude })),
+    ...STATIONS.map((s) => ({ id: s.id, lat: s.lat, lon: s.lon })),
+  ];
+  return { points, roads: buildRoads(points, rngFor('roads')) };
+}
+
+/** Where `generate` writes the road network for the API's simulated distance adapter (IF-DIST). */
+export const ROAD_NETWORK_FILE = 'apps/api/src/data/simulated/road-network.json';
+
+/**
+ * The road network file: points with their coordinates (to notice a moved station) and the roads, both
+ * in ID order. Generated, never edited by hand.
+ */
+export function roadNetworkFile() {
+  const { points, roads } = generateRoadNetwork();
+  return {
+    generated_by:
+      'pnpm --filter @venzini/sample-data generate (seed 42). Do not edit. Fake sample data only.',
+    points: [...points].sort((a, b) => a.id.localeCompare(b.id)),
+    roads,
+  };
+}
+
 export function buildState(): GeneratorState {
   const ext = generateExternal();
   const sales = generateSales(ext);
@@ -124,11 +157,7 @@ export function buildState(): GeneratorState {
       forecasts.set(tankKeyOf(st.id, fuel), forecastPair(st, fuel, sales, ext));
   const tanks = computeTanks(forecasts);
 
-  const points = [
-    ...WAREHOUSES.map((w) => ({ id: w.warehouse_id, lat: w.latitude, lon: w.longitude })),
-    ...STATIONS.map((s) => ({ id: s.id, lat: s.lat, lon: s.lon })),
-  ];
-  const roads = buildRoads(points, rngFor('roads'));
+  const { points, roads } = generateRoadNetwork();
   const matrix = floydWarshall(points.map((p) => p.id).sort(), roads);
 
   // Driver pairing: same home warehouse, ID order (FR-35).

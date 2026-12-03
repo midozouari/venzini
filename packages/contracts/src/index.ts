@@ -18,3 +18,4 @@ export * from './plans';
 export * from './network';
 export * from './forecasts';
 export * from './decisions';
+export * from './providers';

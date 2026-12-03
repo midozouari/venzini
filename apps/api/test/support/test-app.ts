@@ -48,6 +48,13 @@ export class TestSchema {
     return withSchema(this.urls.app, this.name);
   }
 
+  /** The runtime role's URL for the API's Prisma client, which reads Prisma's `schema` parameter. */
+  get apiUrl(): string {
+    const url = new URL(this.appUrl);
+    url.searchParams.set('schema', this.name);
+    return url.toString();
+  }
+
   /** Connection string of the owner role, bound to this schema (tests of the database protection). */
   get ownerUrl(): string {
     return withSchema(this.urls.owner, this.name);
@@ -92,9 +99,10 @@ export async function createTestApp({
   const config: AppConfig = {
     nodeEnv,
     port: 0,
-    databaseUrl: schema.appUrl,
+    databaseUrl: schema.apiUrl,
     logLevel: 'silent',
     logFileDir: undefined,
+    providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
   };
   const moduleRef = await Test.createTestingModule({ imports: [AppModule, TestRoutesModule] })
     .overrideProvider(APP_CONFIG)
