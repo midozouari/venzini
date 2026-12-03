@@ -1,0 +1,59 @@
+# STQA plan (software testing and quality assurance)
+
+The test and quality plan of the Venzini v1 backend, used by the review agent **nitpick**
+(`.claude/agents/nitpick.md`) and by the phase reviews in `docs/reviews/`. Quality model: **ISO/IEC 25010**.
+
+## Tools
+
+| Tool                    | Use                                     | From              |
+| ----------------------- | --------------------------------------- | ----------------- |
+| Vitest + Supertest      | Unit and API tests                      | now               |
+| Playwright              | System, use-case and acceptance tests   | now               |
+| Istanbul                | Coverage                                | now (P2-T8)       |
+| ESLint `complexity`     | Cyclomatic complexity ≤ 10 per function | now (P2-T8)       |
+| jscpd                   | Duplication % (`pnpm dup`)              | now (P2-T9)       |
+| SonarQube               | Static analysis                         | Phase 3           |
+| Snyk                    | SAST and dependencies                   | Phase 3           |
+| OWASP ZAP               | DAST: baseline scan / full scan         | Phase 3 / Phase 8 |
+| k6                      | Load, stress, spike and soak tests      | Phase 8           |
+| Lighthouse CI           | Front-end quality                       | Phase 8           |
+
+## Techniques
+
+- **Black box:** equivalence partitioning, boundary value analysis (BVA), decision tables,
+  state-transition tests, use-case tests.
+- **White box:** statement and branch coverage.
+- **Gray box:** database-aware API tests (real PostgreSQL, checks on the stored rows, roles and triggers).
+- **Static:** the agent reviews in `docs/reviews/` are technical reviews / inspections.
+
+## Gates
+
+| Gate                         | Threshold                              |
+| ---------------------------- | -------------------------------------- |
+| Statements coverage          | ≥ 80%                                  |
+| Branches coverage            | ≥ 70%                                  |
+| Engine lines coverage        | ≥ 80% (`src/**/engine/**`, SDD 8.1)    |
+| Cyclomatic complexity        | ≤ 10 per function                      |
+| Duplication                  | < 3%                                   |
+| Vulnerabilities              | 0 critical / high                      |
+| Forecast accuracy            | MAPE ≤ 15%                             |
+
+## Metrics
+
+- Coverage (statements, branches, engine lines).
+- Cyclomatic complexity **V(G) = E − N + 2P** (edges, nodes, connected components of the control-flow
+  graph).
+- Duplication %.
+- Defect density = defects / KLOC per module (defects tracked as GitHub Issues labelled `defect`).
+- Throughput, p95 latency, error rate, availability (soak test).
+- Vulnerabilities by severity.
+- MAPE (forecast accuracy).
+
+## Placement by phase
+
+| Phase   | Testing and quality work                                                              |
+| ------- | ------------------------------------------------------------------------------------- |
+| P2      | Coverage gates, BVA on the database CHECK constraints                                 |
+| P3      | Security scanning; access-control, injection and XSS tests                            |
+| P4–P6   | Decision tables, state transitions, BVA on the engines, MAPE                          |
+| P8      | Performance tests, full ZAP scan, final metrics and the ISO/IEC 25010 mapping         |
