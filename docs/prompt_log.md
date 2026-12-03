@@ -1392,3 +1392,73 @@ Entry 47 – Close Phase 2 (merge of PR #2)
 * What Claude Code gave back (1–2 lines): PR #2 (phase-2-database) marked ready (mergeable, CLEAN) and merged into main with a regular merge commit, fcb4015 ("Merge pull request #2 from midozouari/phase-2-database"; parents fc25ce4, the Phase 1 merge, and b816512, the last Phase 2 commit), so every Phase 2 task commit is in main's history; gh deleted the remote and local phase-2-database branches and switched to main; CI on main for fcb4015 green (API 2 min 29 s, Web 9 min 56 s); graphify update . run on main. Housekeeping: the local phase-1-foundation branch deleted with git branch -d (it was fully merged, at 5f55c65); this entry committed on chore/phase-2-close and merged through its own pull request, because main is protected.
 * What I accepted / rejected / changed: Accepted: Phase 2 is closed; Phase 3 is not started. The Phase 2 merge entry is added through a short chore branch and pull request (no direct push to main).
 * How I verified it (tests, manual trace, diff): gh pr view 2: state MERGED, merge commit fcb4015; git rev-parse main and origin/main both fcb4015, with parents fc25ce4 and b816512; git ls-remote shows no phase-2-database branch; gh run for fcb4015 on main: API success, Web success; PR #2's last CI run (b816512) also green on both jobs. git branch -d phase-1-foundation succeeded without -D. Prompts copied from the session transcript.
+
+
+Entry 48 – P3-T1 Security CI pipeline (start of Phase 3, PR #3 merge recorded)
+
+* Prompt (exact):
+
+  ```text
+  P3-T1 Security CI pipeline (first task of Phase 3: Auth + Admin). Read CLAUDE.md and the SDD security sections (6.1, 5.6.1) first.
+
+  Setup: create branch phase-3-auth from main. The first prompt log entry of Phase 3 also records PR #3's merge (merge commit 4ae39e9, CI green on main).
+
+  Scope (CI only, no auth code yet):
+  1. gitleaks: scan every PR in CI and fail on any secret. Also run one full Git history scan now and report the result (expected: 0 leaks). If anything is found, stop and tell me; don't rewrite history.
+  2. Dependency audit: pnpm audit in CI, failing on high or critical vulnerabilities. Report the current result.
+  3. Snyk: dependency scan (snyk test) and code scan (snyk code test) in CI, using a SNYK_TOKEN GitHub secret. If the secret isn't set yet, the step must skip with a clear warning instead of failing. Give me the exact steps to create the token and add the secret.
+  4. knip: configure it for the monorepo and fail CI on unused dependencies. Remove the ones that are clearly unused; list anything uncertain and ask me.
+  5. Dependabot: add .github/dependabot.yml (weekly, npm/pnpm + GitHub Actions, grouped to limit PR noise).
+  6. ESLint: forbid dangerouslySetInnerHTML (react/no-danger as error), as SDD 6.1.3 requires.
+  7. SonarQube (from docs/stqa-plan.md): check whether the repo is public or private (gh repo view --json visibility) and propose SonarQube Cloud or Community Build accordingly. Don't set it up yet.
+  8. Create docs/security-checklist.md: a table of the 27 checklist items (approved Phase 3 design) with status (planned / done / N/A), the task, and how it's verified. It will be updated in each Phase 3 task.
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and the new security checks locally where possible, then STOP with a summary (results of each scanner, anything removed, anything that needs me). On my OK: prompt log entry, commit "ci(security): P3-T1 security pipeline", push, open a draft PR "Phase 3 – Auth + Admin" so CI runs, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  OK to proceed. Answers:
+  2) Yes to pnpm.overrides (cross-spawn, effect, and minimatch only if typescript-eslint accepts it), on three conditions: all checks and tests must still pass, document each override (package, vulnerability ID, why) in docs/security-checklist.md, and add a note to remove them once Prisma ships the fixed versions (Dependabot will show it).
+  Also: keep @node-rs/argon2. It is used by the seed and is required for P3-T2 password hashing; if knip flags it, fix the knip config instead. SonarQube Cloud: agreed, proposal only for now.
+
+  1) The 27 checklist items, with the approved Phase 3 design (task, how verified):
+  1 Authentication: password rules (>= 10 chars), lockout after 5 failures in 15 min for 15 min, server-side session. P3-T2/T3/T4. Tests.
+  2 API keys server-side only. Done by design (.env). gitleaks in CI.
+  3 Database access locked: default-deny role guard (adapted from "owner-only rows" to role-based access, SDD 6.1.1) + DB roles. P3-T5, P3-T9 matrix test.
+  4 HTTPS (TLS 1.2+). Phase 8 (P8-T3, nginx).
+  5 Argon2id password hashing. P3-T2 (seed already uses it). Test: no plain-text passwords.
+  6 Server-side validation (Zod on every request). Done; continuous on every new endpoint.
+  7 XSS: React escaping + lint ban on dangerouslySetInnerHTML + CSP. P3-T1 lint, P3-T5 CSP, ZAP in P3-T9 and P8.
+  8 Security log (OBS-L3) + alert on failed-login patterns. P3-T5. Tests.
+  9 Admin routes admin-only. P3-T5/T6. Matrix test.
+  10 Parameterized queries (Prisma; raw SQL tagged templates only). Done.
+  11 Secrets in env variables only (no NEXT_PUBLIC_ in our stack). Done. gitleaks.
+  12 Rate limiting: login 10/min per IP, plan generation 6/min per user, others 120/min per user, 429. P3-T3/T5. Tests.
+  13 CORS: off, cross-origin refused (web and API share one origin, SDD 6.1.4). P3-T5. Test.
+  14 Security headers: Helmet + CSP (P3-T5); HSTS with HTTPS in Phase 8. Tests + ZAP.
+  15 Secure cookies: HttpOnly, Secure, SameSite=Strict, Path=/api. P3-T3. Tests.
+  16 CSRF: SameSite=Strict + X-Requested-With: venzini header, 403 ERR-AUTH-06. P3-T5. Tests.
+  17 Reset links: N/A in v1, no self-service reset; only the admin sets passwords (API-04).
+  18 Upload limits: N/A, no uploads in Venzini.
+  19 Verify prices: N/A, Venzini sets no prices.
+  20 Debug off: no stack traces in errors, Swagger dev-only. Done; test in P3-T9.
+  21 Update dependencies: pnpm audit + Snyk + Dependabot. P3-T1.
+  22 Remove unused packages: knip. P3-T1.
+  23 Exposed files (/.env, /.git/config, source maps) blocked. Phase 8 (P8-T3). Request test.
+  24 Git history scan: gitleaks full-history scan. P3-T1.
+  25 Revoke leaked keys: only if the scan finds a leak.
+  26 Full security review: Firewall agent + ZAP full scan. Phase 8 (P8-T6).
+  27 Test + report (fixed / open / verified). Phase 8 (P8-T6); docs/security-checklist.md kept up to date from P3-T1.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. Write the prompt log entry (with the PR #3 merge), commit "ci(security): P3-T1 security pipeline", push, open the draft PR "Phase 3 – Auth + Admin", and run graphify update . Then tell me the CI result on the PR for all three jobs (Web, API, Security), including whether the Snyk steps ran and what they found. The SNYK_TOKEN secret is now set. SonarQube Cloud: agreed, we set it up in P3-T9.
+  ```
+
+* What Claude Code gave back (1–2 lines): Recorded first: PR #3 (chore/phase-2-close) was merged into main as merge commit 4ae39e9, CI green on main (Web and API). Read SDD 6.1 and 5.6.1, found react/no-danger already an error, the repo public and pnpm audit failing (1 critical cross-spawn, 1 high effect, both via Prisma 7.10.1; 2 moderate minimatch via typescript-eslint), and asked for the 27 checklist items (not in the repo). Built on branch phase-3-auth: a CI Security job (gitleaks v8.30.1 on the PR's commits and on the full history for pushes to main; pnpm audit --audit-level high; knip; snyk test and snyk code test at high, skipped with a warning when SNYK_TOKEN is empty), .github/dependabot.yml (weekly npm and GitHub Actions, grouped), knip.jsonc and the knip and audit scripts, pnpm overrides cross-spawn ^7.1.2 (GHSA-ghv9-86vm-4v8m) and effect ^3.22.6 (GHSA-7589-6fvf-x4pw), typescript-eslint 8.72.1 to 8.74.0 instead of a minimatch override (8.72.1 does not accept the patched 11.x), a lint test proving react/no-danger, and docs/security-checklist.md (27 items, overrides, scanners). Full-history gitleaks scan: 44 commits, 0 leaks. Nothing removed: knip only flagged @prisma/client (used by the git-ignored generated client) and @nestjs/schematics (nest-cli.json collection), both fixed in the knip config; @node-rs/argon2 kept. Proposed SonarQube Cloud (public repo) and gave the steps to create the Snyk token and the SNYK_TOKEN secret.
+* What I accepted / rejected / changed: Accepted the plan. Approved pnpm overrides for cross-spawn and effect (minimatch only if typescript-eslint accepts it) on three conditions: all checks and tests pass, each override documented in docs/security-checklist.md, and a note to remove them once Prisma ships the fixed versions. Asked to keep @node-rs/argon2 (seed, P3-T2) and fix the knip config instead if flagged. Supplied the 27 checklist items of the approved Phase 3 design. Agreed to SonarQube Cloud, set up in P3-T9. Set the SNYK_TOKEN secret, then approved the commit, push and draft PR.
+* How I verified it (tests, manual trace, diff): gitleaks full-history scan (Docker, v8.30.1): 44 commits, no leaks; a fake token planted in a scratch repo was found (exit 1). pnpm audit: no known vulnerabilities after the changes. pnpm knip: 0 issues; a fake unused left-pad dependency made it fail (exit 1), then removed. pnpm lint, format:check, typecheck and build pass; pnpm test passes (config 2, contracts 36, sample-data 52, api 78, web 72, guard 82); pnpm test:api 214/214 (the first run failed only because it ran at the same time as typecheck and build, which also run prisma generate). pnpm e2e: 257 passed, 1 skipped, 3 failed on Edge in devtools.spec.ts (timeouts and net::ERR_NETWORK_IO_SUSPENDED); that file rerun alone on Edge: 7/7 passed. YAML of ci.yml and dependabot.yml parsed. Prompts copied from the session transcript. CI on the draft PR checked after the push.

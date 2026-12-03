@@ -3,7 +3,8 @@
 # - api: the v1 backend (P1-T8, P2-T8): lint, type-check, unit tests, database checks (migrations on a
 #   fresh database, schema drift, seed and second seed), API tests against a real PostgreSQL, coverage
 #   with thresholds (Istanbul), a run summary and build.
-# Both run on the Node version in .nvmrc.
+# - security (P3-T1): gitleaks secret scan, pnpm audit, knip, and Snyk when the SNYK_TOKEN secret is set.
+# All run on the Node version in .nvmrc.
 name: CI
 
 on:
@@ -17,6 +18,58 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Security checks (P3-T1, docs/security-checklist.md; SDD 6.1.4 A06, STQA gate "0 critical / high").
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Empty until the SNYK_TOKEN repository secret is added; the Snyk steps then skip with a warning.
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+    steps:
+      - name: Check out the code (full history, for gitleaks)
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      # Pull request: only the PR's own commits. Push to main: the whole history.
+      - name: Secret scan (gitleaks)
+        env:
+          LOG_OPTS: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || '--all' }}
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 \
+            git /repo --redact --no-banner --exit-code 1 --log-opts="$LOG_OPTS"
+
+      - name: Set up pnpm (version from package.json)
+        uses: pnpm/action-setup@v6.1.0
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Dependency audit (pnpm audit, fails on high or critical)
+        run: pnpm audit --audit-level high
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Unused dependencies (knip)
+        run: pnpm knip
+
+      - name: Snyk skipped (no SNYK_TOKEN secret)
+        if: env.SNYK_TOKEN == ''
+        run: echo "::warning title=Snyk skipped::The SNYK_TOKEN repository secret is not set, so snyk test and snyk code test did not run."
+
+      - name: Snyk dependency scan (snyk test, fails on high or critical)
+        if: env.SNYK_TOKEN != ''
+        run: npx --yes snyk@1.1309.0 test --all-projects --severity-threshold=high
+
+      - name: Snyk code scan (snyk code test, fails on high)
+        if: env.SNYK_TOKEN != ''
+        run: npx --yes snyk@1.1309.0 code test --severity-threshold=high
+
   web:
     name: Web
     runs-on: ubuntu-latest
