@@ -6,6 +6,7 @@ import type { Attempt } from './lockout.policy';
 /** The account fields the credential check needs (TBL-01 app_user). */
 export interface LoginAccount {
   id: string;
+  fullName: string;
   role: UserRole;
   status: UserStatus;
   passwordHash: string;
@@ -31,6 +32,7 @@ export class LoginAttemptRepository {
       where: { login: { equals: login, mode: 'insensitive' } },
       select: {
         id: true,
+        full_name: true,
         login: true,
         role: true,
         status: true,
@@ -42,6 +44,7 @@ export class LoginAttemptRepository {
     if (!user) return null;
     return {
       id: user.id,
+      fullName: user.full_name,
       role: user.role,
       status: user.status,
       passwordHash: user.password_hash,

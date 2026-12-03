@@ -1,0 +1,151 @@
+// P3-T3 SessionService and AuthService.login (SDD 6.1.2, ADR-06, API-01): the session row, the JWT
+// claims and lifetime (gray box), and the API-01 body for each role (equivalence partitioning).
+import { decodeProtectedHeader, jwtVerify } from 'jose';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AppConfig } from '../core/config/config.schema';
+import { VenziniError } from '../core/errors/venzini-error';
+import { FixedClock } from '../testing/fixed-clock';
+import { AuthService, type VerifiedUser } from './auth.service';
+import type { LoginAttemptRepository } from './login-attempt.repository';
+import type { PasswordHasher } from './password-hasher';
+import type { NewSessionRow, SessionRepository } from './session.repository';
+import { SessionService } from './session.service';
+
+const SECRET = 'unit-test-jwt-secret-of-32-chars';
+const NOW = '2026-11-02T07:00:00Z';
+const config = { jwtSecret: SECRET, sessionIdleMin: 30 } as AppConfig;
+const SARA: VerifiedUser = {
+  id: '6f1c0000-0000-4000-8000-000000000001',
+  fullName: 'Sara M.',
+  role: 'manager',
+};
+
+class MemorySessions {
+  readonly rows: NewSessionRow[] = [];
+  create(row: NewSessionRow): Promise<void> {
+    this.rows.push(row);
+    return Promise.resolve();
+  }
+}
+
+let sessions: MemorySessions;
+let clock: FixedClock;
+let service: SessionService;
+
+beforeEach(() => {
+  sessions = new MemorySessions();
+  clock = new FixedClock(NOW);
+  service = new SessionService(sessions as unknown as SessionRepository, clock, config);
+});
+
+async function claimsOf(token: string) {
+  const { payload } = await jwtVerify(token, new TextEncoder().encode(SECRET), {
+    algorithms: ['HS256'],
+    currentDate: clock.now(),
+  });
+  return payload;
+}
+
+describe('SessionService.start (gray box)', () => {
+  it('stores one session row with the user, the time, the IP and the browser', async () => {
+    const started = await service.start(SARA, { ip: '192.0.2.10', userAgent: 'Test browser' });
+    expect(sessions.rows).toEqual([
+      {
+        id: started.sessionId,
+        userId: SARA.id,
+        at: new Date(NOW),
+        ip: '192.0.2.10',
+        userAgent: 'Test browser',
+      },
+    ]);
+  });
+
+  it('the JWT is HS256 and holds only sub, role and sid (plus iat and exp)', async () => {
+    const started = await service.start(SARA);
+    expect(decodeProtectedHeader(started.token)).toEqual({ alg: 'HS256', typ: 'JWT' });
+    const claims = await claimsOf(started.token);
+    expect(Object.keys(claims).sort()).toEqual(['exp', 'iat', 'role', 'sid', 'sub']);
+    expect(claims).toMatchObject({ sub: SARA.id, role: 'manager', sid: started.sessionId });
+    expect(started.token).not.toContain('Sara');
+  });
+
+  it('lives 12 hours: exp − iat is 43,200 s and the cookie Max-Age matches', async () => {
+    const started = await service.start(SARA);
+    const claims = await claimsOf(started.token);
+    expect(claims.iat).toBe(Date.parse(NOW) / 1000);
+    expect(claims.exp! - claims.iat!).toBe(12 * 60 * 60);
+    expect(started.maxAgeMs).toBe(12 * 60 * 60 * 1000);
+  });
+
+  it('boundary: valid 1 s before 12 hours, refused at 12 hours', async () => {
+    const started = await service.start(SARA);
+    clock.advance(12 * 60 - 1, 59);
+    await expect(claimsOf(started.token)).resolves.toBeDefined();
+    clock.advance(0, 1);
+    await expect(claimsOf(started.token)).rejects.toThrow();
+  });
+
+  it('a token signed with another secret does not verify', async () => {
+    const other = new SessionService(sessions as unknown as SessionRepository, clock, {
+      jwtSecret: 'another-secret-also-32-characters',
+    } as AppConfig);
+    await expect(claimsOf((await other.start(SARA)).token)).rejects.toThrow();
+  });
+
+  it('cuts a long user agent to 200 characters and stores a missing IP as null', async () => {
+    await service.start(SARA, { userAgent: 'x'.repeat(250) });
+    expect(sessions.rows[0]?.userAgent).toHaveLength(200);
+    expect(sessions.rows[0]?.ip).toBeNull();
+  });
+
+  it('every session gets its own ID', async () => {
+    const a = await service.start(SARA);
+    const b = await service.start(SARA);
+    expect(a.sessionId).not.toBe(b.sessionId);
+  });
+});
+
+describe('AuthService.login', () => {
+  function authWith(verify: () => Promise<VerifiedUser>): AuthService {
+    const auth = new AuthService(
+      {} as LoginAttemptRepository,
+      {} as PasswordHasher,
+      clock,
+      service,
+      config,
+    );
+    vi.spyOn(auth, 'verifyCredentials').mockImplementation(verify);
+    return auth;
+  }
+
+  it.each([
+    ['manager', '/network'],
+    ['dispatcher', '/resources'],
+    ['admin', '/admin'],
+  ] as const)('equivalence partitioning: a %s goes home to %s', async (role, home) => {
+    const result = await authWith(() => Promise.resolve({ ...SARA, role })).login('sara.m', 'pw');
+    expect(result.body).toEqual({
+      user: { id: SARA.id, full_name: 'Sara M.', role },
+      home,
+      idle_timeout_min: 30,
+    });
+  });
+
+  it('a refused login starts no session', async () => {
+    const auth = authWith(() => Promise.reject(new VenziniError('ERR-AUTH-01')));
+    await expect(auth.login('sara.m', 'wrong')).rejects.toMatchObject({ code: 'ERR-AUTH-01' });
+    expect(sessions.rows).toEqual([]);
+  });
+
+  it('idle_timeout_min comes from SESSION_IDLE_MIN', async () => {
+    const auth = new AuthService(
+      {} as LoginAttemptRepository,
+      {} as PasswordHasher,
+      clock,
+      service,
+      { ...config, sessionIdleMin: 45 },
+    );
+    vi.spyOn(auth, 'verifyCredentials').mockResolvedValue(SARA);
+    expect((await auth.login('sara.m', 'pw')).body.idle_timeout_min).toBe(45);
+  });
+});

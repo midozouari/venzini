@@ -101,7 +101,8 @@ async function destination(config: AppConfig): Promise<DestinationStream | undef
 })
 export class LoggingModule {}
 
-function pinoOptions(config: AppConfig) {
+/** The pino-http options of the API; the API tests reuse them to capture log lines (same redaction). */
+export function pinoOptions(config: AppConfig) {
   return {
     level: config.logLevel,
     base: undefined,

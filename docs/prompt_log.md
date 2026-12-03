@@ -1519,3 +1519,42 @@ Entry 50 – P3-T2 Passwords and lockout
 * What Claude Code gave back (1–2 lines): Read SDD 6.1.2, 5.3.1 (PasswordHasher, LockoutPolicy, AuthService), SEQ-01 and 5.8 (AuthService sets locked_until), SRS NFR-06, NFR-21, DE-01 and the ERR-AUTH messages; said the SDD class names win over PasswordService/LockoutService and asked three decisions (unknown logins lock too; ERR-AUTH-02 only after the right password; the security log stays in P3-T5). Built in apps/api: an injectable Clock (SystemClock; test-only FixedClock outside the build and coverage), PASSWORD_HASH_OPTIONS shared with the seed, PasswordHasher (Argon2id 19 MiB / 2 / 1, salt per hash, rule 10 to 200 characters from the contracts' Password schema now exported, ERR-VAL-02; dummy verify for unknown logins), LockoutPolicy (pure: 5 failures in 15 min lock for 15 min, replayed from the last 30 min of attempts, success and lock end reset, stored locked_until honoured), LoginAttemptRepository (Prisma only; case-insensitive login re-checked exactly, so _ and % are never wildcards) and AuthService.verifyCredentials (ERR-AUTH-03 with details.retry_after_min, ERR-AUTH-01 for unknown login and wrong password, ERR-AUTH-02 only after the right password, the 5th failure stores locked_until), in a new AuthModule. Refinement reported: attempts refused by a lock are not stored in login_attempt, so the replay is exact (unknown logins have no app_user row). Tests by technique: BVA (password 9/10/200/201, failures 4/5/6, window 14:59/15:00, lock end 14:59/15:00), equivalence partitioning, state transition, salting, and the gray-box TC-SEC-02 on PostgreSQL. Lint first failed on complexity 13 in verifyCredentials; split into small steps.
 * What I accepted / rejected / changed: Accepted the plan with A (unknown logins lock too) and B (ERR-AUTH-02 only after the right password) as recommended, and C (security log in P3-T5); the SDD class names win. Added a salting test (two hashes of the same password differ, each with its own salt, both verify) and salting in checklist item 5. Accepted the refinement on one condition: P3-T5 must log every attempt refused because of a lock in the security log, noted in checklist item 8.
 * How I verified it (tests, manual trace, diff): Run one after another: pnpm lint, format:check, typecheck, build and knip pass; pnpm test passes (config 2, contracts 36, sample-data 52, api 119 with 41 new auth and clock tests, web 72, guard 82); pnpm test:api 222/222 (8 new in auth-credentials.e2e-spec.ts); pnpm test:cov passes: statements 89.0%, branches 80.1%, every new auth file at 100%. Prompts copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 51 – P3-T3 Login and session (API-01)
+
+* Prompt (exact):
+
+  ```text
+  P3-T3 Login + session (API-01). Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md and SDD 5.6.1, 5.6.3 (API-01), 6.1.2 and SEQ-01 first.
+
+  Scope:
+  1. POST /api/v1/auth/login (public), using AuthService.verifyCredentials from P3-T2. Validation: login 3–40 characters, password 1–200 (Zod). Response as in the SDD: user (id, full_name, role), home per role (manager /network, dispatcher /resources, admin /admin), idle_timeout_min 30.
+  2. Session: create a session row on success. JWT signed HS256 with JWT_SECRET, containing ONLY sub, role and sid (no name, no login, nothing else), 12-hour maximum lifetime. JWT_SECRET comes from the config schema: required, minimum 32 characters, never logged; add it to .env.example with a placeholder and generate a real one for my local .env.
+  3. Cookie vz_session: HttpOnly, Secure, SameSite=Strict, Path=/api. The token is never in the response body.
+  4. Rate limit on login: 10 per minute per IP → 429 ERR-API-02.
+  5. Errors exactly as the SDD: 401 ERR-AUTH-01 / 02 / 03 (with details.retry_after_min), 429 ERR-API-02, validation errors with the field.
+  6. Tests, named by STQA technique:
+     - Decision table: login outcomes (valid, wrong password, unknown login, locked, inactive with right/wrong password) → status, code, cookie set or not, session row or not.
+     - Boundary values: login length 2/3/40/41; password 0/1/200/201; rate limit 10th request allowed, 11th → 429.
+     - Gray box: the session row exists after login; the JWT payload holds only sub, role, sid; cookie flags all present; no token or password in logs or response body.
+  7. Update docs/security-checklist.md (items 1, 12, 15) and the README if login needs a note.
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(auth): P3-T3 login and session", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  Approved, all three: add SESSION_IDLE_MIN now (default 30, range 1–120), cookie Max-Age 12 h, and jose + @nestjs/throttler are OK. Note in docs/security-checklist.md (item 12) that the rate-limit store is in memory, which is fine for our single API instance but would need a shared store (e.g. Redis) if we ever run several. Go ahead.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. Add the prompt log entry, commit "feat(auth): P3-T3 login and session", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 5.6.1, API-01 (5.6.3), 6.1.2, TBL-02, the SEQ-01 text and 5.11.2 (JWT_SECRET, SESSION_IDLE_MIN); pointed out that the SDD also lists SESSION_IDLE_MIN and gives no cookie lifetime, and asked three decisions (SESSION_IDLE_MIN now, cookie Max-Age 12 h, the jose and @nestjs/throttler dependencies). Built POST /api/v1/auth/login (AuthController, AuthService.login, SessionService, SessionRepository): Zod LoginRequest, one session row per login, a JWT (HS256, only sub, role, sid plus iat/exp, 12 h) set only in the vz_session cookie (HttpOnly, Secure, SameSite=Strict, Path=/api, Max-Age 12 h), home from the contracts' ROLE_HOME, idle_timeout_min from SESSION_IDLE_MIN, login rate limit 10/min per IP (in-memory store) → 429 ERR-API-02. JWT_SECRET (required, ≥ 32 characters) and SESSION_IDLE_MIN (1–120, default 30) in the config schema, .env.example, docker-compose.yml and CI; a random secret generated into the local .env without printing it. The test app got a resettable rate-limit store and log capture through the real pino options. Tests: decision table R1–R6 plus homes per role, boundary values (login 2/3/40/41, password 0/1/200/201, 10th/11th request, JWT 12 h, JWT_SECRET 31/32, SESSION_IDLE_MIN 0/1/120/121), gray box (session row, JWT claims, cookie flags, no token or password in body or logs). Updated docs/security-checklist.md (items 1, 12, 15) and the README.
+* What I accepted / rejected / changed: Accepted the plan with all three recommendations: SESSION_IDLE_MIN added now (default 30, range 1–120), cookie Max-Age 12 h, jose and @nestjs/throttler. Added: checklist item 12 notes that the rate-limit store is in memory, fine for one API instance but needing a shared store (for example Redis) for several. Accepted the build and asked to commit.
+* How I verified it (tests, manual trace, diff): Run one after another: pnpm lint, format:check, typecheck and knip pass; pnpm test passes (contracts 36, sample-data 52, api 142, web 72, guard 82); pnpm test:api 249/249 (27 new in auth-login.e2e-spec.ts); pnpm test:cov passes (API statements 89.9%, branches 82.9%). Prompts copied from the session transcript. CI on PR #5 checked after the push.

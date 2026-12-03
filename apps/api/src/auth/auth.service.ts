@@ -1,20 +1,31 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { type LoginResponse, ROLE_HOME } from '@venzini/contracts';
 import { Clock } from '../core/clock/clock';
+import { APP_CONFIG } from '../core/config/config.module';
+import type { AppConfig } from '../core/config/config.schema';
 import { VenziniError } from '../core/errors/venzini-error';
 import type { UserRole } from '../generated/prisma/enums';
 import { type Attempt, LockoutPolicy } from './lockout.policy';
 import { type LoginAccount, LoginAttemptRepository } from './login-attempt.repository';
 import { PasswordHasher } from './password-hasher';
+import { type ClientInfo, SessionService } from './session.service';
 
-/** The checked account: its ID and role only, never the hash. */
+/** The checked account: its ID, name and role only, never the hash. */
 export interface VerifiedUser {
   id: string;
+  fullName: string;
   role: UserRole;
 }
 
+/** A successful login: the API-01 body plus the session token, which goes only into the cookie. */
+export interface LoginResult {
+  body: LoginResponse;
+  token: string;
+  maxAgeMs: number;
+}
+
 /**
- * AuthService (SDD 5.3.1, 6.1.2, SEQ-01). P3-T2 builds the credential check behind login(); the session
- * and the endpoint come in P3-T3.
+ * AuthService (SDD 5.3.1, 6.1.2, SEQ-01): the credential check (P3-T2) and login (P3-T3).
  */
 @Injectable()
 export class AuthService {
@@ -24,7 +35,27 @@ export class AuthService {
     private readonly attempts: LoginAttemptRepository,
     private readonly hasher: PasswordHasher,
     private readonly clock: Clock,
+    private readonly sessions: SessionService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /**
+   * API-01 (SEQ-01, FR-01): checks the credentials, then starts a session. Any refusal throws before a
+   * session row exists, so a failed login never leaves a session behind.
+   */
+  async login(login: string, password: string, client: ClientInfo = {}): Promise<LoginResult> {
+    const user = await this.verifyCredentials(login, password, client.ip);
+    const session = await this.sessions.start(user, client);
+    return {
+      body: {
+        user: { id: user.id, full_name: user.fullName, role: user.role },
+        home: ROLE_HOME[user.role],
+        idle_timeout_min: this.config.sessionIdleMin,
+      },
+      token: session.token,
+      maxAgeMs: session.maxAgeMs,
+    };
+  }
 
   /**
    * Checks a login and password (FR-01, NFR-21):
@@ -56,7 +87,7 @@ export class AuthService {
       throw new VenziniError('ERR-AUTH-01');
     }
     if (account.status !== 'active') throw new VenziniError('ERR-AUTH-02');
-    return { id: account.id, role: account.role };
+    return { id: account.id, fullName: account.fullName, role: account.role };
   }
 
   /** ERR-AUTH-03 with the minutes left when the login is locked. */

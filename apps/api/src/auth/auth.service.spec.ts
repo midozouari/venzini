@@ -3,11 +3,13 @@
 // and a fixed clock; the real PasswordHasher.
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VenziniError } from '../core/errors/venzini-error';
+import type { AppConfig } from '../core/config/config.schema';
 import { FixedClock } from '../testing/fixed-clock';
 import { AuthService } from './auth.service';
 import type { LoginAccount, LoginAttemptRepository } from './login-attempt.repository';
 import type { Attempt } from './lockout.policy';
 import { PasswordHasher } from './password-hasher';
+import type { SessionService } from './session.service';
 
 const PASSWORD = 'correct horse battery';
 const START = '2026-11-03T08:00:00Z';
@@ -61,13 +63,21 @@ beforeAll(async () => {
 beforeEach(() => {
   repo = new MemoryRepository();
   clock = new FixedClock(START);
-  auth = new AuthService(repo as unknown as LoginAttemptRepository, hasher, clock);
+  // The credential check never starts a session; login() and sessions are tested in session.service.spec.ts.
+  auth = new AuthService(
+    repo as unknown as LoginAttemptRepository,
+    hasher,
+    clock,
+    {} as SessionService,
+    { sessionIdleMin: 30 } as AppConfig,
+  );
   for (const [login, id, status] of [
     ['sara.m', 'u-sara', 'active'],
     ['old.user', 'u-old', 'inactive'],
   ] as const) {
     repo.accounts.set(login, {
       id,
+      fullName: `Name of ${login}`,
       role: 'manager',
       status,
       passwordHash,
@@ -88,9 +98,9 @@ async function outcome(login: string, password: string): Promise<string> {
 }
 
 describe('Equivalence partitioning: credentials', () => {
-  it('valid login and password: the user ID and role, never the hash', async () => {
+  it('valid login and password: the user ID, name and role, never the hash', async () => {
     const user = await auth.verifyCredentials('sara.m', PASSWORD);
-    expect(user).toEqual({ id: 'u-sara', role: 'manager' });
+    expect(user).toEqual({ id: 'u-sara', fullName: 'Name of sara.m', role: 'manager' });
     expect(repo.rows).toMatchObject([{ login: 'sara.m', userId: 'u-sara', success: true }]);
   });
 

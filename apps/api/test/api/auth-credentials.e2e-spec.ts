@@ -100,11 +100,11 @@ describe('TC-SEC-02 (gray box): no plain-text password in the database after the
 });
 
 describe('verifyCredentials on PostgreSQL', () => {
-  it('a valid login returns the ID and role and records a success', async () => {
+  it('a valid login returns the ID, name and role (never the hash) and records a success', async () => {
     const before = (await attemptsOf('sara.m')).length;
     const user = await auth.verifyCredentials('sara.m', DEMO_PASSWORD, '192.0.2.99');
     expect(user.role).toBe('manager');
-    expect(Object.keys(user).sort()).toEqual(['id', 'role']);
+    expect(Object.keys(user).sort()).toEqual(['fullName', 'id', 'role']);
     const rows = await attemptsOf('sara.m');
     expect(rows).toHaveLength(before + 1);
     expect(rows.at(-1)).toEqual({ user_id: user.id, success: true });

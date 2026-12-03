@@ -191,6 +191,16 @@ Open `.env` and replace every `change-me` password with your own, using the same
 
 `DEMO_PASSWORD` is the password of every sample account (`sara.m`, `karim.b`, `nadia.a`, …) once the database is seeded: at least 10 characters, stored only as an Argon2id hash, never printed. Choose your own; the browser-only MVP keeps its documented demo password.
 
+`JWT_SECRET` signs the login sessions (at least 32 characters; the API refuses to start without it). Replace the `change-me` value with a random one of your own; this command prints one to paste in:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Changing it later logs everyone out. `SESSION_IDLE_MIN` (default 30) is how many minutes without activity end a session.
+
+**Logging in to the API.** `POST /api/v1/auth/login` with `{"login": "sara.m", "password": "<your DEMO_PASSWORD>"}` starts a session. The session is sent back only as the `vz_session` cookie (HttpOnly, Secure, SameSite=Strict, for `/api` only), never in the response body. A browser accepts this Secure cookie on `http://localhost`. Login allows 10 requests per minute from one address; the 11th gets `429`.
+
 ### Commands
 
 | Command                               | What it does                                                                                                       |

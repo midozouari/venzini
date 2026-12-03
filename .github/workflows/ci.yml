@@ -139,6 +139,7 @@ jobs:
       # Database checks (P2-T8): migrations and the seed on the empty venzini database, as the owner.
       MIGRATE_DATABASE_URL: postgresql://venzini_owner:ci-owner-password@localhost:5432/venzini
       DEMO_PASSWORD: ci-demo-password-only
+      JWT_SECRET: ci-only-jwt-secret-never-used-elsewhere
       LOG_LEVEL: silent
     services:
       db:
