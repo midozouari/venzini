@@ -33,7 +33,7 @@ Last updated: P3-T1 (03 Dec 2026).
 | 18  | Upload limits                                                                                          | N/A     | –                        | Venzini has no uploads                                                                               |
 | 19  | Verify prices                                                                                          | N/A     | –                        | Venzini sets no prices (SRS §20)                                                                     |
 | 20  | Debug off: no stack traces in errors, Swagger only in development                                     | done    | Phase 1                  | Test in P3-T9                                                                                        |
-| 21  | Update dependencies: pnpm audit, Snyk, Dependabot                                                      | done    | P3-T1                    | CI `Security` job: `pnpm audit --audit-level high` (0 high / critical); Snyk when `SNYK_TOKEN` is set; `.github/dependabot.yml` (weekly, grouped) |
+| 21  | Update dependencies: pnpm audit, Snyk, Dependabot                                                      | done    | P3-T1                    | CI `Security` job: `pnpm audit --audit-level high` (0 high / critical); Snyk dependency and code scans (high); `.github/dependabot.yml` (weekly, grouped) |
 | 22  | Remove unused packages                                                                                 | done    | P3-T1                    | CI `Security` job: `pnpm knip` fails on unused, unlisted or unresolved dependencies                  |
 | 23  | Exposed files (`/.env`, `/.git/config`, source maps) blocked                                           | planned | Phase 8 (P8-T3)          | Request test                                                                                         |
 | 24  | Git history scan                                                                                       | done    | P3-T1                    | gitleaks v8.30.1 full-history scan on 03 Dec 2026: 44 commits, **0 leaks**; CI scans every pull request's commits and the full history on pushes to `main` |
@@ -44,14 +44,17 @@ Last updated: P3-T1 (03 Dec 2026).
 ## Dependency overrides
 
 `pnpm audit` found 1 critical, 1 high and 2 moderate vulnerabilities on 03 Dec 2026, all in transitive
-dependencies. Prisma 7.10.1 (the latest stable release) still pins the vulnerable versions, so two
-`overrides` in `pnpm-workspace.yaml` force the patched ones. **Remove each override once Prisma ships the
-fixed version**: Dependabot and `pnpm audit` show it when the override is no longer needed.
+dependencies. The first Snyk dependency scan (CI on pull request #5) found one more critical issue that
+`pnpm audit` does not report, in `mysql2`. Prisma 7.10.1 (the latest stable release) still pins all three
+vulnerable versions, so three `overrides` in `pnpm-workspace.yaml` force the patched ones. **Remove each
+override once Prisma ships the fixed version**: Dependabot, `pnpm audit` or Snyk show it when the override is
+no longer needed.
 
 | Package       | Vulnerability                                     | Severity | Path                                                  | Override                    | Why                                                         |
 | ------------- | ------------------------------------------------- | -------- | ----------------------------------------------------- | --------------------------- | ----------------------------------------------------------- |
 | `cross-spawn` | GHSA-ghv9-86vm-4v8m: command injection on Windows when spawning batch files | critical | `prisma` › `@prisma/dev` › `foreground-child` › `cross-spawn` | `cross-spawn@<7.1.0` → `^7.1.2` | Patched in 7.1.0; same major, so `foreground-child`'s `^7.0.6` range still holds |
 | `effect`      | GHSA-7589-6fvf-x4pw: ReDoS in `Schema.TemplateLiteral` | high     | `prisma` › `@prisma/config` › `effect`                | `effect@<3.22.1` → `^3.22.6`    | Patched in 3.22.1; `@prisma/config` pins exactly 3.20.0     |
+| `mysql2`      | SNYK-JS-MYSQL2-23188839: SQL injection (Snyk only; not in `pnpm audit`) | critical | `prisma` › `mysql2` | `mysql2@<3.25.0` → `^3.26.1` | Patched in 3.25.0; `prisma` pins exactly 3.24.4. Venzini uses PostgreSQL and never imports `mysql2` (a driver bundled with the Prisma CLI), so the real risk is low, but the gate fails on it |
 
 No override for `minimatch` (GHSA-c859-jr93-m5j4 and GHSA-g3hv-75wg-m249, moderate): `typescript-eslint`
 8.72.1 required `minimatch ^10.2.2`, which does not accept the patched 11.x. Instead `typescript-eslint` was
@@ -64,7 +67,7 @@ reports no known vulnerabilities.
 | -------------- | --------------------------------------- | ------------------------------------------- | --------------------------------------------------------------- |
 | gitleaks       | CI `Security` job                        | any secret                                  | Full history: 0 leaks                                           |
 | pnpm audit     | CI `Security` job                        | high or critical                            | 0 vulnerabilities (after the overrides above)                   |
-| Snyk (deps)    | CI `Security` job, needs `SNYK_TOKEN`    | high or critical                            | First run on the Phase 3 pull request (`SNYK_TOKEN` set 03 Dec 2026)     |
+| Snyk (deps)    | CI `Security` job, needs `SNYK_TOKEN`    | high or critical                            | First run (PR #5): 1 critical, `mysql2` (fixed by the override above) |
 | Snyk Code      | CI `Security` job, needs `SNYK_TOKEN`    | high                                        | First run on the Phase 3 pull request                                    |
 | knip           | CI `Security` job                        | unused, unlisted or unresolved dependencies | 0 issues                                                        |
 | ESLint         | CI `Web` and `API` jobs                  | `react/no-danger` (and every other error)   | 0 errors                                                        |

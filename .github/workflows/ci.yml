@@ -66,8 +66,9 @@ jobs:
         if: env.SNYK_TOKEN != ''
         run: npx --yes snyk@1.1309.0 test --all-projects --severity-threshold=high
 
+      # Runs even when the dependency scan failed, so every PR reports both results; the job still fails.
       - name: Snyk code scan (snyk code test, fails on high)
-        if: env.SNYK_TOKEN != ''
+        if: ${{ !cancelled() && env.SNYK_TOKEN != '' }}
         run: npx --yes snyk@1.1309.0 code test --severity-threshold=high
 
   web:
