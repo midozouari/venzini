@@ -48,12 +48,12 @@
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "@venzini/sample-data": "workspace:*",
-    "@vitest/coverage-istanbul": "5.0.5",
+    "@vitest/coverage-istanbul": "5.1.2",
     "pg": "^8.23.1",
     "prisma": "7.10.1",
     "supertest": "7.3.2",
     "tsx": "^4.23.15",
     "unplugin-swc": "2.0.0",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }
