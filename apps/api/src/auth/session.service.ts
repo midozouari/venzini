@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { Role } from '@venzini/contracts';
-import { jwtVerify, SignJWT } from 'jose';
+import { errors as joseErrors, jwtVerify, SignJWT } from 'jose';
 import { z } from 'zod';
 import { Clock } from '../core/clock/clock';
 import { APP_CONFIG } from '../core/config/config.module';
@@ -35,9 +35,34 @@ const ALGORITHM = 'HS256';
 /** The claims a session token must carry; IDs are checked before they reach a uuid column. */
 const TokenClaims = z.object({ sub: z.guid(), sid: z.guid(), role: Role });
 
-/** Every refusal of a session is the same 401 ERR-AUTH-05 (SDD 5.6.1), whatever the reason. */
-function sessionExpired(): VenziniError {
-  return new VenziniError('ERR-AUTH-05');
+/** Why a session was refused: only for the security log (OBS-L3), never sent to the client. */
+export type SessionRefusalReason =
+  | 'missing'
+  | 'invalid'
+  | 'unknown'
+  | 'revoked'
+  | 'other_user'
+  | 'inactive'
+  | 'idle'
+  | 'max_lifetime';
+
+/**
+ * Every refusal of a session is the same 401 ERR-AUTH-05 for the client (SDD 5.6.1), whatever the reason;
+ * the reason and the user (when known) are kept for SessionGuard's security event.
+ */
+export class SessionRefused extends VenziniError {
+  constructor(
+    readonly reason: SessionRefusalReason,
+    readonly userId: string | null = null,
+  ) {
+    super('ERR-AUTH-05');
+  }
+}
+
+/** The subject of an expired but correctly signed token, when it is a valid user ID. */
+function subjectOf(error: InstanceType<typeof joseErrors.JWTExpired>): string | null {
+  const sub = z.guid().safeParse(error.payload.sub);
+  return sub.success ? sub.data : null;
 }
 
 /**
@@ -92,18 +117,16 @@ export class SessionService {
    * A valid session's last_seen_at is written when it is at least a minute old.
    */
   async authenticate(token: string | undefined): Promise<SessionUser> {
-    if (!token) throw sessionExpired();
+    if (!token) throw new SessionRefused('missing');
     const now = this.clock.now();
     const claims = await this.verify(token, now);
     const session = await this.sessions.find(claims.sid);
-    if (
-      !session ||
-      session.revokedAt !== null ||
-      session.userId !== claims.sub ||
-      session.user.status !== 'active' ||
-      now.getTime() - session.lastSeenAt.getTime() >= this.idleLimitMs
-    ) {
-      throw sessionExpired();
+    if (!session) throw new SessionRefused('unknown', claims.sub);
+    if (session.userId !== claims.sub) throw new SessionRefused('other_user', claims.sub);
+    if (session.revokedAt !== null) throw new SessionRefused('revoked', claims.sub);
+    if (session.user.status !== 'active') throw new SessionRefused('inactive', claims.sub);
+    if (now.getTime() - session.lastSeenAt.getTime() >= this.idleLimitMs) {
+      throw new SessionRefused('idle', claims.sub);
     }
     if (now.getTime() - session.lastSeenAt.getTime() >= SessionService.TOUCH_AFTER_MS) {
       await this.sessions.touch(claims.sid, now);
@@ -129,8 +152,12 @@ export class SessionService {
         requiredClaims: ['sub', 'sid', 'role', 'iat', 'exp'],
       });
       return TokenClaims.parse(payload);
-    } catch {
-      throw sessionExpired();
+    } catch (error) {
+      // Past the 12 h exp (the signature was checked first, so the subject can be trusted).
+      if (error instanceof joseErrors.JWTExpired) {
+        throw new SessionRefused('max_lifetime', subjectOf(error));
+      }
+      throw new SessionRefused('invalid');
     }
   }
 }

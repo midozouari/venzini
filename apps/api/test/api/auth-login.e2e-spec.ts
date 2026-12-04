@@ -45,6 +45,7 @@ beforeEach(() => {
 function login(body: unknown, userAgent = 'Venzini API test') {
   return request(app.getHttpServer())
     .post(LOGIN)
+    .set('X-Requested-With', 'venzini')
     .set('User-Agent', userAgent)
     .send(body as object);
 }

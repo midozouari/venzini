@@ -1609,3 +1609,48 @@ Entry 53 – P3-T4 Logout, me and idle expiry (API-02, API-03)
 * What Claude Code gave back (1–2 lines): Read SDD 5.6.1, API-02 and API-03 (5.6.3), 6.1.1 and 6.1.2 and the contracts' ROLE_PAGES and ROLE_CAN (the manager row matches the SDD example); proposed the plan and asked three decisions (refuse sessions of inactive users, fill user_id and role in the logs, the cookie auth scheme in Swagger). Built a global SessionGuard (@Public() for login, health and the test-only routes): JWT verified with the algorithm pinned to HS256, 12 h expiry on the injected Clock, required sub, sid and role (UUIDs checked before the database), then the session row and its user in one read; unknown, revoked, another user's, deactivated or idle ≥ SESSION_IDLE_MIN → 401 ERR-AUTH-05; last_seen_at written at most once a minute. POST /auth/logout (revoke, clear the cookie with the same flags, 204) and GET /me (pages and can from the contracts). Shared pieces in src/core/security (public marker, session user under a symbol key, cookie parser). Request and error log lines now carry user_id (and role on the request line), never the session ID or the token; Swagger declares the vz_session cookie scheme and marks every non-public operation. Tests: state transition, boundary values (idle 29:59/30:00, touch 59/60 s, 12 h), tampering (alg none, HS512, wrong secret, changed payload, unknown, non-UUID, foreign, revoked sid, deactivated account), decision table for /me per role, gray box (revoked_at, cleared cookie, log contents). Reported that the once-a-minute write can end a session up to 59 s early.
 * What I accepted / rejected / changed: Accepted the plan with all three decisions, adding that the logs must never hold the session ID or the token, with a test proving it. Accepted the build and the early-expiry behaviour (it errs on the safe side), to be noted in docs/security-checklist.md item 1.
 * How I verified it (tests, manual trace, diff): Run one after another: pnpm lint, format:check, typecheck and knip pass; pnpm test passes (contracts 36, sample-data 52, api 163, web 72, guard 82); pnpm test:api 276/276 (26 new in auth-session.e2e-spec.ts, 1 new Swagger test); pnpm test:cov passes (API statements 90.9%, branches 84.7%). Prompts copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 54 – P3-T5 Guards and hardening
+
+* Prompt (exact):
+
+  ```text
+  P3-T5 Guards + hardening. Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md, docs/stqa-plan.md and SDD 5.6.1, 6.1.1, 6.1.3, 6.1.4, 6.3 and SRS 12 / 15 first. This is a new session: the prompt log's last entries explain P3-T1 to P3-T4.
+
+  Scope:
+  1. Roles (RBAC): @Roles(...) on every route and a global RolesGuard with default deny: a route without @Roles is refused. Forbidden → 403 ERR-AUTH-04, logged as a security event. The permission matrix comes from the contracts (same source as /me).
+  2. CSRF: every POST, PUT, PATCH and DELETE (login included) must carry X-Requested-With: venzini → otherwise 403 ERR-AUTH-06. GET is exempt.
+  3. Rate limits: per user after authentication (120/min for normal endpoints; prepare the 6/min plan-generation limit for Phase 6), per IP for public routes; 429 ERR-API-02.
+  4. Security headers with Helmet: CSP default-src 'self' plus the map tile server for images (as the SDD says), frame-ancestors none, nosniff, a strict referrer policy, no X-Powered-By. No HSTS yet (Phase 8, with HTTPS).
+  5. CORS stays off: requests from another origin get no Access-Control-Allow-Origin header.
+  6. JSON body limit 256 KB → 413 with the SDD's error code.
+  7. Security log (OBS-L3), one JSON line per event, never passwords, tokens or session IDs: login success and failure, lockouts, every attempt refused because of a lock (the P3-T2 condition), 403 refusals, session refusals and expiry, logout. Plus an alert: propose thresholds for failed-login patterns (one IP failing many times, or one IP trying many different logins) and log them at the level SRS 15 uses for alerts.
+  8. Tests, named by STQA technique: decision tables (role × current endpoints, CSRF header cases), boundary values (rate limit 120/121, body exactly 256 KB vs +1 byte, alert threshold), header and CORS checks, and gray-box tests that each security event is logged with the right fields and no secrets.
+  9. Update docs/security-checklist.md (items 3, 7, 8, 9, 12, 13, 14, 16).
+
+  Process: show me your plan (with the alert thresholds you propose), then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(security): P3-T5 guards and hardening", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  Approved, all four decisions: 1) @Roles('API-xx') from the contracts matrix, 'public' replacing @Public(); 2) 413 with ERR-VAL-02, recorded as an SDD gap in docs/sdd-deviations.md; 3) the three alert thresholds at fatal level, never logging the typed login text, and note in the checklist that the alert counters are in memory per instance (like the rate limiter); 4) 120/min per IP on public routes other than login. Condition: the test-only routes must be registered only in the test app, never in the production build, with a test proving they return 404 in the real app.
+  My context is low, so do NOT build here. Write the full approved plan, including these decisions, to docs/plans/P3-T5-plan.md (do not commit it), then stop.
+  ```
+
+  Follow-up in a new session, to build the approved plan (exact):
+
+  ```text
+  Read CLAUDE.md and docs/plans/P3-T5-plan.md. That plan is approved: build it on branch phase-3-auth. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, delete docs/plans/P3-T5-plan.md, commit "feat(security): P3-T5 guards and hardening", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK, including the three adjustments. Add the prompt log entry, delete docs/plans/P3-T5-plan.md, commit "feat(security): P3-T5 guards and hardening", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): In the planning session, proposed the plan with four decisions (@Roles('API-xx') from the contracts matrix replacing @Public(), 413 with ERR-VAL-02, three alert thresholds at fatal, 120/min per IP on public routes) and wrote it to docs/plans/P3-T5-plan.md. In the build session, built four global guards in order (CsrfGuard 403 ERR-AUTH-06; SessionGuard with refusal reasons; RateLimitGuard per user or IP, default 120, login 10, plan 6; RolesGuard default deny 403 ERR-AUTH-04), Helmet headers with a strict CSP (relaxed only for the Swagger UI outside production), the 256 KB JSON limit (413 ERR-VAL-02), the OBS-L3 SecurityLog (9 event types, allowed fields only, never the typed login) and LoginAlerts (3 lockouts/1 h, 20 failures/IP/15 min, 5 logins/IP/15 min, fatal, in memory). Test-only routes stay in the test app only, with a 404 test on the real app and a route scan test. Tests: decision tables (role × endpoint, CSRF method × header), boundary values (120/121 per user and IP, 10/11, 6/7, 262,144/262,145 bytes, alert thresholds and windows), header and CORS checks, gray box (each event's level and fields, no secret in any log line). Docs: security checklist items 3, 7, 8, 9, 12, 13, 14, 16; the 413 gap in sdd-deviations.md; README request rules. Reported three adjustments: unknown logins write no login.lockout (no account to name), the default limit counts per user or IP across the whole API, and a small global SecurityModule provides the security log.
+* What I accepted / rejected / changed: Accepted the plan with all four decisions and the condition that the test-only routes exist only in the test app, proved by a 404 test on the real app. Accepted the build including the three adjustments.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and knip pass; pnpm test passes (contracts 36, sample-data 52, api 219, web 72); pnpm test:api 356/356 (3 new files: security-guards, security-log, production-app; Swagger CSRF parameter test); pnpm test:cov 575 tests, lines 93.7%, src/core/security 100% lines. Prompts copied from the session transcripts. CI on PR #5 checked after the push.

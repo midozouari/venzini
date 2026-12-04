@@ -201,6 +201,8 @@ Changing it later logs everyone out. `SESSION_IDLE_MIN` (default 30) is how many
 
 **Logging in to the API.** `POST /api/v1/auth/login` with `{"login": "sara.m", "password": "<your DEMO_PASSWORD>"}` starts a session. The session is sent back only as the `vz_session` cookie (HttpOnly, Secure, SameSite=Strict, for `/api` only), never in the response body. A browser accepts this Secure cookie on `http://localhost`. Login allows 10 requests per minute from one address; the 11th gets `429`. Every other endpoint except the health check needs that cookie: `GET /api/v1/me` shows who is logged in and what the role may see and do, and `POST /api/v1/auth/logout` ends the session at once. A session also ends after `SESSION_IDLE_MIN` minutes without a request, and at the latest 12 hours after login; then the API answers `401` (ERR-AUTH-05). In Swagger, log in first: the browser then sends the cookie with every request.
 
+**Rules for every request.** Every `POST`, `PUT`, `PATCH` and `DELETE` (login included) must carry the header `X-Requested-With: venzini`, or the API answers `403` (ERR-AUTH-06); this blocks requests forged by other websites. Swagger adds this header for you. A JSON body may be at most 256 KB; a larger one gets `413` (ERR-VAL-02). Each user may send 120 requests per minute (120 per address before logging in); the next one gets `429`. Each endpoint is open only to the roles of the permission matrix; any other role gets `403` (ERR-AUTH-04).
+
 ### Commands
 
 | Command                               | What it does                                                                                                       |

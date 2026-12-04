@@ -73,6 +73,21 @@ describe('Swagger docs', () => {
       // The internal marker never reaches the published document.
       expect(JSON.stringify(document)).not.toContain('x-venzini-public');
     });
+
+    it('asks for X-Requested-With: venzini on POST, PUT, PATCH and DELETE only (CSRF, P3-T5)', async () => {
+      const document = (await request(development.getHttpServer()).get('/api/docs-json')).body;
+      const csrfParam = (operation: { parameters?: { name: string }[] }) =>
+        operation.parameters?.find((p) => p.name === 'X-Requested-With');
+      for (const path of ['/api/v1/auth/login', '/api/v1/auth/logout']) {
+        expect(csrfParam(document.paths[path].post)).toMatchObject({
+          in: 'header',
+          required: true,
+          schema: { enum: ['venzini'], default: 'venzini' },
+        });
+      }
+      expect(csrfParam(document.paths['/api/v1/me'].get)).toBeUndefined();
+      expect(csrfParam(document.paths['/api/v1/health'].get)).toBeUndefined();
+    });
   });
 
   describe('in production', () => {

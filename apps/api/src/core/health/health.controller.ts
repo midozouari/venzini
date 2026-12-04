@@ -2,7 +2,7 @@ import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { API_BASE_PATH, Health } from '@venzini/contracts';
 import { PrismaService } from '../prisma/prisma.service';
-import { Public } from '../security/public.decorator';
+import { Roles } from '../security/roles.decorator';
 import { ZodResponse } from '../swagger/zod-response';
 
 /** Full route of API-P4; successful calls are not written to the request log (decided in P1-T5). */
@@ -17,7 +17,7 @@ const DATABASE_CHECK_MS = 1000;
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
-  @Public()
+  @Roles('API-P4')
   @Get()
   @ApiOperation({
     summary: 'API-P4 Container health check (public)',

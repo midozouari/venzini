@@ -1,18 +1,16 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import { Controller, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Controller, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { LoginRequest, LoginResponse } from '@venzini/contracts';
-import { Public } from '../core/security/public.decorator';
+import { RateLimit } from '../core/security/rate-limit';
+import { Roles } from '../core/security/roles.decorator';
+import { SecurityLog } from '../core/security/security-log';
 import { SESSION_COOKIE, SESSION_COOKIE_FLAGS } from '../core/security/session-cookie';
 import { CurrentUser, type SessionUser } from '../core/security/session-user';
 import { ZodResponse } from '../core/swagger/zod-response';
 import { ZodBody } from '../core/validation/zod-body';
 import { AuthService } from './auth.service';
 import { SessionService } from './session.service';
-
-/** SDD 5.6.1: login is limited to 10 requests per minute per IP (429 ERR-API-02). */
-export const LOGIN_RATE_LIMIT = { limit: 10, ttl: 60_000 } as const;
 
 /** The parts of the Express request and response the login needs. */
 interface LoginRequestContext {
@@ -31,13 +29,13 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly sessions: SessionService,
+    private readonly security: SecurityLog,
   ) {}
 
-  @Public()
+  @Roles('API-01')
+  @RateLimit('login')
   @Post('login')
   @HttpCode(200)
-  @UseGuards(ThrottlerGuard)
-  @Throttle({ login: LOGIN_RATE_LIMIT })
   @ApiOperation({
     summary: 'API-01 Log in (public, 10 per minute per IP)',
     description:
@@ -59,6 +57,7 @@ export class AuthController {
     return LoginResponse.parse(result.body);
   }
 
+  @Roles('API-02')
   @Post('logout')
   @HttpCode(204)
   @ApiOperation({
@@ -74,5 +73,6 @@ export class AuthController {
   ): Promise<void> {
     await this.sessions.end(user.sessionId);
     res.clearCookie(SESSION_COOKIE, { ...SESSION_COOKIE_FLAGS });
+    this.security.write('info', 'logout', { user_id: user.id, role: user.role });
   }
 }

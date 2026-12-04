@@ -61,7 +61,9 @@ function resolve(exception: unknown): Resolved {
     return fromCode('ERR-VAL-02', { field: 'Request body', rule: 'must be valid JSON' });
   }
   if (parserType === 'entity.too.large') {
-    return fromCode('ERR-VAL-02', { field: 'Request body', rule: 'is too large' });
+    // Over the 256 KB limit: 413, the one place where the status differs from the code's usual 400
+    // (no SRS 14.2 code has 413; recorded in docs/sdd-deviations.md).
+    return fromCode('ERR-VAL-02', { field: 'Request body', rule: 'is too large' }, { status: 413 });
   }
   if (exception instanceof HttpException) {
     // An unknown route (or method) is Nest's NotFoundException.

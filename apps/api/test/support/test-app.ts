@@ -98,12 +98,17 @@ export interface TestAppOptions {
    * instead of being dropped, for gray-box checks of what the logs contain.
    */
   logLines?: string[];
+  /**
+   * false builds the real app from AppModule alone, without the test-only routes (default true), to prove
+   * they never exist in production.
+   */
+  testRoutes?: boolean;
 }
 
 /** The JWT secret of the API tests only (32 characters, the minimum). */
 export const TEST_JWT_SECRET = 'test-only-jwt-secret-32-chars-xx';
 
-/** Empties the login rate-limit counts, so a test starts with none (see ResettableThrottlerStorage). */
+/** Empties the rate-limit counts, so a test starts with none (see ResettableThrottlerStorage). */
 export function resetRateLimits(app: NestExpressApplication): void {
   app.get<ResettableThrottlerStorage>(ThrottlerStorage).reset();
 }
@@ -117,6 +122,7 @@ export async function createTestApp({
   nodeEnv = 'development',
   clock,
   logLines,
+  testRoutes = true,
 }: TestAppOptions): Promise<NestExpressApplication> {
   const config: AppConfig = {
     nodeEnv,
@@ -128,7 +134,8 @@ export async function createTestApp({
     jwtSecret: TEST_JWT_SECRET,
     sessionIdleMin: 30,
   };
-  const builder = Test.createTestingModule({ imports: [AppModule, TestRoutesModule] })
+  const imports = testRoutes ? [AppModule, TestRoutesModule] : [AppModule];
+  const builder = Test.createTestingModule({ imports })
     .overrideProvider(APP_CONFIG)
     .useValue(config)
     .overrideProvider(ThrottlerStorage)

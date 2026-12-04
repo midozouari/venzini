@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
-import { CORRELATION_HEADER, ErrorBody } from '@venzini/contracts';
-import { SWAGGER_PUBLIC_EXTENSION } from '../security/public.decorator';
+import { CORRELATION_HEADER, CSRF_HEADER, CSRF_VALUE, ErrorBody } from '@venzini/contracts';
+import { SWAGGER_PUBLIC_EXTENSION } from '../security/roles.decorator';
 import { SESSION_COOKIE } from '../security/session-cookie';
 import { toOpenApiSchema } from './openapi-schema';
 
@@ -12,6 +12,15 @@ export const DOCS_PATH = 'api/docs';
 
 const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'options', 'head'] as const;
 
+/** One request parameter of an OpenAPI operation (not a $ref). */
+type ParameterObject = Exclude<
+  NonNullable<NonNullable<OpenAPIObject['paths'][string]['get']>['parameters']>[number],
+  { $ref: string }
+>;
+
+/** Methods whose requests must carry the CSRF header (CsrfGuard). */
+const STATE_CHANGING = new Set<string>(['put', 'post', 'delete', 'patch']);
+
 /** Version of the API package (apps/api/package.json); same path from src/ and dist/. */
 function apiVersion(): string {
   const file = resolve(__dirname, '../../../package.json');
@@ -19,8 +28,8 @@ function apiVersion(): string {
 }
 
 /**
- * SDD 6.1.2: every operation needs the vz_session cookie except those marked @Public(), which get
- * `security: []` (no session).
+ * SDD 6.1.2: every operation needs the vz_session cookie except the public ones (@Roles('API-01'),
+ * @Roles('API-P4')), which get `security: []` (no session).
  */
 function markSecurity(operation: Record<string, unknown>): void {
   const isPublic = operation[SWAGGER_PUBLIC_EXTENSION] === true;
@@ -28,9 +37,30 @@ function markSecurity(operation: Record<string, unknown>): void {
   operation.security = isPublic ? [] : [{ [SESSION_COOKIE]: [] }];
 }
 
+/** The request headers every operation documents: X-Correlation-Id, plus the CSRF header when it changes something. */
+function commonParameters(method: (typeof METHODS)[number]): ParameterObject[] {
+  const correlation: ParameterObject = {
+    name: CORRELATION_HEADER,
+    in: 'header',
+    required: false,
+    description: 'Optional: reused if it is 1-100 letters, digits or - _ . : (else replaced).',
+    schema: { type: 'string', maxLength: 100, pattern: '^[A-Za-z0-9._:-]{1,100}$' },
+  };
+  if (!STATE_CHANGING.has(method)) return [correlation];
+  const csrf: ParameterObject = {
+    name: CSRF_HEADER,
+    in: 'header',
+    required: true,
+    description: `CSRF protection: must be exactly "${CSRF_VALUE}" (else 403 ERR-AUTH-06).`,
+    schema: { type: 'string', enum: [CSRF_VALUE], default: CSRF_VALUE },
+  };
+  return [correlation, csrf];
+}
+
 /**
  * Adds what every endpoint shares (SDD 5.6.1): the session cookie requirement, the ErrorBody schema as
- * the default error response and the X-Correlation-Id header on requests (optional) and responses.
+ * the default error response, the X-Correlation-Id header on requests (optional) and responses, and the
+ * required X-Requested-With: venzini header on POST, PUT, PATCH and DELETE (CSRF), so "Try it out" works.
  */
 function addCommonParts(document: OpenAPIObject): OpenAPIObject {
   document.components = {
@@ -46,17 +76,7 @@ function addCommonParts(document: OpenAPIObject): OpenAPIObject {
       const operation = pathItem[method];
       if (!operation) continue;
       markSecurity(operation as unknown as Record<string, unknown>);
-      operation.parameters = [
-        ...(operation.parameters ?? []),
-        {
-          name: CORRELATION_HEADER,
-          in: 'header',
-          required: false,
-          description:
-            'Optional: reused if it is 1-100 letters, digits or - _ . : (else replaced).',
-          schema: { type: 'string', maxLength: 100, pattern: '^[A-Za-z0-9._:-]{1,100}$' },
-        },
-      ];
+      operation.parameters = [...(operation.parameters ?? []), ...commonParameters(method)];
       for (const response of Object.values(operation.responses ?? {})) {
         if (!response || '$ref' in response) continue;
         response.headers = { ...response.headers, [CORRELATION_HEADER]: correlationHeader };

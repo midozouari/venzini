@@ -5,11 +5,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../core/config/config.schema';
 import { VenziniError } from '../core/errors/venzini-error';
 import { FixedClock } from '../testing/fixed-clock';
+import { RecordingSecurityLog } from '../testing/recording-security-log';
 import { AuthService, type VerifiedUser } from './auth.service';
+import { LoginAlerts } from './login-alerts';
 import type { LoginAttemptRepository } from './login-attempt.repository';
 import type { PasswordHasher } from './password-hasher';
 import type { NewSessionRow, SessionRepository, StoredSession } from './session.repository';
-import { SessionService } from './session.service';
+import { SessionRefused, SessionService } from './session.service';
 
 const SECRET = 'unit-test-jwt-secret-of-32-chars';
 const NOW = '2026-11-02T07:00:00Z';
@@ -139,6 +141,8 @@ describe('AuthService.login', () => {
       clock,
       service,
       config,
+      new RecordingSecurityLog(),
+      new LoginAlerts(clock, new RecordingSecurityLog()),
     );
     vi.spyOn(auth, 'verifyCredentials').mockImplementation(verify);
     return auth;
@@ -170,6 +174,8 @@ describe('AuthService.login', () => {
       clock,
       service,
       { ...config, sessionIdleMin: 45 },
+      new RecordingSecurityLog(),
+      new LoginAlerts(clock, new RecordingSecurityLog()),
     );
     vi.spyOn(auth, 'verifyCredentials').mockResolvedValue(SARA);
     expect((await auth.login('sara.m', 'pw')).body.idle_timeout_min).toBe(45);
@@ -258,5 +264,57 @@ describe('SessionService.authenticate (state transition and boundary values)', (
     const started = await service.start(SARA);
     sessions.state.clear();
     expect(await codeOf(started.token)).toBe('ERR-AUTH-05');
+  });
+});
+
+describe('SessionService.authenticate: the refusal reason (decision table, P3-T5)', () => {
+  /** The reason and user of a refusal; the client always gets the same ERR-AUTH-05. */
+  async function refusalOf(token: string | undefined): Promise<[string, string | null]> {
+    try {
+      await service.authenticate(token);
+    } catch (error) {
+      if (!(error instanceof SessionRefused)) throw error;
+      expect(error.code).toBe('ERR-AUTH-05');
+      return [error.reason, error.userId];
+    }
+    throw new Error('the session was accepted');
+  }
+
+  it.each([
+    ['missing', undefined],
+    ['invalid', 'not.a.token'],
+  ])('%s token → reason %s, no user', async (reason, token) => {
+    expect(await refusalOf(token)).toEqual([reason, null]);
+  });
+
+  it.each([
+    ['unknown', () => sessions.state.clear()],
+    ['revoked', (id: string) => service.end(id)],
+    [
+      'other_user',
+      (id: string) => {
+        sessions.state.get(id)!.userId = '6f1c0000-0000-4000-8000-000000000099';
+      },
+    ],
+    [
+      'inactive',
+      (id: string) => {
+        sessions.state.get(id)!.user.status = 'inactive';
+      },
+    ],
+    ['idle', () => clock.advance(30)],
+  ] as const)('%s → that reason, with the token user', async (reason, change) => {
+    const started = await service.start(SARA);
+    await change(started.sessionId);
+    expect(await refusalOf(started.token)).toEqual([reason, SARA.id]);
+  });
+
+  it('past the 12 h exp → max_lifetime, with the token user', async () => {
+    const started = await service.start(SARA);
+    for (let i = 0; i < 25; i++) {
+      clock.advance(29);
+      await service.authenticate(started.token).catch(() => undefined);
+    }
+    expect(await refusalOf(started.token)).toEqual(['max_lifetime', SARA.id]);
   });
 });

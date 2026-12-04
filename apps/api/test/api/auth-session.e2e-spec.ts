@@ -20,6 +20,8 @@ const DEMO_PASSWORD = 'test-demo-password';
 /** The sample data's demo clock (DEMO_NOW): 02 Nov 2026 08:00 Tunis time. */
 const DEMO_NOW = '2026-11-02T07:00:00Z';
 const ME = '/api/v1/me';
+/** CsrfGuard (P3-T5): every POST carries it. */
+const CSRF = { 'X-Requested-With': 'venzini' };
 const LOGOUT = '/api/v1/auth/logout';
 const EXPIRED = {
   error: { code: 'ERR-AUTH-05', message: 'Your session has expired. Please log in again.' },
@@ -60,6 +62,7 @@ interface Session {
 async function loginAs(login: string): Promise<Session> {
   const res = await request(app.getHttpServer())
     .post('/api/v1/auth/login')
+    .set('X-Requested-With', 'venzini')
     .send({ login, password: DEMO_PASSWORD });
   expect(res.status).toBe(200);
   const setCookie = (res.headers['set-cookie'] as unknown as string[])[0]!;
@@ -108,13 +111,13 @@ describe('State transition: the life of a session', () => {
   it('active → logout → refused: the same token is reused and gets 401 at once', async () => {
     const s = await loginAs('karim.b');
     expect((await me(s.cookie)).status).toBe(200);
-    const out = await request(app.getHttpServer()).post(LOGOUT).set('Cookie', s.cookie);
+    const out = await request(app.getHttpServer()).post(LOGOUT).set(CSRF).set('Cookie', s.cookie);
     expect(out.status).toBe(204);
     expect((await me(s.cookie)).body).toEqual(EXPIRED);
     // Logging out again with the ended token is refused too.
-    expect((await request(app.getHttpServer()).post(LOGOUT).set('Cookie', s.cookie)).status).toBe(
-      401,
-    );
+    expect(
+      (await request(app.getHttpServer()).post(LOGOUT).set(CSRF).set('Cookie', s.cookie)).status,
+    ).toBe(401);
   });
 
   it('kept active, a session still ends at 12 hours (JWT exp)', async () => {
@@ -236,7 +239,7 @@ describe('Security (tampering): every forged, foreign or ended token → 401 ERR
 
   it('a revoked sid (after logout)', async () => {
     const s = await loginAs('nadia.a');
-    await request(app.getHttpServer()).post(LOGOUT).set('Cookie', s.cookie);
+    await request(app.getHttpServer()).post(LOGOUT).set(CSRF).set('Cookie', s.cookie);
     expect((await me(s.cookie)).body).toEqual(EXPIRED);
   });
 
@@ -318,7 +321,7 @@ describe('Gray box: logout, and what the logs hold (NFR-25)', () => {
   it('logout sets revoked_at and clears vz_session with the same flags', async () => {
     const s = await loginAs('sara.m');
     clock.advance(5);
-    const res = await request(app.getHttpServer()).post(LOGOUT).set('Cookie', s.cookie);
+    const res = await request(app.getHttpServer()).post(LOGOUT).set(CSRF).set('Cookie', s.cookie);
     expect(res.status).toBe(204);
     expect(res.text).toBe('');
     const cleared = (res.headers['set-cookie'] as unknown as string[]).find((c) =>
@@ -342,7 +345,7 @@ describe('Gray box: logout, and what the logs hold (NFR-25)', () => {
     logLines.length = 0;
     await me(s.cookie);
     await request(app.getHttpServer()).get('/api/v1/nope').set('Cookie', s.cookie);
-    await request(app.getHttpServer()).post(LOGOUT).set('Cookie', s.cookie);
+    await request(app.getHttpServer()).post(LOGOUT).set(CSRF).set('Cookie', s.cookie);
     await me(s.cookie); // refused: no identity on that line
 
     const lines = logLines.map((l) => JSON.parse(l) as Record<string, unknown>);

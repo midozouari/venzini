@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { MeResponse, ROLE_CAN, ROLE_PAGES } from '@venzini/contracts';
+import { Roles } from '../core/security/roles.decorator';
 import { CurrentUser, type SessionUser } from '../core/security/session-user';
 import { ZodResponse } from '../core/swagger/zod-response';
 
@@ -8,6 +9,7 @@ import { ZodResponse } from '../core/swagger/zod-response';
 @ApiTags('Auth')
 @Controller('me')
 export class MeController {
+  @Roles('API-03')
   @Get()
   @ApiOperation({
     summary: 'API-03 Current user (all roles)',

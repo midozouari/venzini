@@ -4,8 +4,10 @@ import { Clock } from '../core/clock/clock';
 import { APP_CONFIG } from '../core/config/config.module';
 import type { AppConfig } from '../core/config/config.schema';
 import { VenziniError } from '../core/errors/venzini-error';
+import { SecurityLog } from '../core/security/security-log';
 import type { UserRole } from '../generated/prisma/enums';
 import { type Attempt, LockoutPolicy } from './lockout.policy';
+import { LoginAlerts } from './login-alerts';
 import { type LoginAccount, LoginAttemptRepository } from './login-attempt.repository';
 import { PasswordHasher } from './password-hasher';
 import { type ClientInfo, SessionService } from './session.service';
@@ -25,7 +27,9 @@ export interface LoginResult {
 }
 
 /**
- * AuthService (SDD 5.3.1, 6.1.2, SEQ-01): the credential check (P3-T2) and login (P3-T3).
+ * AuthService (SDD 5.3.1, 6.1.2, SEQ-01): the credential check (P3-T2) and login (P3-T3), with their
+ * security events and alerts (OBS-L3, P3-T5). An account is named in the log by its user ID; the typed
+ * login text is never logged (an unknown login is only `known_login: false`).
  */
 @Injectable()
 export class AuthService {
@@ -37,6 +41,8 @@ export class AuthService {
     private readonly clock: Clock,
     private readonly sessions: SessionService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly security: SecurityLog,
+    private readonly alerts: LoginAlerts,
   ) {}
 
   /**
@@ -46,6 +52,11 @@ export class AuthService {
   async login(login: string, password: string, client: ClientInfo = {}): Promise<LoginResult> {
     const user = await this.verifyCredentials(login, password, client.ip);
     const session = await this.sessions.start(user, client);
+    this.security.write('info', 'login.success', {
+      user_id: user.id,
+      role: user.role,
+      ip: client.ip ?? null,
+    });
     return {
       body: {
         user: { id: user.id, full_name: user.fullName, role: user.role },
@@ -71,7 +82,7 @@ export class AuthService {
     const now = this.clock.now();
     const account = await this.attempts.findAccount(login);
     const recent = await this.attempts.recentAttempts(login, this.lockout.historyStart(now));
-    this.refuseIfLocked(recent, now, account);
+    this.refuseIfLocked(recent, now, account, login, ip);
 
     const matches = await this.passwordMatches(account, password);
     const attempt = {
@@ -83,17 +94,42 @@ export class AuthService {
     };
     await this.attempts.record(attempt);
     if (!account || !matches) {
-      await this.lockIfNeeded(account, [...recent, attempt], now);
+      this.security.write('info', 'login.failure', {
+        ...accountFields(account),
+        reason: 'bad_credentials',
+        ip: ip ?? null,
+      });
+      this.alerts.recordFailure(ip, login);
+      await this.lockIfNeeded(account, [...recent, attempt], now, ip);
       throw new VenziniError('ERR-AUTH-01');
     }
-    if (account.status !== 'active') throw new VenziniError('ERR-AUTH-02');
+    if (account.status !== 'active') {
+      this.security.write('info', 'login.failure', {
+        user_id: account.id,
+        reason: 'inactive',
+        ip: ip ?? null,
+      });
+      throw new VenziniError('ERR-AUTH-02');
+    }
     return { id: account.id, fullName: account.fullName, role: account.role };
   }
 
-  /** ERR-AUTH-03 with the minutes left when the login is locked. */
-  private refuseIfLocked(recent: Attempt[], now: Date, account: LoginAccount | null): void {
+  /** ERR-AUTH-03 with the minutes left when the login is locked; it counts as a failed login. */
+  private refuseIfLocked(
+    recent: Attempt[],
+    now: Date,
+    account: LoginAccount | null,
+    login: string,
+    ip: string | undefined,
+  ): void {
     const state = this.lockout.check(recent, now, account?.lockedUntil);
     if (!state.locked) return;
+    this.security.write('warn', 'login.locked_refused', {
+      ...accountFields(account),
+      ip: ip ?? null,
+      retry_after_min: state.retryAfterMin,
+    });
+    this.alerts.recordFailure(ip, login);
     throw new VenziniError('ERR-AUTH-03', { n: state.retryAfterMin }, undefined, {
       retry_after_min: state.retryAfterMin,
     });
@@ -111,10 +147,22 @@ export class AuthService {
     account: LoginAccount | null,
     attempts: Attempt[],
     now: Date,
+    ip: string | undefined,
   ): Promise<void> {
     if (!account) return;
     const until = this.lockout.lockedUntil(attempts, now);
-    if (until && until.getTime() > now.getTime())
-      await this.attempts.lockAccount(account.id, until);
+    if (!until || until.getTime() <= now.getTime()) return;
+    await this.attempts.lockAccount(account.id, until);
+    this.security.write('warn', 'login.lockout', {
+      user_id: account.id,
+      ip: ip ?? null,
+      locked_until: until.toISOString(),
+    });
+    this.alerts.recordLockout();
   }
+}
+
+/** How a login is named in the security log: the account's user ID, never the typed text. */
+function accountFields(account: LoginAccount | null): { user_id: string } | { known_login: false } {
+  return account ? { user_id: account.id } : { known_login: false };
 }

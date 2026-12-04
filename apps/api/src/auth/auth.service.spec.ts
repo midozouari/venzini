@@ -5,7 +5,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VenziniError } from '../core/errors/venzini-error';
 import type { AppConfig } from '../core/config/config.schema';
 import { FixedClock } from '../testing/fixed-clock';
+import { RecordingSecurityLog } from '../testing/recording-security-log';
 import { AuthService } from './auth.service';
+import { LoginAlerts } from './login-alerts';
 import type { LoginAccount, LoginAttemptRepository } from './login-attempt.repository';
 import type { Attempt } from './lockout.policy';
 import { PasswordHasher } from './password-hasher';
@@ -55,6 +57,7 @@ let passwordHash: string;
 let repo: MemoryRepository;
 let clock: FixedClock;
 let auth: AuthService;
+let security: RecordingSecurityLog;
 
 beforeAll(async () => {
   passwordHash = await hasher.hash(PASSWORD);
@@ -63,6 +66,7 @@ beforeAll(async () => {
 beforeEach(() => {
   repo = new MemoryRepository();
   clock = new FixedClock(START);
+  security = new RecordingSecurityLog();
   // The credential check never starts a session; login() and sessions are tested in session.service.spec.ts.
   auth = new AuthService(
     repo as unknown as LoginAttemptRepository,
@@ -70,6 +74,8 @@ beforeEach(() => {
     clock,
     {} as SessionService,
     { sessionIdleMin: 30 } as AppConfig,
+    security,
+    new LoginAlerts(clock, security),
   );
   for (const [login, id, status] of [
     ['sara.m', 'u-sara', 'active'],
@@ -231,5 +237,60 @@ describe('no password or hash in errors', () => {
       expect(text).not.toContain('wrong password');
       expect(text).not.toContain(passwordHash);
     }
+  });
+});
+
+describe('Security events (OBS-L3, P3-T5): what the credential check writes', () => {
+  it('a wrong password: login.failure with the user ID', async () => {
+    await outcome('sara.m', 'wrong password');
+    expect(security.events).toEqual([
+      {
+        level: 'info',
+        event: 'login.failure',
+        fields: { user_id: 'u-sara', reason: 'bad_credentials', ip: '10.0.0.1' },
+      },
+    ]);
+  });
+
+  it('an unknown login: known_login false, never the typed text', async () => {
+    await outcome('typed-SECRET', PASSWORD);
+    expect(security.events[0]?.fields).toEqual({
+      known_login: false,
+      reason: 'bad_credentials',
+      ip: '10.0.0.1',
+    });
+    expect(JSON.stringify(security.events)).not.toContain('typed-SECRET');
+  });
+
+  it('a deactivated account with the right password: reason inactive', async () => {
+    await outcome('old.user', PASSWORD);
+    expect(security.events).toMatchObject([
+      { event: 'login.failure', fields: { user_id: 'u-old', reason: 'inactive' } },
+    ]);
+  });
+
+  it('the 5th failure: login.lockout once; the 6th attempt: login.locked_refused', async () => {
+    for (let i = 0; i < 5; i++) await outcome('sara.m', 'wrong password');
+    expect(security.names.filter((n) => n === 'login.lockout')).toHaveLength(1);
+    expect(security.events.at(-1)).toEqual({
+      level: 'warn',
+      event: 'login.lockout',
+      fields: { user_id: 'u-sara', ip: '10.0.0.1', locked_until: '2026-11-03T08:15:00.000Z' },
+    });
+    await outcome('sara.m', PASSWORD);
+    expect(security.events.at(-1)).toEqual({
+      level: 'warn',
+      event: 'login.locked_refused',
+      fields: { user_id: 'u-sara', ip: '10.0.0.1', retry_after_min: 15 },
+    });
+  });
+
+  it('an unknown login locks too, but writes no login.lockout (no account to name)', async () => {
+    for (let i = 0; i < 6; i++) await outcome('nobody', 'x');
+    expect(security.names).not.toContain('login.lockout');
+    expect(security.events.at(-1)).toMatchObject({
+      event: 'login.locked_refused',
+      fields: { known_login: false },
+    });
   });
 });
