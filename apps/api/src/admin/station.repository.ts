@@ -103,6 +103,7 @@ export class StationRepository {
         source: 'simulated',
       },
     });
+    // In order on purpose: one transaction (one connection) runs its statements one at a time anyway.
     for (const tank of body.tanks) await this.upsertTank(body.station_id, tank, now, tx);
   }
 

@@ -297,9 +297,7 @@ jobs:
         if: env.SONAR_TOKEN == ''
         run: echo "::warning title=SonarQube skipped::The SONAR_TOKEN repository secret is not set, so the SonarQube Cloud analysis did not run."
 
-      # Report-only for the first result (agreed in P3-T9): a failed gate shows as a failed step but does
-      # not fail the job yet. Remove continue-on-error once the first result has been reviewed.
+      # A failed quality gate fails the API job (report-only for the first result only, P3-T9).
       - name: SonarQube Cloud analysis and quality gate
         if: env.SONAR_TOKEN != ''
-        continue-on-error: true
         uses: SonarSource/sonarqube-scan-action@v8.5.1

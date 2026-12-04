@@ -146,6 +146,7 @@ export class DistanceMatrixService {
       }))
       .filter((c) => c.before !== c.after)
       .sort((a, b) => (a.station_id < b.station_id ? -1 : 1));
+    // In order on purpose: one transaction (one connection) runs its statements one at a time anyway.
     for (const c of changes) {
       await tx.station.update({
         where: { station_id: c.station_id },

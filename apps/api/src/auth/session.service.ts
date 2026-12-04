@@ -13,8 +13,8 @@ import { SessionRepository } from './session.repository';
 
 /** Where a login came from, kept on the session row for the security log (TBL-02). */
 export interface ClientInfo {
-  ip?: string | undefined;
-  userAgent?: string | undefined;
+  ip?: string;
+  userAgent?: string;
 }
 
 /** A started session: the signed token for the cookie and how long it lives. */

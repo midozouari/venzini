@@ -147,7 +147,7 @@ describe('ReferenceDataRepository: history, calendar and parameters', () => {
     const region = data.station.find((s) => s.station_id === 'ST001')!.region;
     const ids = new Set(data.station.filter((s) => s.region === region).map((s) => s.station_id));
     const got = await repo.regionSalesHistory(region, 'P95', '2026-10-06', '2026-11-02');
-    expect(got.length).toBe(
+    expect(got).toHaveLength(
       data.sales_history.filter(
         (r) =>
           ids.has(r.station_id) &&

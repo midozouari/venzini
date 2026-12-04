@@ -14,7 +14,7 @@ import { SessionService } from './session.service';
 
 /** The parts of the Express request and response the login needs. */
 interface LoginRequestContext {
-  ip?: string | undefined;
+  ip?: string;
   headers: IncomingHttpHeaders;
 }
 interface CookieResponse {

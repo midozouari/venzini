@@ -72,8 +72,8 @@ reports no known vulnerabilities.
 | knip           | CI `Security` job                        | unused, unlisted or unresolved dependencies | 0 issues                                                        |
 | ESLint         | CI `Web` and `API` jobs                  | `react/no-danger` (and every other error)   | 0 errors                                                        |
 | Dependabot     | GitHub, weekly                           | opens pull requests                         | Configured in `.github/dependabot.yml`                          |
-| OWASP ZAP      | `ZAP` workflow (`zap.yml`): API scan of the production-mode API with its OpenAPI document. Unauthenticated on every pull request and push to `main`; signed in as the admin (slowed under the rate limit, logout left out) weekly and on demand | any High finding                            | First run: see the pull request (P3-T9)                          |
-| SonarQube Cloud | CI `API` job, after `pnpm test:cov`; needs `SONAR_TOKEN` (`sonar-project.properties`) | quality gate (report-only on the first run, agreed in P3-T9) | First run: see the pull request (P3-T9)                          |
+| OWASP ZAP      | `ZAP` workflow (`zap.yml`): API scan of the production-mode API with its OpenAPI document. Unauthenticated on every pull request and push to `main`; signed in as the admin (slowed under the rate limit, logout left out) weekly and on demand | any High finding                            | First run (PR #5, public): 15 URLs, 120 rules passed, 0 High, 0 warnings |
+| SonarQube Cloud | CI `API` job, after `pnpm test:cov`; needs `SONAR_TOKEN` (`sonar-project.properties`) | quality gate (fails the API job; the first run was report-only) | First run (PR #5): gate passed; 0 bugs, 0 vulnerabilities, 0 hotspots, 11 code smells (8 fixed, 3 accepted), 0.0% duplication and 97.8% coverage on new code |
 
 gitleaks has one exception, in `.gitleaksignore` (P3-T6, 04 Dec 2026): the exact fingerprint of a fake test
 password in `apps/api/test/api/users.e2e-spec.ts` (commit `0bc8cc7`, rule `generic-api-key`). It was never a

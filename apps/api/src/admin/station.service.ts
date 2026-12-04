@@ -179,6 +179,7 @@ export class StationService {
       }
       await this.stations.updateFields(id, diff.fields, tx);
       const now = this.clock.now();
+      // In order on purpose: one transaction (one connection) runs its statements one at a time anyway.
       for (const { tank, levelChanged } of diff.tanks) {
         await this.stations.upsertTank(id, tank, now, tx, levelChanged);
       }

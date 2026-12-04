@@ -19,7 +19,7 @@ export function trackerOf(req: object & { ip?: string }): string {
 @Injectable()
 export class RateLimitGuard extends ThrottlerGuard {
   protected override async getTracker(req: Record<string, unknown>): Promise<string> {
-    return Promise.resolve(trackerOf(req as { ip?: string }));
+    return trackerOf(req as { ip?: string });
   }
 
   protected override generateKey(

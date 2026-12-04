@@ -80,7 +80,7 @@ describe('TC-SEC-02 (gray box): no plain-text password in the database after the
     const { rows } = await db.query<{ password_hash: string }>(
       'SELECT password_hash FROM app_user',
     );
-    expect(rows.length).toBe(7);
+    expect(rows).toHaveLength(7);
     for (const { password_hash } of rows) {
       expect(password_hash).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$[A-Za-z0-9+/]{22}\$/);
     }
