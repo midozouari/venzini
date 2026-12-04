@@ -1556,5 +1556,18 @@ Entry 51 – P3-T3 Login and session (API-01)
   ```
 
 * What Claude Code gave back (1–2 lines): Read SDD 5.6.1, API-01 (5.6.3), 6.1.2, TBL-02, the SEQ-01 text and 5.11.2 (JWT_SECRET, SESSION_IDLE_MIN); pointed out that the SDD also lists SESSION_IDLE_MIN and gives no cookie lifetime, and asked three decisions (SESSION_IDLE_MIN now, cookie Max-Age 12 h, the jose and @nestjs/throttler dependencies). Built POST /api/v1/auth/login (AuthController, AuthService.login, SessionService, SessionRepository): Zod LoginRequest, one session row per login, a JWT (HS256, only sub, role, sid plus iat/exp, 12 h) set only in the vz_session cookie (HttpOnly, Secure, SameSite=Strict, Path=/api, Max-Age 12 h), home from the contracts' ROLE_HOME, idle_timeout_min from SESSION_IDLE_MIN, login rate limit 10/min per IP (in-memory store) → 429 ERR-API-02. JWT_SECRET (required, ≥ 32 characters) and SESSION_IDLE_MIN (1–120, default 30) in the config schema, .env.example, docker-compose.yml and CI; a random secret generated into the local .env without printing it. The test app got a resettable rate-limit store and log capture through the real pino options. Tests: decision table R1–R6 plus homes per role, boundary values (login 2/3/40/41, password 0/1/200/201, 10th/11th request, JWT 12 h, JWT_SECRET 31/32, SESSION_IDLE_MIN 0/1/120/121), gray box (session row, JWT claims, cookie flags, no token or password in body or logs). Updated docs/security-checklist.md (items 1, 12, 15) and the README.
-* What I accepted / rejected / changed: Accepted the plan with all three recommendations: SESSION_IDLE_MIN added now (default 30, range 1–120), cookie Max-Age 12 h, jose and @nestjs/throttler. Added: checklist item 12 notes that the rate-limit store is in memory, fine for one API instance but needing a shared store (for example Redis) for several. Accepted the build and asked to commit.
+* What I accepted / rejected / changed: Accepted the plan with all three recommendations: SESSION_IDLE_MIN added now (default 30, range 1–120), cookie Max-Age 12 h, jose and @nestjs/throttler. Added: checklist item 12 notes that the rate-limit store is in memory, fine for one API instance but needing a shared store (for example Redis) for several. Accepted the build and asked to commit; then asked to also bound idle_timeout_min in LoginResponse to 1–120 for Swagger (Entry 52).
 * How I verified it (tests, manual trace, diff): Run one after another: pnpm lint, format:check, typecheck and knip pass; pnpm test passes (contracts 36, sample-data 52, api 142, web 72, guard 82); pnpm test:api 249/249 (27 new in auth-login.e2e-spec.ts); pnpm test:cov passes (API statements 89.9%, branches 82.9%). Prompts copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 52 – P3-T3 idle_timeout_min range in LoginResponse
+
+* Prompt (exact):
+
+  ```text
+  OK. Also: in the contracts' LoginResponse, give idle_timeout_min its 1–120 integer range so Swagger shows a sensible example instead of 9007199254740991. Then add the prompt log entry, commit "feat(auth): P3-T3 login and session", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Gave idle_timeout_min in the contracts' LoginResponse the integer range 1 to 120 (the SESSION_IDLE_MIN range, NFR-22); checked with the API's own OpenAPI converter that Swagger now gets minimum 1 and maximum 120 instead of an unbounded integer (whose generated example was 9007199254740991).
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): OpenAPI schema printed before committing ({"type":"integer","minimum":1,"maximum":120}). Run one after another: pnpm lint, format:check and typecheck pass; pnpm test passes (contracts 36, sample-data 52, api 142, web 72, guard 82); pnpm test:api 249/249. Prompt copied from the session transcript. CI on PR #5 checked after the push.

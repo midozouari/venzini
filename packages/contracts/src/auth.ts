@@ -14,7 +14,8 @@ export type SessionUser = z.infer<typeof SessionUser>;
 export const LoginResponse = z.object({
   user: SessionUser,
   home: z.string(),
-  idle_timeout_min: z.number().int(),
+  // NFR-22: SESSION_IDLE_MIN, 1 to 120 minutes (default 30).
+  idle_timeout_min: z.number().int().min(1).max(120),
 });
 export type LoginResponse = z.infer<typeof LoginResponse>;
 
