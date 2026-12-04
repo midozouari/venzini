@@ -1,5 +1,7 @@
 # Continuous integration on every push to main and every pull request into main (SDD 8.1).
-# - web: lint, format, type-check, unit tests, build, page size budget and end-to-end tests (the MVP).
+# - web: lint, format, type-check, unit tests, build and page size budget (the MVP).
+# - e2e: the MVP end-to-end suite, one parallel job per browser (Chrome, Firefox, Edge; NFR-16), each
+#   building the app itself through the Playwright web server. Browsers are cached (Edge excepted).
 # - api: the v1 backend (P1-T8, P2-T8): lint, type-check, unit tests, database checks (migrations on a
 #   fresh database, schema drift, seed and second seed), API tests against a real PostgreSQL, coverage
 #   with thresholds (Istanbul), a run summary and build.
@@ -109,17 +111,72 @@ jobs:
       - name: Page size budget (NFR-02, 250 kB gzipped per page)
         run: pnpm size
 
-      - name: Install Playwright browsers (Chrome, Firefox, Edge – NFR-16)
-        run: pnpm --filter @venzini/e2e exec playwright install --with-deps chromium firefox msedge
+  # The same full suite as before, split by browser so the three run at the same time.
+  e2e:
+    name: E2E (${{ matrix.label }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Chrome
+            project: chromium
+            browser: chromium
+            cacheable: true
+          - label: Firefox
+            project: firefox
+            browser: firefox
+            cacheable: true
+          # Playwright installs Edge as a system package under /opt, outside the browser cache.
+          - label: Edge
+            project: edge
+            browser: msedge
+            cacheable: false
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7.0.1
 
-      - name: End-to-end tests
-        run: pnpm e2e
+      - name: Set up pnpm (version from package.json)
+        uses: pnpm/action-setup@v6.1.0
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Read the Playwright version
+        id: pw
+        run: echo "version=$(pnpm --filter @venzini/e2e exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        if: matrix.cacheable
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ steps.pw.outputs.version }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Playwright browser (${{ matrix.label }})
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @venzini/e2e exec playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Install system libraries for the cached browser
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @venzini/e2e exec playwright install-deps ${{ matrix.browser }}
+
+      - name: End-to-end tests (${{ matrix.label }})
+        run: pnpm e2e --project=${{ matrix.project }}
 
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: e2e/playwright-report/
           retention-days: 7
 
