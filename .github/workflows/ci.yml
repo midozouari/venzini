@@ -1,9 +1,13 @@
 # Continuous integration on every push to main and every pull request into main (SDD 8.1).
-# - web: lint, format, type-check, unit tests, build, page size budget and end-to-end tests (the MVP).
+# - web: lint, format, type-check, unit tests, build and page size budget (the MVP).
+# - e2e: the MVP end-to-end suite, one parallel job per browser (Chrome, Firefox, Edge; NFR-16), each
+#   building the app itself through the Playwright web server. Browsers are cached (Edge excepted).
 # - api: the v1 backend (P1-T8, P2-T8): lint, type-check, unit tests, database checks (migrations on a
 #   fresh database, schema drift, seed and second seed), API tests against a real PostgreSQL, coverage
-#   with thresholds (Istanbul), a run summary and build.
-# Both run on the Node version in .nvmrc.
+#   with thresholds (Istanbul), a run summary and build; then SonarQube Cloud (P3-T9) when the SONAR_TOKEN
+#   secret is set.
+# - security (P3-T1): gitleaks secret scan, pnpm audit, knip, and Snyk when the SNYK_TOKEN secret is set.
+# All run on the Node version in .nvmrc.
 name: CI
 
 on:
@@ -17,6 +21,59 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Security checks (P3-T1, docs/security-checklist.md; SDD 6.1.4 A06, STQA gate "0 critical / high").
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Empty until the SNYK_TOKEN repository secret is added; the Snyk steps then skip with a warning.
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+    steps:
+      - name: Check out the code (full history, for gitleaks)
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      # Pull request: only the PR's own commits. Push to main: the whole history.
+      - name: Secret scan (gitleaks)
+        env:
+          LOG_OPTS: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || '--all' }}
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 \
+            git /repo --redact --no-banner --exit-code 1 --log-opts="$LOG_OPTS"
+
+      - name: Set up pnpm (version from package.json)
+        uses: pnpm/action-setup@v6.1.0
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Dependency audit (pnpm audit, fails on high or critical)
+        run: pnpm audit --audit-level high
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Unused dependencies (knip)
+        run: pnpm knip
+
+      - name: Snyk skipped (no SNYK_TOKEN secret)
+        if: env.SNYK_TOKEN == ''
+        run: echo "::warning title=Snyk skipped::The SNYK_TOKEN repository secret is not set, so snyk test and snyk code test did not run."
+
+      - name: Snyk dependency scan (snyk test, fails on high or critical)
+        if: env.SNYK_TOKEN != ''
+        run: npx --yes snyk@1.1309.0 test --all-projects --severity-threshold=high
+
+      # Runs even when the dependency scan failed, so every PR reports both results; the job still fails.
+      - name: Snyk code scan (snyk code test, fails on high)
+        if: ${{ !cancelled() && env.SNYK_TOKEN != '' }}
+        run: npx --yes snyk@1.1309.0 code test --severity-threshold=high
+
   web:
     name: Web
     runs-on: ubuntu-latest
@@ -55,26 +112,83 @@ jobs:
       - name: Page size budget (NFR-02, 250 kB gzipped per page)
         run: pnpm size
 
-      - name: Install Playwright browsers (Chrome, Firefox, Edge – NFR-16)
-        run: pnpm --filter @venzini/e2e exec playwright install --with-deps chromium firefox msedge
+  # The same full suite as before, split by browser so the three run at the same time.
+  e2e:
+    name: E2E (${{ matrix.label }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Chrome
+            project: chromium
+            browser: chromium
+            cacheable: true
+          - label: Firefox
+            project: firefox
+            browser: firefox
+            cacheable: true
+          # Playwright installs Edge as a system package under /opt, outside the browser cache.
+          - label: Edge
+            project: edge
+            browser: msedge
+            cacheable: false
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7.0.1
 
-      - name: End-to-end tests
-        run: pnpm e2e
+      - name: Set up pnpm (version from package.json)
+        uses: pnpm/action-setup@v6.1.0
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Read the Playwright version
+        id: pw
+        run: echo "version=$(pnpm --filter @venzini/e2e exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        if: matrix.cacheable
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ steps.pw.outputs.version }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Playwright browser (${{ matrix.label }})
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @venzini/e2e exec playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Install system libraries for the cached browser
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @venzini/e2e exec playwright install-deps ${{ matrix.browser }}
+
+      - name: End-to-end tests (${{ matrix.label }})
+        run: pnpm e2e --project=${{ matrix.project }}
 
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: e2e/playwright-report/
           retention-days: 7
 
   api:
     name: API
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # Throwaway values for this CI database only; never the real .env values, no GitHub secrets.
+    timeout-minutes: 25
+    # Throwaway values for this CI database only; never the real .env values. The only GitHub secret is
+    # SONAR_TOKEN (empty until it is added; the SonarQube steps then skip with a warning).
     env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       POSTGRES_USER: venzini_owner
       POSTGRES_DB: venzini
       POSTGRES_PASSWORD: ci-owner-password
@@ -85,6 +199,7 @@ jobs:
       # Database checks (P2-T8): migrations and the seed on the empty venzini database, as the owner.
       MIGRATE_DATABASE_URL: postgresql://venzini_owner:ci-owner-password@localhost:5432/venzini
       DEMO_PASSWORD: ci-demo-password-only
+      JWT_SECRET: ci-only-jwt-secret-never-used-elsewhere
       LOG_LEVEL: silent
     services:
       db:
@@ -101,8 +216,11 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
+      # Full history: SonarQube Cloud reads git blame to tell new code from old.
       - name: Check out the code
         uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
 
       # Service containers start before the checkout, so they cannot mount docker/db/init. The same two
       # scripts run here instead, through the runner's psql client: the result matches a fresh pnpm db:up
@@ -162,7 +280,7 @@ jobs:
       - name: API tests (Supertest against PostgreSQL)
         run: pnpm test:api
 
-      - name: Coverage (Istanbul; statements 80%, branches 70%, engine lines 80%)
+      - name: Coverage (Istanbul; statements 80%, branches 70%, engine lines 80%; lcov for SonarQube)
         run: pnpm test:cov
 
       - name: Run summary (coverage, BVA tests, complexity)
@@ -172,3 +290,14 @@ jobs:
 
       - name: Build
         run: pnpm --filter @venzini/api build
+
+      # SonarQube Cloud (P3-T9, sonar-project.properties): bugs, vulnerabilities, code smells, duplication
+      # and the lcov coverage of pnpm test:cov, then the quality gate.
+      - name: SonarQube Cloud skipped (no SONAR_TOKEN secret)
+        if: env.SONAR_TOKEN == ''
+        run: echo "::warning title=SonarQube skipped::The SONAR_TOKEN repository secret is not set, so the SonarQube Cloud analysis did not run."
+
+      # A failed quality gate fails the API job (report-only for the first result only, P3-T9).
+      - name: SonarQube Cloud analysis and quality gate
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v8.5.1

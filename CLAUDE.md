@@ -85,6 +85,8 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
    - **Never push directly to `main`** (the ruleset "Protect main" also blocks it).
    - **Never force-push.**
    - **Never commit secrets.**
+   - **Test passwords and secrets are obviously fake plain words** (for example `new-account-password`, `test-demo-password`), never random-looking strings like `Xy7-Passw0rd-123`, so they never trip the secret scan (gitleaks).
+   - **`.gitleaksignore` holds exact fingerprints only** (`commit:file:rule:line`), each with a comment saying why; never a whole file, folder or rule.
    - **Commit messages never contain a `Co-Authored-By` line or any Claude/AI attribution.**
 4. The user is not experienced with these tools: explain any command they need to run themselves in simple words.
 5. **Prompt log (until the end of the project):** after every new prompt from the user, add the next entry to `docs/prompt_log.md` and commit it together with the work of that step. Use exactly this template, number entries in order ("Entry N – <short title>"), and separate entries with 2 empty lines:

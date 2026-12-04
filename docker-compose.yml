@@ -78,6 +78,9 @@ services:
       PROVIDER_EVENTS: ${PROVIDER_EVENTS:-simulated}
       PROVIDER_DIST: ${PROVIDER_DIST:-simulated}
       DATABASE_URL: postgresql://venzini_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@db:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}
+      # SDD 6.1.2: signs the session tokens (at least 32 characters); NFR-22 idle limit in minutes.
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      SESSION_IDLE_MIN: ${SESSION_IDLE_MIN:-30}
     volumes:
       - venzini-api-logs:/app/logs
     # SDD 5.11.1: container port 3000, internal only; host port 3000 only in the dev profile.

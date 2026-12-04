@@ -1,0 +1,10 @@
+# OWASP ZAP rules for the API scans (P3-T9, .github/workflows/zap.yml). Read by zap-api-scan.py -c.
+#
+# Format: one rule per line, three fields separated by TABs: <rule ID> <IGNORE|WARN|FAIL> (<rule name>).
+# Rules that are not listed are reported as warnings. The build fails on any finding of High risk,
+# whatever this file says (checked from the JSON report, not from these actions).
+#
+# Like .gitleaksignore: a rule is ignored only by its exact numeric ID, one line per rule, each with a
+# comment line above it saying why it does not apply to Venzini. Never a whole category.
+#
+# No rule is ignored yet.

@@ -4,6 +4,9 @@ import { z } from 'zod';
 /** An empty value (`PORT=`) counts as unset, so the default applies. */
 const blankToUndefined = (value: unknown): unknown => (value === '' ? undefined : value);
 
+/** The public placeholder JWT_SECRET in .env.example: anyone can read it, so the API refuses it. */
+export const EXAMPLE_JWT_SECRET = 'change-me-jwt-secret-at-least-32-characters';
+
 /** PROVIDER_*: the adapter bound to one provider interface; only `simulated` exists in v1. */
 const providerSetting = () =>
   z.preprocess(
@@ -17,7 +20,7 @@ const providerSetting = () =>
 
 /**
  * Every environment variable the API reads (SDD 5.11.2, 6.4), validated once at start.
- * Later tasks add one field each here and in `toAppConfig` (DATABASE_URL in P1-T3, LOG_LEVEL in P1-T4).
+ * Later tasks add one field each here and in `toAppConfig` (DATABASE_URL in P1-T3, LOG_LEVEL in P1-T4, JWT_SECRET and SESSION_IDLE_MIN in P3-T3).
  * Messages name the rule only, never the value, so a secret can never be printed.
  */
 export const envSchema = z.object({
@@ -70,6 +73,28 @@ export const envSchema = z.object({
   PROVIDER_WEATHER: providerSetting(),
   PROVIDER_EVENTS: providerSetting(),
   PROVIDER_DIST: providerSetting(),
+  // SDD 5.11.2, 6.1.2: signs the session JWT (HS256). Required, at least 32 characters and never the
+  // public .env.example value (SEC-P3-01); a secret, so it is never printed or logged.
+  JWT_SECRET: z.preprocess(
+    blankToUndefined,
+    z
+      .string({ error: 'is missing' })
+      .min(32, { error: 'must be at least 32 characters' })
+      .refine((value) => value !== EXAMPLE_JWT_SECRET, {
+        error:
+          'is still the example value from .env.example; replace it with your own secret (see README)',
+      }),
+  ),
+  // SDD 5.11.2, NFR-22: minutes of inactivity after which a session ends.
+  SESSION_IDLE_MIN: z.preprocess(
+    blankToUndefined,
+    z.coerce
+      .number({ error: 'must be a whole number between 1 and 120' })
+      .int({ error: 'must be a whole number between 1 and 120' })
+      .min(1, { error: 'must be a whole number between 1 and 120' })
+      .max(120, { error: 'must be a whole number between 1 and 120' })
+      .default(30),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -87,6 +112,10 @@ export interface AppConfig {
     events: ProviderSource;
     distance: ProviderSource;
   }>;
+  /** HS256 key of the session JWT (SDD 6.1.2). Never logged. */
+  readonly jwtSecret: string;
+  /** Idle limit of a session in minutes (NFR-22). */
+  readonly sessionIdleMin: number;
 }
 
 export function toAppConfig(env: Env): AppConfig {
@@ -101,5 +130,7 @@ export function toAppConfig(env: Env): AppConfig {
       events: env.PROVIDER_EVENTS,
       distance: env.PROVIDER_DIST,
     }),
+    jwtSecret: env.JWT_SECRET,
+    sessionIdleMin: env.SESSION_IDLE_MIN,
   });
 }

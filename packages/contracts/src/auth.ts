@@ -14,7 +14,8 @@ export type SessionUser = z.infer<typeof SessionUser>;
 export const LoginResponse = z.object({
   user: SessionUser,
   home: z.string(),
-  idle_timeout_min: z.number().int(),
+  // NFR-22: SESSION_IDLE_MIN, 1 to 120 minutes (default 30).
+  idle_timeout_min: z.number().int().min(1).max(120),
 });
 export type LoginResponse = z.infer<typeof LoginResponse>;
 
@@ -64,7 +65,11 @@ const Login = z
   .trim()
   .min(3, 'must be 3 to 40 characters')
   .max(40, 'must be 3 to 40 characters');
-const Password = z.string().min(10, 'must be at least 10 characters').max(200);
+/** Password rule for new passwords (SRS DE-01, NFR-06): 10 to 200 characters. */
+export const Password = z
+  .string()
+  .min(10, 'must be at least 10 characters')
+  .max(200, 'must be at most 200 characters');
 
 export const CreateUserRequest = z.strictObject({
   full_name: FullName,

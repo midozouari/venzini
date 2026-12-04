@@ -1,0 +1,16 @@
+// knip (P3-T1, security checklist item 22): fails CI on unused, unlisted or unresolved dependencies.
+// Workspaces and their entry points come from knip's plugins (Vite, Vitest, NestJS, Prisma, Playwright,
+// ESLint, Prettier); only the false positives below need a rule. Unused files and exports are not gated yet
+// (CI runs knip with --include dependencies,unlisted,binaries,unresolved).
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "workspaces": {
+    "apps/api": {
+      // The Prisma client is generated into src/generated/prisma (git-ignored, so knip does not read it);
+      // that generated code imports @prisma/client/runtime at run time.
+      // @nestjs/schematics is only named in nest-cli.json as the `nest generate` collection; it comes with
+      // @nestjs/cli and is not a direct dependency.
+      "ignoreDependencies": ["@prisma/client", "@nestjs/schematics"],
+    },
+  },
+}

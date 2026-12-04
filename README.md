@@ -191,6 +191,20 @@ Open `.env` and replace every `change-me` password with your own, using the same
 
 `DEMO_PASSWORD` is the password of every sample account (`sara.m`, `karim.b`, `nadia.a`, …) once the database is seeded: at least 10 characters, stored only as an Argon2id hash, never printed. Choose your own; the browser-only MVP keeps its documented demo password.
 
+`JWT_SECRET` signs the login sessions (at least 32 characters; the API refuses to start without it, or with the `change-me` example value). Replace the `change-me` value with a random one of your own; this command prints one to paste in:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Changing it later logs everyone out. `SESSION_IDLE_MIN` (default 30) is how many minutes without activity end a session.
+
+**Logging in to the API.** `POST /api/v1/auth/login` with `{"login": "sara.m", "password": "<your DEMO_PASSWORD>"}` starts a session. The session is sent back only as the `vz_session` cookie (HttpOnly, Secure, SameSite=Strict, for `/api` only), never in the response body. A browser accepts this Secure cookie on `http://localhost`. Login allows 10 requests per minute from one address; the 11th gets `429`. Every other endpoint except the health check needs that cookie: `GET /api/v1/me` shows who is logged in and what the role may see and do, and `POST /api/v1/auth/logout` ends the session at once. A session also ends after `SESSION_IDLE_MIN` minutes without a request, and at the latest 12 hours after login; then the API answers `401` (ERR-AUTH-05). In Swagger, log in first: the browser then sends the cookie with every request.
+
+**Rules for every request.** Every `POST`, `PUT`, `PATCH` and `DELETE` (login included) must carry the header `X-Requested-With: venzini`, or the API answers `403` (ERR-AUTH-06); this blocks requests forged by other websites. Swagger adds this header for you. A JSON body may be at most 256 KB; a larger one gets `413` (ERR-VAL-02). Each user may send 120 requests per minute (120 per address before logging in); the next one gets `429`. Each endpoint is open only to the roles of the permission matrix; any other role gets `403` (ERR-AUTH-04).
+
+**Managing users (admin only).** Logged in as `nadia.a`, `GET /api/v1/users` lists the accounts (`page` and `page_size`, 50 by default, 200 at most), `POST /api/v1/users` creates one and `PATCH /api/v1/users/{id}` changes its name, role, status or password. Accounts are never deleted, only deactivated. An admin cannot deactivate their own account, and the last active admin cannot be deactivated or given another role (`400`, ERR-VAL-07). Deactivating an account, changing its role or resetting its password logs that person out at once.
+
 ### Commands
 
 | Command                               | What it does                                                                                                       |

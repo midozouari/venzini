@@ -1,0 +1,106 @@
+// P3-T9: one valid request per production route, keyed `Controller.handler` as the route scan names it.
+// The TC-SEC-01 matrix (security-matrix.e2e-spec.ts) fails when a scanned route has no case here, or a
+// case has no route, so a new route cannot be added without being tested for every role. The attack
+// tests (security-attacks.e2e-spec.ts) build their injection requests from the same cases.
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { CSRF_HEADER, CSRF_VALUE } from '@venzini/contracts';
+import request from 'supertest';
+import type { ScannedRoute } from './route-scan';
+
+/** The demo password of the seeded accounts in the API tests. */
+export const DEMO_PASSWORD = 'test-demo-password';
+
+export const ACCOUNTS = { manager: 'sara.m', dispatcher: 'karim.b', admin: 'nadia.a' } as const;
+export type Caller = 'none' | keyof typeof ACCOUNTS;
+export const CALLERS: readonly Caller[] = ['none', 'manager', 'dispatcher', 'admin'];
+
+export interface CaseContext {
+  /** ID of a seeded account that only the matrix edits (youssef.t, a manager). */
+  userId: string;
+  /** A new number on each call, for unique logins and station IDs. */
+  next: () => number;
+}
+
+export interface RouteCase {
+  params?: Record<string, string>;
+  query?: Record<string, string>;
+  body?: Record<string, unknown>;
+}
+
+const pad = (n: number) => String(n).padStart(3, '0');
+
+/** A valid new station (the SDD API-05 example), near the Tunis network. */
+export const newStation = (id: string) => ({
+  station_id: id,
+  name: 'Lac 2 Centre',
+  latitude: 36.8421,
+  longitude: 10.2731,
+  region: 'Tunis North',
+  window_open: '06:00',
+  window_close: '18:00',
+  tanks: [
+    { fuel_type_id: 'P95', capacity_l: 30000, safety_stock_l: 6000, current_level_l: 14200 },
+    { fuel_type_id: 'DIESEL', capacity_l: 40000, safety_stock_l: 8000, current_level_l: 14200 },
+  ],
+});
+
+export const ROUTE_CASES: Record<string, (ctx: CaseContext) => RouteCase> = {
+  'AuthController.login': () => ({ body: { login: 'sara.m', password: DEMO_PASSWORD } }),
+  'AuthController.logout': () => ({}),
+  'MeController.me': () => ({}),
+  'HealthController.health': () => ({}),
+  'ReferenceController.get': () => ({}),
+  'UsersController.list': () => ({ query: { page: '1', page_size: '50' } }),
+  'UsersController.create': (c) => ({
+    body: {
+      full_name: 'Matrix User',
+      login: `matrix.${pad(c.next())}`,
+      password: 'matrix-test-password',
+      role: 'dispatcher',
+    },
+  }),
+  'UsersController.update': (c) => ({
+    params: { id: c.userId },
+    body: { full_name: `Matrix Name ${pad(c.next())}` },
+  }),
+  'StationsController.list': () => ({ query: { status: 'active', page: '1', page_size: '50' } }),
+  'StationsController.create': (c) => ({ body: newStation(`SM-${pad(c.next())}`) }),
+  'StationsController.update': (c) => ({
+    params: { id: 'ST001' },
+    body: { name: `Matrix Station ${pad(c.next())}` },
+  }),
+};
+
+/** The route's path with its `:params` filled in. */
+export function pathOf(route: ScannedRoute, params: Record<string, string> = {}): string {
+  return route.path.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name] ?? ''));
+}
+
+/** Sends one request for a route, with the CSRF header and an optional session cookie. */
+export function send(
+  app: NestExpressApplication,
+  route: ScannedRoute,
+  req: RouteCase,
+  cookie: string | undefined,
+): request.Test {
+  const agent = request(app.getHttpServer());
+  const method = route.method.toLowerCase() as 'get' | 'post' | 'patch' | 'put' | 'delete';
+  let test = agent[method](pathOf(route, req.params)).set(CSRF_HEADER, CSRF_VALUE);
+  if (cookie) test = test.set('Cookie', cookie);
+  if (req.query) test = test.query(req.query);
+  return req.body === undefined ? test : test.send(req.body);
+}
+
+/** Logs in as a role and returns a fresh session cookie, or nothing for 'none'. */
+export async function cookieOf(
+  app: NestExpressApplication,
+  caller: Caller,
+): Promise<string | undefined> {
+  if (caller === 'none') return undefined;
+  const res = await request(app.getHttpServer())
+    .post('/api/v1/auth/login')
+    .set(CSRF_HEADER, CSRF_VALUE)
+    .send({ login: ACCOUNTS[caller], password: DEMO_PASSWORD });
+  if (res.status !== 200) throw new Error(`login ${caller}: ${res.status}`);
+  return (res.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
+}

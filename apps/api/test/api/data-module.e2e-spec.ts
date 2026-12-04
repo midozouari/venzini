@@ -147,7 +147,7 @@ describe('ReferenceDataRepository: history, calendar and parameters', () => {
     const region = data.station.find((s) => s.station_id === 'ST001')!.region;
     const ids = new Set(data.station.filter((s) => s.region === region).map((s) => s.station_id));
     const got = await repo.regionSalesHistory(region, 'P95', '2026-10-06', '2026-11-02');
-    expect(got.length).toBe(
+    expect(got).toHaveLength(
       data.sales_history.filter(
         (r) =>
           ids.has(r.station_id) &&
@@ -285,7 +285,8 @@ describe('IF-DIST and ALG-09 (distance matrix)', () => {
 
   it('rebuilds exactly the seeded 506 rows from the road network, and clears the cache', async () => {
     const result = await matrix.rebuild();
-    expect(result).toEqual({ rows: 506, unreachable: [] });
+    // The seeded serving warehouses already follow BR-17, so none changes.
+    expect(result).toEqual({ rows: 506, unreachable: [], serving: [] });
     expect(await storedDistances()).toEqual(seededDistances());
     expect((await distance.matrix(ALL_POINTS())).missing).toEqual([]);
   });
@@ -295,7 +296,7 @@ describe('IF-DIST and ALG-09 (distance matrix)', () => {
       `INSERT INTO station (station_id, name, latitude, longitude, region, window_open, window_close, source)
        VALUES ('ST021', 'Test Station', 36.95, 10.4, 'Tunis North', '06:00', '18:00', 'simulated')`,
     );
-    expect(await matrix.rebuild()).toEqual({ rows: 24 * 23, unreachable: [] });
+    expect(await matrix.rebuild()).toMatchObject({ rows: 24 * 23, unreachable: [] });
     const first = await distance.matrix([...ALL_POINTS(), 'ST021']);
     expect(first.missing).toEqual([]);
     expect(first.pairs).toHaveLength(552);

@@ -58,6 +58,36 @@ describe('Swagger docs', () => {
         required: ['login', 'password'],
       });
     });
+
+    it('marks every operation with the vz_session cookie except the public ones (SDD 6.1.2)', async () => {
+      const document = (await request(development.getHttpServer()).get('/api/docs-json')).body;
+      expect(document.components.securitySchemes.vz_session).toMatchObject({
+        type: 'apiKey',
+        in: 'cookie',
+        name: 'vz_session',
+      });
+      expect(document.paths['/api/v1/auth/login'].post.security).toEqual([]);
+      expect(document.paths['/api/v1/health'].get.security).toEqual([]);
+      expect(document.paths['/api/v1/auth/logout'].post.security).toEqual([{ vz_session: [] }]);
+      expect(document.paths['/api/v1/me'].get.security).toEqual([{ vz_session: [] }]);
+      // The internal marker never reaches the published document.
+      expect(JSON.stringify(document)).not.toContain('x-venzini-public');
+    });
+
+    it('asks for X-Requested-With: venzini on POST, PUT, PATCH and DELETE only (CSRF, P3-T5)', async () => {
+      const document = (await request(development.getHttpServer()).get('/api/docs-json')).body;
+      const csrfParam = (operation: { parameters?: { name: string }[] }) =>
+        operation.parameters?.find((p) => p.name === 'X-Requested-With');
+      for (const path of ['/api/v1/auth/login', '/api/v1/auth/logout']) {
+        expect(csrfParam(document.paths[path].post)).toMatchObject({
+          in: 'header',
+          required: true,
+          schema: { enum: ['venzini'], default: 'venzini' },
+        });
+      }
+      expect(csrfParam(document.paths['/api/v1/me'].get)).toBeUndefined();
+      expect(csrfParam(document.paths['/api/v1/health'].get)).toBeUndefined();
+    });
   });
 
   describe('in production', () => {

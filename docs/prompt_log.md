@@ -1392,3 +1392,493 @@ Entry 47 – Close Phase 2 (merge of PR #2)
 * What Claude Code gave back (1–2 lines): PR #2 (phase-2-database) marked ready (mergeable, CLEAN) and merged into main with a regular merge commit, fcb4015 ("Merge pull request #2 from midozouari/phase-2-database"; parents fc25ce4, the Phase 1 merge, and b816512, the last Phase 2 commit), so every Phase 2 task commit is in main's history; gh deleted the remote and local phase-2-database branches and switched to main; CI on main for fcb4015 green (API 2 min 29 s, Web 9 min 56 s); graphify update . run on main. Housekeeping: the local phase-1-foundation branch deleted with git branch -d (it was fully merged, at 5f55c65); this entry committed on chore/phase-2-close and merged through its own pull request, because main is protected.
 * What I accepted / rejected / changed: Accepted: Phase 2 is closed; Phase 3 is not started. The Phase 2 merge entry is added through a short chore branch and pull request (no direct push to main).
 * How I verified it (tests, manual trace, diff): gh pr view 2: state MERGED, merge commit fcb4015; git rev-parse main and origin/main both fcb4015, with parents fc25ce4 and b816512; git ls-remote shows no phase-2-database branch; gh run for fcb4015 on main: API success, Web success; PR #2's last CI run (b816512) also green on both jobs. git branch -d phase-1-foundation succeeded without -D. Prompts copied from the session transcript.
+
+
+Entry 48 – P3-T1 Security CI pipeline (start of Phase 3, PR #3 merge recorded)
+
+* Prompt (exact):
+
+  ```text
+  P3-T1 Security CI pipeline (first task of Phase 3: Auth + Admin). Read CLAUDE.md and the SDD security sections (6.1, 5.6.1) first.
+
+  Setup: create branch phase-3-auth from main. The first prompt log entry of Phase 3 also records PR #3's merge (merge commit 4ae39e9, CI green on main).
+
+  Scope (CI only, no auth code yet):
+  1. gitleaks: scan every PR in CI and fail on any secret. Also run one full Git history scan now and report the result (expected: 0 leaks). If anything is found, stop and tell me; don't rewrite history.
+  2. Dependency audit: pnpm audit in CI, failing on high or critical vulnerabilities. Report the current result.
+  3. Snyk: dependency scan (snyk test) and code scan (snyk code test) in CI, using a SNYK_TOKEN GitHub secret. If the secret isn't set yet, the step must skip with a clear warning instead of failing. Give me the exact steps to create the token and add the secret.
+  4. knip: configure it for the monorepo and fail CI on unused dependencies. Remove the ones that are clearly unused; list anything uncertain and ask me.
+  5. Dependabot: add .github/dependabot.yml (weekly, npm/pnpm + GitHub Actions, grouped to limit PR noise).
+  6. ESLint: forbid dangerouslySetInnerHTML (react/no-danger as error), as SDD 6.1.3 requires.
+  7. SonarQube (from docs/stqa-plan.md): check whether the repo is public or private (gh repo view --json visibility) and propose SonarQube Cloud or Community Build accordingly. Don't set it up yet.
+  8. Create docs/security-checklist.md: a table of the 27 checklist items (approved Phase 3 design) with status (planned / done / N/A), the task, and how it's verified. It will be updated in each Phase 3 task.
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and the new security checks locally where possible, then STOP with a summary (results of each scanner, anything removed, anything that needs me). On my OK: prompt log entry, commit "ci(security): P3-T1 security pipeline", push, open a draft PR "Phase 3 – Auth + Admin" so CI runs, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  OK to proceed. Answers:
+  2) Yes to pnpm.overrides (cross-spawn, effect, and minimatch only if typescript-eslint accepts it), on three conditions: all checks and tests must still pass, document each override (package, vulnerability ID, why) in docs/security-checklist.md, and add a note to remove them once Prisma ships the fixed versions (Dependabot will show it).
+  Also: keep @node-rs/argon2. It is used by the seed and is required for P3-T2 password hashing; if knip flags it, fix the knip config instead. SonarQube Cloud: agreed, proposal only for now.
+
+  1) The 27 checklist items, with the approved Phase 3 design (task, how verified):
+  1 Authentication: password rules (>= 10 chars), lockout after 5 failures in 15 min for 15 min, server-side session. P3-T2/T3/T4. Tests.
+  2 API keys server-side only. Done by design (.env). gitleaks in CI.
+  3 Database access locked: default-deny role guard (adapted from "owner-only rows" to role-based access, SDD 6.1.1) + DB roles. P3-T5, P3-T9 matrix test.
+  4 HTTPS (TLS 1.2+). Phase 8 (P8-T3, nginx).
+  5 Argon2id password hashing. P3-T2 (seed already uses it). Test: no plain-text passwords.
+  6 Server-side validation (Zod on every request). Done; continuous on every new endpoint.
+  7 XSS: React escaping + lint ban on dangerouslySetInnerHTML + CSP. P3-T1 lint, P3-T5 CSP, ZAP in P3-T9 and P8.
+  8 Security log (OBS-L3) + alert on failed-login patterns. P3-T5. Tests.
+  9 Admin routes admin-only. P3-T5/T6. Matrix test.
+  10 Parameterized queries (Prisma; raw SQL tagged templates only). Done.
+  11 Secrets in env variables only (no NEXT_PUBLIC_ in our stack). Done. gitleaks.
+  12 Rate limiting: login 10/min per IP, plan generation 6/min per user, others 120/min per user, 429. P3-T3/T5. Tests.
+  13 CORS: off, cross-origin refused (web and API share one origin, SDD 6.1.4). P3-T5. Test.
+  14 Security headers: Helmet + CSP (P3-T5); HSTS with HTTPS in Phase 8. Tests + ZAP.
+  15 Secure cookies: HttpOnly, Secure, SameSite=Strict, Path=/api. P3-T3. Tests.
+  16 CSRF: SameSite=Strict + X-Requested-With: venzini header, 403 ERR-AUTH-06. P3-T5. Tests.
+  17 Reset links: N/A in v1, no self-service reset; only the admin sets passwords (API-04).
+  18 Upload limits: N/A, no uploads in Venzini.
+  19 Verify prices: N/A, Venzini sets no prices.
+  20 Debug off: no stack traces in errors, Swagger dev-only. Done; test in P3-T9.
+  21 Update dependencies: pnpm audit + Snyk + Dependabot. P3-T1.
+  22 Remove unused packages: knip. P3-T1.
+  23 Exposed files (/.env, /.git/config, source maps) blocked. Phase 8 (P8-T3). Request test.
+  24 Git history scan: gitleaks full-history scan. P3-T1.
+  25 Revoke leaked keys: only if the scan finds a leak.
+  26 Full security review: Firewall agent + ZAP full scan. Phase 8 (P8-T6).
+  27 Test + report (fixed / open / verified). Phase 8 (P8-T6); docs/security-checklist.md kept up to date from P3-T1.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. Write the prompt log entry (with the PR #3 merge), commit "ci(security): P3-T1 security pipeline", push, open the draft PR "Phase 3 – Auth + Admin", and run graphify update . Then tell me the CI result on the PR for all three jobs (Web, API, Security), including whether the Snyk steps ran and what they found. The SNYK_TOKEN secret is now set. SonarQube Cloud: agreed, we set it up in P3-T9.
+  ```
+
+* What Claude Code gave back (1–2 lines): Recorded first: PR #3 (chore/phase-2-close) was merged into main as merge commit 4ae39e9, CI green on main (Web and API). Read SDD 6.1 and 5.6.1, found react/no-danger already an error, the repo public and pnpm audit failing (1 critical cross-spawn, 1 high effect, both via Prisma 7.10.1; 2 moderate minimatch via typescript-eslint), and asked for the 27 checklist items (not in the repo). Built on branch phase-3-auth: a CI Security job (gitleaks v8.30.1 on the PR's commits and on the full history for pushes to main; pnpm audit --audit-level high; knip; snyk test and snyk code test at high, skipped with a warning when SNYK_TOKEN is empty), .github/dependabot.yml (weekly npm and GitHub Actions, grouped), knip.jsonc and the knip and audit scripts, pnpm overrides cross-spawn ^7.1.2 (GHSA-ghv9-86vm-4v8m) and effect ^3.22.6 (GHSA-7589-6fvf-x4pw), typescript-eslint 8.72.1 to 8.74.0 instead of a minimatch override (8.72.1 does not accept the patched 11.x), a lint test proving react/no-danger, and docs/security-checklist.md (27 items, overrides, scanners). Full-history gitleaks scan: 44 commits, 0 leaks. Nothing removed: knip only flagged @prisma/client (used by the git-ignored generated client) and @nestjs/schematics (nest-cli.json collection), both fixed in the knip config; @node-rs/argon2 kept. Proposed SonarQube Cloud (public repo) and gave the steps to create the Snyk token and the SNYK_TOKEN secret.
+* What I accepted / rejected / changed: Accepted the plan. Approved pnpm overrides for cross-spawn and effect (minimatch only if typescript-eslint accepts it) on three conditions: all checks and tests pass, each override documented in docs/security-checklist.md, and a note to remove them once Prisma ships the fixed versions. Asked to keep @node-rs/argon2 (seed, P3-T2) and fix the knip config instead if flagged. Supplied the 27 checklist items of the approved Phase 3 design. Agreed to SonarQube Cloud, set up in P3-T9. Set the SNYK_TOKEN secret, then approved the commit, push and draft PR. After the first CI result (Snyk: 1 critical in mysql2), approved a mysql2 override and running the Snyk code scan even when the dependency scan fails (Entry 49).
+* How I verified it (tests, manual trace, diff): gitleaks full-history scan (Docker, v8.30.1): 44 commits, no leaks; a fake token planted in a scratch repo was found (exit 1). pnpm audit: no known vulnerabilities after the changes. pnpm knip: 0 issues; a fake unused left-pad dependency made it fail (exit 1), then removed. pnpm lint, format:check, typecheck and build pass; pnpm test passes (config 2, contracts 36, sample-data 52, api 78, web 72, guard 82); pnpm test:api 214/214 (the first run failed only because it ran at the same time as typecheck and build, which also run prisma generate). pnpm e2e: 257 passed, 1 skipped, 3 failed on Edge in devtools.spec.ts (timeouts and net::ERR_NETWORK_IO_SUSPENDED); that file rerun alone on Edge: 7/7 passed. YAML of ci.yml and dependabot.yml parsed. Prompts copied from the session transcript. CI on the draft PR checked after the push.
+
+
+Entry 49 – P3-T1 Snyk findings (mysql2 override, code scan always runs)
+
+* Prompt (exact):
+
+  ```text
+  Go ahead with both: add the mysql2 override (^3.26.1), documented in the checklist like the others with the remove-later note, and let the Snyk code scan run even when the dependency scan fails (the job still fails if either finds something). Rerun all checks, add the prompt log entry, commit "fix(security): P3-T1 Snyk findings", push, and report the new CI result for all three jobs, including the first Snyk code-scan result.
+  ```
+
+  Follow-up after the CI result (exact):
+
+  ```text
+  Snyk Code is now enabled. Rerun the failed job (gh run rerun 47127355589 --failed) and report the result, including the Snyk code-scan findings. If there are high findings, list them and wait for my decision.
+  ```
+
+* What Claude Code gave back (1–2 lines): Reported CI on draft PR #5 (commit for Entry 48): Web and API passed; Security failed because the first Snyk dependency scan found 1 critical issue, SQL injection in mysql2 3.24.4 (SNYK-JS-MYSQL2-23188839, fixed in 3.25.0), pinned by prisma 7.10.1 and not reported by pnpm audit; gitleaks, pnpm audit and knip passed; the Snyk code scan was skipped after the failure. Proposed the override and the always-run code scan. Built: override mysql2@<3.25.0 to ^3.26.1 in pnpm-workspace.yaml (now 3.26.1), documented in docs/security-checklist.md with the remove-later note; the Snyk code scan step now runs when the dependency scan failed (if: !cancelled() and the token is set), and the job still fails if either scan finds something.
+* What I accepted / rejected / changed: Accepted both changes. The rerun showed Snyk Code was not enabled for the Snyk organization (SNYK-CODE-0005, 403); I enabled Snyk Code and approved rerunning only the failed job (gh run rerun 47127355589 --failed). Result: all three jobs green on PR #5; Snyk dependency scan 0 issues, Snyk code scan 0 high.
+* How I verified it (tests, manual trace, diff): pnpm why mysql2: only 3.26.1. Run one after another: pnpm lint, format:check, typecheck, build, knip and audit (no known vulnerabilities) pass; pnpm test passes (config 2, contracts 36, sample-data 52, api 78, web 72, guard 82); pnpm test:api 214/214; pnpm e2e 260 passed, 1 skipped. Prompt copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 50 – P3-T2 Passwords and lockout
+
+* Prompt (exact):
+
+  ```text
+  P3-T2 Passwords + lockout. Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md and SDD 6.1.2 / NFR-06 / NFR-21 first. No HTTP endpoint yet (login is P3-T3); build the services and their tests.
+
+  Scope:
+  1. PasswordService: Argon2id with the SDD parameters (19 MiB memory, 2 iterations, parallelism 1), the same ones the seed uses. Password rule for new passwords: at least 10 characters, max 200. Never log or return a password or hash.
+  2. LockoutService using the existing login attempts table: 5 failed attempts within 15 minutes lock the account for 15 minutes (ERR-AUTH-03 with details.retry_after_min). A successful login resets the counter. Use an injectable clock so time can be tested.
+  3. Credential check that will back the login: the same error (ERR-AUTH-01) for an unknown login and a wrong password, and run a dummy Argon2id verify for unknown logins so response time does not reveal which logins exist. Inactive account gives ERR-AUTH-02.
+  4. Tests, named by STQA technique:
+     - Boundary Value Analysis: password length 9 / 10 / 200 / 201; failed attempts 4 / 5 / 6; lock window at 14:59 vs 15:00, lock end at 14:59 vs 15:00.
+     - Equivalence partitioning: valid password, too short, too long, unknown login, wrong password, inactive account.
+     - State-transition: unlocked → locked → unlocked after 15 minutes; success resets.
+     - Gray box: no plain-text password anywhere in the database after the seed (TC-SEC-02).
+  5. Update docs/security-checklist.md (items 1 and 5), plus the two follow-ups from P3-T1: the Snyk Code row ("0 high, PR #5") and Entry 49's note that I enabled Snyk Code and approved the rerun.
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(auth): P3-T2 passwords and lockout", push, check CI on PR #5 (all three jobs), and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  OK, go ahead with A and B as recommended, and C as you said (security log in P3-T5). The SDD class names win. One addition: prove the salting with a test: hashing the same password twice gives two different hashes, both verify, and each contains its own salt. Mention salting in checklist item 5.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK, including the refinement, on one condition: P3-T5 must log every attempt refused because of a lock in the security log; note that in docs/security-checklist.md (item 8) so it isn't forgotten. Add the prompt log entry, commit "feat(auth): P3-T2 passwords and lockout", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 6.1.2, 5.3.1 (PasswordHasher, LockoutPolicy, AuthService), SEQ-01 and 5.8 (AuthService sets locked_until), SRS NFR-06, NFR-21, DE-01 and the ERR-AUTH messages; said the SDD class names win over PasswordService/LockoutService and asked three decisions (unknown logins lock too; ERR-AUTH-02 only after the right password; the security log stays in P3-T5). Built in apps/api: an injectable Clock (SystemClock; test-only FixedClock outside the build and coverage), PASSWORD_HASH_OPTIONS shared with the seed, PasswordHasher (Argon2id 19 MiB / 2 / 1, salt per hash, rule 10 to 200 characters from the contracts' Password schema now exported, ERR-VAL-02; dummy verify for unknown logins), LockoutPolicy (pure: 5 failures in 15 min lock for 15 min, replayed from the last 30 min of attempts, success and lock end reset, stored locked_until honoured), LoginAttemptRepository (Prisma only; case-insensitive login re-checked exactly, so _ and % are never wildcards) and AuthService.verifyCredentials (ERR-AUTH-03 with details.retry_after_min, ERR-AUTH-01 for unknown login and wrong password, ERR-AUTH-02 only after the right password, the 5th failure stores locked_until), in a new AuthModule. Refinement reported: attempts refused by a lock are not stored in login_attempt, so the replay is exact (unknown logins have no app_user row). Tests by technique: BVA (password 9/10/200/201, failures 4/5/6, window 14:59/15:00, lock end 14:59/15:00), equivalence partitioning, state transition, salting, and the gray-box TC-SEC-02 on PostgreSQL. Lint first failed on complexity 13 in verifyCredentials; split into small steps.
+* What I accepted / rejected / changed: Accepted the plan with A (unknown logins lock too) and B (ERR-AUTH-02 only after the right password) as recommended, and C (security log in P3-T5); the SDD class names win. Added a salting test (two hashes of the same password differ, each with its own salt, both verify) and salting in checklist item 5. Accepted the refinement on one condition: P3-T5 must log every attempt refused because of a lock in the security log, noted in checklist item 8.
+* How I verified it (tests, manual trace, diff): Run one after another: pnpm lint, format:check, typecheck, build and knip pass; pnpm test passes (config 2, contracts 36, sample-data 52, api 119 with 41 new auth and clock tests, web 72, guard 82); pnpm test:api 222/222 (8 new in auth-credentials.e2e-spec.ts); pnpm test:cov passes: statements 89.0%, branches 80.1%, every new auth file at 100%. Prompts copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 51 – P3-T3 Login and session (API-01)
+
+* Prompt (exact):
+
+  ```text
+  P3-T3 Login + session (API-01). Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md and SDD 5.6.1, 5.6.3 (API-01), 6.1.2 and SEQ-01 first.
+
+  Scope:
+  1. POST /api/v1/auth/login (public), using AuthService.verifyCredentials from P3-T2. Validation: login 3–40 characters, password 1–200 (Zod). Response as in the SDD: user (id, full_name, role), home per role (manager /network, dispatcher /resources, admin /admin), idle_timeout_min 30.
+  2. Session: create a session row on success. JWT signed HS256 with JWT_SECRET, containing ONLY sub, role and sid (no name, no login, nothing else), 12-hour maximum lifetime. JWT_SECRET comes from the config schema: required, minimum 32 characters, never logged; add it to .env.example with a placeholder and generate a real one for my local .env.
+  3. Cookie vz_session: HttpOnly, Secure, SameSite=Strict, Path=/api. The token is never in the response body.
+  4. Rate limit on login: 10 per minute per IP → 429 ERR-API-02.
+  5. Errors exactly as the SDD: 401 ERR-AUTH-01 / 02 / 03 (with details.retry_after_min), 429 ERR-API-02, validation errors with the field.
+  6. Tests, named by STQA technique:
+     - Decision table: login outcomes (valid, wrong password, unknown login, locked, inactive with right/wrong password) → status, code, cookie set or not, session row or not.
+     - Boundary values: login length 2/3/40/41; password 0/1/200/201; rate limit 10th request allowed, 11th → 429.
+     - Gray box: the session row exists after login; the JWT payload holds only sub, role, sid; cookie flags all present; no token or password in logs or response body.
+  7. Update docs/security-checklist.md (items 1, 12, 15) and the README if login needs a note.
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(auth): P3-T3 login and session", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  Approved, all three: add SESSION_IDLE_MIN now (default 30, range 1–120), cookie Max-Age 12 h, and jose + @nestjs/throttler are OK. Note in docs/security-checklist.md (item 12) that the rate-limit store is in memory, which is fine for our single API instance but would need a shared store (e.g. Redis) if we ever run several. Go ahead.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. Add the prompt log entry, commit "feat(auth): P3-T3 login and session", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 5.6.1, API-01 (5.6.3), 6.1.2, TBL-02, the SEQ-01 text and 5.11.2 (JWT_SECRET, SESSION_IDLE_MIN); pointed out that the SDD also lists SESSION_IDLE_MIN and gives no cookie lifetime, and asked three decisions (SESSION_IDLE_MIN now, cookie Max-Age 12 h, the jose and @nestjs/throttler dependencies). Built POST /api/v1/auth/login (AuthController, AuthService.login, SessionService, SessionRepository): Zod LoginRequest, one session row per login, a JWT (HS256, only sub, role, sid plus iat/exp, 12 h) set only in the vz_session cookie (HttpOnly, Secure, SameSite=Strict, Path=/api, Max-Age 12 h), home from the contracts' ROLE_HOME, idle_timeout_min from SESSION_IDLE_MIN, login rate limit 10/min per IP (in-memory store) → 429 ERR-API-02. JWT_SECRET (required, ≥ 32 characters) and SESSION_IDLE_MIN (1–120, default 30) in the config schema, .env.example, docker-compose.yml and CI; a random secret generated into the local .env without printing it. The test app got a resettable rate-limit store and log capture through the real pino options. Tests: decision table R1–R6 plus homes per role, boundary values (login 2/3/40/41, password 0/1/200/201, 10th/11th request, JWT 12 h, JWT_SECRET 31/32, SESSION_IDLE_MIN 0/1/120/121), gray box (session row, JWT claims, cookie flags, no token or password in body or logs). Updated docs/security-checklist.md (items 1, 12, 15) and the README.
+* What I accepted / rejected / changed: Accepted the plan with all three recommendations: SESSION_IDLE_MIN added now (default 30, range 1–120), cookie Max-Age 12 h, jose and @nestjs/throttler. Added: checklist item 12 notes that the rate-limit store is in memory, fine for one API instance but needing a shared store (for example Redis) for several. Accepted the build and asked to commit; then asked to also bound idle_timeout_min in LoginResponse to 1–120 for Swagger (Entry 52).
+* How I verified it (tests, manual trace, diff): Run one after another: pnpm lint, format:check, typecheck and knip pass; pnpm test passes (contracts 36, sample-data 52, api 142, web 72, guard 82); pnpm test:api 249/249 (27 new in auth-login.e2e-spec.ts); pnpm test:cov passes (API statements 89.9%, branches 82.9%). Prompts copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 52 – P3-T3 idle_timeout_min range in LoginResponse
+
+* Prompt (exact):
+
+  ```text
+  OK. Also: in the contracts' LoginResponse, give idle_timeout_min its 1–120 integer range so Swagger shows a sensible example instead of 9007199254740991. Then add the prompt log entry, commit "feat(auth): P3-T3 login and session", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Gave idle_timeout_min in the contracts' LoginResponse the integer range 1 to 120 (the SESSION_IDLE_MIN range, NFR-22); checked with the API's own OpenAPI converter that Swagger now gets minimum 1 and maximum 120 instead of an unbounded integer (whose generated example was 9007199254740991).
+* What I accepted / rejected / changed: Accepted the change and the commit; CI green on PR #5. Moved on to P3-T4.
+* How I verified it (tests, manual trace, diff): OpenAPI schema printed before committing ({"type":"integer","minimum":1,"maximum":120}). Run one after another: pnpm lint, format:check and typecheck pass; pnpm test passes (contracts 36, sample-data 52, api 142, web 72, guard 82); pnpm test:api 249/249. Prompt copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 53 – P3-T4 Logout, me and idle expiry (API-02, API-03)
+
+* Prompt (exact):
+
+  ```text
+  P3-T4 Logout + me + idle expiry (API-02, API-03). Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md and SDD 5.6.1, 5.6.3 (API-02, API-03), 6.1.1 and 6.1.2 first.
+
+  Scope:
+  1. SessionGuard, global: every endpoint needs a valid session unless explicitly marked public (login, health). For each request: verify the JWT with the algorithm pinned to HS256 (refuse alg none or any other), load the session row, refuse it if revoked or idle longer than SESSION_IDLE_MIN → 401 ERR-AUTH-05; then update last_seen_at at most once a minute. A missing, expired or tampered token → 401 ERR-AUTH-05.
+  2. POST /api/v1/auth/logout (API-02, all roles): revoke the session row and clear the vz_session cookie (same flags) → 204. The old token must stop working at once.
+  3. GET /api/v1/me (API-03, all roles): user (id, full_name, role), pages and can, built from the permission matrix in the contracts (the same source the frontend will use), as in the SDD example.
+  4. Tests, named by STQA technique:
+     - State transition: active → used → still active; active → idle past the limit → refused; active → logout → refused (same token reused); expired at 12 h.
+     - Boundary values: idle 29:59 allowed vs 30:00 refused; last_seen_at updated at 60 s but not at 59 s.
+     - Security (tampering): alg none, wrong secret, modified payload, unknown sid, revoked sid → all 401 ERR-AUTH-05.
+     - Decision table: /me for each of the 3 roles → exact pages and can values from the SDD.
+  5. Update docs/security-checklist.md (item 1 done if complete; item 9/3 progress if relevant).
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(auth): P3-T4 logout, me and idle expiry", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  Approved, all three: 1) yes, refuse sessions of inactive users in the guard; 2) yes, fill user_id and role in the request and error logs, but never log the session ID or the token (NFR-25), and add a test proving it; 3) yes, mark protected endpoints with the cookie auth scheme in Swagger. Go ahead.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. The early-expiry behaviour is accepted (it errs on the safe side); note it in docs/security-checklist.md item 1. Add the prompt log entry, commit "feat(auth): P3-T4 logout, me and idle expiry", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 5.6.1, API-02 and API-03 (5.6.3), 6.1.1 and 6.1.2 and the contracts' ROLE_PAGES and ROLE_CAN (the manager row matches the SDD example); proposed the plan and asked three decisions (refuse sessions of inactive users, fill user_id and role in the logs, the cookie auth scheme in Swagger). Built a global SessionGuard (@Public() for login, health and the test-only routes): JWT verified with the algorithm pinned to HS256, 12 h expiry on the injected Clock, required sub, sid and role (UUIDs checked before the database), then the session row and its user in one read; unknown, revoked, another user's, deactivated or idle ≥ SESSION_IDLE_MIN → 401 ERR-AUTH-05; last_seen_at written at most once a minute. POST /auth/logout (revoke, clear the cookie with the same flags, 204) and GET /me (pages and can from the contracts). Shared pieces in src/core/security (public marker, session user under a symbol key, cookie parser). Request and error log lines now carry user_id (and role on the request line), never the session ID or the token; Swagger declares the vz_session cookie scheme and marks every non-public operation. Tests: state transition, boundary values (idle 29:59/30:00, touch 59/60 s, 12 h), tampering (alg none, HS512, wrong secret, changed payload, unknown, non-UUID, foreign, revoked sid, deactivated account), decision table for /me per role, gray box (revoked_at, cleared cookie, log contents). Reported that the once-a-minute write can end a session up to 59 s early.
+* What I accepted / rejected / changed: Accepted the plan with all three decisions, adding that the logs must never hold the session ID or the token, with a test proving it. Accepted the build and the early-expiry behaviour (it errs on the safe side), to be noted in docs/security-checklist.md item 1.
+* How I verified it (tests, manual trace, diff): Run one after another: pnpm lint, format:check, typecheck and knip pass; pnpm test passes (contracts 36, sample-data 52, api 163, web 72, guard 82); pnpm test:api 276/276 (26 new in auth-session.e2e-spec.ts, 1 new Swagger test); pnpm test:cov passes (API statements 90.9%, branches 84.7%). Prompts copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 54 – P3-T5 Guards and hardening
+
+* Prompt (exact):
+
+  ```text
+  P3-T5 Guards + hardening. Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md, docs/stqa-plan.md and SDD 5.6.1, 6.1.1, 6.1.3, 6.1.4, 6.3 and SRS 12 / 15 first. This is a new session: the prompt log's last entries explain P3-T1 to P3-T4.
+
+  Scope:
+  1. Roles (RBAC): @Roles(...) on every route and a global RolesGuard with default deny: a route without @Roles is refused. Forbidden → 403 ERR-AUTH-04, logged as a security event. The permission matrix comes from the contracts (same source as /me).
+  2. CSRF: every POST, PUT, PATCH and DELETE (login included) must carry X-Requested-With: venzini → otherwise 403 ERR-AUTH-06. GET is exempt.
+  3. Rate limits: per user after authentication (120/min for normal endpoints; prepare the 6/min plan-generation limit for Phase 6), per IP for public routes; 429 ERR-API-02.
+  4. Security headers with Helmet: CSP default-src 'self' plus the map tile server for images (as the SDD says), frame-ancestors none, nosniff, a strict referrer policy, no X-Powered-By. No HSTS yet (Phase 8, with HTTPS).
+  5. CORS stays off: requests from another origin get no Access-Control-Allow-Origin header.
+  6. JSON body limit 256 KB → 413 with the SDD's error code.
+  7. Security log (OBS-L3), one JSON line per event, never passwords, tokens or session IDs: login success and failure, lockouts, every attempt refused because of a lock (the P3-T2 condition), 403 refusals, session refusals and expiry, logout. Plus an alert: propose thresholds for failed-login patterns (one IP failing many times, or one IP trying many different logins) and log them at the level SRS 15 uses for alerts.
+  8. Tests, named by STQA technique: decision tables (role × current endpoints, CSRF header cases), boundary values (rate limit 120/121, body exactly 256 KB vs +1 byte, alert threshold), header and CORS checks, and gray-box tests that each security event is logged with the right fields and no secrets.
+  9. Update docs/security-checklist.md (items 3, 7, 8, 9, 12, 13, 14, 16).
+
+  Process: show me your plan (with the alert thresholds you propose), then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(security): P3-T5 guards and hardening", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  Approved, all four decisions: 1) @Roles('API-xx') from the contracts matrix, 'public' replacing @Public(); 2) 413 with ERR-VAL-02, recorded as an SDD gap in docs/sdd-deviations.md; 3) the three alert thresholds at fatal level, never logging the typed login text, and note in the checklist that the alert counters are in memory per instance (like the rate limiter); 4) 120/min per IP on public routes other than login. Condition: the test-only routes must be registered only in the test app, never in the production build, with a test proving they return 404 in the real app.
+  My context is low, so do NOT build here. Write the full approved plan, including these decisions, to docs/plans/P3-T5-plan.md (do not commit it), then stop.
+  ```
+
+  Follow-up in a new session, to build the approved plan (exact):
+
+  ```text
+  Read CLAUDE.md and docs/plans/P3-T5-plan.md. That plan is approved: build it on branch phase-3-auth. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, delete docs/plans/P3-T5-plan.md, commit "feat(security): P3-T5 guards and hardening", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK, including the three adjustments. Add the prompt log entry, delete docs/plans/P3-T5-plan.md, commit "feat(security): P3-T5 guards and hardening", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): In the planning session, proposed the plan with four decisions (@Roles('API-xx') from the contracts matrix replacing @Public(), 413 with ERR-VAL-02, three alert thresholds at fatal, 120/min per IP on public routes) and wrote it to docs/plans/P3-T5-plan.md. In the build session, built four global guards in order (CsrfGuard 403 ERR-AUTH-06; SessionGuard with refusal reasons; RateLimitGuard per user or IP, default 120, login 10, plan 6; RolesGuard default deny 403 ERR-AUTH-04), Helmet headers with a strict CSP (relaxed only for the Swagger UI outside production), the 256 KB JSON limit (413 ERR-VAL-02), the OBS-L3 SecurityLog (9 event types, allowed fields only, never the typed login) and LoginAlerts (3 lockouts/1 h, 20 failures/IP/15 min, 5 logins/IP/15 min, fatal, in memory). Test-only routes stay in the test app only, with a 404 test on the real app and a route scan test. Tests: decision tables (role × endpoint, CSRF method × header), boundary values (120/121 per user and IP, 10/11, 6/7, 262,144/262,145 bytes, alert thresholds and windows), header and CORS checks, gray box (each event's level and fields, no secret in any log line). Docs: security checklist items 3, 7, 8, 9, 12, 13, 14, 16; the 413 gap in sdd-deviations.md; README request rules. Reported three adjustments: unknown logins write no login.lockout (no account to name), the default limit counts per user or IP across the whole API, and a small global SecurityModule provides the security log.
+* What I accepted / rejected / changed: Accepted the plan with all four decisions and the condition that the test-only routes exist only in the test app, proved by a 404 test on the real app. Accepted the build including the three adjustments.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and knip pass; pnpm test passes (contracts 36, sample-data 52, api 219, web 72); pnpm test:api 356/356 (3 new files: security-guards, security-log, production-app; Swagger CSRF parameter test); pnpm test:cov 575 tests, lines 93.7%, src/core/security 100% lines. Prompts copied from the session transcripts. CI on PR #5 checked after the push.
+
+
+Entry 55 – CI: faster pipeline (cache + parallel e2e)
+
+* Prompt (exact):
+
+  ```text
+  Small CI task before P3-T6: make CI faster without removing any test. Read .github/workflows/ci.yml and CLAUDE.md first.
+  1. Cache the pnpm store and the Playwright browsers between runs (keyed on the lockfile and the Playwright version).
+  2. Split the Web job's end-to-end tests into parallel jobs, one per browser (Chrome, Firefox, Edge), so the same tests run at the same time instead of one after another. Keep the web unit tests, lint and build in a job that the e2e jobs reuse if possible.
+  3. Measure: report the time of each job before and after (from the last runs and the new run), and the slowest job before vs after.
+  Show me your plan and STOP for my OK. After building and pushing on phase-3-auth with the prompt log entry and commit "ci: faster pipeline (cache + parallel e2e)", tell me the new check names, because I'll update the required checks in the ruleset.
+  ```
+
+  ```text
+  Go with the parallel option: E2E jobs run alongside Web, each building the app itself (11 s), no needs: web. Keep everything else in the plan: browser cache (Edge excluded), the matrix with fail-fast: false, per-browser report upload on failure, no test removed. Then build, run the local checks, add Entry 55, commit "ci: faster pipeline (cache + parallel e2e)", push, and give me the before/after table per job and the slowest path before vs after, plus the new check names.
+  ```
+
+* What Claude Code gave back (1–2 lines): Measured the last runs (Web 568–643 s, the slowest job; its e2e step 500 s for three browsers in a row, browser install 53 s) and proposed a plan: pnpm store already cached by setup-node, a Playwright browser cache keyed on OS, browser, Playwright version and lockfile (Edge excluded: a system package under /opt), and one e2e job per browser. Built it: Web keeps lint, format, type-check, unit tests, build and size budget; the matrix job E2E (Chrome / Firefox / Edge) runs alongside it with fail-fast false, each building the app through the Playwright web server, running pnpm e2e --project=<browser>, and uploading playwright-report-<browser> on failure.
+* What I accepted / rejected / changed: Rejected the e2e jobs reusing the Web build (needs: web) and chose the parallel option: the e2e jobs run alongside Web and build the app themselves. Kept everything else in the plan.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, test and build pass; pnpm e2e --project=chromium runs only the Chrome project (87 passed) to confirm the argument reaches Playwright. No test removed: the three jobs together run the same 3 projects as before. Job times before and after compared on the CI run of PR #5 after the push.
+
+
+Entry 56 – P3-T6 Users API
+
+* Prompt (exact):
+
+  ```text
+  P3-T6 Users API (API-04). Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md and SDD 5.6.1, 5.6.3 (API-04), 6.1.2, 6.3 and SRS 12 (identity management) first. This is a new session: the prompt log's last entries explain P3-T1 to P3-T5.
+
+  Scope:
+  1. GET /api/v1/users (list, with the SDD's paging rule), POST /api/v1/users, PATCH /api/v1/users/{id}. Admin only, via @Roles('API-04') and the CSRF header.
+  2. Validation as in the SDD: full_name 1–80, login 3–40 and unique ignoring case (ERR-VAL-03), password at least 10 characters (hashed with PasswordHasher, never returned or logged), role in the three roles. No delete endpoint: accounts are deactivated, never deleted.
+  3. Rules:
+     - an admin cannot deactivate themselves (ERR-VAL-07);
+     - at least one active admin must always remain (deactivating or demoting the last one is refused);
+     - deactivation revokes all of the user's sessions at once;
+     - a role change revokes the user's sessions (the new role applies at the next login).
+  4. Logging: every change goes to the admin change log (OBS-L4) with before and after values, never the password or hash; role changes and (de)activations also go to the security log (OBS-L3).
+  5. Tests, named by STQA technique:
+     - Decision table: each role × each users operation → 200/201 or 403.
+     - Boundary values: full_name 0/1/80/81, login 2/3/40/41, password 9/10/200/201.
+     - Equivalence partitioning: duplicate login in a different case, unknown role, unknown user id.
+     - State transition: active → inactive → active; a session dies right after deactivation or a role change.
+     - Gray box: OBS-L4 lines have before/after and no password or hash; the stored password is Argon2id with its own salt.
+  6. Update docs/security-checklist.md (items 1, 3, 9, 17).
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(admin): P3-T6 users API", push, check all six CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  Approved. 1) Yes, ERR-VAL-07 for the last-admin refusal, with the wording gap recorded in docs/sdd-deviations.md. 2) No, a password reset by the admin MUST revoke all of the user's sessions (OWASP: invalidate sessions on password change; covers a compromised account); record it in docs/sdd-deviations.md as a security addition, log it in OBS-L3 with the revoked count, and add a state-transition test (old session refused right after the reset). 3) Yes, leave the MSW mock unchanged and note the last-admin rule in docs/backlog.md for Phase 8. Go ahead.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. Yes, the six checks are Security, API, Web and the three E2E jobs. Add Entry 56, commit "feat(admin): P3-T6 users API", push, check all six CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up after the secret scan failed (exact):
+
+  ```text
+  Go ahead with all four steps. Also add a rule to CLAUDE.md: test passwords and secrets must be obviously fake plain words (like "new-account-password") so they never trip the secret scan, and .gitleaksignore must only ever contain exact fingerprints, each with a comment explaining why.
+  ```
+
+* What Claude Code gave back (1–2 lines): Proposed a plan (MOD-ADMIN in apps/api/src/admin, an advisory lock against two admins deactivating each other, OBS-L4 with changed values only) with three questions: the error code for the last-admin refusal, whether a password reset revokes sessions, and the MSW mock. Built API-04: GET /users (paging 1/50/200, by full name), POST /users (201, Argon2id, duplicate login in any case → ERR-VAL-03 from the lower(login) unique index), PATCH /users/{id} (404 ERR-API-01 for unknown or malformed IDs; ERR-VAL-07 for self-deactivation and for leaving no active admin, checked under pg_advisory_xact_lock); deactivation, role change and password reset revoke all sessions in the same transaction; OBS-L4 user.created/user.updated with before/after (password only as password_changed), OBS-L3 user.role_changed/deactivated/reactivated/password_reset with revoked_sessions. Reported that the first HTTP race test passed even without the lock, so it was rewritten on the service and now fails without the lock. After the push, CI Security failed: gitleaks (generic-api-key) flagged the fake test password `fresh-Passw0rd-123` in users.e2e-spec.ts; proposed plain-word test passwords plus a one-fingerprint .gitleaksignore, since the flagged commit stays in the pull request's scan range (no force-push).
+* What I accepted / rejected / changed: Accepted the plan with ERR-VAL-07 for the last-admin refusal (wording gap in sdd-deviations.md) and the MSW mock left unchanged (noted in backlog.md for Phase 8). Changed decision 2: a password reset by the admin must revoke all of the user's sessions (OWASP), recorded in sdd-deviations.md as a security addition, logged in OBS-L3 with the revoked count, with a state-transition test. Accepted the build; confirmed the six CI checks are Security, API, Web and the three E2E jobs. Approved the gitleaks fix (plain-word test passwords, .gitleaksignore with the exact fingerprint and a comment, a note in the security checklist) and added a rule to CLAUDE.md: test passwords and secrets are obviously fake plain words, and .gitleaksignore holds exact fingerprints only, each with a comment.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and knip pass; pnpm test passes (contracts 36, sample-data 52, web 72, api 234 with 15 new in user.service.spec.ts); pnpm test:api 411/411 (55 new in users.e2e-spec.ts: decision table, BVA, equivalence, state transition, gray box; route scan now includes API-04); pnpm test:cov 645 tests, lines 94.3%, src/admin 98.8%. The race test was run with the lock removed to confirm it fails. Prompts copied from the session transcript. First CI run on PR #5: API, Web and the three E2E jobs passed, Security failed (1 gitleaks finding). gitleaks run locally in Docker on the PR range found the same single finding, and 0 findings with .gitleaksignore after the fix; CI on PR #5 checked again after the fix commit.
+
+
+Entry 57 – P3-T7 Stations API
+
+* Prompt (exact):
+
+  ```text
+  P3-T7 Stations API (API-05). Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md and SDD 5.6.3 (API-05), 5.6.6, 5.9.9 (ALG-09), 6.3 and SRS 8.1, BR-17 first. This is a new session: the prompt log's last entries explain P3-T1 to P3-T6.
+
+  Scope:
+  1. GET /api/v1/stations (with the status filter and the SDD paging rule), POST /api/v1/stations, PATCH /api/v1/stations/{id} (any subset plus status). Manager and admin only, via @Roles('API-05') and the CSRF header. No delete: stations are deactivated.
+  2. Stations include their tanks (fuel type, capacity, safety stock, current level). Validation as SRS 8.1: safety stock or level above capacity → ERR-VAL-02 naming the field; duplicate station ID → ERR-VAL-03; unknown fuel type, bad coordinates or delivery window → validation errors with the field.
+  3. Distances (the hook planned in P2-T7): creating, moving or deactivating a station rebuilds the distance matrix with DistanceMatrixService.rebuild(tx) inside the same transaction (new or moved stations use the 1.275 midpoint rule), and StationService calls invalidate() only AFTER the transaction commits. The serving warehouse is recomputed from IF-DIST (BR-17). A station without distances is saved but flagged ERR-DATA-02 for planning.
+  4. Logging: every change goes to the admin change log (OBS-L4) with before and after values.
+  5. Tests, named by STQA technique:
+     - Decision table: manager, dispatcher, admin × each operation → 200/201 or 403.
+     - Boundary values: latitude/longitude limits, window open = close vs 1 minute later, safety stock and level at capacity vs capacity + 1.
+     - Equivalence partitioning: duplicate ID in another case, unknown fuel type, unknown station id, unknown fields.
+     - State transition: active → inactive → active, and its effect on distances.
+     - Gray box: a new station gets its distance rows (straight line × 1.275), moving it changes them, the cache is refreshed only after commit, a rolled-back change leaves distances unchanged, the serving warehouse is recomputed, and OBS-L4 has before/after.
+  6. Update docs/security-checklist.md where relevant.
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(admin): P3-T7 stations API", push, check all six CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  Approved, including the invalidate() fix. Answers: 1) yes, keep every station in the road graph and write rows only for active points; 2) yes, PATCH tanks adds or updates the listed tanks and leaves the others unchanged (note the MSW difference in docs/backlog.md); 3) yes, safety stock must be strictly below capacity (SRS 8.1), tested at capacity − 1 / capacity / capacity + 1; 4) yes, recompute the serving warehouse for every station on each rebuild and log the changes in the same OBS-L4 line. Go ahead.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. Add Entry 57, commit "feat(admin): P3-T7 stations API", push, check all six CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Proposed a plan (StationsController, StationRepository and StationService in MOD-ADMIN, a station-change advisory lock, rebuild(tx) then invalidate() after the commit, OBS-L4 station events) and pointed out that rebuild(tx) cleared the cache inside the caller's transaction; asked four questions (what deactivation does to distances, PATCH tanks semantics, safety stock = capacity, other stations' serving warehouse). Built API-05: GET /stations (status filter, paging 1/50/200, by ID), POST /stations (201), PATCH /stations/{id} (404 ERR-API-01); duplicate ID → ERR-VAL-03, unknown fuel type → ERR-VAL-02 on tanks[i].fuel_type_id, PATCH window checked against the stored time; creating, moving or (de)activating a station rebuilds distance_entry in the same transaction (every point in the road graph, rows only between active points) and recomputes BR-17 for every active station; the cache is cleared only after the commit; a station no warehouse reaches is saved with serving_warehouse_id null and an ERR-DATA-02 warning; OBS-L4 station.created/station.updated with before/after, the rebuild result and other stations' serving changes.
+* What I accepted / rejected / changed: Approved the plan and the invalidate() fix. Answers: 1) every station stays in the road graph and rows are written only for active points (recorded in sdd-deviations.md); 2) PATCH tanks adds or updates the listed tanks and leaves the others unchanged (MSW difference noted in backlog.md); 3) safety stock strictly below capacity (SRS 8.1), tested at capacity − 1 / capacity / capacity + 1; 4) the serving warehouse is recomputed for every station on each rebuild and the changes are logged in the same OBS-L4 line. Accepted the build.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; pnpm test passes (contracts 36, sample-data 52, web 72, api 257 with 23 new in station.service.spec.ts, serving-warehouse.spec.ts and dates.spec.ts); pnpm test:api 459/459 (48 new in stations.e2e-spec.ts: decision table, BVA, equivalence, state transition, gray box; route scan now includes API-05); pnpm test:cov 716 tests, 94.4% statements, src/admin 98.7%, src/data/engine 100%. Mutation checks: putting invalidate() back inside the transaction fails the ordering test, and removing the advisory lock fails the concurrency test (3 runs out of 3). Prompts copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 58 – P3-T8 Reference API
+
+* Prompt (exact):
+
+  ```text
+  P3-T8 Reference API (API-P1). Branch: phase-3-auth. Read CLAUDE.md and SDD 5.6.2 / 5.6.3 (API-P1) and the contracts first. If this is a new session, the prompt log's last entries explain P3-T1 to P3-T7.
+
+  Scope:
+  1. GET /api/v1/reference (all three roles, via @Roles('API-P1')): fuel types, warehouses and regions, as the SDD and the contracts define them, for the frontend's selectors. Read-only, built on ReferenceDataRepository from P2-T7.
+  2. The response must match the contracts schema exactly (validated with @ZodResponse) and return only what selectors need, nothing sensitive.
+  3. Tests, named by STQA technique:
+     - Decision table: no session → 401; manager, dispatcher, admin → 200.
+     - Gray box: the values match the seeded data (fuel types, warehouses, regions), the order is stable, and a station added through API-05 in a new region appears in the regions list.
+     - Contract: the response parses against the contracts schema.
+  4. Update docs/security-checklist.md if relevant, and the route scan for API-P1.
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(data): P3-T8 reference API", push, check all six CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answer to the plan (exact):
+
+  ```text
+  Approved. Keep regions from all stations, including inactive ones (needed to edit or reactivate a deactivated station, and for history). Go ahead.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. Also record in docs/backlog.md, for P3-T9: @ZodResponse only documents and doesn't validate, so add a check that every endpoint's actual response parses against its strict contract schema (no extra fields can leak). Then add Entry 58, commit "feat(data): P3-T8 reference API", push, check all six CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Proposed a plan (a ReferenceController in MOD-DATA on ReferenceDataRepository.reference(), the route scan, decision-table, gray-box and contract tests) and noted that the 10-minute browser cache already exists in the web client; asked whether regions come from all stations or only active ones. Built API-P1: GET /api/v1/reference for all three roles, returning fuel types by display order, active warehouses (ID, name, position) by ID and the regions of all stations A to Z; reported that @ZodResponse only documents the schema, so the controller parses the body with the Reference contract before sending it.
+* What I accepted / rejected / changed: Approved the plan, keeping regions from all stations including inactive ones (to edit or reactivate a deactivated station, and for history). Accepted the build and asked for a P3-T9 item in docs/backlog.md: a check that every endpoint's actual response parses against its strict contract schema, since @ZodResponse does not validate.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; pnpm test passes (contracts 36, sample-data 52, web 72, api 257); pnpm test:api 467/467 (8 new in reference.e2e-spec.ts: decision table, gray box against the seeded data and a new region added through API-05, an inactive station's region kept, strict-schema contract check, Swagger; route scan now includes API-P1); pnpm test:cov 724 tests, 94.4% statements, src/data 97.1%. Prompts copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 59 – P3-T9 Security tests, ZAP and SonarQube
+
+* Prompt (exact):
+
+  ```text
+  P3-T9 Security tests + ZAP + SonarQube. Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md, docs/stqa-plan.md, docs/backlog.md and SDD 6.1 / 8 first. This is a new session: the prompt log's last entries explain P3-T1 to P3-T8.
+
+  Scope:
+  1. TC-SEC-01, the full role × endpoint matrix: one table-driven test generated from ENDPOINT_ACCESS and the registered routes, calling every endpoint with no session, manager, dispatcher and admin, expecting 2xx / 401 / 403 exactly as the matrix says. It must fail automatically if a new route is added without being in the matrix.
+  2. Response contracts (backlog item from P3-T8): every endpoint's actual response must parse against its strict contract schema, so no extra field can leak.
+  3. Attack tests (OWASP Top 10):
+     - SQL injection payloads in body, query and path parameters of every endpoint → 4xx, never 500, never data leaked;
+     - XSS payloads stored through users/stations come back as plain JSON strings, with Content-Type application/json and nosniff;
+     - broken access control: method tampering (unsupported methods → 404/405), forged X-Forwarded-For not trusted by the rate limiter, a role in a tampered token still refused;
+     - an unexpected server error returns the generic ERR-SYS body, never a stack trace (TC-SEC: debug off).
+  4. Database roles: prove venzini_app cannot create, alter or drop tables, cannot UPDATE/DELETE/TRUNCATE the decision log, and connects with only the rights it needs.
+  5. Map the existing tests to their SDD IDs (TC-SEC-02 passwords, TC-SEC-03 lockout, TC-SEC-04 session expiry, TC-SEC-06 logs) without duplicating them.
+  6. OWASP ZAP in CI: run the API in CI and scan it with ZAP's API scan using our OpenAPI document (authenticated as well if practical). Fail on High findings. Any ignored rule goes in a rules file with an exact rule ID and a comment explaining why, like .gitleaksignore.
+  7. SonarQube Cloud (agreed earlier; the repo is public): set up the project and CI step with the coverage report, using a SONAR_TOKEN secret, and give me the exact steps to create the token and the project. Report the first quality gate result (bugs, vulnerabilities, code smells, duplication, coverage).
+  8. Update docs/security-checklist.md to its final Phase 3 status (done / Phase 8 / N/A for all 27 items).
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "test(security): P3-T9 security suite, ZAP and SonarQube", push, check all CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  Approved, with these answers: 1) on every PR run only the unauthenticated ZAP API scan; run the authenticated admin scan (slowed, logout excluded) on a weekly schedule plus manual workflow_dispatch, not on PRs; never raise the rate limits for tests. 2) Sonar report-only on the first run, hard fail after we see the result; apps/web excluded from coverage but still analysed. 3) Yes, add the role_mismatch refusal (new session.refused reason) with a test. 4) Yes, revoke venzini_app's rights on _prisma_migrations with a migration, recorded in docs/sdd-deviations.md. 5) Yes, free-text fields: never 5xx, nothing leaked, stored exactly as sent. Go ahead.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. SonarQube Cloud is set up: project key midozouari_venzini, organization midozouari, Automatic Analysis is off, and the SONAR_TOKEN secret is added. Decisions: keep apps/api/prisma out of Sonar coverage; the signed-in ZAP scan after the merge is fine; put the TEMP-tables hardening in docs/backlog.md for Phase 8. Add Entry 59, commit "test(security): P3-T9 security suite, ZAP and SonarQube", push, check all CI jobs on PR #5 including ZAP and SonarQube, report the first quality gate result, tell me the exact name of the new ZAP check so I can make it required, and run graphify update .
+  ```
+
+  Follow-up after the first CI and SonarQube results (exact):
+
+  ```text
+  Yes to both, in one small commit "chore(quality): P3-T9 Sonar hard gate and code smells": remove continue-on-error so a failed gate fails the API job; fix the 2 Blockers (explicit assertions), the 4 Majors and the 2 toHaveLength suggestions; keep the 3 sequential awaits with a short comment explaining they run in order on purpose inside one transaction, and tell me how to mark them Accepted in SonarQube. Update the prompt log entry, push, check all CI jobs and the new quality gate result, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Read the SDD/SRS test IDs (TC-SEC-01 to 08) and found the crash test and the decision-log refusals already in place, @ZodResponse storing no schema, and the session role read from the JWT; proposed the plan with five questions (ZAP signed-in scan vs the rate limit, Sonar gate and web coverage, a role_mismatch check, venzini_app's rights on _prisma_migrations, SQL payloads in free-text fields). Built: the full TC-SEC-01 matrix generated from the route scan and ENDPOINT_ACCESS (a case table that must equal the scanned routes) with strict response-contract checks (@ZodResponse now stores its schema, deepStrict helper); attack tests (SQL injection in every path, query and body field and the login, stored XSS, method tampering, TRACE and X-HTTP-Method-Override, TC-SEC-07 on the API, forged X-Forwarded-For/X-Real-IP/Forwarded, tampered and re-signed tokens, generic ERR-SYS-01 in production mode on a crash and a real database failure); the role_mismatch session refusal; database-role tests and a migration revoking venzini_app's rights on _prisma_migrations; TC-SEC IDs on the existing tests and a TC-SEC table; a ZAP workflow (unauthenticated API scan on every PR, signed-in slowed admin scan weekly and on demand, fails on High, .zap/rules.tsv); SonarQube Cloud in the API job with lcov coverage from api, contracts and sample-data (report-only first run); the checklist at its final Phase 3 status (19 done, 4 Phase 8, 4 N/A). Reported that apps/api/prisma is also outside Sonar coverage, that the signed-in ZAP scan can run only once zap.yml is on main, and that PostgreSQL lets every role create temporary tables.
+* What I accepted / rejected / changed: Approved the plan with answers: unauthenticated ZAP scan on every PR, signed-in admin scan (slowed, logout excluded) weekly and on demand only, never raising the rate limits; Sonar report-only on the first run, then a hard fail, apps/web out of coverage but analysed; add role_mismatch with a test; revoke venzini_app's rights on _prisma_migrations by migration (recorded in sdd-deviations.md); free-text fields: never 5xx, nothing leaked, stored exactly as sent. Accepted the build: keep apps/api/prisma out of Sonar coverage, the signed-in scan after the merge is fine, and the TEMP-tables hardening goes to docs/backlog.md for Phase 8. Set up SonarQube Cloud (midozouari / midozouari_venzini, Automatic Analysis off, SONAR_TOKEN secret). After the first results: make the Sonar gate a hard fail and fix the code smells (2 Blockers, 4 Majors, 2 toHaveLength), keeping the 3 sequential awaits with a comment and marking them Accepted in SonarQube.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; pnpm test passes (contracts 36, sample-data 52, web 72, api 258); pnpm test:api 583/583 (116 new: security-matrix 48, security-attacks 46, database-roles 22); pnpm test:cov 841 API tests, 94.4% statements, 89.9% branches; knip 0 issues, duplication 1.09%. Mutation checks: removing the role_mismatch check and leaking an extra field from GET /me both fail the new tests. Local dry run of the public ZAP API scan (2.17.1, production mode): 11 operations imported, 120 rules passed, 0 High/Medium/Low (informational only). Prompts copied from the session transcript. CI on PR #5 after the push: the first ZAP run failed before scanning (the job seeded before building packages/contracts), fixed in "fix(ci): P3-T9 build the API before the ZAP job seeds the database"; then every job passed: Security, Web, API, E2E (Chrome, Firefox, Edge), ZAP API scan (public) with 15 URLs, 120 rules passed and 0 High, and SonarCloud Code Analysis. First SonarQube quality gate (PR #5, new code): passed, 0 bugs, 0 vulnerabilities, 0 security hotspots, 11 code smells, 0.0% duplication, 97.8% coverage. In "chore(quality): P3-T9 Sonar hard gate and code smells": continue-on-error removed so a failed gate fails the API job; 8 smells fixed (2 tests given explicit assertions, 3 redundant `| undefined`, one `return Promise.resolve`, 2 toHaveLength) and the 3 sequential awaits kept with a comment (in order on purpose inside one transaction), to be marked Accepted in SonarQube; typecheck, lint, format:check, api unit 258 and test:api 583/583 pass; CI and the new quality gate checked after the push.
+
+
+Entry 60 – P3 phase review (slim)
+
+* Prompt (exact):
+
+  ```text
+  /phase-review
+  ```
+
+  ```text
+  3. Run a slim review to save usage: firewall and nitpick only, in parallel. Skip tidy, because SonarQube and jscpd already cover cleanup and duplication. Then captain-drop and scribble as usual. Use Sonnet for the reviewer agents if the agent files allow choosing a model. Keep the final summary short.
+  ```
+
+* What Claude Code gave back (1–2 lines): /phase-review was called without a phase number, so Claude Code asked for it. Then it ran the slim review of Phase 3 on 4ae39e9...bee9f9a. Firewall and nitpick ran in parallel, then captain-drop and scribble, all on Sonnet (passed when each agent was started, because the agent files set no model). Results: firewall High 0 / Medium 0 / Low 3, 0 secrets (SEC-P3-01 placeholder JWT_SECRET accepted, SEC-P3-02 demo seeding on by default, SEC-P3-03 CI actions and images pinned by tag). Nitpick: statements 94.42%, branches 89.89%, 0 defects, 841 tests, 2 Low (QA-P3-01 untested start-up path, QA-P3-02 fallback branches never taken). Captain-drop: 0 blockers, 5 findings, ready to merge. The scribble section was appended to docs/report-notes.md and 5 rows to docs/reviews/metrics.md (tidy marked as skipped on purpose).
+* What I accepted / rejected / changed: Accepted the verdict. Asked for SEC-P3-01 to be fixed (refuse the .env.example placeholder and secrets under 32 characters, with tests) and for the other 4 findings to go to docs/backlog.md under Phase 8. Asked for the review files to be committed separately as "docs: P3 phase review".
+* How I verified it (tests, manual trace, diff): Read the metrics tables of security.md, stqa.md and phase-review.md and copied them into metrics.md unchanged. Nitpick ran pnpm test:cov against the local database (841/841 passing). Prompts copied from the session transcript.
+
+
+Entry 61 – P3 SEC-P3-01 refuse the example JWT_SECRET
+
+* Prompt (exact):
+
+  ```text
+  Fix SEC-P3-01 only: the API must refuse to start if JWT_SECRET equals the .env.example placeholder or is shorter than 32 characters, with a clear error message. Add tests for both cases. Add SEC-P3-02, SEC-P3-03, QA-P3-01 and QA-P3-02 to docs/backlog.md under Phase 8. Show me the plan first and STOP.
+  ```
+
+  ```text
+  Approved. Commit the review files separately first as "docs: P3 phase review", then the fix as "fix(security): P3 SEC-P3-01 refuse the example JWT_SECRET". Run all checks, push to phase-3-auth, check CI, then STOP with a short summary.
+  ```
+
+* What Claude Code gave back (1–2 lines): The 32-character minimum already existed and was tested (31 refused, 32 accepted), so the fix adds only the placeholder check. `EXAMPLE_JWT_SECRET` in config.schema.ts is refused in every environment with "JWT_SECRET: is still the example value from .env.example; replace it with your own secret (see README)", and the value is never printed. Two new tests: the placeholder is refused, and the constant matches the JWT_SECRET line of .env.example so they cannot drift apart. The README line was updated. The other 4 findings were added to docs/backlog.md as "Open for Phase 8 (P3 review, …)" paragraphs, in the style of the existing Phase 8 items, because the backlog has no Phase 8 heading.
+* What I accepted / rejected / changed: Approved the plan and asked for the review files to be committed separately first ("docs: P3 phase review").
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; pnpm test passes (api unit 260, +2 new; web 72; contracts 36; sample-data 52); pnpm test:api 583/583; pnpm e2e 260 passed, 1 skipped (Chrome, Firefox, Edge). CI on PR #5 checked after the push. Prompts copied from the session transcript.

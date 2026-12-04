@@ -27,6 +27,8 @@ export const Tank = z.object({
   safety_stock_l: z.number().int(),
   current_level_l: z.number().int().nullable(),
 });
+export type Tank = z.infer<typeof Tank>;
+export type TankInput = z.infer<typeof TankInput>;
 
 const stationFields = {
   name: z.string().trim().min(1).max(80),

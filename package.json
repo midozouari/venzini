@@ -28,13 +28,15 @@
     "test": "pnpm -r --if-present test && pnpm test:guard",
     "test:guard": "node --test .claude/hooks/agent-guard.test.mjs",
     "test:api": "pnpm --filter @venzini/api test:api",
-    "test:cov": "pnpm --filter @venzini/contracts test:cov && pnpm --filter @venzini/api test:cov",
+    "test:cov": "pnpm --filter @venzini/contracts test:cov && pnpm --filter @venzini/sample-data test:cov && pnpm --filter @venzini/api test:cov",
     "size": "pnpm --filter @venzini/web size",
     "e2e": "pnpm --filter @venzini/e2e e2e",
     "demo:video": "pnpm --filter @venzini/demo-video demo:video",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "dup": "jscpd --config .jscpd.json"
+    "dup": "jscpd --config .jscpd.json",
+    "knip": "knip --include dependencies,devDependencies,unlisted,binaries,unresolved",
+    "audit": "pnpm audit --audit-level high"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
@@ -46,9 +48,10 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.13.0",
     "jscpd": "5.4.3",
+    "knip": "^6.50.0",
     "pino-pretty": "^13.2.0",
     "prettier": "^3.9.10",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.72.1"
+    "typescript-eslint": "^8.74.0"
   }
 }

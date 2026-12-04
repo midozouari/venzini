@@ -4,11 +4,16 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { ThrottlerStorage } from '@nestjs/throttler';
+import { PARAMS_PROVIDER_TOKEN } from 'nestjs-pino';
 import { Client } from 'pg';
 import { AppModule } from '../../src/app.module';
 import { setupApp } from '../../src/app.setup';
 import { APP_CONFIG } from '../../src/core/config/config.module';
 import type { AppConfig } from '../../src/core/config/config.schema';
+import { Clock } from '../../src/core/clock/clock';
+import { pinoOptions } from '../../src/core/logging/logging.module';
+import { ResettableThrottlerStorage } from './resettable-throttler-storage';
 import { TestRoutesModule } from './test-routes.module';
 import { testDatabaseUrls } from './test-env';
 
@@ -86,6 +91,26 @@ export class TestSchema {
 export interface TestAppOptions {
   schema: TestSchema;
   nodeEnv?: AppConfig['nodeEnv'];
+  /** Replaces the system clock (for example a FixedClock), for tests of time windows. */
+  clock?: Clock;
+  /**
+   * When given, every log line (level trace and up, with the API's real redaction) is pushed here
+   * instead of being dropped, for gray-box checks of what the logs contain.
+   */
+  logLines?: string[];
+  /**
+   * false builds the real app from AppModule alone, without the test-only routes (default true), to prove
+   * they never exist in production.
+   */
+  testRoutes?: boolean;
+}
+
+/** The JWT secret of the API tests only (32 characters, the minimum). */
+export const TEST_JWT_SECRET = 'test-only-jwt-secret-32-chars-xx';
+
+/** Empties the rate-limit counts, so a test starts with none (see ResettableThrottlerStorage). */
+export function resetRateLimits(app: NestExpressApplication): void {
+  app.get<ResettableThrottlerStorage>(ThrottlerStorage).reset();
 }
 
 /**
@@ -95,6 +120,9 @@ export interface TestAppOptions {
 export async function createTestApp({
   schema,
   nodeEnv = 'development',
+  clock,
+  logLines,
+  testRoutes = true,
 }: TestAppOptions): Promise<NestExpressApplication> {
   const config: AppConfig = {
     nodeEnv,
@@ -103,11 +131,22 @@ export async function createTestApp({
     logLevel: 'silent',
     logFileDir: undefined,
     providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
+    jwtSecret: TEST_JWT_SECRET,
+    sessionIdleMin: 30,
   };
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule, TestRoutesModule] })
+  const imports = testRoutes ? [AppModule, TestRoutesModule] : [AppModule];
+  const builder = Test.createTestingModule({ imports })
     .overrideProvider(APP_CONFIG)
     .useValue(config)
-    .compile();
+    .overrideProvider(ThrottlerStorage)
+    .useValue(new ResettableThrottlerStorage());
+  if (clock) builder.overrideProvider(Clock).useValue(clock);
+  if (logLines) {
+    const options = pinoOptions({ ...config, logLevel: 'trace' });
+    const capture = { write: (line: string) => void logLines.push(line) };
+    builder.overrideProvider(PARAMS_PROVIDER_TOKEN).useValue({ pinoHttp: [options, capture] });
+  }
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   await setupApp(app, config);
   return app;

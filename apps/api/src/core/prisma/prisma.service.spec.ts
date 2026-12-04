@@ -11,6 +11,8 @@ const config: AppConfig = {
   logLevel: 'silent',
   logFileDir: undefined,
   providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
+  jwtSecret: 'test-only-jwt-secret-32-chars-xx',
+  sessionIdleMin: 30,
 };
 
 /** A PrismaService whose $queryRaw is replaced by the given fake. */

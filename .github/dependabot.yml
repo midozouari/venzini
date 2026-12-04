@@ -1,0 +1,41 @@
+# Dependabot version updates (P3-T1, security checklist item 21; SDD 6.1.4 A06).
+# Weekly, grouped to limit pull request noise. Security updates (from Dependabot alerts) stay separate and
+# immediate. Every pull request runs the full CI, including the security job.
+version: 2
+updates:
+  # pnpm workspace: Dependabot reads pnpm-lock.yaml at the root and updates every workspace package.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Africa/Tunis
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      # All minor and patch updates in one pull request.
+      npm-minor-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      # Security fixes grouped too, so one alert across several packages is one pull request.
+      npm-security:
+        applies-to: security-updates
+        patterns: ['*']
+    # Major updates come one per package (not grouped), so each breaking change is reviewed on its own.
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Africa/Tunis
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns: ['*']

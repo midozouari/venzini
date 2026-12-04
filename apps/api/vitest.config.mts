@@ -42,12 +42,18 @@ export default defineConfig({
     ],
     // Istanbul (P2-T8). Gate: statements >= 80% and branches >= 70% over src, plus SDD 8.1 / NFR-28:
     // 80% lines on the engine modules. json-summary feeds the GitHub run summary
-    // (scripts/coverage-summary.mjs).
+    // (scripts/coverage-summary.mjs); lcov feeds SonarQube Cloud (P3-T9, sonar-project.properties).
     coverage: {
       provider: 'istanbul',
       include: ['src/**/*.ts'],
-      exclude: ['src/generated/**', 'src/types/**', 'src/**/*.spec.ts'],
-      reporter: ['text', 'text-summary', 'html', 'json-summary'],
+      exclude: ['src/generated/**', 'src/types/**', 'src/**/*.spec.ts', 'src/testing/**'],
+      reporter: [
+        'text',
+        'text-summary',
+        'html',
+        'json-summary',
+        ['lcov', { projectRoot: '../..' }],
+      ],
       reportsDirectory: 'coverage',
       thresholds: {
         statements: 80,

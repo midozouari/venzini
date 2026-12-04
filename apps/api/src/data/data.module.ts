@@ -7,6 +7,7 @@ import { SimulatedEventsAdapter } from './adapters/simulated-events.adapter';
 import { SimulatedWeatherAdapter } from './adapters/simulated-weather.adapter';
 import { DistanceMatrixService } from './distance-matrix.service';
 import { ReferenceDataRepository } from './reference-data.repository';
+import { ReferenceController } from './reference.controller';
 
 /** Injection tokens of the provider interfaces: `@Inject(WEATHER_PROVIDER) weather: WeatherProvider`. */
 export const WEATHER_PROVIDER = Symbol('WEATHER_PROVIDER');
@@ -17,9 +18,11 @@ export const DISTANCE_PROVIDER = Symbol('DISTANCE_PROVIDER');
  * MOD-DATA DataModule (SDD 5.2.2, 5.6.6): owns the network, history, external factor, distance and
  * parameter tables, and binds each provider interface to the adapter named by PROVIDER_WEATHER,
  * PROVIDER_EVENTS and PROVIDER_DIST (NFR-12, NFR-15). A real provider later is one more adapter class
- * and one more case here; other modules only ever inject the tokens. No HTTP endpoints.
+ * and one more case here; other modules only ever inject the tokens. One HTTP endpoint: API-P1 reference
+ * lists (ReferenceController, P3-T8).
  */
 @Module({
+  controllers: [ReferenceController],
   providers: [
     ReferenceDataRepository,
     DistanceMatrixService,

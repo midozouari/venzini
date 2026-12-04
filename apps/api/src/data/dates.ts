@@ -28,3 +28,8 @@ export function dayRange(from: string, to: string): string[] {
 export function fromDbTime(time: Date): string {
   return time.toISOString().slice(11, 16);
 }
+
+/** The PostgreSQL `time` value of "HH:MM" (Prisma writes it from 1970-01-01T..Z). */
+export function toDbTime(time: string): Date {
+  return new Date(`1970-01-01T${time}:00.000Z`);
+}

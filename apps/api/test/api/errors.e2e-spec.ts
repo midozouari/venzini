@@ -5,6 +5,9 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestApp, TestSchema } from '../support/test-app';
 
+/** CsrfGuard (P3-T5): every POST carries it. */
+const CSRF = { 'X-Requested-With': 'venzini' };
+
 const NOT_FOUND = {
   error: { code: 'ERR-API-01', message: formatMessage('ERR-API-01') },
 };
@@ -89,6 +92,7 @@ describe('error body, correlation ID and validation (SDD 5.6.1, 6.2)', () => {
     it('a missing value returns ERR-VAL-01 with the field', async () => {
       const response = await http()
         .post('/api/v1/test-only/login-shape')
+        .set(CSRF)
         .send({ login: 'sara.m', password: '' });
       expect(response.status).toBe(400);
       expect(response.body).toEqual({
@@ -99,6 +103,7 @@ describe('error body, correlation ID and validation (SDD 5.6.1, 6.2)', () => {
     it('a broken rule returns ERR-VAL-02 with the field', async () => {
       const response = await http()
         .post('/api/v1/test-only/login-shape')
+        .set(CSRF)
         .send({ login: 'sa', password: 'x' });
       expect(response.status).toBe(400);
       expect(response.body.error).toMatchObject({ code: 'ERR-VAL-02', field: 'login' });
@@ -108,6 +113,7 @@ describe('error body, correlation ID and validation (SDD 5.6.1, 6.2)', () => {
     it('a nested field is named by its path', async () => {
       const response = await http()
         .post('/api/v1/test-only/stock')
+        .set(CSRF)
         .send({ name: 'WH-1', stock: [{ stock_l: 10 }, { stock_l: -1 }] });
       expect(response.status).toBe(400);
       expect(response.body.error).toMatchObject({ code: 'ERR-VAL-02', field: 'stock[1].stock_l' });
@@ -116,6 +122,7 @@ describe('error body, correlation ID and validation (SDD 5.6.1, 6.2)', () => {
     it('an extra field is refused', async () => {
       const response = await http()
         .post('/api/v1/test-only/login-shape')
+        .set(CSRF)
         .send({ login: 'sara.m', password: 'x', role: 'admin' });
       expect(response.status).toBe(400);
       expect(response.body.error).toMatchObject({ code: 'ERR-VAL-02', field: 'role' });
@@ -124,6 +131,7 @@ describe('error body, correlation ID and validation (SDD 5.6.1, 6.2)', () => {
     it('broken JSON returns ERR-VAL-02 for the request body', async () => {
       const response = await http()
         .post('/api/v1/test-only/login-shape')
+        .set(CSRF)
         .set('Content-Type', 'application/json')
         .send('{"login": ');
       expect(response.status).toBe(400);
@@ -135,6 +143,7 @@ describe('error body, correlation ID and validation (SDD 5.6.1, 6.2)', () => {
     it('a valid body passes through', async () => {
       const response = await http()
         .post('/api/v1/test-only/login-shape')
+        .set(CSRF)
         .send({ login: 'sara.m', password: 'venzini-demo' });
       expect(response.status).toBe(201);
       expect(response.body).toEqual({ ok: true, login: 'sara.m' });
@@ -147,7 +156,7 @@ describe('error body, correlation ID and validation (SDD 5.6.1, 6.2)', () => {
       http().get('/api/v1/nope'),
       http().get('/nope'),
       http().get('/api/v1/test-only/crash'),
-      http().post('/api/v1/test-only/login-shape').send({}),
+      http().post('/api/v1/test-only/login-shape').set(CSRF).send({}),
       http().get('/api/docs'),
     ]);
     for (const response of responses) expect(response.headers['x-powered-by']).toBeUndefined();

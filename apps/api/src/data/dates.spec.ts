@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayRange, fromDbDate, fromDbTime, toDbDate } from './dates';
+import { dayRange, fromDbDate, fromDbTime, toDbDate, toDbTime } from './dates';
 
 describe('local dates and times of the database', () => {
   it('maps a local date to its date column and back', () => {
@@ -25,5 +25,9 @@ describe('local dates and times of the database', () => {
   it('reads a time column as 24 h HH:MM', () => {
     expect(fromDbTime(new Date('1970-01-01T05:00:00Z'))).toBe('05:00');
     expect(fromDbTime(new Date('1970-01-01T20:30:00Z'))).toBe('20:30');
+  });
+
+  it('writes HH:MM as a time value and reads it back unchanged (00:00, 23:59)', () => {
+    for (const t of ['00:00', '06:00', '23:59']) expect(fromDbTime(toDbTime(t))).toBe(t);
   });
 });

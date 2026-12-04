@@ -106,7 +106,7 @@ describe('decision log protection and decided plans (P2-T4)', () => {
     await schema.drop();
   });
 
-  describe('decision log: two layers (ADR-08)', () => {
+  describe('TC-SEC-07 decision log: two layers (ADR-08)', () => {
     let planId: string;
 
     beforeAll(async () => {
@@ -325,6 +325,11 @@ describe('decision log protection and decided plans (P2-T4)', () => {
       await app.query(`UPDATE plan SET status = 'decided' WHERE plan_id = '${other.plan}'`);
       await app.query(`UPDATE route SET trip_status = 'cancelled', cancel_reason = 'Tanker breakdown',
         trip_updated_by = '${DISPATCHER_ID}', trip_updated_at = now() WHERE route_id = '${other.route}'`);
+      const reason = await value<string>(
+        app,
+        `SELECT trip_status || ': ' || cancel_reason FROM route WHERE route_id = '${other.route}'`,
+      );
+      expect(reason).toBe('cancelled: Tanker breakdown');
     });
 
     it('leaves plans that are not decided writable', async () => {
@@ -332,6 +337,13 @@ describe('decision log protection and decided plans (P2-T4)', () => {
       await app.query(`UPDATE route SET km = 50 WHERE route_id = '${draft.route}'`);
       await app.query(`UPDATE stop_quantity SET final_l = 3000 WHERE stop_id = '${draft.stop}'`);
       await app.query(`UPDATE plan SET status = 'partly_decided' WHERE plan_id = '${draft.plan}'`);
+      const stored = await value<string>(
+        app,
+        `SELECT r.km::text || ' ' || q.final_l::text || ' ' || p.status::text
+           FROM plan p JOIN route r USING (plan_id), stop_quantity q
+          WHERE p.plan_id = '${draft.plan}' AND r.route_id = '${draft.route}' AND q.stop_id = '${draft.stop}'`,
+      );
+      expect(stored).toMatch(/^50(\.0+)? 3000 partly_decided$/);
     });
   });
 });
