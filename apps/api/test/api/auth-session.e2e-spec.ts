@@ -90,7 +90,7 @@ async function lastSeenAt(sid: string): Promise<string> {
 
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
-describe('State transition: the life of a session', () => {
+describe('TC-SEC-04 State transition: the life of a session', () => {
   it('active → used → still active', async () => {
     const s = await loginAs('sara.m');
     expect((await me(s.cookie)).status).toBe(200);
@@ -133,7 +133,7 @@ describe('State transition: the life of a session', () => {
   });
 });
 
-describe('Boundary values: idle limit (SESSION_IDLE_MIN 30) and last_seen_at', () => {
+describe('TC-SEC-04 Boundary values: idle limit (SESSION_IDLE_MIN 30) and last_seen_at', () => {
   it('idle 29:59 is allowed', async () => {
     const s = await loginAs('sara.m');
     clock.advance(29, 59);

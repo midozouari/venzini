@@ -4,7 +4,8 @@
 #   building the app itself through the Playwright web server. Browsers are cached (Edge excepted).
 # - api: the v1 backend (P1-T8, P2-T8): lint, type-check, unit tests, database checks (migrations on a
 #   fresh database, schema drift, seed and second seed), API tests against a real PostgreSQL, coverage
-#   with thresholds (Istanbul), a run summary and build.
+#   with thresholds (Istanbul), a run summary and build; then SonarQube Cloud (P3-T9) when the SONAR_TOKEN
+#   secret is set.
 # - security (P3-T1): gitleaks secret scan, pnpm audit, knip, and Snyk when the SNYK_TOKEN secret is set.
 # All run on the Node version in .nvmrc.
 name: CI
@@ -183,9 +184,11 @@ jobs:
   api:
     name: API
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # Throwaway values for this CI database only; never the real .env values, no GitHub secrets.
+    timeout-minutes: 25
+    # Throwaway values for this CI database only; never the real .env values. The only GitHub secret is
+    # SONAR_TOKEN (empty until it is added; the SonarQube steps then skip with a warning).
     env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       POSTGRES_USER: venzini_owner
       POSTGRES_DB: venzini
       POSTGRES_PASSWORD: ci-owner-password
@@ -213,8 +216,11 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
+      # Full history: SonarQube Cloud reads git blame to tell new code from old.
       - name: Check out the code
         uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
 
       # Service containers start before the checkout, so they cannot mount docker/db/init. The same two
       # scripts run here instead, through the runner's psql client: the result matches a fresh pnpm db:up
@@ -274,7 +280,7 @@ jobs:
       - name: API tests (Supertest against PostgreSQL)
         run: pnpm test:api
 
-      - name: Coverage (Istanbul; statements 80%, branches 70%, engine lines 80%)
+      - name: Coverage (Istanbul; statements 80%, branches 70%, engine lines 80%; lcov for SonarQube)
         run: pnpm test:cov
 
       - name: Run summary (coverage, BVA tests, complexity)
@@ -284,3 +290,16 @@ jobs:
 
       - name: Build
         run: pnpm --filter @venzini/api build
+
+      # SonarQube Cloud (P3-T9, sonar-project.properties): bugs, vulnerabilities, code smells, duplication
+      # and the lcov coverage of pnpm test:cov, then the quality gate.
+      - name: SonarQube Cloud skipped (no SONAR_TOKEN secret)
+        if: env.SONAR_TOKEN == ''
+        run: echo "::warning title=SonarQube skipped::The SONAR_TOKEN repository secret is not set, so the SonarQube Cloud analysis did not run."
+
+      # Report-only for the first result (agreed in P3-T9): a failed gate shows as a failed step but does
+      # not fail the job yet. Remove continue-on-error once the first result has been reviewed.
+      - name: SonarQube Cloud analysis and quality gate
+        if: env.SONAR_TOKEN != ''
+        continue-on-error: true
+        uses: SonarSource/sonarqube-scan-action@v8.5.1

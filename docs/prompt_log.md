@@ -1801,3 +1801,44 @@ Entry 58 – P3-T8 Reference API
 * What Claude Code gave back (1–2 lines): Proposed a plan (a ReferenceController in MOD-DATA on ReferenceDataRepository.reference(), the route scan, decision-table, gray-box and contract tests) and noted that the 10-minute browser cache already exists in the web client; asked whether regions come from all stations or only active ones. Built API-P1: GET /api/v1/reference for all three roles, returning fuel types by display order, active warehouses (ID, name, position) by ID and the regions of all stations A to Z; reported that @ZodResponse only documents the schema, so the controller parses the body with the Reference contract before sending it.
 * What I accepted / rejected / changed: Approved the plan, keeping regions from all stations including inactive ones (to edit or reactivate a deactivated station, and for history). Accepted the build and asked for a P3-T9 item in docs/backlog.md: a check that every endpoint's actual response parses against its strict contract schema, since @ZodResponse does not validate.
 * How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; pnpm test passes (contracts 36, sample-data 52, web 72, api 257); pnpm test:api 467/467 (8 new in reference.e2e-spec.ts: decision table, gray box against the seeded data and a new region added through API-05, an inactive station's region kept, strict-schema contract check, Swagger; route scan now includes API-P1); pnpm test:cov 724 tests, 94.4% statements, src/data 97.1%. Prompts copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 59 – P3-T9 Security tests, ZAP and SonarQube
+
+* Prompt (exact):
+
+  ```text
+  P3-T9 Security tests + ZAP + SonarQube. Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md, docs/stqa-plan.md, docs/backlog.md and SDD 6.1 / 8 first. This is a new session: the prompt log's last entries explain P3-T1 to P3-T8.
+
+  Scope:
+  1. TC-SEC-01, the full role × endpoint matrix: one table-driven test generated from ENDPOINT_ACCESS and the registered routes, calling every endpoint with no session, manager, dispatcher and admin, expecting 2xx / 401 / 403 exactly as the matrix says. It must fail automatically if a new route is added without being in the matrix.
+  2. Response contracts (backlog item from P3-T8): every endpoint's actual response must parse against its strict contract schema, so no extra field can leak.
+  3. Attack tests (OWASP Top 10):
+     - SQL injection payloads in body, query and path parameters of every endpoint → 4xx, never 500, never data leaked;
+     - XSS payloads stored through users/stations come back as plain JSON strings, with Content-Type application/json and nosniff;
+     - broken access control: method tampering (unsupported methods → 404/405), forged X-Forwarded-For not trusted by the rate limiter, a role in a tampered token still refused;
+     - an unexpected server error returns the generic ERR-SYS body, never a stack trace (TC-SEC: debug off).
+  4. Database roles: prove venzini_app cannot create, alter or drop tables, cannot UPDATE/DELETE/TRUNCATE the decision log, and connects with only the rights it needs.
+  5. Map the existing tests to their SDD IDs (TC-SEC-02 passwords, TC-SEC-03 lockout, TC-SEC-04 session expiry, TC-SEC-06 logs) without duplicating them.
+  6. OWASP ZAP in CI: run the API in CI and scan it with ZAP's API scan using our OpenAPI document (authenticated as well if practical). Fail on High findings. Any ignored rule goes in a rules file with an exact rule ID and a comment explaining why, like .gitleaksignore.
+  7. SonarQube Cloud (agreed earlier; the repo is public): set up the project and CI step with the coverage report, using a SONAR_TOKEN secret, and give me the exact steps to create the token and the project. Report the first quality gate result (bugs, vulnerabilities, code smells, duplication, coverage).
+  8. Update docs/security-checklist.md to its final Phase 3 status (done / Phase 8 / N/A for all 27 items).
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "test(security): P3-T9 security suite, ZAP and SonarQube", push, check all CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  Approved, with these answers: 1) on every PR run only the unauthenticated ZAP API scan; run the authenticated admin scan (slowed, logout excluded) on a weekly schedule plus manual workflow_dispatch, not on PRs; never raise the rate limits for tests. 2) Sonar report-only on the first run, hard fail after we see the result; apps/web excluded from coverage but still analysed. 3) Yes, add the role_mismatch refusal (new session.refused reason) with a test. 4) Yes, revoke venzini_app's rights on _prisma_migrations with a migration, recorded in docs/sdd-deviations.md. 5) Yes, free-text fields: never 5xx, nothing leaked, stored exactly as sent. Go ahead.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. SonarQube Cloud is set up: project key midozouari_venzini, organization midozouari, Automatic Analysis is off, and the SONAR_TOKEN secret is added. Decisions: keep apps/api/prisma out of Sonar coverage; the signed-in ZAP scan after the merge is fine; put the TEMP-tables hardening in docs/backlog.md for Phase 8. Add Entry 59, commit "test(security): P3-T9 security suite, ZAP and SonarQube", push, check all CI jobs on PR #5 including ZAP and SonarQube, report the first quality gate result, tell me the exact name of the new ZAP check so I can make it required, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Read the SDD/SRS test IDs (TC-SEC-01 to 08) and found the crash test and the decision-log refusals already in place, @ZodResponse storing no schema, and the session role read from the JWT; proposed the plan with five questions (ZAP signed-in scan vs the rate limit, Sonar gate and web coverage, a role_mismatch check, venzini_app's rights on _prisma_migrations, SQL payloads in free-text fields). Built: the full TC-SEC-01 matrix generated from the route scan and ENDPOINT_ACCESS (a case table that must equal the scanned routes) with strict response-contract checks (@ZodResponse now stores its schema, deepStrict helper); attack tests (SQL injection in every path, query and body field and the login, stored XSS, method tampering, TRACE and X-HTTP-Method-Override, TC-SEC-07 on the API, forged X-Forwarded-For/X-Real-IP/Forwarded, tampered and re-signed tokens, generic ERR-SYS-01 in production mode on a crash and a real database failure); the role_mismatch session refusal; database-role tests and a migration revoking venzini_app's rights on _prisma_migrations; TC-SEC IDs on the existing tests and a TC-SEC table; a ZAP workflow (unauthenticated API scan on every PR, signed-in slowed admin scan weekly and on demand, fails on High, .zap/rules.tsv); SonarQube Cloud in the API job with lcov coverage from api, contracts and sample-data (report-only first run); the checklist at its final Phase 3 status (19 done, 4 Phase 8, 4 N/A). Reported that apps/api/prisma is also outside Sonar coverage, that the signed-in ZAP scan can run only once zap.yml is on main, and that PostgreSQL lets every role create temporary tables.
+* What I accepted / rejected / changed: Approved the plan with answers: unauthenticated ZAP scan on every PR, signed-in admin scan (slowed, logout excluded) weekly and on demand only, never raising the rate limits; Sonar report-only on the first run, then a hard fail, apps/web out of coverage but analysed; add role_mismatch with a test; revoke venzini_app's rights on _prisma_migrations by migration (recorded in sdd-deviations.md); free-text fields: never 5xx, nothing leaked, stored exactly as sent. Accepted the build: keep apps/api/prisma out of Sonar coverage, the signed-in scan after the merge is fine, and the TEMP-tables hardening goes to docs/backlog.md for Phase 8. Set up SonarQube Cloud (midozouari / midozouari_venzini, Automatic Analysis off, SONAR_TOKEN secret).
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; pnpm test passes (contracts 36, sample-data 52, web 72, api 258); pnpm test:api 583/583 (116 new: security-matrix 48, security-attacks 46, database-roles 22); pnpm test:cov 841 API tests, 94.4% statements, 89.9% branches; knip 0 issues, duplication 1.09%. Mutation checks: removing the role_mismatch check and leaking an extra field from GET /me both fail the new tests. Local dry run of the public ZAP API scan (2.17.1, production mode): 11 operations imported, 120 rules passed, 0 High/Medium/Low (informational only). Prompts copied from the session transcript. CI on PR #5 (including ZAP and SonarQube) checked after the push.

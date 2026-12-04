@@ -17,7 +17,7 @@ const ok = (minutes: number, seconds = 0): Attempt => ({ at: at(minutes, seconds
 /** n failures one second apart, starting at T0. */
 const failures = (n: number): Attempt[] => Array.from({ length: n }, (_, i) => fail(0, i));
 
-describe('Boundary Value Analysis: failed attempts (lock at 5)', () => {
+describe('TC-SEC-03 Boundary Value Analysis: failed attempts (lock at 5)', () => {
   it('4 failures: not locked', () => {
     expect(policy.check(failures(4), at(1))).toEqual({ locked: false });
   });
@@ -40,7 +40,7 @@ describe('Boundary Value Analysis: failed attempts (lock at 5)', () => {
   });
 });
 
-describe('Boundary Value Analysis: the 15-minute window', () => {
+describe('TC-SEC-03 Boundary Value Analysis: the 15-minute window', () => {
   it('5th failure 14:59 after the 1st: inside the window, locked', () => {
     const attempts = [fail(0), fail(1), fail(2), fail(3), fail(14, 59)];
     expect(policy.check(attempts, at(14, 59)).locked).toBe(true);
@@ -52,7 +52,7 @@ describe('Boundary Value Analysis: the 15-minute window', () => {
   });
 });
 
-describe('Boundary Value Analysis: the end of the 15-minute lock', () => {
+describe('TC-SEC-03 Boundary Value Analysis: the end of the 15-minute lock', () => {
   const locked = failures(5); // lock from T0+0:04 until T0+15:04
 
   it('14:59 after the lock started: still locked, 1 minute left (rounded up)', () => {
@@ -72,7 +72,7 @@ describe('Boundary Value Analysis: the end of the 15-minute lock', () => {
   });
 });
 
-describe('State transition: unlocked → locked → unlocked', () => {
+describe('TC-SEC-03 State transition: unlocked → locked → unlocked', () => {
   it('locks on the 5th failure, unlocks after 15 minutes with the count back at zero', () => {
     const history = failures(5);
     expect(policy.check(history.slice(0, 4), at(0, 3)).locked).toBe(false); // unlocked

@@ -106,7 +106,7 @@ describe('decision log protection and decided plans (P2-T4)', () => {
     await schema.drop();
   });
 
-  describe('decision log: two layers (ADR-08)', () => {
+  describe('TC-SEC-07 decision log: two layers (ADR-08)', () => {
     let planId: string;
 
     beforeAll(async () => {

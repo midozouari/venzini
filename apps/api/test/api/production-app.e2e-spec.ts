@@ -1,47 +1,16 @@
 // P3-T5: the real app (AppModule alone, as main.ts builds it):
 // - the test-only routes do not exist there (404 ERR-API-01);
 // - route scan: every production route has an endpoint ID from ENDPOINT_ACCESS (@Roles), so no route
-//   can be added without deciding who may call it.
-import { PATH_METADATA } from '@nestjs/common/constants';
-import { MetadataScanner, ModulesContainer } from '@nestjs/core';
+//   can be added without deciding who may call it (TC-SEC-08: and no route exists outside the matrix, so
+//   no price or equipment function). The scan itself is test/support/route-scan.ts.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ENDPOINT_ACCESS, formatMessage } from '@venzini/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ACCESS, ENDPOINT_ID } from '../../src/core/security/roles.decorator';
+import { scanRoutes } from '../support/route-scan';
 import { createTestApp, TestSchema } from '../support/test-app';
 
 const NOT_FOUND = { error: { code: 'ERR-API-01', message: formatMessage('ERR-API-01') } };
-
-interface ScannedRoute {
-  route: string;
-  endpoint: unknown;
-  access: unknown;
-}
-
-/** Every route handler of every controller of the app, with its endpoint ID and access metadata. */
-function scanRoutes(app: NestExpressApplication): ScannedRoute[] {
-  const scanner = new MetadataScanner();
-  const routes: ScannedRoute[] = [];
-  for (const module of app.get(ModulesContainer).values()) {
-    for (const { metatype, instance } of module.controllers.values()) {
-      if (!metatype || !instance) continue;
-      const prototype = Object.getPrototypeOf(instance) as Record<string, object>;
-      for (const name of scanner.getAllMethodNames(prototype)) {
-        const handler = prototype[name]!;
-        if (Reflect.getMetadata(PATH_METADATA, handler) === undefined) continue;
-        const read = (key: string): unknown =>
-          Reflect.getMetadata(key, handler) ?? Reflect.getMetadata(key, metatype);
-        routes.push({
-          route: `${metatype.name}.${name}`,
-          endpoint: read(ENDPOINT_ID),
-          access: read(ACCESS),
-        });
-      }
-    }
-  }
-  return routes;
-}
 
 describe('the production app', () => {
   const schema = new TestSchema();
@@ -91,6 +60,8 @@ describe('the production app', () => {
         'API-P4',
       ]),
     );
+    // TC-SEC-08 (SRS §20): no price setting or equipment control route exists.
+    for (const { path } of routes) expect(path).not.toMatch(/price|equipment|pump|valve/i);
     for (const { route, endpoint, access } of routes) {
       expect(endpoint, route).toBeDefined();
       expect(Object.keys(ENDPOINT_ACCESS), route).toContain(endpoint);

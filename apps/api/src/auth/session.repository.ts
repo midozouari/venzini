@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../core/prisma/prisma.service';
 import type { Prisma } from '../generated/prisma/client';
-import type { UserStatus } from '../generated/prisma/enums';
+import type { UserRole, UserStatus } from '../generated/prisma/enums';
 
 /** A new row of TBL-02 session. */
 export interface NewSessionRow {
@@ -17,7 +17,7 @@ export interface StoredSession {
   userId: string;
   lastSeenAt: Date;
   revokedAt: Date | null;
-  user: { fullName: string; status: UserStatus };
+  user: { fullName: string; status: UserStatus; role: UserRole };
 }
 
 /** TBL-02 session (owner AUTH): created at login, read and touched on each request, revoked at logout. */
@@ -46,7 +46,7 @@ export class SessionRepository {
         user_id: true,
         last_seen_at: true,
         revoked_at: true,
-        user: { select: { full_name: true, status: true } },
+        user: { select: { full_name: true, status: true, role: true } },
       },
     });
     if (!row) return null;
@@ -54,7 +54,7 @@ export class SessionRepository {
       userId: row.user_id,
       lastSeenAt: row.last_seen_at,
       revokedAt: row.revoked_at,
-      user: { fullName: row.user.full_name, status: row.user.status },
+      user: { fullName: row.user.full_name, status: row.user.status, role: row.user.role },
     };
   }
 

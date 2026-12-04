@@ -43,6 +43,7 @@ export type SessionRefusalReason =
   | 'revoked'
   | 'other_user'
   | 'inactive'
+  | 'role_mismatch'
   | 'idle'
   | 'max_lifetime';
 
@@ -125,6 +126,9 @@ export class SessionService {
     if (session.userId !== claims.sub) throw new SessionRefused('other_user', claims.sub);
     if (session.revokedAt !== null) throw new SessionRefused('revoked', claims.sub);
     if (session.user.status !== 'active') throw new SessionRefused('inactive', claims.sub);
+    // Defence in depth (P3-T9): the role in the token must still be the account's role. A role change
+    // already revokes every session (P3-T6); this also refuses a validly signed token with another role.
+    if (session.user.role !== claims.role) throw new SessionRefused('role_mismatch', claims.sub);
     if (now.getTime() - session.lastSeenAt.getTime() >= this.idleLimitMs) {
       throw new SessionRefused('idle', claims.sub);
     }

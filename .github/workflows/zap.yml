@@ -1,0 +1,190 @@
+# OWASP ZAP API scan (P3-T9, DAST; docs/stqa-plan.md "baseline Phase 3, full scan Phase 8"; SDD 6.1.4).
+# The API runs here in production mode (Swagger off, strict headers) on a fresh, seeded database, and
+# ZAP's API scan (zap-api-scan.py) attacks every operation of the API's own OpenAPI document.
+# - public: no session. Runs on every pull request into main and every push to main.
+# - admin: signed in as the seeded admin (session cookie added to every request), with logout left out
+#   so the session survives, and ZAP slowed to one request every 600 ms so the scan stays under the
+#   120 requests per minute per user limit (the limits are never raised for tests). Weekly and on demand
+#   only (Actions → ZAP → Run workflow), never on pull requests.
+# The job fails on any High risk finding. Rules may only be ignored in .zap/rules.tsv, by exact ID with
+# a reason. The HTML and JSON reports are kept as a workflow artifact for 14 days.
+name: ZAP
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # Mondays 03:00 UTC (schedules run on main only).
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: zap-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    name: ZAP API scan (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.mode == 'admin' && 100 || 30 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["public","admin"]' || '["public"]') }}
+    # Throwaway values for this CI database only, as in the CI workflow's API job; no GitHub secrets.
+    env:
+      POSTGRES_USER: venzini_owner
+      POSTGRES_DB: venzini
+      POSTGRES_PASSWORD: ci-owner-password
+      APP_DB_PASSWORD: ci-app-password
+      MIGRATE_DATABASE_URL: postgresql://venzini_owner:ci-owner-password@localhost:5432/venzini
+      DATABASE_URL: postgresql://venzini_app:ci-app-password@localhost:5432/venzini
+      DEMO_PASSWORD: ci-demo-password-only
+      JWT_SECRET: ci-only-jwt-secret-never-used-elsewhere
+      ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.1
+      API_URL: http://localhost:3000
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: venzini_owner
+          POSTGRES_DB: venzini
+          POSTGRES_PASSWORD: ci-owner-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U venzini_owner -d venzini"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7.0.1
+
+      - name: Create the database roles (docker/db/init)
+        env:
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGPASSWORD: ci-owner-password
+        run: bash docker/db/init/01-roles.sh
+
+      - name: Set up pnpm (version from package.json)
+        uses: pnpm/action-setup@v6.1.0
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Migrate and seed (SC-01)
+        run: |
+          pnpm db:migrate
+          pnpm seed
+
+      - name: Build the API
+        run: pnpm --filter @venzini/api build
+
+      - name: Pull the ZAP image
+        run: docker pull "$ZAP_IMAGE"
+
+      # Swagger is off in production, so the OpenAPI document is read once from a development start.
+      - name: Save the OpenAPI document (development start, port 3001)
+        working-directory: apps/api
+        run: |
+          mkdir -p ../../zap && chmod 777 ../../zap
+          NODE_ENV=development PORT=3001 LOG_LEVEL=warn node dist/main.js > ../../zap/api-dev.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3001/api/v1/health > /dev/null && break
+            sleep 1
+          done
+          curl -sf http://localhost:3001/api/docs-json -o ../../zap/openapi.json
+          kill "$pid"
+          echo "Operations: $(jq '[.paths[] | keys[]] | length' ../../zap/openapi.json)"
+
+      - name: Start the API (production mode)
+        working-directory: apps/api
+        run: |
+          NODE_ENV=production PORT=3000 LOG_LEVEL=warn nohup node dist/main.js > ../../zap/api.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf "$API_URL/api/v1/health" > /dev/null && exit 0
+            sleep 1
+          done
+          echo "The API did not start."; cat ../../zap/api.log; exit 1
+
+      # Every request carries the CSRF header (X-Requested-With: venzini), so state-changing requests
+      # reach validation and the handlers instead of stopping at the CSRF guard.
+      - name: Prepare the scan (public)
+        if: matrix.mode == 'public'
+        run: |
+          cp zap/openapi.json zap/target.json
+          {
+            echo "ZAP_OPTIONS=-config replacer.full_list(0).description=csrf -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=X-Requested-With -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=venzini"
+          } >> "$GITHUB_ENV"
+
+      # Signed in as the seeded admin (nadia.a); the cookie value is masked in the logs. Logout is removed
+      # from the document so the scan never ends its own session.
+      - name: Prepare the scan (admin, signed in, slowed)
+        if: matrix.mode == 'admin'
+        run: |
+          jq 'del(.paths["/api/v1/auth/logout"])' zap/openapi.json > zap/target.json
+          token=$(curl -s -D - -o /dev/null -X POST "$API_URL/api/v1/auth/login" \
+            -H 'Content-Type: application/json' -H 'X-Requested-With: venzini' \
+            --data "{\"login\":\"nadia.a\",\"password\":\"$DEMO_PASSWORD\"}" \
+            | sed -n 's/^[Ss]et-[Cc]ookie: vz_session=\([^;]*\).*/\1/p' | tr -d '\r')
+          if [ -z "$token" ]; then echo "Admin login failed."; exit 1; fi
+          echo "::add-mask::$token"
+          {
+            printf 'ZAP_OPTIONS='
+            printf -- '-config replacer.full_list(0).description=csrf -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=X-Requested-With -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=venzini '
+            printf -- '-config replacer.full_list(1).description=session -config replacer.full_list(1).enabled=true -config replacer.full_list(1).matchtype=REQ_HEADER -config replacer.full_list(1).matchstr=Cookie -config replacer.full_list(1).regex=false -config replacer.full_list(1).replacement=vz_session=%s ' "$token"
+            printf -- '-config scanner.threadPerHost=1 -config scanner.delayInMs=600 -config scanner.maxScanDurationInMins=80\n'
+          } >> "$GITHUB_ENV"
+
+      # -I: warnings do not fail the scan; the next step fails on High findings instead.
+      - name: ZAP API scan (${{ matrix.mode }})
+        run: |
+          set +e
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" -v "$PWD/.zap/rules.tsv:/zap/wrk/rules.tsv:ro" \
+            "$ZAP_IMAGE" zap-api-scan.py -t target.json -f openapi -O "$API_URL" \
+            -c rules.tsv -I -r report.html -J report.json -z "$ZAP_OPTIONS"
+          code=$?
+          set -e
+          echo "zap-api-scan.py exit code: $code"
+          if [ "$code" -ne 0 ]; then exit "$code"; fi
+
+      - name: Findings by risk (fails on High)
+        run: |
+          {
+            echo "### ZAP API scan (${{ matrix.mode }})"
+            echo
+            echo "| Risk | Rule ID | Alert | Instances |"
+            echo "| --- | --- | --- | --- |"
+            jq -r '.site[]?.alerts[]? | "| \(.riskdesc) | \(.pluginid) | \(.alert) | \(.count) |"' zap/report.json
+          } >> "$GITHUB_STEP_SUMMARY"
+          high=$(jq '[.site[]?.alerts[]? | select(.riskcode == "3")] | length' zap/report.json)
+          echo "High findings: $high"
+          if [ "$high" -gt 0 ]; then
+            jq -r '.site[]?.alerts[]? | select(.riskcode == "3") | "::error title=ZAP High::\(.pluginid) \(.alert)"' zap/report.json
+            exit 1
+          fi
+
+      - name: Upload the ZAP reports
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: zap-${{ matrix.mode }}
+          path: |
+            zap/report.html
+            zap/report.json
+            zap/api.log
+          retention-days: 14

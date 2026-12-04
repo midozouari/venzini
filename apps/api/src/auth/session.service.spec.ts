@@ -33,7 +33,7 @@ class MemorySessions {
       userId: row.userId,
       lastSeenAt: row.at,
       revokedAt: null,
-      user: { fullName: 'Sara M.', status: 'active' },
+      user: { fullName: 'Sara M.', status: 'active', role: 'manager' },
     });
     return Promise.resolve();
   }
@@ -300,6 +300,12 @@ describe('SessionService.authenticate: the refusal reason (decision table, P3-T5
       'inactive',
       (id: string) => {
         sessions.state.get(id)!.user.status = 'inactive';
+      },
+    ],
+    [
+      'role_mismatch',
+      (id: string) => {
+        sessions.state.get(id)!.user.role = 'admin';
       },
     ],
     ['idle', () => clock.advance(30)],

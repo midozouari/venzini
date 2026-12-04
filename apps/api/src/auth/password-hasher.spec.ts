@@ -17,7 +17,7 @@ function policyError(password: string): VenziniError | undefined {
   }
 }
 
-describe('Boundary Value Analysis: password length (10 to 200 characters)', () => {
+describe('TC-SEC-02 Boundary Value Analysis: password length (10 to 200 characters)', () => {
   it.each([
     [9, 'refused', 'must be at least 10 characters'],
     [10, 'accepted', undefined],
@@ -61,7 +61,7 @@ describe('Equivalence partitioning: new passwords', () => {
   });
 });
 
-describe('Salting (NFR-06: salted hash)', () => {
+describe('TC-SEC-02 salting (NFR-06: salted hash)', () => {
   it('the same password hashed twice gives two hashes, each with its own salt, and both verify', async () => {
     const password = 'same password twice';
     const first = await hasher.hash(password);

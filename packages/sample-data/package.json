@@ -12,12 +12,14 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "test:cov": "vitest run --coverage",
     "generate": "tsx src/cli.ts",
     "export:csv": "tsx src/dataset/export-csv.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@venzini/config": "workspace:*",
+    "@vitest/coverage-istanbul": "5.0.5",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "vitest": "^5.0.5"

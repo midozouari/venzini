@@ -99,7 +99,7 @@ describe('TC-SEC-02 (gray box): no plain-text password in the database after the
   });
 });
 
-describe('verifyCredentials on PostgreSQL', () => {
+describe('TC-SEC-03 verifyCredentials and the lockout on PostgreSQL', () => {
   it('a valid login returns the ID, name and role (never the hash) and records a success', async () => {
     const before = (await attemptsOf('sara.m')).length;
     const user = await auth.verifyCredentials('sara.m', DEMO_PASSWORD, '192.0.2.99');

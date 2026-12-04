@@ -86,7 +86,7 @@ function expectCommon(line: SecurityLine): void {
   expect(line.correlation_id).toBeTruthy();
 }
 
-describe('Gray box: each security event (OBS-L3)', () => {
+describe('TC-SEC-06 Gray box: each security event (OBS-L3)', () => {
   it('login.success: info, user_id, role, ip', async () => {
     const from = logLines.length;
     const { userId } = await loginAs('sara.m');
@@ -262,7 +262,7 @@ describe('Gray box: the three login alerts at fatal (SRS 14.4, 15.8)', () => {
   });
 });
 
-describe('Gray box: nothing secret in any log line (NFR-25)', () => {
+describe('TC-SEC-06 Gray box: nothing secret in any log line (NFR-25)', () => {
   it('no password, token, JWT signature, session ID, cookie or typed login text', () => {
     expect(logLines.length).toBeGreaterThan(50);
     expect(secrets.length).toBeGreaterThan(5);

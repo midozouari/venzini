@@ -507,6 +507,9 @@ importers:
       '@venzini/config':
         specifier: workspace:*
         version: link:../config
+      '@vitest/coverage-istanbul':
+        specifier: 5.0.5
+        version: 5.0.5(vitest@5.0.5)
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
