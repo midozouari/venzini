@@ -85,13 +85,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The build also builds packages/contracts, which the seed imports.
+      - name: Build the API
+        run: pnpm --filter @venzini/api build
+
       - name: Migrate and seed (SC-01)
         run: |
           pnpm db:migrate
           pnpm seed
-
-      - name: Build the API
-        run: pnpm --filter @venzini/api build
 
       - name: Pull the ZAP image
         run: docker pull "$ZAP_IMAGE"
