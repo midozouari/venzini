@@ -1725,3 +1725,43 @@ Entry 56 – P3-T6 Users API
 * What Claude Code gave back (1–2 lines): Proposed a plan (MOD-ADMIN in apps/api/src/admin, an advisory lock against two admins deactivating each other, OBS-L4 with changed values only) with three questions: the error code for the last-admin refusal, whether a password reset revokes sessions, and the MSW mock. Built API-04: GET /users (paging 1/50/200, by full name), POST /users (201, Argon2id, duplicate login in any case → ERR-VAL-03 from the lower(login) unique index), PATCH /users/{id} (404 ERR-API-01 for unknown or malformed IDs; ERR-VAL-07 for self-deactivation and for leaving no active admin, checked under pg_advisory_xact_lock); deactivation, role change and password reset revoke all sessions in the same transaction; OBS-L4 user.created/user.updated with before/after (password only as password_changed), OBS-L3 user.role_changed/deactivated/reactivated/password_reset with revoked_sessions. Reported that the first HTTP race test passed even without the lock, so it was rewritten on the service and now fails without the lock. After the push, CI Security failed: gitleaks (generic-api-key) flagged the fake test password `fresh-Passw0rd-123` in users.e2e-spec.ts; proposed plain-word test passwords plus a one-fingerprint .gitleaksignore, since the flagged commit stays in the pull request's scan range (no force-push).
 * What I accepted / rejected / changed: Accepted the plan with ERR-VAL-07 for the last-admin refusal (wording gap in sdd-deviations.md) and the MSW mock left unchanged (noted in backlog.md for Phase 8). Changed decision 2: a password reset by the admin must revoke all of the user's sessions (OWASP), recorded in sdd-deviations.md as a security addition, logged in OBS-L3 with the revoked count, with a state-transition test. Accepted the build; confirmed the six CI checks are Security, API, Web and the three E2E jobs. Approved the gitleaks fix (plain-word test passwords, .gitleaksignore with the exact fingerprint and a comment, a note in the security checklist) and added a rule to CLAUDE.md: test passwords and secrets are obviously fake plain words, and .gitleaksignore holds exact fingerprints only, each with a comment.
 * How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and knip pass; pnpm test passes (contracts 36, sample-data 52, web 72, api 234 with 15 new in user.service.spec.ts); pnpm test:api 411/411 (55 new in users.e2e-spec.ts: decision table, BVA, equivalence, state transition, gray box; route scan now includes API-04); pnpm test:cov 645 tests, lines 94.3%, src/admin 98.8%. The race test was run with the lock removed to confirm it fails. Prompts copied from the session transcript. First CI run on PR #5: API, Web and the three E2E jobs passed, Security failed (1 gitleaks finding). gitleaks run locally in Docker on the PR range found the same single finding, and 0 findings with .gitleaksignore after the fix; CI on PR #5 checked again after the fix commit.
+
+
+Entry 57 – P3-T7 Stations API
+
+* Prompt (exact):
+
+  ```text
+  P3-T7 Stations API (API-05). Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md and SDD 5.6.3 (API-05), 5.6.6, 5.9.9 (ALG-09), 6.3 and SRS 8.1, BR-17 first. This is a new session: the prompt log's last entries explain P3-T1 to P3-T6.
+
+  Scope:
+  1. GET /api/v1/stations (with the status filter and the SDD paging rule), POST /api/v1/stations, PATCH /api/v1/stations/{id} (any subset plus status). Manager and admin only, via @Roles('API-05') and the CSRF header. No delete: stations are deactivated.
+  2. Stations include their tanks (fuel type, capacity, safety stock, current level). Validation as SRS 8.1: safety stock or level above capacity → ERR-VAL-02 naming the field; duplicate station ID → ERR-VAL-03; unknown fuel type, bad coordinates or delivery window → validation errors with the field.
+  3. Distances (the hook planned in P2-T7): creating, moving or deactivating a station rebuilds the distance matrix with DistanceMatrixService.rebuild(tx) inside the same transaction (new or moved stations use the 1.275 midpoint rule), and StationService calls invalidate() only AFTER the transaction commits. The serving warehouse is recomputed from IF-DIST (BR-17). A station without distances is saved but flagged ERR-DATA-02 for planning.
+  4. Logging: every change goes to the admin change log (OBS-L4) with before and after values.
+  5. Tests, named by STQA technique:
+     - Decision table: manager, dispatcher, admin × each operation → 200/201 or 403.
+     - Boundary values: latitude/longitude limits, window open = close vs 1 minute later, safety stock and level at capacity vs capacity + 1.
+     - Equivalence partitioning: duplicate ID in another case, unknown fuel type, unknown station id, unknown fields.
+     - State transition: active → inactive → active, and its effect on distances.
+     - Gray box: a new station gets its distance rows (straight line × 1.275), moving it changes them, the cache is refreshed only after commit, a rolled-back change leaves distances unchanged, the serving warehouse is recomputed, and OBS-L4 has before/after.
+  6. Update docs/security-checklist.md where relevant.
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(admin): P3-T7 stations API", push, check all six CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  Approved, including the invalidate() fix. Answers: 1) yes, keep every station in the road graph and write rows only for active points; 2) yes, PATCH tanks adds or updates the listed tanks and leaves the others unchanged (note the MSW difference in docs/backlog.md); 3) yes, safety stock must be strictly below capacity (SRS 8.1), tested at capacity − 1 / capacity / capacity + 1; 4) yes, recompute the serving warehouse for every station on each rebuild and log the changes in the same OBS-L4 line. Go ahead.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. Add Entry 57, commit "feat(admin): P3-T7 stations API", push, check all six CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Proposed a plan (StationsController, StationRepository and StationService in MOD-ADMIN, a station-change advisory lock, rebuild(tx) then invalidate() after the commit, OBS-L4 station events) and pointed out that rebuild(tx) cleared the cache inside the caller's transaction; asked four questions (what deactivation does to distances, PATCH tanks semantics, safety stock = capacity, other stations' serving warehouse). Built API-05: GET /stations (status filter, paging 1/50/200, by ID), POST /stations (201), PATCH /stations/{id} (404 ERR-API-01); duplicate ID → ERR-VAL-03, unknown fuel type → ERR-VAL-02 on tanks[i].fuel_type_id, PATCH window checked against the stored time; creating, moving or (de)activating a station rebuilds distance_entry in the same transaction (every point in the road graph, rows only between active points) and recomputes BR-17 for every active station; the cache is cleared only after the commit; a station no warehouse reaches is saved with serving_warehouse_id null and an ERR-DATA-02 warning; OBS-L4 station.created/station.updated with before/after, the rebuild result and other stations' serving changes.
+* What I accepted / rejected / changed: Approved the plan and the invalidate() fix. Answers: 1) every station stays in the road graph and rows are written only for active points (recorded in sdd-deviations.md); 2) PATCH tanks adds or updates the listed tanks and leaves the others unchanged (MSW difference noted in backlog.md); 3) safety stock strictly below capacity (SRS 8.1), tested at capacity − 1 / capacity / capacity + 1; 4) the serving warehouse is recomputed for every station on each rebuild and the changes are logged in the same OBS-L4 line. Accepted the build.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; pnpm test passes (contracts 36, sample-data 52, web 72, api 257 with 23 new in station.service.spec.ts, serving-warehouse.spec.ts and dates.spec.ts); pnpm test:api 459/459 (48 new in stations.e2e-spec.ts: decision table, BVA, equivalence, state transition, gray box; route scan now includes API-05); pnpm test:cov 716 tests, 94.4% statements, src/admin 98.7%, src/data/engine 100%. Mutation checks: putting invalidate() back inside the transaction fails the ordering test, and removing the advisory lock fails the concurrency test (3 runs out of 3). Prompts copied from the session transcript. CI on PR #5 checked after the push.

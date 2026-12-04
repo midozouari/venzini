@@ -81,7 +81,7 @@ describe('the production app', () => {
     const routes = scanRoutes(real);
     // The endpoints built so far; later phases add theirs.
     expect(routes.map((r) => r.endpoint)).toEqual(
-      expect.arrayContaining(['API-01', 'API-02', 'API-03', 'API-04', 'API-P4']),
+      expect.arrayContaining(['API-01', 'API-02', 'API-03', 'API-04', 'API-05', 'API-P4']),
     );
     for (const { route, endpoint, access } of routes) {
       expect(endpoint, route).toBeDefined();

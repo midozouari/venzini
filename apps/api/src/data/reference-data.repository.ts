@@ -25,10 +25,12 @@ const CalendarValue = z.object({ holiday: z.boolean(), name: z.string().min(1) }
 /** Reason of the ERR-DATA-01 item for a tank without level, as in the API-09 example (SDD 5.6.4). */
 export const NO_TANK_LEVEL = 'No tank level';
 
-const STATION_WITH_TANKS = { tanks: { include: { fuel_type: true } } } as const;
-type StationRow = Prisma.StationGetPayload<{ include: typeof STATION_WITH_TANKS }>;
+/** The station read with its tanks (shared with StationRepository, MOD-ADMIN). */
+export const STATION_WITH_TANKS = { tanks: { include: { fuel_type: true } } } as const;
+export type StationRow = Prisma.StationGetPayload<{ include: typeof STATION_WITH_TANKS }>;
 
-function toStation(s: StationRow): Station {
+/** A station row as API-05 and the other modules show it: tanks in fuel display order. */
+export function toStation(s: StationRow): Station {
   return {
     station_id: s.station_id,
     name: s.name,
