@@ -17,7 +17,7 @@ import { UserService } from '../../src/admin/user.service';
 import { createTestApp, resetRateLimits, TestSchema } from '../support/test-app';
 
 const DEMO_PASSWORD = 'test-demo-password';
-const NEW_PASSWORD = 'fresh-Passw0rd-123';
+const NEW_PASSWORD = 'new-account-password';
 const USERS = '/api/v1/users';
 const ME = '/api/v1/me';
 const CSRF = { 'X-Requested-With': 'venzini' };
@@ -350,14 +350,14 @@ describe('State transition: the account (SM-04) and its sessions', () => {
   it('a password reset ends the session (security addition); only the new password works', async () => {
     const { id, login } = await newUser();
     const old = await loginAs(login, NEW_PASSWORD);
-    await patchUser(await admin(), id, { password: 'another-Passw0rd' });
+    await patchUser(await admin(), id, { password: 'another-account-password' });
     expect((await http().get(ME).set('Cookie', old)).status).toBe(401);
     const wrong = await http()
       .post('/api/v1/auth/login')
       .set(CSRF)
       .send({ login, password: NEW_PASSWORD });
     expect(wrong.status).toBe(401);
-    await loginAs(login, 'another-Passw0rd');
+    await loginAs(login, 'another-account-password');
   });
 
   it('a name change keeps the session', async () => {
@@ -452,7 +452,7 @@ describe('Gray box: logs and the stored password', () => {
       full_name: 'Changed Name',
       role: 'dispatcher',
       status: 'inactive',
-      password: 'changed-Passw0rd',
+      password: 'changed-account-password',
     });
     const [change] = linesOf('OBS-L4', from);
     expect(change).toMatchObject({
@@ -501,7 +501,12 @@ describe('Gray box: logs and the stored password', () => {
       "SELECT password_hash FROM app_user WHERE login LIKE '%.%'",
     );
     const all = logLines.join('\n');
-    for (const secret of [NEW_PASSWORD, 'changed-Passw0rd', 'another-Passw0rd', DEMO_PASSWORD]) {
+    for (const secret of [
+      NEW_PASSWORD,
+      'changed-account-password',
+      'another-account-password',
+      DEMO_PASSWORD,
+    ]) {
       expect(all).not.toContain(secret);
     }
     expect(all).not.toContain('$argon2');

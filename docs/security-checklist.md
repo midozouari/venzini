@@ -74,6 +74,13 @@ reports no known vulnerabilities.
 | Dependabot     | GitHub, weekly                           | opens pull requests                         | Configured in `.github/dependabot.yml`                          |
 | SonarQube      | SonarQube Cloud (public repo), agreed  | –                                           | Set up in P3-T9                                                  |
 
+gitleaks has one exception, in `.gitleaksignore` (P3-T6, 04 Dec 2026): the exact fingerprint of a fake test
+password in `apps/api/test/api/users.e2e-spec.ts` (commit `0bc8cc7`, rule `generic-api-key`). It was never a
+real secret; the value was changed to plain words in the next commit, but the scan of a pull request covers all
+its commits and history is never rewritten, so only a fingerprint clears it. The file holds exact fingerprints
+only, each with a comment saying why; never a whole file, folder or rule. Test passwords are plain words (for
+example `new-account-password`) so they do not look like keys.
+
 knip ignores two dependencies in `apps/api` (see `knip.jsonc`): `@prisma/client` (used by the generated
 client in the git-ignored `src/generated/prisma`) and `@nestjs/schematics` (the `nest generate` collection,
 installed with `@nestjs/cli`).

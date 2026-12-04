@@ -80,7 +80,7 @@ describe('Equivalence partitioning: diffOf', () => {
   });
 
   it('a password is always a change, shown only as password_changed', () => {
-    const diff = diffOf(row(), { password: 'same-or-not-1' }, '$argon2id$x');
+    const diff = diffOf(row(), { password: 'any-new-password' }, '$argon2id$x');
     expect(diff.after).toEqual({ password_changed: true });
     expect(diff.before).toEqual({});
     expect(diff.changes).toEqual({ password_hash: '$argon2id$x' });
@@ -131,7 +131,7 @@ describe('Decision table: UserService.update', () => {
   it.each([
     { body: { status: 'inactive' as const }, revokes: true },
     { body: { role: 'manager' as const }, revokes: true },
-    { body: { password: 'new-Passw0rd!' }, revokes: true },
+    { body: { password: 'reset-account-password' }, revokes: true },
     { body: { full_name: 'New Name' }, revokes: false },
   ])('$body → sessions revoked: $revokes', async ({ body, revokes }) => {
     const s = setup(row());
@@ -156,7 +156,7 @@ describe('Decision table: UserService.update', () => {
 
   it('logs the revoked count on the security events, never the hash', async () => {
     const s = setup(row());
-    await s.update({ password: 'new-Passw0rd!' });
+    await s.update({ password: 'reset-account-password' });
     expect(s.security.events).toEqual([
       {
         level: 'info',
