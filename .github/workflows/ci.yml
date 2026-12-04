@@ -44,7 +44,7 @@ jobs:
             git /repo --redact --no-banner --exit-code 1 --log-opts="$LOG_OPTS"
 
       - name: Set up pnpm (version from package.json)
-        uses: pnpm/action-setup@v6.1.0
+        uses: pnpm/action-setup@v6.1.1
 
       - name: Set up Node.js (version from .nvmrc)
         uses: actions/setup-node@v7.1.0
@@ -83,7 +83,7 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Set up pnpm (version from package.json)
-        uses: pnpm/action-setup@v6.1.0
+        uses: pnpm/action-setup@v6.1.1
 
       - name: Set up Node.js (version from .nvmrc)
         uses: actions/setup-node@v7.1.0
@@ -139,7 +139,7 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Set up pnpm (version from package.json)
-        uses: pnpm/action-setup@v6.1.0
+        uses: pnpm/action-setup@v6.1.1
 
       - name: Set up Node.js (version from .nvmrc)
         uses: actions/setup-node@v7.1.0
@@ -235,7 +235,7 @@ jobs:
           bash docker/db/init/02-test-db.sh
 
       - name: Set up pnpm (version from package.json)
-        uses: pnpm/action-setup@v6.1.0
+        uses: pnpm/action-setup@v6.1.1
 
       - name: Set up Node.js (version from .nvmrc)
         uses: actions/setup-node@v7.1.0
