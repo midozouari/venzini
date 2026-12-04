@@ -203,6 +203,8 @@ Changing it later logs everyone out. `SESSION_IDLE_MIN` (default 30) is how many
 
 **Rules for every request.** Every `POST`, `PUT`, `PATCH` and `DELETE` (login included) must carry the header `X-Requested-With: venzini`, or the API answers `403` (ERR-AUTH-06); this blocks requests forged by other websites. Swagger adds this header for you. A JSON body may be at most 256 KB; a larger one gets `413` (ERR-VAL-02). Each user may send 120 requests per minute (120 per address before logging in); the next one gets `429`. Each endpoint is open only to the roles of the permission matrix; any other role gets `403` (ERR-AUTH-04).
 
+**Managing users (admin only).** Logged in as `nadia.a`, `GET /api/v1/users` lists the accounts (`page` and `page_size`, 50 by default, 200 at most), `POST /api/v1/users` creates one and `PATCH /api/v1/users/{id}` changes its name, role, status or password. Accounts are never deleted, only deactivated. An admin cannot deactivate their own account, and the last active admin cannot be deactivated or given another role (`400`, ERR-VAL-07). Deactivating an account, changing its role or resetting its password logs that person out at once.
+
 ### Commands
 
 | Command                               | What it does                                                                                                       |

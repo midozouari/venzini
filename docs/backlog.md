@@ -132,6 +132,8 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 | FR-84 | Estimated vs. actual trip time | Should | US-19 | Done in MVP |
 | FR-85 | Network and warehouse forecast totals | Must | US-17 | Done in MVP |
 
+**Open for Phase 8 (P3-T6).** The browser mock of API-04 (`apps/web/src/mocks/handlers/admin.ts`) does not yet refuse to deactivate or demote the last active admin (SRS 12), and does not end sessions on a password reset; the real API does both. Align the mock when the web app is connected to the API.
+
 ## 3. Not planned (SRS §20)
 
 Never part of Venzini: price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or warehouse stock; loading at another warehouse; split deliveries; mobile apps, live tracking or real integrations; FR-10; plan handover to drivers.

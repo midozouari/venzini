@@ -1675,3 +1675,47 @@ Entry 55 – CI: faster pipeline (cache + parallel e2e)
 * What Claude Code gave back (1–2 lines): Measured the last runs (Web 568–643 s, the slowest job; its e2e step 500 s for three browsers in a row, browser install 53 s) and proposed a plan: pnpm store already cached by setup-node, a Playwright browser cache keyed on OS, browser, Playwright version and lockfile (Edge excluded: a system package under /opt), and one e2e job per browser. Built it: Web keeps lint, format, type-check, unit tests, build and size budget; the matrix job E2E (Chrome / Firefox / Edge) runs alongside it with fail-fast false, each building the app through the Playwright web server, running pnpm e2e --project=<browser>, and uploading playwright-report-<browser> on failure.
 * What I accepted / rejected / changed: Rejected the e2e jobs reusing the Web build (needs: web) and chose the parallel option: the e2e jobs run alongside Web and build the app themselves. Kept everything else in the plan.
 * How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, test and build pass; pnpm e2e --project=chromium runs only the Chrome project (87 passed) to confirm the argument reaches Playwright. No test removed: the three jobs together run the same 3 projects as before. Job times before and after compared on the CI run of PR #5 after the push.
+
+
+Entry 56 – P3-T6 Users API
+
+* Prompt (exact):
+
+  ```text
+  P3-T6 Users API (API-04). Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md and SDD 5.6.1, 5.6.3 (API-04), 6.1.2, 6.3 and SRS 12 (identity management) first. This is a new session: the prompt log's last entries explain P3-T1 to P3-T5.
+
+  Scope:
+  1. GET /api/v1/users (list, with the SDD's paging rule), POST /api/v1/users, PATCH /api/v1/users/{id}. Admin only, via @Roles('API-04') and the CSRF header.
+  2. Validation as in the SDD: full_name 1–80, login 3–40 and unique ignoring case (ERR-VAL-03), password at least 10 characters (hashed with PasswordHasher, never returned or logged), role in the three roles. No delete endpoint: accounts are deactivated, never deleted.
+  3. Rules:
+     - an admin cannot deactivate themselves (ERR-VAL-07);
+     - at least one active admin must always remain (deactivating or demoting the last one is refused);
+     - deactivation revokes all of the user's sessions at once;
+     - a role change revokes the user's sessions (the new role applies at the next login).
+  4. Logging: every change goes to the admin change log (OBS-L4) with before and after values, never the password or hash; role changes and (de)activations also go to the security log (OBS-L3).
+  5. Tests, named by STQA technique:
+     - Decision table: each role × each users operation → 200/201 or 403.
+     - Boundary values: full_name 0/1/80/81, login 2/3/40/41, password 9/10/200/201.
+     - Equivalence partitioning: duplicate login in a different case, unknown role, unknown user id.
+     - State transition: active → inactive → active; a session dies right after deactivation or a role change.
+     - Gray box: OBS-L4 lines have before/after and no password or hash; the stored password is Argon2id with its own salt.
+  6. Update docs/security-checklist.md (items 1, 3, 9, 17).
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(admin): P3-T6 users API", push, check all six CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  Approved. 1) Yes, ERR-VAL-07 for the last-admin refusal, with the wording gap recorded in docs/sdd-deviations.md. 2) No, a password reset by the admin MUST revoke all of the user's sessions (OWASP: invalidate sessions on password change; covers a compromised account); record it in docs/sdd-deviations.md as a security addition, log it in OBS-L3 with the revoked count, and add a state-transition test (old session refused right after the reset). 3) Yes, leave the MSW mock unchanged and note the last-admin rule in docs/backlog.md for Phase 8. Go ahead.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. Yes, the six checks are Security, API, Web and the three E2E jobs. Add Entry 56, commit "feat(admin): P3-T6 users API", push, check all six CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Proposed a plan (MOD-ADMIN in apps/api/src/admin, an advisory lock against two admins deactivating each other, OBS-L4 with changed values only) with three questions: the error code for the last-admin refusal, whether a password reset revokes sessions, and the MSW mock. Built API-04: GET /users (paging 1/50/200, by full name), POST /users (201, Argon2id, duplicate login in any case → ERR-VAL-03 from the lower(login) unique index), PATCH /users/{id} (404 ERR-API-01 for unknown or malformed IDs; ERR-VAL-07 for self-deactivation and for leaving no active admin, checked under pg_advisory_xact_lock); deactivation, role change and password reset revoke all sessions in the same transaction; OBS-L4 user.created/user.updated with before/after (password only as password_changed), OBS-L3 user.role_changed/deactivated/reactivated/password_reset with revoked_sessions. Reported that the first HTTP race test passed even without the lock, so it was rewritten on the service and now fails without the lock.
+* What I accepted / rejected / changed: Accepted the plan with ERR-VAL-07 for the last-admin refusal (wording gap in sdd-deviations.md) and the MSW mock left unchanged (noted in backlog.md for Phase 8). Changed decision 2: a password reset by the admin must revoke all of the user's sessions (OWASP), recorded in sdd-deviations.md as a security addition, logged in OBS-L3 with the revoked count, with a state-transition test. Accepted the build; confirmed the six CI checks are Security, API, Web and the three E2E jobs.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and knip pass; pnpm test passes (contracts 36, sample-data 52, web 72, api 234 with 15 new in user.service.spec.ts); pnpm test:api 411/411 (55 new in users.e2e-spec.ts: decision table, BVA, equivalence, state transition, gray box; route scan now includes API-04); pnpm test:cov 645 tests, lines 94.3%, src/admin 98.8%. The race test was run with the lock removed to confirm it fails. Prompts copied from the session transcript. CI on PR #5 checked after the push.

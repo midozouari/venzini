@@ -13,6 +13,10 @@ export type SecurityEvent =
   | 'session.expired'
   | 'session.refused'
   | 'logout'
+  | 'user.role_changed'
+  | 'user.deactivated'
+  | 'user.reactivated'
+  | 'user.password_reset'
   | 'alert.repeated_lockouts'
   | 'alert.ip_failures'
   | 'alert.ip_many_logins';
@@ -33,6 +37,11 @@ export interface SecurityFields {
   retry_after_min?: number;
   count?: number;
   window_min?: number;
+  /** The account an admin changed (API-04); user_id is then the admin who made the change. */
+  target_user_id?: string;
+  from_role?: Role;
+  to_role?: Role;
+  revoked_sessions?: number;
 }
 
 const ALLOWED_FIELDS = new Set<string>([
@@ -47,6 +56,10 @@ const ALLOWED_FIELDS = new Set<string>([
   'retry_after_min',
   'count',
   'window_min',
+  'target_user_id',
+  'from_role',
+  'to_role',
+  'revoked_sessions',
 ]);
 
 export type SecurityLevel = 'info' | 'warn' | 'fatal';

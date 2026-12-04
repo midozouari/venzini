@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../core/prisma/prisma.service';
+import type { Prisma } from '../generated/prisma/client';
 import type { UserStatus } from '../generated/prisma/enums';
 
 /** A new row of TBL-02 session. */
@@ -67,5 +68,22 @@ export class SessionRepository {
       where: { id, revoked_at: null },
       data: { revoked_at: at },
     });
+  }
+
+  /**
+   * Ends every open session of one user at once (API-04: deactivation, role change, password reset).
+   * Runs in the caller's transaction, so the account change and the revocation commit together.
+   * Returns how many sessions were open.
+   */
+  async revokeAllForUser(
+    userId: string,
+    at: Date,
+    tx: Prisma.TransactionClient = this.prisma,
+  ): Promise<number> {
+    const { count } = await tx.session.updateMany({
+      where: { user_id: userId, revoked_at: null },
+      data: { revoked_at: at },
+    });
+    return count;
   }
 }

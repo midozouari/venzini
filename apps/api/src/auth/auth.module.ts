@@ -44,6 +44,6 @@ import { SessionService } from './session.service';
     { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [AuthService, PasswordHasher],
+  exports: [AuthService, PasswordHasher, SessionRepository],
 })
 export class AuthModule {}
