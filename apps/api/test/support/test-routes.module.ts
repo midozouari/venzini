@@ -2,6 +2,7 @@
 import { Controller, Get, Module, Post } from '@nestjs/common';
 import { LoginRequest } from '@venzini/contracts';
 import { z } from 'zod';
+import { Public } from '../../src/core/security/public.decorator';
 import { ZodBody } from '../../src/core/validation/zod-body';
 
 /** A small body with a nested list, to check field paths such as "stock[1].stock_l". */
@@ -10,6 +11,8 @@ export const TestStockBody = z.strictObject({
   stock: z.array(z.strictObject({ stock_l: z.number().int().min(0) })),
 });
 
+/** Public: these routes test the error handling and validation, not the session. */
+@Public()
 @Controller('test-only')
 class TestRoutesController {
   /** Throws an unexpected error whose text must never reach the client. */

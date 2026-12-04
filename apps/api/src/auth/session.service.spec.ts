@@ -8,7 +8,7 @@ import { FixedClock } from '../testing/fixed-clock';
 import { AuthService, type VerifiedUser } from './auth.service';
 import type { LoginAttemptRepository } from './login-attempt.repository';
 import type { PasswordHasher } from './password-hasher';
-import type { NewSessionRow, SessionRepository } from './session.repository';
+import type { NewSessionRow, SessionRepository, StoredSession } from './session.repository';
 import { SessionService } from './session.service';
 
 const SECRET = 'unit-test-jwt-secret-of-32-chars';
@@ -22,8 +22,34 @@ const SARA: VerifiedUser = {
 
 class MemorySessions {
   readonly rows: NewSessionRow[] = [];
+  readonly state = new Map<string, StoredSession>();
+  touches = 0;
+
   create(row: NewSessionRow): Promise<void> {
     this.rows.push(row);
+    this.state.set(row.id, {
+      userId: row.userId,
+      lastSeenAt: row.at,
+      revokedAt: null,
+      user: { fullName: 'Sara M.', status: 'active' },
+    });
+    return Promise.resolve();
+  }
+
+  find(id: string): Promise<StoredSession | null> {
+    const found = this.state.get(id);
+    return Promise.resolve(found ? { ...found, user: { ...found.user } } : null);
+  }
+
+  touch(id: string, at: Date): Promise<void> {
+    this.touches += 1;
+    this.state.get(id)!.lastSeenAt = at;
+    return Promise.resolve();
+  }
+
+  revoke(id: string, at: Date): Promise<void> {
+    const found = this.state.get(id);
+    if (found && !found.revokedAt) found.revokedAt = at;
     return Promise.resolve();
   }
 }
@@ -147,5 +173,90 @@ describe('AuthService.login', () => {
     );
     vi.spyOn(auth, 'verifyCredentials').mockResolvedValue(SARA);
     expect((await auth.login('sara.m', 'pw')).body.idle_timeout_min).toBe(45);
+  });
+});
+
+describe('SessionService.authenticate (state transition and boundary values)', () => {
+  async function codeOf(token: string | undefined): Promise<string> {
+    try {
+      await service.authenticate(token);
+      return 'ok';
+    } catch (error) {
+      if (error instanceof VenziniError) return error.code;
+      throw error;
+    }
+  }
+
+  it('a valid session gives the caller: ID, name, role and session ID', async () => {
+    const started = await service.start(SARA);
+    expect(await service.authenticate(started.token)).toEqual({
+      id: SARA.id,
+      fullName: 'Sara M.',
+      role: 'manager',
+      sessionId: started.sessionId,
+    });
+  });
+
+  it('no token → ERR-AUTH-05', async () => {
+    expect(await codeOf(undefined)).toBe('ERR-AUTH-05');
+    expect(await codeOf('')).toBe('ERR-AUTH-05');
+  });
+
+  it('idle 29:59 → ok; idle 30:00 → ERR-AUTH-05', async () => {
+    const a = await service.start(SARA);
+    clock.advance(29, 59);
+    expect(await codeOf(a.token)).toBe('ok');
+    const b = await service.start(SARA);
+    clock.advance(30);
+    expect(await codeOf(b.token)).toBe('ERR-AUTH-05');
+  });
+
+  it('SESSION_IDLE_MIN sets the limit: 45 min allows 44:59', async () => {
+    const longer = new SessionService(sessions as unknown as SessionRepository, clock, {
+      ...config,
+      sessionIdleMin: 45,
+    });
+    const started = await longer.start(SARA);
+    clock.advance(44, 59);
+    await expect(longer.authenticate(started.token)).resolves.toBeDefined();
+  });
+
+  it('last_seen_at: no write at 59 s, one write at 60 s', async () => {
+    const started = await service.start(SARA);
+    clock.advance(0, 59);
+    await service.authenticate(started.token);
+    expect(sessions.touches).toBe(0);
+    clock.advance(0, 1);
+    await service.authenticate(started.token);
+    expect(sessions.touches).toBe(1);
+    expect(sessions.state.get(started.sessionId)?.lastSeenAt).toEqual(clock.now());
+  });
+
+  it('active → end() → ERR-AUTH-05; a second end() keeps the first revocation time', async () => {
+    const started = await service.start(SARA);
+    await service.end(started.sessionId);
+    const firstRevocation = sessions.state.get(started.sessionId)?.revokedAt;
+    clock.advance(1);
+    await service.end(started.sessionId);
+    expect(sessions.state.get(started.sessionId)?.revokedAt).toEqual(firstRevocation);
+    expect(await codeOf(started.token)).toBe('ERR-AUTH-05');
+  });
+
+  it('a deactivated account → ERR-AUTH-05', async () => {
+    const started = await service.start(SARA);
+    sessions.state.get(started.sessionId)!.user.status = 'inactive';
+    expect(await codeOf(started.token)).toBe('ERR-AUTH-05');
+  });
+
+  it('a session row of another user → ERR-AUTH-05', async () => {
+    const started = await service.start(SARA);
+    sessions.state.get(started.sessionId)!.userId = '6f1c0000-0000-4000-8000-000000000099';
+    expect(await codeOf(started.token)).toBe('ERR-AUTH-05');
+  });
+
+  it('an unknown session → ERR-AUTH-05', async () => {
+    const started = await service.start(SARA);
+    sessions.state.clear();
+    expect(await codeOf(started.token)).toBe('ERR-AUTH-05');
   });
 });

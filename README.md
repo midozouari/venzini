@@ -199,7 +199,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 
 Changing it later logs everyone out. `SESSION_IDLE_MIN` (default 30) is how many minutes without activity end a session.
 
-**Logging in to the API.** `POST /api/v1/auth/login` with `{"login": "sara.m", "password": "<your DEMO_PASSWORD>"}` starts a session. The session is sent back only as the `vz_session` cookie (HttpOnly, Secure, SameSite=Strict, for `/api` only), never in the response body. A browser accepts this Secure cookie on `http://localhost`. Login allows 10 requests per minute from one address; the 11th gets `429`.
+**Logging in to the API.** `POST /api/v1/auth/login` with `{"login": "sara.m", "password": "<your DEMO_PASSWORD>"}` starts a session. The session is sent back only as the `vz_session` cookie (HttpOnly, Secure, SameSite=Strict, for `/api` only), never in the response body. A browser accepts this Secure cookie on `http://localhost`. Login allows 10 requests per minute from one address; the 11th gets `429`. Every other endpoint except the health check needs that cookie: `GET /api/v1/me` shows who is logged in and what the role may see and do, and `POST /api/v1/auth/logout` ends the session at once. A session also ends after `SESSION_IDLE_MIN` minutes without a request, and at the latest 12 hours after login; then the API answers `401` (ERR-AUTH-05). In Swagger, log in first: the browser then sends the cookie with every request.
 
 ### Commands
 

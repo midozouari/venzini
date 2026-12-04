@@ -1569,5 +1569,43 @@ Entry 52 – P3-T3 idle_timeout_min range in LoginResponse
   ```
 
 * What Claude Code gave back (1–2 lines): Gave idle_timeout_min in the contracts' LoginResponse the integer range 1 to 120 (the SESSION_IDLE_MIN range, NFR-22); checked with the API's own OpenAPI converter that Swagger now gets minimum 1 and maximum 120 instead of an unbounded integer (whose generated example was 9007199254740991).
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted the change and the commit; CI green on PR #5. Moved on to P3-T4.
 * How I verified it (tests, manual trace, diff): OpenAPI schema printed before committing ({"type":"integer","minimum":1,"maximum":120}). Run one after another: pnpm lint, format:check and typecheck pass; pnpm test passes (contracts 36, sample-data 52, api 142, web 72, guard 82); pnpm test:api 249/249. Prompt copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 53 – P3-T4 Logout, me and idle expiry (API-02, API-03)
+
+* Prompt (exact):
+
+  ```text
+  P3-T4 Logout + me + idle expiry (API-02, API-03). Branch: phase-3-auth. Read CLAUDE.md, docs/security-checklist.md and SDD 5.6.1, 5.6.3 (API-02, API-03), 6.1.1 and 6.1.2 first.
+
+  Scope:
+  1. SessionGuard, global: every endpoint needs a valid session unless explicitly marked public (login, health). For each request: verify the JWT with the algorithm pinned to HS256 (refuse alg none or any other), load the session row, refuse it if revoked or idle longer than SESSION_IDLE_MIN → 401 ERR-AUTH-05; then update last_seen_at at most once a minute. A missing, expired or tampered token → 401 ERR-AUTH-05.
+  2. POST /api/v1/auth/logout (API-02, all roles): revoke the session row and clear the vz_session cookie (same flags) → 204. The old token must stop working at once.
+  3. GET /api/v1/me (API-03, all roles): user (id, full_name, role), pages and can, built from the permission matrix in the contracts (the same source the frontend will use), as in the SDD example.
+  4. Tests, named by STQA technique:
+     - State transition: active → used → still active; active → idle past the limit → refused; active → logout → refused (same token reused); expired at 12 h.
+     - Boundary values: idle 29:59 allowed vs 30:00 refused; last_seen_at updated at 60 s but not at 59 s.
+     - Security (tampering): alg none, wrong secret, modified payload, unknown sid, revoked sid → all 401 ERR-AUTH-05.
+     - Decision table: /me for each of the 3 roles → exact pages and can values from the SDD.
+  5. Update docs/security-checklist.md (item 1 done if complete; item 9/3 progress if relevant).
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(auth): P3-T4 logout, me and idle expiry", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answers to the plan (exact):
+
+  ```text
+  Approved, all three: 1) yes, refuse sessions of inactive users in the guard; 2) yes, fill user_id and role in the request and error logs, but never log the session ID or the token (NFR-25), and add a test proving it; 3) yes, mark protected endpoints with the cookie auth scheme in Swagger. Go ahead.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. The early-expiry behaviour is accepted (it errs on the safe side); note it in docs/security-checklist.md item 1. Add the prompt log entry, commit "feat(auth): P3-T4 logout, me and idle expiry", push, check all three CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD 5.6.1, API-02 and API-03 (5.6.3), 6.1.1 and 6.1.2 and the contracts' ROLE_PAGES and ROLE_CAN (the manager row matches the SDD example); proposed the plan and asked three decisions (refuse sessions of inactive users, fill user_id and role in the logs, the cookie auth scheme in Swagger). Built a global SessionGuard (@Public() for login, health and the test-only routes): JWT verified with the algorithm pinned to HS256, 12 h expiry on the injected Clock, required sub, sid and role (UUIDs checked before the database), then the session row and its user in one read; unknown, revoked, another user's, deactivated or idle ≥ SESSION_IDLE_MIN → 401 ERR-AUTH-05; last_seen_at written at most once a minute. POST /auth/logout (revoke, clear the cookie with the same flags, 204) and GET /me (pages and can from the contracts). Shared pieces in src/core/security (public marker, session user under a symbol key, cookie parser). Request and error log lines now carry user_id (and role on the request line), never the session ID or the token; Swagger declares the vz_session cookie scheme and marks every non-public operation. Tests: state transition, boundary values (idle 29:59/30:00, touch 59/60 s, 12 h), tampering (alg none, HS512, wrong secret, changed payload, unknown, non-UUID, foreign, revoked sid, deactivated account), decision table for /me per role, gray box (revoked_at, cleared cookie, log contents). Reported that the once-a-minute write can end a session up to 59 s early.
+* What I accepted / rejected / changed: Accepted the plan with all three decisions, adding that the logs must never hold the session ID or the token, with a test proving it. Accepted the build and the early-expiry behaviour (it errs on the safe side), to be noted in docs/security-checklist.md item 1.
+* How I verified it (tests, manual trace, diff): Run one after another: pnpm lint, format:check, typecheck and knip pass; pnpm test passes (contracts 36, sample-data 52, api 163, web 72, guard 82); pnpm test:api 276/276 (26 new in auth-session.e2e-spec.ts, 1 new Swagger test); pnpm test:cov passes (API statements 90.9%, branches 84.7%). Prompts copied from the session transcript. CI on PR #5 checked after the push.

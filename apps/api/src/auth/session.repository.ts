@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../core/prisma/prisma.service';
+import type { UserStatus } from '../generated/prisma/enums';
 
 /** A new row of TBL-02 session. */
 export interface NewSessionRow {
@@ -10,7 +11,15 @@ export interface NewSessionRow {
   userAgent: string | null;
 }
 
-/** Writes of TBL-02 session (owner AUTH). Reads, last_seen_at and revocation follow in P3-T4. */
+/** A session row with the account fields SessionGuard checks. */
+export interface StoredSession {
+  userId: string;
+  lastSeenAt: Date;
+  revokedAt: Date | null;
+  user: { fullName: string; status: UserStatus };
+}
+
+/** TBL-02 session (owner AUTH): created at login, read and touched on each request, revoked at logout. */
 @Injectable()
 export class SessionRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -25,6 +34,38 @@ export class SessionRepository {
         user_agent: row.userAgent,
         created_at: row.at,
       },
+    });
+  }
+
+  /** The session and its account in one indexed read (ADR-06), or null for an unknown ID. */
+  async find(id: string): Promise<StoredSession | null> {
+    const row = await this.prisma.session.findUnique({
+      where: { id },
+      select: {
+        user_id: true,
+        last_seen_at: true,
+        revoked_at: true,
+        user: { select: { full_name: true, status: true } },
+      },
+    });
+    if (!row) return null;
+    return {
+      userId: row.user_id,
+      lastSeenAt: row.last_seen_at,
+      revokedAt: row.revoked_at,
+      user: { fullName: row.user.full_name, status: row.user.status },
+    };
+  }
+
+  async touch(id: string, at: Date): Promise<void> {
+    await this.prisma.session.update({ where: { id }, data: { last_seen_at: at } });
+  }
+
+  /** Ends the session at once (logout); a session already revoked keeps its first time. */
+  async revoke(id: string, at: Date): Promise<void> {
+    await this.prisma.session.updateMany({
+      where: { id, revoked_at: null },
+      data: { revoked_at: at },
     });
   }
 }

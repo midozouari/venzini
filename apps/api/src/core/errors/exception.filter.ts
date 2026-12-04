@@ -9,6 +9,7 @@ import {
 } from '@venzini/contracts';
 import { PinoLogger } from 'nestjs-pino';
 import { routeOf } from '../logging/logging.module';
+import { logIdentityOf } from '../security/session-user';
 import { VenziniError } from './venzini-error';
 
 interface Resolved {
@@ -100,7 +101,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         code: error.code,
         route: routeOf(req),
         method: req.method,
-        user_id: null,
+        user_id: logIdentityOf(req).user_id,
         status: error.status,
         ...(error.field ? { field: error.field } : {}),
         ...(error.details ? { details: error.details } : {}),

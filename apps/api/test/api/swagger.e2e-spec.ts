@@ -58,6 +58,21 @@ describe('Swagger docs', () => {
         required: ['login', 'password'],
       });
     });
+
+    it('marks every operation with the vz_session cookie except the public ones (SDD 6.1.2)', async () => {
+      const document = (await request(development.getHttpServer()).get('/api/docs-json')).body;
+      expect(document.components.securitySchemes.vz_session).toMatchObject({
+        type: 'apiKey',
+        in: 'cookie',
+        name: 'vz_session',
+      });
+      expect(document.paths['/api/v1/auth/login'].post.security).toEqual([]);
+      expect(document.paths['/api/v1/health'].get.security).toEqual([]);
+      expect(document.paths['/api/v1/auth/logout'].post.security).toEqual([{ vz_session: [] }]);
+      expect(document.paths['/api/v1/me'].get.security).toEqual([{ vz_session: [] }]);
+      // The internal marker never reaches the published document.
+      expect(JSON.stringify(document)).not.toContain('x-venzini-public');
+    });
   });
 
   describe('in production', () => {

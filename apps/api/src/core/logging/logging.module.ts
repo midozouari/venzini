@@ -12,6 +12,7 @@ import pinoRoll from 'pino-roll';
 import { APP_CONFIG } from '../config/config.module';
 import type { AppConfig } from '../config/config.schema';
 import { HEALTH_ROUTE } from '../health/health.controller';
+import { logIdentityOf } from '../security/session-user';
 import { correlationId } from './correlation';
 
 /**
@@ -117,7 +118,7 @@ export function pinoOptions(config: AppConfig) {
     // pino-http adds the full req and res objects (headers included) to the request line even in
     // quiet mode; the request line carries only the OBS-L1 fields below, so drop them entirely.
     serializers: { req: () => undefined, res: () => undefined },
-    // OBS-L1 request line: user ID and role stay null until authentication exists (Phase 3).
+    // OBS-L1 request line: user ID and role are null for public endpoints and refused sessions.
     // Successful container health checks (every few seconds) are not logged; failures are.
     customLogLevel: (req: IncomingMessage, res: ServerResponse, err?: Error) =>
       routeOf(req) === HEALTH_ROUTE && res.statusCode < 400 && !err ? 'silent' : 'info',
@@ -134,8 +135,8 @@ export function pinoOptions(config: AppConfig) {
 function requestLine(req: IncomingMessage, res: ServerResponse, value: object) {
   const responseTime = (value as { responseTime?: unknown }).responseTime;
   return {
-    user_id: null,
-    role: null,
+    // The caller once SessionGuard accepted the session; never the session ID or the token (NFR-25).
+    ...logIdentityOf(req),
     method: req.method,
     route: routeOf(req),
     status: res.statusCode,

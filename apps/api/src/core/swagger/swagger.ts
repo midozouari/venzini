@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import { CORRELATION_HEADER, ErrorBody } from '@venzini/contracts';
+import { SWAGGER_PUBLIC_EXTENSION } from '../security/public.decorator';
+import { SESSION_COOKIE } from '../security/session-cookie';
 import { toOpenApiSchema } from './openapi-schema';
 
 /** Where the docs are served (SDD 5.6, 5.11.4): outside the /api/v1 prefix. */
@@ -17,8 +19,18 @@ function apiVersion(): string {
 }
 
 /**
- * Adds what every endpoint shares (SDD 5.6.1): the ErrorBody schema as the default error response and
- * the X-Correlation-Id header on requests (optional) and responses.
+ * SDD 6.1.2: every operation needs the vz_session cookie except those marked @Public(), which get
+ * `security: []` (no session).
+ */
+function markSecurity(operation: Record<string, unknown>): void {
+  const isPublic = operation[SWAGGER_PUBLIC_EXTENSION] === true;
+  delete operation[SWAGGER_PUBLIC_EXTENSION];
+  operation.security = isPublic ? [] : [{ [SESSION_COOKIE]: [] }];
+}
+
+/**
+ * Adds what every endpoint shares (SDD 5.6.1): the session cookie requirement, the ErrorBody schema as
+ * the default error response and the X-Correlation-Id header on requests (optional) and responses.
  */
 function addCommonParts(document: OpenAPIObject): OpenAPIObject {
   document.components = {
@@ -33,6 +45,7 @@ function addCommonParts(document: OpenAPIObject): OpenAPIObject {
     for (const method of METHODS) {
       const operation = pathItem[method];
       if (!operation) continue;
+      markSecurity(operation as unknown as Record<string, unknown>);
       operation.parameters = [
         ...(operation.parameters ?? []),
         {
@@ -74,6 +87,16 @@ export function setupSwagger(app: INestApplication): void {
       'REST/JSON API of Venzini (SDD 5.6). Every body is a Zod schema from packages/contracts.',
     )
     .setVersion(apiVersion())
+    .addCookieAuth(
+      SESSION_COOKIE,
+      {
+        type: 'apiKey',
+        in: 'cookie',
+        name: SESSION_COOKIE,
+        description: 'Set by POST /api/v1/auth/login (HttpOnly; the browser sends it by itself).',
+      },
+      SESSION_COOKIE,
+    )
     .build();
   const document = addCommonParts(SwaggerModule.createDocument(app, config));
   SwaggerModule.setup(DOCS_PATH, app, document, { jsonDocumentUrl: `${DOCS_PATH}-json` });
