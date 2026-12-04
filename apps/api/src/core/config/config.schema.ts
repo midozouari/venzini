@@ -4,6 +4,9 @@ import { z } from 'zod';
 /** An empty value (`PORT=`) counts as unset, so the default applies. */
 const blankToUndefined = (value: unknown): unknown => (value === '' ? undefined : value);
 
+/** The public placeholder JWT_SECRET in .env.example: anyone can read it, so the API refuses it. */
+export const EXAMPLE_JWT_SECRET = 'change-me-jwt-secret-at-least-32-characters';
+
 /** PROVIDER_*: the adapter bound to one provider interface; only `simulated` exists in v1. */
 const providerSetting = () =>
   z.preprocess(
@@ -70,11 +73,17 @@ export const envSchema = z.object({
   PROVIDER_WEATHER: providerSetting(),
   PROVIDER_EVENTS: providerSetting(),
   PROVIDER_DIST: providerSetting(),
-  // SDD 5.11.2, 6.1.2: signs the session JWT (HS256). Required, at least 32 characters; a secret, so
-  // it is never printed or logged.
+  // SDD 5.11.2, 6.1.2: signs the session JWT (HS256). Required, at least 32 characters and never the
+  // public .env.example value (SEC-P3-01); a secret, so it is never printed or logged.
   JWT_SECRET: z.preprocess(
     blankToUndefined,
-    z.string({ error: 'is missing' }).min(32, { error: 'must be at least 32 characters' }),
+    z
+      .string({ error: 'is missing' })
+      .min(32, { error: 'must be at least 32 characters' })
+      .refine((value) => value !== EXAMPLE_JWT_SECRET, {
+        error:
+          'is still the example value from .env.example; replace it with your own secret (see README)',
+      }),
   ),
   // SDD 5.11.2, NFR-22: minutes of inactivity after which a session ends.
   SESSION_IDLE_MIN: z.preprocess(

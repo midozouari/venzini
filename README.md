@@ -191,7 +191,7 @@ Open `.env` and replace every `change-me` password with your own, using the same
 
 `DEMO_PASSWORD` is the password of every sample account (`sara.m`, `karim.b`, `nadia.a`, …) once the database is seeded: at least 10 characters, stored only as an Argon2id hash, never printed. Choose your own; the browser-only MVP keeps its documented demo password.
 
-`JWT_SECRET` signs the login sessions (at least 32 characters; the API refuses to start without it). Replace the `change-me` value with a random one of your own; this command prints one to paste in:
+`JWT_SECRET` signs the login sessions (at least 32 characters; the API refuses to start without it, or with the `change-me` example value). Replace the `change-me` value with a random one of your own; this command prints one to paste in:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"

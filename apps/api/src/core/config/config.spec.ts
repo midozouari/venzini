@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ConfigError, parseConfig } from './config';
+import { EXAMPLE_JWT_SECRET } from './config.schema';
 
 const DATABASE_URL = 'postgresql://venzini_app:app-secret-123@localhost:5433/venzini';
 /** A test-only secret of exactly 32 characters (the minimum). */
@@ -167,6 +170,19 @@ describe('parseConfig (SDD 6.4)', () => {
       expect(configError({ DATABASE_URL, JWT_SECRET: 'x'.repeat(31) }).problems).toEqual([
         'JWT_SECRET: must be at least 32 characters',
       ]);
+    });
+
+    it('refuses the .env.example placeholder (SEC-P3-01), without printing it', () => {
+      const error = configError({ DATABASE_URL, JWT_SECRET: EXAMPLE_JWT_SECRET });
+      expect(error.problems).toEqual([
+        'JWT_SECRET: is still the example value from .env.example; replace it with your own secret (see README)',
+      ]);
+      expect(error.message).not.toContain(EXAMPLE_JWT_SECRET);
+    });
+
+    it('keeps the placeholder in sync with the JWT_SECRET line of .env.example', () => {
+      const example = readFileSync(resolve(__dirname, '../../../../../.env.example'), 'utf8');
+      expect(/^JWT_SECRET=(.*)$/m.exec(example)?.[1]?.trim()).toBe(EXAMPLE_JWT_SECRET);
     });
 
     it('accepts 32 characters', () => {

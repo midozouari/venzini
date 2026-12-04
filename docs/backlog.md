@@ -140,6 +140,14 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Open for Phase 8 (P3-T9).** PostgreSQL lets every role create temporary tables by default (`TEMPORARY` on the database for `PUBLIC`), so `venzini_app` can too. The API never uses them, so it is harmless, but least privilege says remove it: add `REVOKE TEMPORARY ON DATABASE ... FROM PUBLIC` to `docker/db/init/01-roles.sh` and `02-test-db.sh`, and add the check to `database-roles.e2e-spec.ts` (`has_database_privilege(current_database(), 'TEMP')` false). Existing local data volumes keep the old right until they are recreated (`pnpm db:down` and `pnpm db:up` with a new volume).
 
+**Open for Phase 8 (P3 review, SEC-P3-02).** The demo seed is on by default (`SEED_ON_START` defaults to `true` in `docker-compose.yml` and `apps/api/docker-migrate.sh`). Since Phase 3 the seeded accounts can really log in, including the admin `nadia.a`, all with the shared `DEMO_PASSWORD`. A deployment that forgets `SEED_ON_START=false` has a working admin account (OWASP A05). Default to `false` in compose and the script, and set `true` only in the development `.env.example`, or print a loud warning when the seed runs with `NODE_ENV=production`. Check SDD 5.11.2 first, because it names this option.
+
+**Open for Phase 8 (P3 review, SEC-P3-03).** CI actions and Docker images are pinned by exact tag, not by commit SHA or digest (`.github/workflows/ci.yml`, `zap.yml`: SonarQube scan, pnpm, upload-artifact, cache, gitleaks, ZAP). A tag can be moved, and the new code would run with `SONAR_TOKEN` and `SNYK_TOKEN` (OWASP A08). Pin third-party actions to commit SHAs and the images to digests, with the version in a comment, and let Dependabot keep them current.
+
+**Open for Phase 8 (P3 review, QA-P3-01).** The API start-up path has no test: `getConfig` and `loadDotEnv` in `apps/api/src/core/config/config.ts` (57% statements; the cached value and "production skips `.env`" branches) and `apps/api/src/main.ts` (0%). Add a unit test for `getConfig` and a small boot test of `main.ts`, or exclude `main.ts` from coverage on purpose with a comment.
+
+**Open for Phase 8 (P3 review, QA-P3-02).** A few defensive branches are never taken by the tests: the absent-method and absent-IP fallbacks in `apps/api/src/core/security/csrf.guard.ts` and `apps/api/src/auth/session.guard.ts`, and the no-transaction default of `revokeAllForUser` in `apps/api/src/auth/session.repository.ts`. Add one unit case each (a request with no `ip`, a repository call without a transaction).
+
 ## 3. Not planned (SRS §20)
 
 Never part of Venzini: price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or warehouse stock; loading at another warehouse; split deliveries; mobile apps, live tracking or real integrations; FR-10; plan handover to drivers.

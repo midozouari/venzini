@@ -1865,3 +1865,20 @@ Entry 60 – P3 phase review (slim)
 * What Claude Code gave back (1–2 lines): /phase-review was called without a phase number, so Claude Code asked for it. Then it ran the slim review of Phase 3 on 4ae39e9...bee9f9a. Firewall and nitpick ran in parallel, then captain-drop and scribble, all on Sonnet (passed when each agent was started, because the agent files set no model). Results: firewall High 0 / Medium 0 / Low 3, 0 secrets (SEC-P3-01 placeholder JWT_SECRET accepted, SEC-P3-02 demo seeding on by default, SEC-P3-03 CI actions and images pinned by tag). Nitpick: statements 94.42%, branches 89.89%, 0 defects, 841 tests, 2 Low (QA-P3-01 untested start-up path, QA-P3-02 fallback branches never taken). Captain-drop: 0 blockers, 5 findings, ready to merge. The scribble section was appended to docs/report-notes.md and 5 rows to docs/reviews/metrics.md (tidy marked as skipped on purpose).
 * What I accepted / rejected / changed: Accepted the verdict. Asked for SEC-P3-01 to be fixed (refuse the .env.example placeholder and secrets under 32 characters, with tests) and for the other 4 findings to go to docs/backlog.md under Phase 8. Asked for the review files to be committed separately as "docs: P3 phase review".
 * How I verified it (tests, manual trace, diff): Read the metrics tables of security.md, stqa.md and phase-review.md and copied them into metrics.md unchanged. Nitpick ran pnpm test:cov against the local database (841/841 passing). Prompts copied from the session transcript.
+
+
+Entry 61 – P3 SEC-P3-01 refuse the example JWT_SECRET
+
+* Prompt (exact):
+
+  ```text
+  Fix SEC-P3-01 only: the API must refuse to start if JWT_SECRET equals the .env.example placeholder or is shorter than 32 characters, with a clear error message. Add tests for both cases. Add SEC-P3-02, SEC-P3-03, QA-P3-01 and QA-P3-02 to docs/backlog.md under Phase 8. Show me the plan first and STOP.
+  ```
+
+  ```text
+  Approved. Commit the review files separately first as "docs: P3 phase review", then the fix as "fix(security): P3 SEC-P3-01 refuse the example JWT_SECRET". Run all checks, push to phase-3-auth, check CI, then STOP with a short summary.
+  ```
+
+* What Claude Code gave back (1–2 lines): The 32-character minimum already existed and was tested (31 refused, 32 accepted), so the fix adds only the placeholder check. `EXAMPLE_JWT_SECRET` in config.schema.ts is refused in every environment with "JWT_SECRET: is still the example value from .env.example; replace it with your own secret (see README)", and the value is never printed. Two new tests: the placeholder is refused, and the constant matches the JWT_SECRET line of .env.example so they cannot drift apart. The README line was updated. The other 4 findings were added to docs/backlog.md as "Open for Phase 8 (P3 review, …)" paragraphs, in the style of the existing Phase 8 items, because the backlog has no Phase 8 heading.
+* What I accepted / rejected / changed: Approved the plan and asked for the review files to be committed separately first ("docs: P3 phase review").
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; pnpm test passes (api unit 260, +2 new; web 72; contracts 36; sample-data 52); pnpm test:api 583/583; pnpm e2e 260 passed, 1 skipped (Chrome, Firefox, Edge). CI on PR #5 checked after the push. Prompts copied from the session transcript.
