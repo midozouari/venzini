@@ -1765,3 +1765,39 @@ Entry 57 – P3-T7 Stations API
 * What Claude Code gave back (1–2 lines): Proposed a plan (StationsController, StationRepository and StationService in MOD-ADMIN, a station-change advisory lock, rebuild(tx) then invalidate() after the commit, OBS-L4 station events) and pointed out that rebuild(tx) cleared the cache inside the caller's transaction; asked four questions (what deactivation does to distances, PATCH tanks semantics, safety stock = capacity, other stations' serving warehouse). Built API-05: GET /stations (status filter, paging 1/50/200, by ID), POST /stations (201), PATCH /stations/{id} (404 ERR-API-01); duplicate ID → ERR-VAL-03, unknown fuel type → ERR-VAL-02 on tanks[i].fuel_type_id, PATCH window checked against the stored time; creating, moving or (de)activating a station rebuilds distance_entry in the same transaction (every point in the road graph, rows only between active points) and recomputes BR-17 for every active station; the cache is cleared only after the commit; a station no warehouse reaches is saved with serving_warehouse_id null and an ERR-DATA-02 warning; OBS-L4 station.created/station.updated with before/after, the rebuild result and other stations' serving changes.
 * What I accepted / rejected / changed: Approved the plan and the invalidate() fix. Answers: 1) every station stays in the road graph and rows are written only for active points (recorded in sdd-deviations.md); 2) PATCH tanks adds or updates the listed tanks and leaves the others unchanged (MSW difference noted in backlog.md); 3) safety stock strictly below capacity (SRS 8.1), tested at capacity − 1 / capacity / capacity + 1; 4) the serving warehouse is recomputed for every station on each rebuild and the changes are logged in the same OBS-L4 line. Accepted the build.
 * How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; pnpm test passes (contracts 36, sample-data 52, web 72, api 257 with 23 new in station.service.spec.ts, serving-warehouse.spec.ts and dates.spec.ts); pnpm test:api 459/459 (48 new in stations.e2e-spec.ts: decision table, BVA, equivalence, state transition, gray box; route scan now includes API-05); pnpm test:cov 716 tests, 94.4% statements, src/admin 98.7%, src/data/engine 100%. Mutation checks: putting invalidate() back inside the transaction fails the ordering test, and removing the advisory lock fails the concurrency test (3 runs out of 3). Prompts copied from the session transcript. CI on PR #5 checked after the push.
+
+
+Entry 58 – P3-T8 Reference API
+
+* Prompt (exact):
+
+  ```text
+  P3-T8 Reference API (API-P1). Branch: phase-3-auth. Read CLAUDE.md and SDD 5.6.2 / 5.6.3 (API-P1) and the contracts first. If this is a new session, the prompt log's last entries explain P3-T1 to P3-T7.
+
+  Scope:
+  1. GET /api/v1/reference (all three roles, via @Roles('API-P1')): fuel types, warehouses and regions, as the SDD and the contracts define them, for the frontend's selectors. Read-only, built on ReferenceDataRepository from P2-T7.
+  2. The response must match the contracts schema exactly (validated with @ZodResponse) and return only what selectors need, nothing sensitive.
+  3. Tests, named by STQA technique:
+     - Decision table: no session → 401; manager, dispatcher, admin → 200.
+     - Gray box: the values match the seeded data (fuel types, warehouses, regions), the order is stable, and a station added through API-05 in a new region appears in the regions list.
+     - Contract: the response parses against the contracts schema.
+  4. Update docs/security-checklist.md if relevant, and the route scan for API-P1.
+
+  Process: show me your plan, then STOP for my OK. After building, run lint, format:check, typecheck, test, test:api and test:cov, then STOP with a summary. On my OK: prompt log entry, commit "feat(data): P3-T8 reference API", push, check all six CI jobs on PR #5, and run graphify update .
+  ```
+
+  Follow-up with the answer to the plan (exact):
+
+  ```text
+  Approved. Keep regions from all stations, including inactive ones (needed to edit or reactivate a deactivated station, and for history). Go ahead.
+  ```
+
+  Follow-up to commit (exact):
+
+  ```text
+  OK. Also record in docs/backlog.md, for P3-T9: @ZodResponse only documents and doesn't validate, so add a check that every endpoint's actual response parses against its strict contract schema (no extra fields can leak). Then add Entry 58, commit "feat(data): P3-T8 reference API", push, check all six CI jobs on PR #5, and run graphify update .
+  ```
+
+* What Claude Code gave back (1–2 lines): Proposed a plan (a ReferenceController in MOD-DATA on ReferenceDataRepository.reference(), the route scan, decision-table, gray-box and contract tests) and noted that the 10-minute browser cache already exists in the web client; asked whether regions come from all stations or only active ones. Built API-P1: GET /api/v1/reference for all three roles, returning fuel types by display order, active warehouses (ID, name, position) by ID and the regions of all stations A to Z; reported that @ZodResponse only documents the schema, so the controller parses the body with the Reference contract before sending it.
+* What I accepted / rejected / changed: Approved the plan, keeping regions from all stations including inactive ones (to edit or reactivate a deactivated station, and for history). Accepted the build and asked for a P3-T9 item in docs/backlog.md: a check that every endpoint's actual response parses against its strict contract schema, since @ZodResponse does not validate.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; pnpm test passes (contracts 36, sample-data 52, web 72, api 257); pnpm test:api 467/467 (9 new in reference.e2e-spec.ts: decision table, gray box against the seeded data and a new region added through API-05, an inactive station's region kept, strict-schema contract check, Swagger; route scan now includes API-P1); pnpm test:cov 724 tests, 94.4% statements, src/data 97.1%. Prompts copied from the session transcript. CI on PR #5 checked after the push.

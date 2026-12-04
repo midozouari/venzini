@@ -136,6 +136,8 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Open for Phase 8 (P3-T7).** The browser mock of API-05 (`apps/web/src/mocks/handlers/admin.ts`) differs from the real API in three ways: a `PATCH` with `tanks` replaces the whole tank list, whereas the API adds or updates the listed tanks and leaves the others unchanged (tanks are referenced by sales history and forecasts and are never deleted); a new station gets no serving warehouse, whereas the API rebuilds the distances and sets it (BR-17); and moving or (de)activating a station changes no distances. Align the mock when the web app is connected to the API.
 
+**Open for P3-T9 (from P3-T8).** `@ZodResponse` only documents a response in Swagger; it does not check it. Today each endpoint stays safe because its service or controller calls the contract's `.parse()` (which drops unknown keys), but nothing enforces that for every endpoint. Add a check that every endpoint's actual response parses against its **strict** contract schema (no extra key at any level), so no field beyond the contract (a hash, a status, a timestamp) can leak, for example a response-validation interceptor or a test that calls every route of the route scan and parses the body strictly.
+
 ## 3. Not planned (SRS §20)
 
 Never part of Venzini: price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or warehouse stock; loading at another warehouse; split deliveries; mobile apps, live tracking or real integrations; FR-10; plan handover to drivers.
