@@ -1880,5 +1880,24 @@ Entry 61 – P3 SEC-P3-01 refuse the example JWT_SECRET
   ```
 
 * What Claude Code gave back (1–2 lines): The 32-character minimum already existed and was tested (31 refused, 32 accepted), so the fix adds only the placeholder check. `EXAMPLE_JWT_SECRET` in config.schema.ts is refused in every environment with "JWT_SECRET: is still the example value from .env.example; replace it with your own secret (see README)", and the value is never printed. Two new tests: the placeholder is refused, and the constant matches the JWT_SECRET line of .env.example so they cannot drift apart. The README line was updated. The other 4 findings were added to docs/backlog.md as "Open for Phase 8 (P3 review, …)" paragraphs, in the style of the existing Phase 8 items, because the backlog has no Phase 8 heading.
-* What I accepted / rejected / changed: Approved the plan and asked for the review files to be committed separately first ("docs: P3 phase review").
+* What I accepted / rejected / changed: Approved the plan and asked for the review files to be committed separately first ("docs: P3 phase review"). Accepted the result (CI green on PR #5) and asked to merge Phase 3.
 * How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; pnpm test passes (api unit 260, +2 new; web 72; contracts 36; sample-data 52); pnpm test:api 583/583; pnpm e2e 260 passed, 1 skipped (Chrome, Firefox, Edge). CI on PR #5 checked after the push. Prompts copied from the session transcript.
+
+
+Entry 62 – Phase 3 merged
+
+* Prompt (exact):
+
+  ```text
+  Merge Phase 3 with the gh CLI:
+  1. Mark PR #5 ready for review (gh pr ready 5).
+  2. Confirm all required checks are green, then merge with a merge commit and delete the branch (gh pr merge 5 --merge --delete-branch). Never push directly to main.
+  3. Locally: switch to main, pull, and delete the local phase-3-auth branch.
+  4. Record the merge in docs/prompt_log.md through a small PR on a new branch docs/p3-merge-log: merge commit hash, date, PR #5. Wait for CI to pass, merge it with a merge commit, delete that branch, pull main again, then run graphify update.
+  5. Read-only: list the 4 open Dependabot alerts (gh api repos/midozouari/venzini/dependabot/alerts). For each one, give the package, severity, whether it's a dev or runtime dependency, and the fixed version. Change nothing.
+  STOP with a short summary.
+  ```
+
+* What Claude Code gave back (1–2 lines): PR #5 "Phase 3 – Auth + Admin" was marked ready and merged into main with a merge commit after all 7 required checks passed (Security, Web, API, E2E Chrome/Firefox/Edge, ZAP API scan). Merge commit adffa66174c126622194a0b0417cb0c5b4294eae on 04 Dec 2026, 18:15 UTC, parents 4ae39e9 (main) and 286557d (phase-3-auth). The remote and local phase-3-auth branches were deleted, and this entry went in through PR "docs: P3 merge log" on docs/p3-merge-log. The 4 Dependabot alerts were all closed as fixed by GitHub at 18:15:54 UTC, right after the merge, because the Phase 3 lockfile already held patched versions: cross-spawn (critical, dev) now 7.1.2, fixed in 7.1.0; effect (high, runtime, transitive) now 3.22.6, fixed in 3.22.1; minimatch (medium ×2, dev) now 11.0.9, fixed in 11.0.1 and 11.0.8.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): gh pr checks 5 --required (all pass) and gh pr view 5 (state MERGED, merge commit adffa66, parents checked with git log). git ls-remote showed no phase-3-auth branch on origin, and git branch showed none locally. gh api repos/midozouari/venzini/dependabot/alerts read only, with every alert's state fixed and 0 open. Prompt copied from the session transcript.
