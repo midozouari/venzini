@@ -74,10 +74,10 @@ jobs:
         run: bash docker/db/init/01-roles.sh
 
       - name: Set up pnpm (version from package.json)
-        uses: pnpm/action-setup@v6.1.0
+        uses: pnpm/action-setup@v6.1.1
 
       - name: Set up Node.js (version from .nvmrc)
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
