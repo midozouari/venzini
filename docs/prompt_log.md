@@ -1899,5 +1899,56 @@ Entry 62 – Phase 3 merged
   ```
 
 * What Claude Code gave back (1–2 lines): PR #5 "Phase 3 – Auth + Admin" was marked ready and merged into main with a merge commit after all 7 required checks passed (Security, Web, API, E2E Chrome/Firefox/Edge, ZAP API scan). Merge commit adffa66174c126622194a0b0417cb0c5b4294eae on 04 Dec 2026, 18:15 UTC, parents 4ae39e9 (main) and 286557d (phase-3-auth). The remote and local phase-3-auth branches were deleted, and this entry went in through PR "docs: P3 merge log" on docs/p3-merge-log. The 4 Dependabot alerts were all closed as fixed by GitHub at 18:15:54 UTC, right after the merge, because the Phase 3 lockfile already held patched versions: cross-spawn (critical, dev) now 7.1.2, fixed in 7.1.0; effect (high, runtime, transitive) now 3.22.6, fixed in 3.22.1; minimatch (medium ×2, dev) now 11.0.9, fixed in 11.0.1 and 11.0.8.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted the merge summary and the Dependabot list as given, with no change asked; moved on to Phase 4 (Entry 63).
 * How I verified it (tests, manual trace, diff): gh pr checks 5 --required (all pass) and gh pr view 5 (state MERGED, merge commit adffa66, parents checked with git log). git ls-remote showed no phase-3-auth branch on origin, and git branch showed none locally. gh api repos/midozouari/venzini/dependabot/alerts read only, with every alert's state fixed and 0 open. Prompt copied from the session transcript.
+
+
+Entry 63 – Start Phase 4 (Resources): task review and P4-T1 plan
+
+* Prompt (exact):
+
+  ```text
+  Start Phase 4 (Resources).
+  1. From an up-to-date main, create the branch phase-4-resources.
+  2. Read the SRS and SDD parts for API-06, API-07, API-08 and API-P3, plus the related business rules, data model, error codes and roles.
+  3. Compare them with the draft Phase 4 tasks below and tell me what to confirm, change, add or remove. Note any SDD deviation.
+     P4-T1 Read resources (API-06: tankers, drivers, stock, last update)
+     P4-T2 Save resources (API-07: validation, warnings, new version on save)
+     P4-T3 Locking (locked once decided; 409 when locked)
+     P4-T4 Trip times (API-08: actual departure and return)
+     P4-T5 Trips list (API-P3: estimated vs actual times and gap)
+     P4-T6 Tests + CI (boundary values, state transitions)
+  4. Give the final task list with the STQA techniques per task, and the plan for P4-T1 only.
+  Change no code. STOP and wait for my OK.
+  ```
+
+* What Claude Code gave back (1–2 lines): Created phase-4-resources from an up-to-date main and compared the draft with the SDD/SRS: T1, T2 and T5 confirmed with additions; T3 rescoped (P4 checks the lock and turns the BR-30 trigger into 409 ERR-VAL-04 with a per-day advisory lock, a later phase sets `locked`); cancel added to T4; T6 became the UC-02/UC-10 flow tests, gates and docs; phase review added. Listed the SRS/SDD differences (SRS 9.3 response without `version_no`; SDD 5.4 "four trip columns" where seven are written; the ERR-VAL-04 wording for a trip not yet approved), four questions, the task list with STQA techniques and the P4-T1 plan.
+* What I accepted / rejected / changed: Answered yes to the four recommendations (rows left out keep the latest values, and on a day's first save are unavailable / 0 L; a return time in the future is refused and recorded in sdd-deviations.md; the trips list shows only the decided current plan's routes, empty before; open trips count only from earlier days). Approved the task list with two changes: P4-T4 tests use a fake clock given to the service; P4-T3 must check whether API-07's request carries a base version. Asked for the SDD 5.4 wording gap and the ERR-VAL-04 message to be noted in sdd-deviations.md as notes. Approved the P4-T1 plan.
+* How I verified it (tests, manual trace, diff): Read SDD 5.4, 5.5.3 (TBL-08 to TBL-14, TBL-19), 5.6.1, 5.6.3, 5.7, 5.10.3, 6.1.1 and the traceability table, and SRS FR-04, FR-07 to FR-13, FR-78, FR-79, FR-84, BR register, 9.2, 9.3 and 14.2 from the PDFs; checked schema.prisma, the BR-30 trigger migration, packages/contracts/src/resources.ts, the MSW resources handler and the fixtures. No code changed.
+
+
+Entry 64 – P4-T1 Read resources (API-06)
+
+* Prompt (exact):
+
+  ```text
+  Answers to your questions:
+  1. Partial save: yes to both. Rows left out keep their values from the latest version. On the first save of a day, left-out tankers and drivers are unavailable and left-out stock is 0 L.
+  2. Return time in the future: yes, refuse it. Record it in sdd-deviations.md.
+  3. Trips list scope: yes. Show only the routes of the day's current plan once it is decided; return an empty list before that.
+  4. open_trip / WARN-RES-01: yes, count only departed trips from earlier days.
+
+  Task list: OK, with two changes:
+  - P4-T4: every test that uses "now" runs on a fake clock that the service receives (no real time in tests).
+  - P4-T3: check what the SDD says about API-07's request. If it includes the version the save starts from (base version / If-Match), then of two saves at the same time the second gets 409 ERR-VAL-04 (or the code the SDD names) and nothing is lost. If it doesn't, keep your test (versions 4 and 5). Tell me which case applies and quote the section.
+
+  Also note the SDD 5.4 wording gap (7 trip columns, not 4) and the ERR-VAL-04 message issue in sdd-deviations.md as notes, not deviations.
+
+  P4-T1 plan: OK, go ahead.
+  Build P4-T1 as planned, run all the checks (lint, format, typecheck, test, API tests, build, e2e), then STOP and give me a short summary: files added, test count, coverage for the resources module, anything that failed or surprised you.
+  Do not commit, push, or update the prompt log until I say OK.
+  ```
+
+* What Claude Code gave back (1–2 lines): For P4-T3, quoted SDD 5.6.3 (API-07 "Request as in SRS 9.3 (tankers[], drivers[], stock[])") and 5.6.1 (expected_version only on plan writes): no base version, so the "versions 4 and 5" test stays. Built ResourcesModule (MOD-RES) with GET /resources/{day} for dispatcher and manager: latest version, master data joined, open trips of earlier days, locked flag, last update by/at, 404 ERR-API-01. Reported two surprises: the shared LocalDate accepted impossible days such as 2026-11-31 (toDbDate then threw, a 500), and the SDD module-boundary lint rules do not exist in the repo.
+* What I accepted / rejected / changed: Accepted P4-T1 with one fix first: the real-calendar check goes into the shared LocalDate (2026-11-31 and 2026-02-29 refused, 2028-02-29 accepted), the service's own check is removed, and every endpoint that takes a day is tested for 400 ERR-VAL-02. Asked for the boundary-lint item in the backlog (Phase 8), two commits (fix, then feat), this prompt-log commit, the push and the draft PR "Phase 4 – Resources"; the sdd-deviations.md changes go with P4-T4.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; pnpm test passes (api unit 277, +17 new; web 72; contracts 36; sample-data 52); pnpm test:api 604/604 (+16 new in resources-read.e2e-spec.ts; the TC-SEC-01 role matrix now covers API-06); coverage of src/resources 98% statements, 92.9% branches, 100% functions and lines; pnpm e2e 260 passed, 1 skipped.
