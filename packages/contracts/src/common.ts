@@ -1,7 +1,21 @@
 import { z } from 'zod';
 
-/** A delivery day or sales date: a local date in Africa/Tunis, YYYY-MM-DD (SDD 5.3.2, 6.5). */
-export const LocalDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date (YYYY-MM-DD)');
+const DATE_RULE = 'must be a date (YYYY-MM-DD)';
+
+/** True when "YYYY-MM-DD" names a real calendar day (no 31 Nov, no 29 Feb outside leap years). */
+function isCalendarDay(value: string): boolean {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/**
+ * A delivery day or sales date: a local date in Africa/Tunis, YYYY-MM-DD (SDD 5.3.2, 6.5), and a real
+ * calendar day, so 2026-11-31 is refused with ERR-VAL-02 like any other bad date.
+ */
+export const LocalDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, DATE_RULE)
+  .refine(isCalendarDay, DATE_RULE);
 /** An instant: ISO 8601 in UTC (SDD 5.6.1). */
 export const IsoDateTime = z.iso.datetime();
 /** A local wall-clock time, 24 h "HH:MM" (delivery windows). */

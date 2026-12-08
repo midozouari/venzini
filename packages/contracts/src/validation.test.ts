@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { ERRORS, fieldLabel, fieldPath, formatMessage, toValidationFailure } from './index';
+import {
+  ERRORS,
+  fieldLabel,
+  fieldPath,
+  formatMessage,
+  LocalDate,
+  toValidationFailure,
+} from './index';
 
 /** The Zod error a schema raises for a value. */
 function zodError(schema: z.ZodType, value: unknown): z.ZodError {
@@ -109,5 +116,34 @@ describe('ERR-SYS-01 variants (P1-T4)', () => {
     }
     expect(ERRORS['ERR-SYS-02'].level).toBe('fatal');
     expect(ERRORS['ERR-SYS-04'].level).toBe('fatal');
+  });
+});
+
+describe('LocalDate (SDD 5.3.2): YYYY-MM-DD and a real calendar day', () => {
+  it.each(['2026-11-03', '2026-11-30', '2026-12-31', '2026-01-01', '2028-02-29', '2000-02-29'])(
+    'accepts %s',
+    (day) => {
+      expect(LocalDate.safeParse(day).success).toBe(true);
+    },
+  );
+
+  it.each([
+    '2026-11-31',
+    '2026-02-29',
+    '1900-02-29',
+    '2026-04-31',
+    '2026-13-01',
+    '2026-00-10',
+    '2026-11-00',
+    '2026-11-3',
+    '03/11/2026',
+    '2026-11-03T00:00',
+    'tomorrow',
+  ])('refuses %j as ERR-VAL-02 naming the field', (day) => {
+    expect(toValidationFailure(zodError(z.object({ day: LocalDate }), { day }))).toEqual({
+      code: 'ERR-VAL-02',
+      params: { field: 'Day', rule: 'must be a date (YYYY-MM-DD)' },
+      field: 'day',
+    });
   });
 });

@@ -567,3 +567,25 @@ describe('history and administration (UC-08, UC-09, UC-11)', () => {
     expect(n.data_unavailable.map((d) => d.station_id)).toContain('ST021');
   });
 });
+
+describe('impossible calendar dates (LocalDate, SDD 5.3.2): 400 ERR-VAL-02 on every endpoint with a day', () => {
+  const BAD = '2026-11-31';
+  const requests: [EndpointId, Role, string, string, unknown?][] = [
+    ['API-06', 'dispatcher', 'GET', `/resources/${BAD}`],
+    ['API-07', 'dispatcher', 'PUT', `/resources/${BAD}`, { tankers: [], drivers: [], stock: [] }],
+    ['API-P3', 'dispatcher', 'GET', `/trips?day=${BAD}`],
+    ['API-09', 'manager', 'GET', `/network?day=${BAD}`],
+    ['API-10', 'manager', 'GET', `/forecasts?station=ST014&fuel=DIESEL&ref_date=${BAD}`],
+    ['API-11', 'manager', 'POST', '/plans', { delivery_day: BAD }],
+    ['API-P2', 'manager', 'GET', `/plans?day=${BAD}`],
+    ['API-17', 'manager', 'GET', `/decisions?from=${BAD}`],
+    ['API-17', 'manager', 'GET', `/decisions?to=${BAD}`],
+  ];
+
+  it.each(requests)('%s as %s: %s %s', async (_id, role, method, path, body) => {
+    expect((await login(LOGINS[role])).status).toBe(200);
+    const res = await call(method, path, body);
+    expect(res.status).toBe(400);
+    expect(errorCode(res)).toBe('ERR-VAL-02');
+  });
+});
