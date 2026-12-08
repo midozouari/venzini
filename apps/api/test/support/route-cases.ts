@@ -69,6 +69,7 @@ export const ROUTE_CASES: Record<string, (ctx: CaseContext) => RouteCase> = {
     params: { id: 'ST001' },
     body: { name: `Matrix Station ${pad(c.next())}` },
   }),
+  'ResourcesController.get': () => ({ params: { day: '2026-11-03' } }),
 };
 
 /** The route's path with its `:params` filled in. */

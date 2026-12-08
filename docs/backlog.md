@@ -148,6 +148,8 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Open for Phase 8 (P3 review, QA-P3-02).** A few defensive branches are never taken by the tests: the absent-method and absent-IP fallbacks in `apps/api/src/core/security/csrf.guard.ts` and `apps/api/src/auth/session.guard.ts`, and the no-transaction default of `revokeAllForUser` in `apps/api/src/auth/session.repository.ts`. Add one unit case each (a request with no `ip`, a repository call without a transaction).
 
+**Open for Phase 8 (P4-T1).** Module-boundary lint rules (SDD) not set up: no eslint-plugin-boundaries/madge. Add them, Phase 8.
+
 ## 3. Not planned (SRS §20)
 
 Never part of Venzini: price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or warehouse stock; loading at another warehouse; split deliveries; mobile apps, live tracking or real integrations; FR-10; plan handover to drivers.
