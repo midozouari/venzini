@@ -7,56 +7,21 @@
 //   time, a full copy of the rows (left-out rows keep the latest values; on a first save: unavailable,
 //   0 L), the earlier version untouched; API-06 then reads it; WARN-RES-01 never blocks; a version whose
 //   last row the database refuses leaves no row behind (one transaction).
-import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CSRF_HEADER, CSRF_VALUE, SaveResourcesResponse } from '@venzini/contracts';
-import { Client } from 'pg';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { seed } from '../../prisma/seed-core';
+import { describe, expect, it } from 'vitest';
 import { ResourceRepository } from '../../src/resources/resource.repository';
 import { FixedClock } from '../../src/testing/fixed-clock';
-import { ACCOUNTS, DEMO_PASSWORD } from '../support/route-cases';
-import { createTestApp, resetRateLimits, TestSchema } from '../support/test-app';
+import { ACCOUNTS } from '../support/route-cases';
+import { useApiSuite, type Role } from '../support/api-suite';
 
 const RESOURCES = '/api/v1/resources';
 const NOW = '2026-11-02T07:00:00.000Z'; // the demo clock: 02 Nov 2026 08:00 Tunis time
 
-const schema = new TestSchema();
 const clock = new FixedClock(NOW);
-let app: NestExpressApplication;
-let db: Client;
-const cookies = new Map<string, string>();
-
-beforeAll(async () => {
-  await schema.create();
-  await seed({ connectionString: schema.ownerUrl, demoPassword: DEMO_PASSWORD });
-  app = await createTestApp({ schema, clock });
-  db = new Client({ connectionString: schema.ownerUrl });
-  await db.connect();
-}, 120_000);
-
-afterAll(async () => {
-  await db?.end();
-  await app?.close();
-  await schema.drop();
-});
-
-beforeEach(() => resetRateLimits(app));
-
-const http = () => request(app.getHttpServer());
-
-async function loginAs(role: keyof typeof ACCOUNTS): Promise<string> {
-  const known = cookies.get(role);
-  if (known) return known;
-  const res = await http()
-    .post('/api/v1/auth/login')
-    .set(CSRF_HEADER, CSRF_VALUE)
-    .send({ login: ACCOUNTS[role], password: DEMO_PASSWORD });
-  expect(res.status, `login ${role}`).toBe(200);
-  const cookie = (res.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
-  cookies.set(role, cookie);
-  return cookie;
-}
+const suite = useApiSuite({ clock });
+const http = () => suite.http();
+const loginAs = (role: Role) => suite.loginAs(role);
 
 interface Body {
   tankers?: { tanker_id: string; available: boolean }[];
@@ -79,7 +44,7 @@ async function save(day: string, body: Body, role: keyof typeof ACCOUNTS = 'disp
 }
 
 async function versions(day: string) {
-  const r = await db.query<{
+  const r = await suite.db.query<{
     resource_version_id: string;
     version_no: number;
     saved_at: Date;
@@ -96,15 +61,15 @@ async function versions(day: string) {
 /** The rows of one version, sorted, as plain values. */
 async function rowsOf(versionId: string) {
   const [tankers, drivers, stock] = [
-    await db.query(
+    await suite.db.query(
       `SELECT tanker_id, available FROM tanker_availability WHERE resource_version_id = $1 ORDER BY tanker_id`,
       [versionId],
     ),
-    await db.query(
+    await suite.db.query(
       `SELECT driver_id, available FROM driver_availability WHERE resource_version_id = $1 ORDER BY driver_id`,
       [versionId],
     ),
-    await db.query(
+    await suite.db.query(
       `SELECT warehouse_id, fuel_type_id, stock_l FROM warehouse_stock
         WHERE resource_version_id = $1 ORDER BY warehouse_id, fuel_type_id`,
       [versionId],
@@ -227,12 +192,12 @@ describe('API-07 request checks (400, nothing written)', () => {
   });
 
   it('refuses an inactive tanker', async () => {
-    await db.query(`UPDATE tanker SET status = 'inactive' WHERE tanker_id = 'T-04'`);
+    await suite.db.query(`UPDATE tanker SET status = 'inactive' WHERE tanker_id = 'T-04'`);
     try {
       const res = await save(DAY, { tankers: [{ tanker_id: 'T-04', available: true }] });
       expectError(res, 400, 'ERR-VAL-02', 'tankers[0].tanker_id');
     } finally {
-      await db.query(`UPDATE tanker SET status = 'active' WHERE tanker_id = 'T-04'`);
+      await suite.db.query(`UPDATE tanker SET status = 'active' WHERE tanker_id = 'T-04'`);
     }
     expect(await versions(DAY)).toEqual([]);
   });
@@ -258,7 +223,7 @@ describe('API-07 stock boundary values (FR-09; column limit)', () => {
     // 0 on the first save: accepted (always); 1 and the maximum: each a change.
     const res = await save(DAY, stock(value));
     expect(res.status, JSON.stringify(res.body)).toBe(200);
-    const stored = await db.query<{ stock_l: number }>(
+    const stored = await suite.db.query<{ stock_l: number }>(
       `SELECT stock_l FROM warehouse_stock
         WHERE resource_version_id = $1 AND warehouse_id = 'WH-NOR' AND fuel_type_id = 'DIESEL'`,
       [res.body.resource_version_id],
@@ -341,14 +306,14 @@ describe('API-07 saves a full new version (TBL-11, FR-11, FR-12, NFR-26)', () =>
     const rows = await rowsOf(res.body.resource_version_id);
     const active = async (table: string, id: string) =>
       (
-        await db.query(`SELECT ${id} FROM ${table} WHERE status = 'active' ORDER BY ${id}`)
+        await suite.db.query(`SELECT ${id} FROM ${table} WHERE status = 'active' ORDER BY ${id}`)
       ).rows.map((r) => r[id] as string);
     expect(rows.tankers.map((t) => t.tanker_id)).toEqual(await active('tanker', 'tanker_id'));
     expect(rows.tankers.filter((t) => t.available).map((t) => t.tanker_id)).toEqual(['T-02']);
     expect(rows.drivers.map((d) => d.driver_id)).toEqual(await active('driver', 'driver_id'));
     expect(rows.drivers.filter((d) => d.available).map((d) => d.driver_id)).toEqual(['D-03']);
     const warehouses = await active('warehouse', 'warehouse_id');
-    const fuels = (await db.query(`SELECT fuel_type_id FROM fuel_type`)).rows;
+    const fuels = (await suite.db.query(`SELECT fuel_type_id FROM fuel_type`)).rows;
     expect(rows.stock).toHaveLength(warehouses.length * fuels.length);
     expect(rows.stock.filter((s) => s.stock_l !== 0)).toEqual([
       { warehouse_id: 'WH-SUD', fuel_type_id: 'P95', stock_l: 90000 },
@@ -368,7 +333,7 @@ describe('API-07 saves a full new version (TBL-11, FR-11, FR-12, NFR-26)', () =>
 
 describe('API-07 WARN-RES-01 (FR-07: a warning, never a block)', () => {
   async function departed() {
-    const r = await db.query<{ tanker_id: string; route_id: string }>(
+    const r = await suite.db.query<{ tanker_id: string; route_id: string }>(
       `SELECT r.tanker_id, r.route_id FROM route r JOIN plan p USING (plan_id)
         WHERE r.trip_status = 'departed' AND p.delivery_day < '2026-11-03'`,
     );
@@ -420,11 +385,13 @@ describe('API-07 WARN-RES-01 (FR-07: a warning, never a block)', () => {
 describe('API-07 one transaction (NFR-26): a refused row leaves nothing behind', () => {
   it('rolls back the version and every row when the database refuses the last stock row', async () => {
     const day = '2026-11-29';
-    const repo = app.get(ResourceRepository);
-    const user = await db.query<{ id: string }>(`SELECT id FROM app_user WHERE login = 'karim.b'`);
+    const repo = suite.app.get(ResourceRepository);
+    const user = await suite.db.query<{ id: string }>(
+      `SELECT id FROM app_user WHERE login = 'karim.b'`,
+    );
     const count = async () =>
       (
-        await db.query<{ n: string }>(
+        await suite.db.query<{ n: string }>(
           `SELECT (SELECT count(*) FROM resource_version) + (SELECT count(*) FROM tanker_availability)
                 + (SELECT count(*) FROM driver_availability) + (SELECT count(*) FROM warehouse_stock) AS n`,
         )

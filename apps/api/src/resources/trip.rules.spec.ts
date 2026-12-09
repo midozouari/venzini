@@ -9,6 +9,7 @@
 import type { TripStatus, UpdateTripRequest } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
 import { VenziniError } from '../core/errors/venzini-error';
+import { SM03_DEP, SM03_REQUESTS, SM03_RET, SM03_TABLE, type Sm03Request } from '../testing/sm-03';
 import {
   checkApproved,
   nextTrip,
@@ -22,8 +23,8 @@ const NOW = new Date('2026-11-02T07:00:00.000Z'); // 02 Nov 2026 08:00 Tunis tim
 const at = (iso: string) => new Date(iso);
 const plusS = (d: Date, s: number) => new Date(d.getTime() + s * 1000).toISOString();
 
-const DEP = '2026-11-01T05:00:00.000Z';
-const RET = '2026-11-01T13:45:00.000Z';
+const DEP = SM03_DEP;
+const RET = SM03_RET;
 
 function trip(over: Partial<TripRecord> = {}): TripRecord {
   return {
@@ -73,36 +74,11 @@ function errorOf(run: () => unknown): VenziniError {
   throw new Error('expected a VenziniError');
 }
 
-const REQUESTS: Record<string, UpdateTripRequest> = {
-  departure: { actual_departure: DEP },
-  'return only': { actual_return: RET },
-  both: { actual_departure: DEP, actual_return: RET },
-  cancel: { cancel: true, reason: 'Tanker breakdown' },
-};
+const REQUESTS: Record<Sm03Request, UpdateTripRequest> = SM03_REQUESTS;
 
 describe('SM-03 state transition table (every state × every request)', () => {
-  // [state, request, resulting state or error code, error field]
-  const TABLE: [TripStatus, string, string, string?][] = [
-    ['planned', 'departure', 'departed'],
-    ['planned', 'return only', 'ERR-VAL-01', 'actual_departure'],
-    ['planned', 'both', 'returned'],
-    ['planned', 'cancel', 'cancelled'],
-    ['departed', 'departure', 'departed'],
-    ['departed', 'return only', 'returned'],
-    ['departed', 'both', 'returned'],
-    ['departed', 'cancel', 'ERR-VAL-04'],
-    ['returned', 'departure', 'ERR-VAL-04'],
-    ['returned', 'return only', 'ERR-VAL-04'],
-    ['returned', 'both', 'ERR-VAL-04'],
-    ['returned', 'cancel', 'ERR-VAL-04'],
-    ['cancelled', 'departure', 'ERR-VAL-04'],
-    ['cancelled', 'return only', 'ERR-VAL-04'],
-    ['cancelled', 'both', 'ERR-VAL-04'],
-    ['cancelled', 'cancel', 'ERR-VAL-04'],
-  ];
-
-  it.each(TABLE)('%s + %s → %s', (state, request, expected, field) => {
-    const body = REQUESTS[request]!;
+  it.each(SM03_TABLE)('%s + %s → %s', (state, request, expected, field) => {
+    const body = REQUESTS[request];
     if (expected.startsWith('ERR-')) {
       const e = errorOf(() => nextTrip(inState(state), body, NOW));
       expect(e.code).toBe(expected);
@@ -114,7 +90,7 @@ describe('SM-03 state transition table (every state × every request)', () => {
   });
 
   it('cancel stores the reason and no times or gap', () => {
-    expect(nextTrip(trip(), REQUESTS.cancel!, NOW)).toEqual({
+    expect(nextTrip(trip(), REQUESTS.cancel, NOW)).toEqual({
       trip_status: 'cancelled',
       actual_departure: null,
       actual_return: null,
@@ -219,7 +195,7 @@ describe('FR-84 gap', () => {
   const est = { departure: at('2026-11-01T05:00:00.000Z'), return: at('2026-11-01T13:00:00.000Z') };
 
   it('8 h 00 estimated, 8 h 45 actual → +45 min, +9.4 % (the FR-84 acceptance example)', () => {
-    const change = nextTrip(trip(), REQUESTS.both!, NOW);
+    const change = nextTrip(trip(), REQUESTS.both, NOW);
     expect(change.time_gap_min).toBe(45);
     expect(toTrip({ ...trip(), ...change })).toMatchObject({ time_gap_min: 45, time_gap_pct: 9.4 });
   });

@@ -26,9 +26,13 @@ export class ZodValidationPipe<S extends z.ZodType> implements PipeTransform<unk
 
 /**
  * The request body, validated by a contracts schema: `create(@ZodBody(CreateUserRequest) body)`.
- * The same schema documents the body in Swagger (ADR-04), so validation and docs never disagree.
+ * The same schema documents the body in Swagger (ADR-04), so validation and docs never disagree; the
+ * optional named examples fill Swagger's "Try it out" (P4-T6).
  */
-export function ZodBody<S extends z.ZodType>(schema: S): ParameterDecorator {
+export function ZodBody<S extends z.ZodType>(
+  schema: S,
+  examples?: Record<string, { summary: string; value: z.input<S> }>,
+): ParameterDecorator {
   const body = Body(new ZodValidationPipe(schema));
   return (target, propertyKey, index) => {
     body(target, propertyKey, index);
@@ -37,7 +41,11 @@ export function ZodBody<S extends z.ZodType>(schema: S): ParameterDecorator {
     // ApiBody is a method decorator: apply it to the method this parameter belongs to.
     const descriptor = Object.getOwnPropertyDescriptor(target, propertyKey);
     if (descriptor) {
-      ApiBody({ required: true, schema: toOpenApiSchema(schema) })(target, propertyKey, descriptor);
+      ApiBody({ required: true, schema: toOpenApiSchema(schema), examples })(
+        target,
+        propertyKey,
+        descriptor,
+      );
     }
   };
 }

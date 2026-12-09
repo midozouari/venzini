@@ -204,6 +204,16 @@ describe('hasChange: at least one value changed', () => {
     ['tanker true → false', body({ tankers: [{ tanker_id: 'T-01', available: false }] }), true],
     ['tanker same value', body({ tankers: [{ tanker_id: 'T-01', available: true }] }), false],
     [
+      'tanker not in the latest, true',
+      body({ tankers: [{ tanker_id: 'T-03', available: true }] }),
+      true,
+    ],
+    [
+      'tanker not in the latest, false (= default)',
+      body({ tankers: [{ tanker_id: 'T-03', available: false }] }),
+      false,
+    ],
+    [
       'driver not in the latest, true',
       body({ drivers: [{ driver_id: 'D-02', available: true }] }),
       true,

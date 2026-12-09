@@ -6,45 +6,21 @@
 // - gray box around the service: raw SQL and the repository alone are still refused by the trigger,
 //   and Prisma's wrapping of that refusal is recognised;
 // - every locked seeded past day gives 409 (P4-T2 gave a 500 from the trigger), the open days 200.
-import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CSRF_HEADER, CSRF_VALUE, displayDay } from '@venzini/contracts';
-import { Client } from 'pg';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { seed } from '../../prisma/seed-core';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { isCheckViolation } from '../../src/core/prisma/day-lock';
 import { ResourceRepository } from '../../src/resources/resource.repository';
 import { dayLockWaiters, holdDayLock as holdLock, until } from '../support/day-lock';
-import { ACCOUNTS, DEMO_PASSWORD } from '../support/route-cases';
-import { createTestApp, resetRateLimits, TestSchema } from '../support/test-app';
+import { useApiSuite } from '../support/api-suite';
 
 const RESOURCES = '/api/v1/resources';
 
-const schema = new TestSchema();
-let app: NestExpressApplication;
-let db: Client;
+const suite = useApiSuite();
 let cookie: string;
-
 beforeAll(async () => {
-  await schema.create();
-  await seed({ connectionString: schema.ownerUrl, demoPassword: DEMO_PASSWORD });
-  app = await createTestApp({ schema });
-  db = new Client({ connectionString: schema.ownerUrl });
-  await db.connect();
-  const res = await request(app.getHttpServer())
-    .post('/api/v1/auth/login')
-    .set(CSRF_HEADER, CSRF_VALUE)
-    .send({ login: ACCOUNTS.dispatcher, password: DEMO_PASSWORD });
-  cookie = (res.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
-}, 120_000);
-
-afterAll(async () => {
-  await db?.end();
-  await app?.close();
-  await schema.drop();
+  cookie = await suite.loginAs('dispatcher');
 });
-
-beforeEach(() => resetRateLimits(app));
 
 interface Body {
   tankers?: { tanker_id: string; available: boolean }[];
@@ -53,7 +29,8 @@ interface Body {
 }
 
 function save(day: string, body: Body | object) {
-  return request(app.getHttpServer())
+  return suite
+    .http()
     .put(`${RESOURCES}/${day}`)
     .set(CSRF_HEADER, CSRF_VALUE)
     .set('Cookie', cookie)
@@ -61,7 +38,11 @@ function save(day: string, body: Body | object) {
 }
 
 async function versions(day: string) {
-  const r = await db.query<{ resource_version_id: string; version_no: number; locked: boolean }>(
+  const r = await suite.db.query<{
+    resource_version_id: string;
+    version_no: number;
+    locked: boolean;
+  }>(
     `SELECT resource_version_id, version_no, locked FROM resource_version
       WHERE delivery_day = $1 ORDER BY version_no`,
     [day],
@@ -79,7 +60,7 @@ function expectDecided(res: request.Response, day: string) {
 
 /** Locks the day's latest version, as the decision will (BR-30). */
 async function decide(day: string) {
-  await db.query(
+  await suite.db.query(
     `UPDATE resource_version SET locked = true WHERE resource_version_id =
        (SELECT resource_version_id FROM resource_version WHERE delivery_day = $1
          ORDER BY version_no DESC LIMIT 1)`,
@@ -99,9 +80,7 @@ describe('state transitions: unlocked → locked → save refused (BR-30)', () =
 
   it('locked: API-06 shows it, and a valid save gets 409 ERR-VAL-04 with nothing written', async () => {
     await decide(DAY);
-    const read = await request(app.getHttpServer())
-      .get(`${RESOURCES}/${DAY}`)
-      .set('Cookie', cookie);
+    const read = await suite.http().get(`${RESOURCES}/${DAY}`).set('Cookie', cookie);
     expect(read.body.locked).toBe(true);
 
     expectDecided(await save(DAY, { tankers: [{ tanker_id: 'T-01', available: false }] }), DAY);
@@ -121,7 +100,7 @@ describe('state transitions: unlocked → locked → save refused (BR-30)', () =
 
   it('locked → unlocked is refused by the database: there is no way back', async () => {
     await expect(
-      db.query(`UPDATE resource_version SET locked = false WHERE delivery_day = $1`, [DAY]),
+      suite.db.query(`UPDATE resource_version SET locked = false WHERE delivery_day = $1`, [DAY]),
     ).rejects.toMatchObject({ code: '23514', constraint: 'resource_day_locked' });
     expect(await versions(DAY)).toMatchObject([{ locked: true }]);
   });
@@ -131,13 +110,13 @@ describe('concurrency: the per-day advisory lock (SDD 5.10.3)', () => {
   const DAY = '2026-11-03';
 
   // Saves of this test's own app waiting for the day's lock, and the lock held by the test.
-  const waiters = (day: string) => dayLockWaiters(db, day, schema.name);
-  const holdDayLock = (day: string) => holdLock(schema.ownerUrl, day);
+  const waiters = (day: string) => dayLockWaiters(suite.db, day, suite.schema.name);
+  const holdDayLock = (day: string) => holdLock(suite.schema.ownerUrl, day);
 
   it('two saves at the same moment: versions 4 and 5, the second holds both changes, no 500', async () => {
     const before = await versions(DAY);
     expect(before.at(-1)).toMatchObject({ resource_version_id: 'RV-0192', version_no: 3 });
-    const old = await db.query<{ t01: boolean; d01: boolean }>(
+    const old = await suite.db.query<{ t01: boolean; d01: boolean }>(
       `SELECT (SELECT available FROM tanker_availability WHERE resource_version_id = 'RV-0192' AND tanker_id = 'T-01') AS t01,
               (SELECT available FROM driver_availability WHERE resource_version_id = 'RV-0192' AND driver_id = 'D-01') AS d01`,
     );
@@ -164,7 +143,7 @@ describe('concurrency: the per-day advisory lock (SDD 5.10.3)', () => {
     expect(after.map((v) => v.version_no)).toEqual([...before.map((v) => v.version_no), 4, 5]);
 
     const v5 = after.at(-1)!.resource_version_id;
-    const now = await db.query<{ t01: boolean; d01: boolean }>(
+    const now = await suite.db.query<{ t01: boolean; d01: boolean }>(
       `SELECT (SELECT available FROM tanker_availability WHERE resource_version_id = $1 AND tanker_id = 'T-01') AS t01,
               (SELECT available FROM driver_availability WHERE resource_version_id = $1 AND driver_id = 'D-01') AS d01`,
       [v5],
@@ -204,15 +183,17 @@ describe('the trigger still refuses without the service (gray box, BR-30)', () =
          (SELECT resource_version_id FROM resource_version WHERE delivery_day = $1::date)`,
     ],
   ])('raw SQL: refuses %s (23514, resource_day_locked)', async (_, sql) => {
-    await expect(db.query(sql, [PAST])).rejects.toMatchObject({
+    await expect(suite.db.query(sql, [PAST])).rejects.toMatchObject({
       code: '23514',
       constraint: 'resource_day_locked',
     });
   });
 
   it('the repository alone (no service check) is refused, the error is recognised, nothing is kept', async () => {
-    const repo = app.get(ResourceRepository);
-    const user = await db.query<{ id: string }>(`SELECT id FROM app_user WHERE login = 'karim.b'`);
+    const repo = suite.app.get(ResourceRepository);
+    const user = await suite.db.query<{ id: string }>(
+      `SELECT id FROM app_user WHERE login = 'karim.b'`,
+    );
     const before = await versions(PAST);
     const error = await repo
       .transaction((tx) =>
@@ -237,7 +218,7 @@ describe('the trigger still refuses without the service (gray box, BR-30)', () =
   });
 
   it('the database says an open day and a day without resources are not locked', async () => {
-    const repo = app.get(ResourceRepository);
+    const repo = suite.app.get(ResourceRepository);
     expect(await repo.isLocked('2026-11-03')).toBe(false);
     expect(await repo.isLocked('2026-01-15')).toBe(false); // no resources at all
   });
@@ -245,7 +226,7 @@ describe('the trigger still refuses without the service (gray box, BR-30)', () =
 
 describe('locked seeded past days give 409, never a 500 (P4-T2 finding)', () => {
   it('every day the seed locked (01 Nov and earlier) refuses a save with 409 ERR-VAL-04', async () => {
-    const locked = await db.query<{ day: string }>(
+    const locked = await suite.db.query<{ day: string }>(
       `SELECT DISTINCT to_char(delivery_day, 'YYYY-MM-DD') AS day FROM resource_version
         WHERE locked AND resource_version_id <= 'RV-0192' ORDER BY day`, // seeded IDs only
     );

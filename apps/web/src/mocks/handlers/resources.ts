@@ -72,6 +72,18 @@ function unknownStock(day: Resources, warehouseId: string, i: number) {
     : rowError('Warehouse ID', 'must be an active warehouse', `stock[${i}].warehouse_id`);
 }
 
+/**
+ * The day of a route that is not a trip yet: its plan is not decided, or the route has no approved stop
+ * (API-08: 409 ERR-VAL-04, as the real API). The routes of the session's plans, and of the demo day's
+ * prepared optimal plan before it is generated (the API's seed holds it as the day's draft). Null if unknown.
+ */
+function undecidedRouteDay(routeId: string): string | null {
+  for (const [day, dp] of store.state.plans)
+    if (dp.current.view.routes.some((r) => r.route_id === routeId)) return day;
+  const prepared = fixtures.optimal.view;
+  return prepared.routes.some((r) => r.route_id === routeId) ? prepared.plan.delivery_day : null;
+}
+
 export const resourceHandlers = [
   http.get<{ day: string }>(
     api('/resources/:day'),
@@ -201,7 +213,10 @@ export const resourceHandlers = [
       const body = await readBody(request, UpdateTripRequest);
       if ('error' in body) return body.error;
       const trip = store.state.trips.find((t) => t.route_id === params.routeId);
-      if (!trip) return fail('ERR-API-01');
+      if (!trip) {
+        const day = undecidedRouteDay(params.routeId);
+        return day ? fail('ERR-VAL-04', { day: displayDay(day) }) : fail('ERR-API-01');
+      }
       const day = displayDay(trip.delivery_day);
       const d = body.data;
 

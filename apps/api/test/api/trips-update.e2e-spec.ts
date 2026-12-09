@@ -10,59 +10,26 @@
 // - gray box: trip columns, who and when are stored; nothing else in the route, plan or stops changes;
 // - the day lock never blocks API-08 (a test connection holds 01 Nov's lock);
 // - the same-trip race: cancel and departure forced to overlap on the trip's row lock: one 200, one 409.
-import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CSRF_HEADER, CSRF_VALUE, type TripStatus } from '@venzini/contracts';
 import { Client } from 'pg';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { seed } from '../../prisma/seed-core';
+import { describe, expect, it } from 'vitest';
 import { FixedClock } from '../../src/testing/fixed-clock';
+import { SM03_DEP, SM03_REQUESTS, SM03_RET, SM03_TABLE } from '../../src/testing/sm-03';
 import { dayLockWaiters, holdDayLock, until } from '../support/day-lock';
-import { ACCOUNTS, DEMO_PASSWORD } from '../support/route-cases';
-import { createTestApp, resetRateLimits, TestSchema } from '../support/test-app';
+import { ACCOUNTS } from '../support/route-cases';
+import { useApiSuite, type Role } from '../support/api-suite';
 
 const TRIPS = '/api/v1/trips';
 const NOW = '2026-11-02T07:00:00.000Z'; // the demo clock: 02 Nov 2026 08:00 Tunis time
-const DEP = '2026-11-01T05:00:00.000Z';
-const RET = '2026-11-01T13:45:00.000Z';
+const DEP = SM03_DEP;
+const RET = SM03_RET;
 const plusS = (iso: string, s: number) => new Date(Date.parse(iso) + s * 1000).toISOString();
 
-const schema = new TestSchema();
 const clock = new FixedClock(NOW);
-const cookies = new Map<string, string>();
-let app: NestExpressApplication;
-let db: Client;
-
-beforeAll(async () => {
-  await schema.create();
-  await seed({ connectionString: schema.ownerUrl, demoPassword: DEMO_PASSWORD });
-  app = await createTestApp({ schema, clock });
-  db = new Client({ connectionString: schema.ownerUrl });
-  await db.connect();
-}, 120_000);
-
-afterAll(async () => {
-  await db?.end();
-  await app?.close();
-  await schema.drop();
-});
-
-beforeEach(() => resetRateLimits(app));
-
-const http = () => request(app.getHttpServer());
-
-async function loginAs(role: keyof typeof ACCOUNTS): Promise<string> {
-  const known = cookies.get(role);
-  if (known) return known;
-  const res = await http()
-    .post('/api/v1/auth/login')
-    .set(CSRF_HEADER, CSRF_VALUE)
-    .send({ login: ACCOUNTS[role], password: DEMO_PASSWORD });
-  expect(res.status, `login ${role}`).toBe(200);
-  const cookie = (res.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
-  cookies.set(role, cookie);
-  return cookie;
-}
+const suite = useApiSuite({ clock });
+const http = () => suite.http();
+const loginAs = (role: Role) => suite.loginAs(role);
 
 async function patch(routeId: string, body: unknown, role: keyof typeof ACCOUNTS = 'dispatcher') {
   return http()
@@ -111,7 +78,7 @@ const STATE_COLUMNS: Record<
  * approved stops, planned, estimated 05:00 → 13:00 UTC (8 h 00).
  */
 async function newTrip(o: TripOptions = {}): Promise<string> {
-  const plan = await db.query<{ plan_id: string }>(
+  const plan = await suite.db.query<{ plan_id: string }>(
     `INSERT INTO plan SELECT (jsonb_populate_record(NULL::plan, to_jsonb(p) || jsonb_build_object(
        'plan_id', next_plan_id(), 'status', 'draft', 'is_current', false))).*
        FROM plan p WHERE plan_id = 'PL-2204' RETURNING plan_id`,
@@ -120,7 +87,7 @@ async function newTrip(o: TripOptions = {}): Promise<string> {
   const [estDep, estRet] = o.est ?? ['2026-11-01T05:00:00.000Z', '2026-11-01T13:00:00.000Z'];
   const status = o.status ?? 'planned';
   const { departure, ret, gap, reason } = STATE_COLUMNS[status];
-  const route = await db.query<{ route_id: string }>(
+  const route = await suite.db.query<{ route_id: string }>(
     `INSERT INTO route SELECT (jsonb_populate_record(NULL::route, to_jsonb(r) || jsonb_build_object(
        'route_id', next_route_id(), 'plan_id', $1::text, 'est_departure', $2::timestamptz,
        'est_return', $3::timestamptz, 'trip_status', $4::text, 'actual_departure', $5::timestamptz,
@@ -132,14 +99,14 @@ async function newTrip(o: TripOptions = {}): Promise<string> {
   const routeId = route.rows[0]!.route_id;
   const decisions = o.stops ?? ['approved', 'approved'];
   for (const [i, decision] of decisions.entries())
-    await db.query(
+    await suite.db.query(
       `INSERT INTO stop SELECT (jsonb_populate_record(NULL::stop, to_jsonb(s) || jsonb_build_object(
          'stop_id', next_stop_id(), 'plan_id', $1::text, 'route_id', $2::text,
          'decision_status', $3::text))).*
          FROM stop s WHERE route_id = 'R-09' ORDER BY stop_order OFFSET $4 LIMIT 1`,
       [planId, routeId, decision, i],
     );
-  await db.query(`UPDATE plan SET status = $2::plan_status WHERE plan_id = $1`, [
+  await suite.db.query(`UPDATE plan SET status = $2::plan_status WHERE plan_id = $1`, [
     planId,
     o.plan ?? 'decided',
   ]);
@@ -159,7 +126,7 @@ interface StoredTrip {
 
 /** The trip columns as stored, and every other column of the route row (`rest`). */
 async function stored(routeId: string): Promise<StoredTrip> {
-  const r = await db.query<StoredTrip>(
+  const r = await suite.db.query<StoredTrip>(
     `SELECT trip_status, actual_departure, actual_return, time_gap_min, cancel_reason,
             trip_updated_by, trip_updated_at,
             to_jsonb(r) - ARRAY['actual_departure', 'actual_return', 'time_gap_min', 'trip_status',
@@ -171,7 +138,7 @@ async function stored(routeId: string): Promise<StoredTrip> {
 }
 
 async function karimId(): Promise<string> {
-  const r = await db.query<{ id: string }>(`SELECT id FROM app_user WHERE login = 'karim.b'`);
+  const r = await suite.db.query<{ id: string }>(`SELECT id FROM app_user WHERE login = 'karim.b'`);
   return r.rows[0]!.id;
 }
 
@@ -241,38 +208,12 @@ describe('the body first, then the trip', () => {
 });
 
 describe('SM-03 state transition table (every state × every request), each on a fresh trip', () => {
-  const REQUESTS: Record<string, object> = {
-    departure: { actual_departure: DEP },
-    'return only': { actual_return: RET },
-    both: { actual_departure: DEP, actual_return: RET },
-    cancel: { cancel: true, reason: 'Tanker breakdown' },
-  };
-  // [state, request, resulting state or error code]
-  const TABLE: [TripStatus, string, string][] = [
-    ['planned', 'departure', 'departed'],
-    ['planned', 'return only', 'ERR-VAL-01'],
-    ['planned', 'both', 'returned'],
-    ['planned', 'cancel', 'cancelled'],
-    ['departed', 'departure', 'departed'],
-    ['departed', 'return only', 'returned'],
-    ['departed', 'both', 'returned'],
-    ['departed', 'cancel', 'ERR-VAL-04'],
-    ['returned', 'departure', 'ERR-VAL-04'],
-    ['returned', 'return only', 'ERR-VAL-04'],
-    ['returned', 'both', 'ERR-VAL-04'],
-    ['returned', 'cancel', 'ERR-VAL-04'],
-    ['cancelled', 'departure', 'ERR-VAL-04'],
-    ['cancelled', 'return only', 'ERR-VAL-04'],
-    ['cancelled', 'both', 'ERR-VAL-04'],
-    ['cancelled', 'cancel', 'ERR-VAL-04'],
-  ];
-
-  it.each(TABLE)('%s + %s → %s', async (state, req, expected) => {
+  it.each(SM03_TABLE)('%s + %s → %s', async (state, req, expected, field) => {
     const id = await newTrip({ status: state });
     const before = await stored(id);
-    const res = await patch(id, REQUESTS[req]);
+    const res = await patch(id, SM03_REQUESTS[req]);
     if (expected === 'ERR-VAL-04') expectNotChangeable(res);
-    else if (expected === 'ERR-VAL-01') expectError(res, 400, 'ERR-VAL-01', 'actual_departure');
+    else if (expected === 'ERR-VAL-01') expectError(res, 400, 'ERR-VAL-01', field);
     else {
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect(res.body.trip_status).toBe(expected);
@@ -427,16 +368,17 @@ describe('what the database stores (gray box)', () => {
     const id = await newTrip();
     const planOf = async () =>
       (
-        await db.query(
+        await suite.db.query(
           `SELECT to_jsonb(p) AS p FROM plan p JOIN route r USING (plan_id) WHERE route_id = $1`,
           [id],
         )
       ).rows[0];
     const stopsOf = async () =>
       (
-        await db.query(`SELECT to_jsonb(s) AS s FROM stop s WHERE route_id = $1 ORDER BY stop_id`, [
-          id,
-        ])
+        await suite.db.query(
+          `SELECT to_jsonb(s) AS s FROM stop s WHERE route_id = $1 ORDER BY stop_id`,
+          [id],
+        )
       ).rows;
     const [before, plan, stops] = [await stored(id), await planOf(), await stopsOf()];
 
@@ -460,12 +402,12 @@ describe('what the database stores (gray box)', () => {
 
 describe('the day lock never blocks API-08 (SDD 5.10.3)', () => {
   it("while a connection holds 01 Nov's lock, recording R-09's departure on 01 Nov answers 200 at once", async () => {
-    const locked = await db.query<{ locked: boolean }>(
+    const locked = await suite.db.query<{ locked: boolean }>(
       `SELECT resource_day_is_locked('2026-11-01') AS locked`,
     );
     expect(locked.rows[0]!.locked).toBe(true); // a decided, locked day (BR-30)
 
-    const lock = await holdDayLock(schema.ownerUrl, '2026-11-01');
+    const lock = await holdDayLock(suite.schema.ownerUrl, '2026-11-01');
     try {
       const started = Date.now();
       const res = await patch('R-09', { actual_departure: DEP });
@@ -473,7 +415,7 @@ describe('the day lock never blocks API-08 (SDD 5.10.3)', () => {
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect(res.body.trip_status).toBe('departed');
       expect(ms).toBeLessThan(1_000);
-      expect(await dayLockWaiters(db, '2026-11-01', schema.name)).toBe(0);
+      expect(await dayLockWaiters(suite.db, '2026-11-01', suite.schema.name)).toBe(0);
     } finally {
       await lock.release();
     }
@@ -483,10 +425,10 @@ describe('the day lock never blocks API-08 (SDD 5.10.3)', () => {
 describe("the same-trip race: the trip's row lock (FOR UPDATE)", () => {
   /** Requests of this test's app waiting on a row lock. */
   async function lockWaiters(): Promise<number> {
-    const r = await db.query<{ n: number }>(
+    const r = await suite.db.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM pg_stat_activity
         WHERE application_name = $1 AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()`,
-      [schema.name],
+      [suite.schema.name],
     );
     return r.rows[0]!.n;
   }
@@ -494,7 +436,7 @@ describe("the same-trip race: the trip's row lock (FOR UPDATE)", () => {
   it('a cancel and a departure at the same moment: one 200, one 409, the trip as the winner left it', async () => {
     const id = await newTrip();
     // A connection of its own holds the trip's row until both requests are waiting for it.
-    const holder = new Client({ connectionString: schema.ownerUrl });
+    const holder = new Client({ connectionString: suite.schema.ownerUrl });
     await holder.connect();
     await holder.query('BEGIN');
     await holder.query('SELECT route_id FROM route WHERE route_id = $1 FOR UPDATE', [id]);

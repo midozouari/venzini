@@ -55,7 +55,24 @@ export class TripsController {
   async update(
     @CurrentUser() actor: SessionUser,
     @Param('routeId') routeId: string,
-    @ZodBody(UpdateTripRequest) body: UpdateTripRequest,
+    @ZodBody(UpdateTripRequest, {
+      departure: {
+        summary: 'Record the departure',
+        value: { actual_departure: '2026-11-01T05:05:00Z' },
+      },
+      return: {
+        summary: 'Record the return (and the departure, if not yet recorded)',
+        value: {
+          actual_departure: '2026-11-01T05:05:00Z',
+          actual_return: '2026-11-01T13:50:00Z',
+        },
+      },
+      cancel: {
+        summary: 'Cancel a planned trip',
+        value: { cancel: true, reason: 'Tanker breakdown' },
+      },
+    })
+    body: UpdateTripRequest,
   ): Promise<Trip> {
     // Parsed with the contract, so only its fields ever leave the API.
     return Trip.parse(await this.trips.update(routeId, body, actor));

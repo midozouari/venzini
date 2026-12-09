@@ -6,56 +6,20 @@
 //   a route whose stops were all rejected;
 // - paging boundaries: page_size 1 / 200 / 0 / 201, the last page, a page past the end, page 0;
 // - roles: dispatcher and manager read, admin 403, no session 401.
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { CSRF_HEADER, CSRF_VALUE, TripList } from '@venzini/contracts';
-import { Client } from 'pg';
-import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { seed } from '../../prisma/seed-core';
+import { TripList } from '@venzini/contracts';
+import { describe, expect, it } from 'vitest';
 import { FixedClock } from '../../src/testing/fixed-clock';
-import { ACCOUNTS, DEMO_PASSWORD } from '../support/route-cases';
-import { createTestApp, resetRateLimits, TestSchema } from '../support/test-app';
+import { ACCOUNTS } from '../support/route-cases';
+import { useApiSuite, type Role } from '../support/api-suite';
 
 const TRIPS = '/api/v1/trips';
 const NOW = '2026-11-02T07:00:00.000Z'; // the demo clock: 02 Nov 2026 08:00 Tunis time
 const PAST = '2026-11-01';
 const PAST_IDS = ['R-07', 'R-08', 'R-09', 'R-10', 'R-11', 'R-12'];
 
-const schema = new TestSchema();
-const cookies = new Map<string, string>();
-let app: NestExpressApplication;
-let db: Client;
-
-beforeAll(async () => {
-  await schema.create();
-  await seed({ connectionString: schema.ownerUrl, demoPassword: DEMO_PASSWORD });
-  app = await createTestApp({ schema, clock: new FixedClock(NOW) });
-  db = new Client({ connectionString: schema.ownerUrl });
-  await db.connect();
-}, 120_000);
-
-afterAll(async () => {
-  await db?.end();
-  await app?.close();
-  await schema.drop();
-});
-
-beforeEach(() => resetRateLimits(app));
-
-const http = () => request(app.getHttpServer());
-
-async function loginAs(role: keyof typeof ACCOUNTS): Promise<string> {
-  const known = cookies.get(role);
-  if (known) return known;
-  const res = await http()
-    .post('/api/v1/auth/login')
-    .set(CSRF_HEADER, CSRF_VALUE)
-    .send({ login: ACCOUNTS[role], password: DEMO_PASSWORD });
-  expect(res.status, `login ${role}`).toBe(200);
-  const cookie = (res.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
-  cookies.set(role, cookie);
-  return cookie;
-}
+const suite = useApiSuite({ clock: new FixedClock(NOW) });
+const http = () => suite.http();
+const loginAs = (role: Role) => suite.loginAs(role);
 
 async function list(query: string, role: keyof typeof ACCOUNTS = 'dispatcher') {
   return http()
@@ -73,7 +37,7 @@ const ids = (l: TripList) => l.items.map((t) => t.route_id);
 
 /** A copy of 01 Nov's plan PL-2204 on `day`, as a draft (its routes can still be added). */
 async function newPlan(day: string, current: boolean): Promise<string> {
-  const r = await db.query<{ plan_id: string }>(
+  const r = await suite.db.query<{ plan_id: string }>(
     `INSERT INTO plan SELECT (jsonb_populate_record(NULL::plan, to_jsonb(p) || jsonb_build_object(
        'plan_id', next_plan_id(), 'delivery_day', $1::date, 'status', 'draft',
        'is_current', $2::boolean))).*
@@ -89,14 +53,14 @@ async function newRoute(
   decision: 'approved' | 'rejected',
   source = 'R-09',
 ): Promise<string> {
-  const r = await db.query<{ route_id: string }>(
+  const r = await suite.db.query<{ route_id: string }>(
     `INSERT INTO route SELECT (jsonb_populate_record(NULL::route, to_jsonb(r) || jsonb_build_object(
        'route_id', next_route_id(), 'plan_id', $1::text))).*
        FROM route r WHERE route_id = $2 RETURNING route_id`,
     [planId, source],
   );
   const routeId = r.rows[0]!.route_id;
-  await db.query(
+  await suite.db.query(
     `INSERT INTO stop SELECT (jsonb_populate_record(NULL::stop, to_jsonb(s) || jsonb_build_object(
        'stop_id', next_stop_id(), 'plan_id', $1::text, 'route_id', $2::text,
        'decision_status', $3::text))).*
@@ -107,7 +71,10 @@ async function newRoute(
 }
 
 async function setStatus(planId: string, status: string) {
-  await db.query(`UPDATE plan SET status = $2::plan_status WHERE plan_id = $1`, [planId, status]);
+  await suite.db.query(`UPDATE plan SET status = $2::plan_status WHERE plan_id = $1`, [
+    planId,
+    status,
+  ]);
 }
 
 describe('which trips a day lists', () => {

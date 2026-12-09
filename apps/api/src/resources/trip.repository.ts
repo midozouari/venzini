@@ -1,29 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { TripStatus } from '@venzini/contracts';
 import { PrismaService } from '../core/prisma/prisma.service';
 import { fromDbDate } from '../data/dates';
 import { Prisma } from '../generated/prisma/client';
 import type { TripChange, TripRecord } from './trip.rules';
 
-interface TripRow {
-  route_id: string;
-  plan_id: string;
-  delivery_day: Date;
-  plan_status: string;
-  approved_stops: number;
-  trip_no: number;
-  tanker_id: string;
-  driver_id: string;
-  driver_name: string;
-  home_warehouse_id: string;
-  est_departure: Date;
-  est_return: Date;
-  actual_departure: Date | null;
-  actual_return: Date | null;
-  trip_status: TripStatus;
-  time_gap_min: number | null;
-  cancel_reason: string | null;
-}
+/** A row of SELECT_TRIP: a TripRecord whose day is still the database's DATE. */
+type TripRow = Omit<TripRecord, 'delivery_day'> & { delivery_day: Date };
 
 /**
  * A trip with its plan's day and status, its number of approved stops, its driver's name and its tanker's
@@ -95,11 +77,12 @@ export class TripRepository {
       ${where}
        ORDER BY length(r.route_id), r.route_id
        LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
-    const count = await this.prisma.$queryRaw<{ total: number }[]>`
+    // A COUNT without GROUP BY always returns exactly one row.
+    const [{ total }] = await this.prisma.$queryRaw<[{ total: number }]>`
       SELECT count(*)::int AS total
         FROM route r JOIN plan p ON p.plan_id = r.plan_id
       ${where}`;
-    return { items: rows.map(toRecord), total: count[0]?.total ?? 0 };
+    return { items: rows.map(toRecord), total };
   }
 
   /** Writes the trip columns, who recorded them and when (FR-79: "store with user and timestamp"). */

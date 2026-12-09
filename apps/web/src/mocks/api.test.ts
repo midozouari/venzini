@@ -313,73 +313,10 @@ describe('resources and trips (UC-02, UC-10)', () => {
     expect(errorCode(future)).toBe('ERR-VAL-04');
   });
 
-  // Same answers as the real API (P4-T4, trips-update.e2e-spec.ts): code and field.
-  it.each([
-    [
-      'an unknown trip with a bad body: the body first',
-      'R-99',
-      { cancel: false, reason: 'x' },
-      'ERR-VAL-02',
-      'cancel',
-    ],
-    [
-      'a reason of 201 characters',
-      'R-12',
-      { cancel: true, reason: 'x'.repeat(201) },
-      'ERR-VAL-02',
-      'reason',
-    ],
-    ['a blank reason', 'R-12', { cancel: true, reason: '   ' }, 'ERR-VAL-01', 'reason'],
-    [
-      'cancel mixed with a time',
-      'R-12',
-      { cancel: true, reason: 'x', actual_departure: '2026-11-01T05:00:00Z' },
-      'ERR-VAL-02',
-      'actual_departure',
-    ],
-    [
-      'a return alone on a planned trip',
-      'R-12',
-      { actual_return: '2026-11-01T12:00:00Z' },
-      'ERR-VAL-01',
-      'actual_departure',
-    ],
-    [
-      'a departure in the future',
-      'R-12',
-      { actual_departure: '2026-11-02T07:00:01Z' },
-      'ERR-VAL-02',
-      'actual_departure',
-    ],
-    [
-      'a return equal to the departure',
-      'R-11',
-      { actual_return: '2026-11-01T04:20:00Z' },
-      'ERR-VAL-02',
-      'actual_return',
-    ],
-    [
-      'a return in the future',
-      'R-11',
-      { actual_return: '2026-11-02T07:00:01Z' },
-      'ERR-VAL-02',
-      'actual_return',
-    ],
-  ])('API-08 parity: %s', async (_case, routeId, body, code, field) => {
-    await login('karim.b');
-    const res = await call('PATCH', `/trips/${routeId}`, body);
-    expect([errorCode(res), res.body.error.field]).toEqual([code, field]);
-  });
-
-  it('API-08 parity: an unknown trip with a valid body is 404 ERR-API-01', async () => {
-    await login('karim.b');
-    expect(
-      errorCode(await call('PATCH', '/trips/R-99', { actual_departure: '2026-11-01T05:00:00Z' })),
-    ).toBe('ERR-API-01');
-  });
-
-  // API-P3, same answers as the real API (P4-T5, trips-list.e2e-spec.ts).
-  it('API-P3 parity: 01 Nov lists its 6 trips by route ID with the FR-84 gap; page 1 of 50 by default', async () => {
+  // The status, code and field of API-06, API-07, API-08 and API-P3 are checked against the real API by
+  // the shared table (@venzini/sample-data/parity, parity.test.ts); the API-P3 tests below check the list
+  // content, as trips-list.e2e-spec.ts does on the real API (P4-T5).
+  it('API-P3: 01 Nov lists its 6 trips by route ID with the FR-84 gap; page 1 of 50 by default', async () => {
     await login('sara.m');
     const list = TripList.parse((await call('GET', '/trips?day=2026-11-01')).body);
     expect([list.page, list.page_size, list.total]).toEqual([1, 50, 6]);
@@ -399,7 +336,7 @@ describe('resources and trips (UC-02, UC-10)', () => {
     ['page_size=4&page=2 (the last page)', 2, 4, ['R-11', 'R-12']],
     ['page_size=4&page=3 (past the end)', 3, 4, []],
     ['page_size=200', 1, 200, ['R-07', 'R-08', 'R-09', 'R-10', 'R-11', 'R-12']],
-  ])('API-P3 parity: %s', async (q, page, pageSize, ids) => {
+  ])('API-P3 paging: %s', async (q, page, pageSize, ids) => {
     await login('karim.b');
     const list = TripList.parse(
       (await call('GET', `/trips?day=2026-11-01&${q.split(' ')[0]}`)).body,
@@ -408,7 +345,7 @@ describe('resources and trips (UC-02, UC-10)', () => {
     expect(list.items.map((t) => t.route_id)).toEqual(ids);
   });
 
-  it('API-P3 parity: a day before its decision (03 Nov) has no trips', async () => {
+  it('API-P3: a day before its decision (03 Nov) has no trips', async () => {
     await login('karim.b');
     expect((await call('GET', `/trips?day=${DAY}`)).body).toEqual({
       items: [],
@@ -416,17 +353,6 @@ describe('resources and trips (UC-02, UC-10)', () => {
       page_size: 50,
       total: 0,
     });
-  });
-
-  it.each([
-    ['day=2026-02-30', 'day'],
-    ['day=2026-11-01&page_size=201', 'page_size'],
-    ['day=2026-11-01&page_size=0', 'page_size'],
-    ['day=2026-11-01&page=0', 'page'],
-  ])('API-P3 parity: %s → 400 ERR-VAL-02 naming the field', async (q, field) => {
-    await login('karim.b');
-    const res = await call('GET', `/trips?${q}`);
-    expect([errorCode(res), res.body.error.field]).toEqual(['ERR-VAL-02', field]);
   });
 });
 
@@ -449,6 +375,19 @@ describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 
     expect(errorCode(await call('POST', '/plans', { delivery_day: '2026-11-02' }))).toBe(
       'ERR-PLAN-02',
     );
+  });
+
+  it('API-08: a route of the generated plan, not decided yet, is 409 ERR-VAL-04 like the API (P4-T6)', async () => {
+    const plan = await generate();
+    await login('karim.b');
+    const res = await call('PATCH', `/trips/${plan.routes[0]!.route_id}`, {
+      actual_departure: '2026-11-01T05:00:00Z',
+    });
+    expect([res.status, errorCode(res), res.body.error.message]).toEqual([
+      409,
+      'ERR-VAL-04',
+      'The plan for 03 Nov 2026 is already decided. This data can no longer be changed.',
+    ]);
   });
 
   it('move ST012 to T-02 → overload blocks approval; Reset restores the optimal plan', async () => {

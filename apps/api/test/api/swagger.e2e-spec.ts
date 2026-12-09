@@ -1,6 +1,6 @@
 // Swagger docs (SDD 5.6, ADR-04): available outside production, a JSON 404 in production.
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { formatMessage } from '@venzini/contracts';
+import { formatMessage, SaveResourcesRequest, UpdateTripRequest } from '@venzini/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestApp, TestSchema } from '../support/test-app';
@@ -57,6 +57,64 @@ describe('Swagger docs', () => {
         },
         required: ['login', 'password'],
       });
+    });
+
+    it('documents the Phase 4 endpoints API-06, API-07, API-08 and API-P3 completely (P4-T6)', async () => {
+      const document = (await request(development.getHttpServer()).get('/api/docs-json')).body;
+      const json = (op: { requestBody?: unknown; responses: Record<string, unknown> }) =>
+        (op.responses['200'] as { content: Record<string, { schema: unknown }> }).content[
+          'application/json'
+        ]!.schema;
+      const params = (op: { parameters: { name: string; in: string; required: boolean }[] }) =>
+        op.parameters
+          .filter((p) => p.in !== 'header') // X-Correlation-Id, on every operation
+          .map(({ name, in: where, required }) => ({ name, in: where, required }));
+
+      const read = document.paths['/api/v1/resources/{day}'].get;
+      const save = document.paths['/api/v1/resources/{day}'].put;
+      const update = document.paths['/api/v1/trips/{routeId}'].patch;
+      const list = document.paths['/api/v1/trips'].get;
+      for (const [op, id] of [
+        [read, 'API-06'],
+        [save, 'API-07'],
+        [update, 'API-08'],
+        [list, 'API-P3'],
+      ] as const) {
+        expect(op.summary).toMatch(new RegExp(`^${id} `));
+        expect(op.description.length).toBeGreaterThan(100);
+        expect(json(op)).toBeTruthy();
+        expect(op.responses.default.content['application/json'].schema).toEqual({
+          $ref: '#/components/schemas/ErrorBody',
+        });
+      }
+      expect(params(read)).toEqual([{ name: 'day', in: 'path', required: true }]);
+      expect(params(update)).toEqual([{ name: 'routeId', in: 'path', required: true }]);
+      expect(params(list)).toEqual([
+        { name: 'day', in: 'query', required: true },
+        { name: 'page', in: 'query', required: false },
+        { name: 'page_size', in: 'query', required: false },
+      ]);
+
+      // The request bodies come from the contracts, and every example is a valid request.
+      const examples = (op: { requestBody: { content: Record<string, unknown> } }) =>
+        Object.values(
+          (
+            op.requestBody.content['application/json'] as {
+              examples: Record<string, { value: unknown }>;
+            }
+          ).examples,
+        ).map((e) => e.value);
+      expect(save.requestBody.content['application/json'].schema.required).toEqual([
+        'tankers',
+        'drivers',
+        'stock',
+      ]);
+      expect(examples(save)).toHaveLength(1);
+      for (const value of examples(save))
+        expect(SaveResourcesRequest.safeParse(value).success).toBe(true);
+      expect(examples(update)).toHaveLength(3);
+      for (const value of examples(update))
+        expect(UpdateTripRequest.safeParse(value).success).toBe(true);
     });
 
     it('marks every operation with the vz_session cookie except the public ones (SDD 6.1.2)', async () => {

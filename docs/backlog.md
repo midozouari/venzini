@@ -156,6 +156,8 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Open for Phase 6 (P4-T3).** Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).
 
+**Open for Phase 6 (P4-T6).** SRS FR-11 and FR-12 alternative flow (SDD API-07 side effect): after a resources save, a current draft plan built on an older version must show `resources_changed: true` and a "Regenerate" action. The flag lives on the plan read (API-10), so it is tested with the plans in Phase 6.
+
 **Dependency updates after Phase 4** (repo check, Dec 2026):
 
 - Merge #13 (npm minor/patch group, 22 updates).

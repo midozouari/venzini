@@ -6,52 +6,16 @@
 // - gray box: the latest version is read (a version written in SQL replaces the previous one), its rows
 //   are the stored rows, "last updated by" is the saver, open_trip is the departed trip of an earlier day
 //   only, and the response matches the contract.
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { CSRF_HEADER, CSRF_VALUE, Resources } from '@venzini/contracts';
-import { Client } from 'pg';
-import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { seed } from '../../prisma/seed-core';
-import { ACCOUNTS, DEMO_PASSWORD } from '../support/route-cases';
-import { createTestApp, resetRateLimits, TestSchema } from '../support/test-app';
+import { Resources } from '@venzini/contracts';
+import { describe, expect, it } from 'vitest';
+import { ACCOUNTS } from '../support/route-cases';
+import { useApiSuite, type Role } from '../support/api-suite';
 
 const RESOURCES = '/api/v1/resources';
 
-const schema = new TestSchema();
-let app: NestExpressApplication;
-let db: Client;
-const cookies = new Map<string, string>();
-
-beforeAll(async () => {
-  await schema.create();
-  await seed({ connectionString: schema.ownerUrl, demoPassword: DEMO_PASSWORD });
-  app = await createTestApp({ schema });
-  db = new Client({ connectionString: schema.ownerUrl });
-  await db.connect();
-}, 120_000);
-
-afterAll(async () => {
-  await db?.end();
-  await app?.close();
-  await schema.drop();
-});
-
-beforeEach(() => resetRateLimits(app));
-
-const http = () => request(app.getHttpServer());
-
-async function loginAs(role: keyof typeof ACCOUNTS): Promise<string> {
-  const known = cookies.get(role);
-  if (known) return known;
-  const res = await http()
-    .post('/api/v1/auth/login')
-    .set(CSRF_HEADER, CSRF_VALUE)
-    .send({ login: ACCOUNTS[role], password: DEMO_PASSWORD });
-  expect(res.status, `login ${role}`).toBe(200);
-  const cookie = (res.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
-  cookies.set(role, cookie);
-  return cookie;
-}
+const suite = useApiSuite();
+const http = () => suite.http();
+const loginAs = (role: Role) => suite.loginAs(role);
 
 async function read(day: string, role: keyof typeof ACCOUNTS = 'dispatcher') {
   return http()
@@ -104,7 +68,7 @@ describe('API-06 the resources of a day (gray box)', () => {
     expect(res.status).toBe(200);
     expect(() => Resources.parse(res.body)).not.toThrow();
 
-    const stored = await db.query<{
+    const stored = await suite.db.query<{
       resource_version_id: string;
       version_no: number;
       saved_at: Date;
@@ -127,7 +91,7 @@ describe('API-06 the resources of a day (gray box)', () => {
 
   it('gives the stored rows of that version, joined with the master data (FR-07 to FR-09)', async () => {
     const body = (await read('2026-11-03')).body as Resources;
-    const tankers = await db.query<{
+    const tankers = await suite.db.query<{
       tanker_id: string;
       available: boolean;
       capacity_l: number;
@@ -145,7 +109,7 @@ describe('API-06 the resources of a day (gray box)', () => {
     );
     expect(body.tankers.map(({ open_trip: _, ...t }) => t)).toEqual(tankers.rows);
 
-    const drivers = await db.query(
+    const drivers = await suite.db.query(
       `SELECT da.driver_id, d.full_name, d.home_warehouse_id, da.available
          FROM driver_availability da JOIN driver d USING (driver_id)
         WHERE da.resource_version_id = $1 ORDER BY da.driver_id`,
@@ -153,7 +117,7 @@ describe('API-06 the resources of a day (gray box)', () => {
     );
     expect(body.drivers).toEqual(drivers.rows);
 
-    const stock = await db.query(
+    const stock = await suite.db.query(
       `SELECT ws.warehouse_id, ws.fuel_type_id, ws.stock_l
          FROM warehouse_stock ws JOIN fuel_type f USING (fuel_type_id)
         WHERE ws.resource_version_id = $1 ORDER BY ws.warehouse_id, f.display_order`,
@@ -170,7 +134,7 @@ describe('API-06 the resources of a day (gray box)', () => {
   });
 
   it("marks the open trip of an earlier day on 03 Nov, never the day's own trip (WARN-RES-01)", async () => {
-    const departed = await db.query<{ tanker_id: string; route_id: string; day: string }>(
+    const departed = await suite.db.query<{ tanker_id: string; route_id: string; day: string }>(
       `SELECT r.tanker_id, r.route_id, to_char(p.delivery_day, 'YYYY-MM-DD') AS day
          FROM route r JOIN plan p USING (plan_id) WHERE r.trip_status = 'departed'`,
     );
@@ -192,27 +156,27 @@ describe('API-06 the resources of a day (gray box)', () => {
 
   it('reads the newest version once another one is written (FR-12)', async () => {
     const day = '2026-11-20';
-    const saver = await db.query<{ id: string; full_name: string }>(
+    const saver = await suite.db.query<{ id: string; full_name: string }>(
       `SELECT id, full_name FROM app_user WHERE login = $1`,
       [ACCOUNTS.dispatcher],
     );
     const user = saver.rows[0]!;
     const insertVersion = async (no: number, stock: number, savedAt: string) => {
-      const rv = await db.query<{ resource_version_id: string }>(
+      const rv = await suite.db.query<{ resource_version_id: string }>(
         `INSERT INTO resource_version (delivery_day, version_no, saved_by, saved_at)
          VALUES ($1, $2, $3, $4) RETURNING resource_version_id`,
         [day, no, user.id, savedAt],
       );
       const id = rv.rows[0]!.resource_version_id;
-      await db.query(
+      await suite.db.query(
         `INSERT INTO tanker_availability (resource_version_id, tanker_id, available) VALUES ($1, 'T-01', $2)`,
         [id, no === 1],
       );
-      await db.query(
+      await suite.db.query(
         `INSERT INTO driver_availability (resource_version_id, driver_id, available) VALUES ($1, 'D-01', true)`,
         [id],
       );
-      await db.query(
+      await suite.db.query(
         `INSERT INTO warehouse_stock (resource_version_id, warehouse_id, fuel_type_id, stock_l)
          VALUES ($1, 'WH-RIV', 'DIESEL', $2)`,
         [id, stock],

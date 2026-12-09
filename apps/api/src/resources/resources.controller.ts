@@ -61,7 +61,17 @@ export class ResourcesController {
   async save(
     @CurrentUser() actor: SessionUser,
     @Param(new ZodValidationPipe(DayQuery)) params: z.infer<typeof DayQuery>,
-    @ZodBody(SaveResourcesRequest) body: SaveResourcesRequest,
+    @ZodBody(SaveResourcesRequest, {
+      change: {
+        summary: 'A tanker unavailable, a driver available, a stock figure',
+        value: {
+          tankers: [{ tanker_id: 'T-04', available: false }],
+          drivers: [{ driver_id: 'D-05', available: true }],
+          stock: [{ warehouse_id: 'WH-RIV', fuel_type_id: 'DIESEL', stock_l: 41000 }],
+        },
+      },
+    })
+    body: SaveResourcesRequest,
   ): Promise<SaveResourcesResponse> {
     return SaveResourcesResponse.parse(await this.resources.save(params.day, body, actor));
   }
