@@ -23,6 +23,9 @@ const apiRoot = resolve(__dirname, '../..');
 function withSchema(url: string, schema: string): string {
   const parsed = new URL(url);
   parsed.searchParams.set('options', `-c search_path=${schema}`);
+  // Names every connection after its schema (pg_stat_activity.application_name), so a test can pick out
+  // its own app's connections in the shared venzini_test database (P4-T3: the lock waiters).
+  parsed.searchParams.set('application_name', schema);
   return parsed.toString();
 }
 

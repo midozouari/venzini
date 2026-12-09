@@ -1,6 +1,6 @@
 // API-06 to API-08 and API-P3: daily resources and trips (SDD 5.6.3).
 import { z } from 'zod';
-import { DriverRef, IsoDateTime, LocalDate, paginated, UserRef } from './common';
+import { DriverRef, IsoDateTime, LocalDate, PageQuery, paginated, UserRef } from './common';
 
 export const OpenTrip = z.object({ route_id: z.string(), delivery_day: LocalDate });
 
@@ -40,6 +40,9 @@ export const Resources = z.object({
 });
 export type Resources = z.infer<typeof Resources>;
 
+/** Largest stock a warehouse_stock row holds (stock_l is a PostgreSQL integer). */
+export const STOCK_MAX_L = 2_147_483_647;
+
 export const SaveResourcesRequest = z.strictObject({
   tankers: z.array(z.strictObject({ tanker_id: z.string().min(1), available: z.boolean() })),
   drivers: z.array(z.strictObject({ driver_id: z.string().min(1), available: z.boolean() })),
@@ -47,7 +50,12 @@ export const SaveResourcesRequest = z.strictObject({
     z.strictObject({
       warehouse_id: z.string().min(1),
       fuel_type_id: z.string().min(1),
-      stock_l: z.number().int('must be a whole number').min(0, 'must be 0 or more'),
+      // Upper limit = the PostgreSQL integer column of TBL-14, so a larger value is a 400, not a 500.
+      stock_l: z
+        .number()
+        .int('must be a whole number')
+        .min(0, 'must be 0 or more')
+        .max(STOCK_MAX_L, 'must be 2,147,483,647 or less'),
     }),
   ),
 });
@@ -59,6 +67,7 @@ export const ResourceWarning = z.object({
   route_id: z.string(),
   message: z.string(),
 });
+export type ResourceWarning = z.infer<typeof ResourceWarning>;
 
 export const SaveResourcesResponse = z.object({
   resource_version_id: z.string(),
@@ -96,16 +105,44 @@ export type TripList = z.infer<typeof TripList>;
 
 export const DayQuery = z.object({ day: LocalDate });
 
+/** API-P3 query: the delivery day and the page (SDD 5.6.1: page 1, page_size 50 by default, max 200). */
+export const TripsQuery = DayQuery.extend(PageQuery.shape);
+export type TripsQuery = z.infer<typeof TripsQuery>;
+
+/** Longest cancel reason (SDD API-08, TBL-19 cancel_reason varchar(200)). */
+export const CANCEL_REASON_MAX = 200;
+
+/** API-08 times: one or both; `cancel` is left out (it only picks this form, see UpdateTripRequest). */
 export const RecordTripTimesRequest = z
-  .strictObject({ actual_departure: IsoDateTime.optional(), actual_return: IsoDateTime.optional() })
+  .strictObject({
+    cancel: z.undefined().optional(),
+    actual_departure: IsoDateTime.optional(),
+    actual_return: IsoDateTime.optional(),
+  })
   .refine((v) => v.actual_departure !== undefined || v.actual_return !== undefined, {
     message: 'give a departure or a return time',
   });
 
+/** API-08 cancel, only while the trip is planned (SM-03); the reason is stored trimmed. */
 export const CancelTripRequest = z.strictObject({
   cancel: z.literal(true),
-  reason: z.string().trim().min(1).max(200),
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(CANCEL_REASON_MAX, `must be ${CANCEL_REASON_MAX} characters or less`),
 });
 
-export const UpdateTripRequest = z.union([CancelTripRequest, RecordTripTimesRequest]);
+/**
+ * API-08 body: the `cancel` key picks the form, so an error names the field that broke the rule
+ * (e.g. `reason`), not just "Request" as a plain union of the two forms would.
+ */
+export const UpdateTripRequest = z.discriminatedUnion(
+  'cancel',
+  [CancelTripRequest, RecordTripTimesRequest],
+  {
+    error: (issue) =>
+      issue.code === 'invalid_union' ? 'must be true to cancel the trip' : undefined,
+  },
+);
 export type UpdateTripRequest = z.infer<typeof UpdateTripRequest>;

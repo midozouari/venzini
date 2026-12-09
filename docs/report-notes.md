@@ -92,3 +92,42 @@ to merge, 0 blockers, 2 should fix).
 - First SonarQube gate on PR #5 (new code): passed, 0 bugs, 0 vulnerabilities, 11 code smells, 0.0% duplication, 97.8% coverage. The public ZAP API scan found 0 High, with 120 rules passed (`docs/prompt_log.md` Entry 59).
 
 **Feeds:** backend architecture (auth module, guards, MOD-ADMIN, reference API, transactions and cache ordering), security design (sessions, lockout, RBAC, CSRF, headers, security log OBS-L3 and admin change log OBS-L4, OWASP checklist), testing and quality (STQA techniques, TC-SEC matrix, attack tests, coverage gates, ZAP, SonarQube, Snyk, gitleaks), CI/CD and DevOps (security pipeline, six CI checks), SDD deviations and decisions, and the review process (slim review, tidy skipped on purpose).
+
+## Phase 4 – Resources (09 Dec 2026, e2e9168)
+
+**Built:**
+
+- P4-T1: MOD-RES `ResourcesModule` with `GET /api/v1/resources/{day}` (API-06) for dispatcher and manager. It returns the latest version with master data joined, open trips of earlier days, the locked flag, last update by and at, and 404 ERR-API-01. Before it, a fix in `packages/contracts` added a real-calendar check to the shared `LocalDate`: 2026-11-31 now gives 400 ERR-VAL-02 on every endpoint that takes a day, not a 500.
+- P4-T2: `PUT /api/v1/resources/{day}` (API-07, SRS FR-07 to FR-09, 9.3) for the dispatcher. Pure save rules check that every ID exists and is active, that no row repeats, and that at least one value changes. The request is merged over the latest version and WARN-RES-01 is raised when it applies. One transaction writes a full new version (latest + 1) using the fixed clock.
+- P4-T3: day locking (BR-30, SDD 5.10.3). A shared helper `lockDay(tx, day)` in `core/prisma` takes `pg_advisory_xact_lock` per day, and the locked check then answers 409 ERR-VAL-04 before any row check. The database trigger's refusal is also mapped to 409, so locked seeded past days answer 409 instead of 500.
+- P4-T4: `PATCH` trip times and cancel (API-08, SDD SM-03, SEQ-08, SRS FR-79, FR-84). The states are planned → departed → returned, or planned → cancelled. A cancel needs a reason of up to 200 characters. The trip row is locked with `FOR UPDATE`. `time_gap_min` is set when the return is recorded, and `trip_updated_by` and `trip_updated_at` are stored.
+- P4-T5: `GET /api/v1/trips` (API-P3) for dispatcher and manager; admin gets 403. It is paged with a default size of 50, and `time_gap_pct` is computed on the server when the list is read (TBL-19 stores only minutes).
+- P4-T6: database-aware flow tests for UC-02 (8 tests) and UC-10 (9 tests). One shared mock/API parity table covers API-06, 07, 08 and P3, with a guard test. The phase also added Swagger examples and a Swagger check, plus updates to `sdd-deviations.md` and `backlog.md`.
+
+**Decisions (final):**
+
+- Rows left out of a save keep their latest values. On a day's first save, left-out tankers and drivers are unavailable and left-out stock is 0 L. The first save is always accepted, even with empty lists.
+- WARN-RES-01 counts only departed trips from earlier days and never blocks the save.
+- API-07 carries no base version (SDD 5.6.3), so the per-day advisory lock serialises two saves at the same moment: they get versions 4 and 5 and nothing is lost.
+- Duplicate rows give ERR-VAL-02 "must appear only once". Stock has a contract maximum of 2,147,483,647 L, so a larger value gives 400, not 500.
+- There is no warehouse-to-fuel-type link in the master data (TBL-04, TBL-05), so each version covers every active warehouse × every fuel type.
+- A locked day gives 409 ERR-VAL-04 and no new error code was added. Prisma 7 drops the trigger's constraint name, so SQLSTATE 23514 counts as "day locked" only when `resource_day_is_locked(day)` confirms it. This is recorded as a note in `sdd-deviations.md`.
+- Prisma's 5 s transaction timeout is kept. A Phase 6 backlog line says plan generation must take the day lock only while it writes its result.
+- API-08 never takes the day lock. Trip times can be recorded on a locked day.
+- A departure or a return in the future is refused (the return case is a deviation in `sdd-deviations.md`). There is no earliest allowed time.
+- SM-03 is kept: returned and cancelled trips are read-only, and the time gap always uses the latest stored departure. Only plan status `decided` qualifies; `partly_decided` gets 409.
+- The trips list shows only the routes of the day's current decided plan that have an approved stop. Before the plan is decided, the list is empty.
+- Every test that uses "now" runs on a fake clock given to the service.
+- `sdd-deviations.md` has three notes, none of them deviations:
+  - SDD 5.4 says "four trip columns" but seven are written;
+  - the ERR-VAL-04 wording for a trip that is not approved yet;
+  - cancel comes from SDD SM-03 / API-08, not from UC-10.
+- Mock/API parity is kept in one shared case table that both sides run. Its "future" times use 2099 because the mock's clock runs in real time. The mock now answers 409 ERR-VAL-04 for a route of an undecided plan, like the API.
+
+**Key numbers:**
+
+- API coverage: statements 95.41% (1185/1242) and branches 91.74% (600/654), with 1186 API tests in 58 files, all passing (`docs/reviews/phase-4/phase-review.md`, gate table).
+- Mock/API parity table: 50/50 cases on both the mock and the API (`docs/prompt_log.md` Entry 79).
+- Review result: 0 blockers and 8 findings (1 should fix, CQ-P4-01; 7 nice to have). Firewall: High 0 / Medium 0 / Low 0, secrets found 0. Verdict: ready to merge (`docs/reviews/phase-4/phase-review.md`).
+
+**Feeds:** backend architecture (resources module, transactions, shared day-lock helper, row locking), database design (resource versions, BR-30 trigger mapping, advisory locks), API design and contracts (API-06, 07, 08, P3, paging, error codes, calendar-valid dates), testing and quality (state-transition, decision-table and boundary tests, forced-concurrency red-first tests, UC-02 and UC-10 flow tests, mock/API parity, coverage and duplication gates), SDD deviations and decisions, and the review process (Phase 4 verdict).

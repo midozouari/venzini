@@ -69,6 +69,25 @@ export const ROUTE_CASES: Record<string, (ctx: CaseContext) => RouteCase> = {
     params: { id: 'ST001' },
     body: { name: `Matrix Station ${pad(c.next())}` },
   }),
+  'ResourcesController.get': () => ({ params: { day: '2026-11-03' } }),
+  // A day of its own, so the matrix's saves never change the seeded 03 Nov versions.
+  'ResourcesController.save': (c) => ({
+    params: { day: '2026-12-20' },
+    body: {
+      tankers: [],
+      drivers: [],
+      stock: [{ warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l: c.next() }],
+    },
+  }),
+  'TripsController.list': () => ({ query: { day: '2026-11-01', page: '1', page_size: '50' } }),
+  // R-11, the seeded open trip of decided 01 Nov: each call corrects its departure (a new second each
+  // time, all before any clock), so the trip stays departed and the request stays valid.
+  'TripsController.update': (c) => ({
+    params: { routeId: 'R-11' },
+    body: {
+      actual_departure: new Date(Date.UTC(2026, 10, 1, 4, 0, c.next() % 3600)).toISOString(),
+    },
+  }),
 };
 
 /** The route's path with its `:params` filled in. */

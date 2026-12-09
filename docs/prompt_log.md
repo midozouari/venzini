@@ -1899,5 +1899,480 @@ Entry 62 – Phase 3 merged
   ```
 
 * What Claude Code gave back (1–2 lines): PR #5 "Phase 3 – Auth + Admin" was marked ready and merged into main with a merge commit after all 7 required checks passed (Security, Web, API, E2E Chrome/Firefox/Edge, ZAP API scan). Merge commit adffa66174c126622194a0b0417cb0c5b4294eae on 04 Dec 2026, 18:15 UTC, parents 4ae39e9 (main) and 286557d (phase-3-auth). The remote and local phase-3-auth branches were deleted, and this entry went in through PR "docs: P3 merge log" on docs/p3-merge-log. The 4 Dependabot alerts were all closed as fixed by GitHub at 18:15:54 UTC, right after the merge, because the Phase 3 lockfile already held patched versions: cross-spawn (critical, dev) now 7.1.2, fixed in 7.1.0; effect (high, runtime, transitive) now 3.22.6, fixed in 3.22.1; minimatch (medium ×2, dev) now 11.0.9, fixed in 11.0.1 and 11.0.8.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted the merge summary and the Dependabot list as given, with no change asked; moved on to Phase 4 (Entry 63).
 * How I verified it (tests, manual trace, diff): gh pr checks 5 --required (all pass) and gh pr view 5 (state MERGED, merge commit adffa66, parents checked with git log). git ls-remote showed no phase-3-auth branch on origin, and git branch showed none locally. gh api repos/midozouari/venzini/dependabot/alerts read only, with every alert's state fixed and 0 open. Prompt copied from the session transcript.
+
+
+Entry 63 – Start Phase 4 (Resources): task review and P4-T1 plan
+
+* Prompt (exact):
+
+  ```text
+  Start Phase 4 (Resources).
+  1. From an up-to-date main, create the branch phase-4-resources.
+  2. Read the SRS and SDD parts for API-06, API-07, API-08 and API-P3, plus the related business rules, data model, error codes and roles.
+  3. Compare them with the draft Phase 4 tasks below and tell me what to confirm, change, add or remove. Note any SDD deviation.
+     P4-T1 Read resources (API-06: tankers, drivers, stock, last update)
+     P4-T2 Save resources (API-07: validation, warnings, new version on save)
+     P4-T3 Locking (locked once decided; 409 when locked)
+     P4-T4 Trip times (API-08: actual departure and return)
+     P4-T5 Trips list (API-P3: estimated vs actual times and gap)
+     P4-T6 Tests + CI (boundary values, state transitions)
+  4. Give the final task list with the STQA techniques per task, and the plan for P4-T1 only.
+  Change no code. STOP and wait for my OK.
+  ```
+
+* What Claude Code gave back (1–2 lines): Created phase-4-resources from an up-to-date main and compared the draft with the SDD/SRS: T1, T2 and T5 confirmed with additions; T3 rescoped (P4 checks the lock and turns the BR-30 trigger into 409 ERR-VAL-04 with a per-day advisory lock, a later phase sets `locked`); cancel added to T4; T6 became the UC-02/UC-10 flow tests, gates and docs; phase review added. Listed the SRS/SDD differences (SRS 9.3 response without `version_no`; SDD 5.4 "four trip columns" where seven are written; the ERR-VAL-04 wording for a trip not yet approved), four questions, the task list with STQA techniques and the P4-T1 plan.
+* What I accepted / rejected / changed: Answered yes to the four recommendations (rows left out keep the latest values, and on a day's first save are unavailable / 0 L; a return time in the future is refused and recorded in sdd-deviations.md; the trips list shows only the decided current plan's routes, empty before; open trips count only from earlier days). Approved the task list with two changes: P4-T4 tests use a fake clock given to the service; P4-T3 must check whether API-07's request carries a base version. Asked for the SDD 5.4 wording gap and the ERR-VAL-04 message to be noted in sdd-deviations.md as notes. Approved the P4-T1 plan.
+* How I verified it (tests, manual trace, diff): Read SDD 5.4, 5.5.3 (TBL-08 to TBL-14, TBL-19), 5.6.1, 5.6.3, 5.7, 5.10.3, 6.1.1 and the traceability table, and SRS FR-04, FR-07 to FR-13, FR-78, FR-79, FR-84, BR register, 9.2, 9.3 and 14.2 from the PDFs; checked schema.prisma, the BR-30 trigger migration, packages/contracts/src/resources.ts, the MSW resources handler and the fixtures. No code changed.
+
+
+Entry 64 – P4-T1 Read resources (API-06)
+
+* Prompt (exact):
+
+  ```text
+  Answers to your questions:
+  1. Partial save: yes to both. Rows left out keep their values from the latest version. On the first save of a day, left-out tankers and drivers are unavailable and left-out stock is 0 L.
+  2. Return time in the future: yes, refuse it. Record it in sdd-deviations.md.
+  3. Trips list scope: yes. Show only the routes of the day's current plan once it is decided; return an empty list before that.
+  4. open_trip / WARN-RES-01: yes, count only departed trips from earlier days.
+
+  Task list: OK, with two changes:
+  - P4-T4: every test that uses "now" runs on a fake clock that the service receives (no real time in tests).
+  - P4-T3: check what the SDD says about API-07's request. If it includes the version the save starts from (base version / If-Match), then of two saves at the same time the second gets 409 ERR-VAL-04 (or the code the SDD names) and nothing is lost. If it doesn't, keep your test (versions 4 and 5). Tell me which case applies and quote the section.
+
+  Also note the SDD 5.4 wording gap (7 trip columns, not 4) and the ERR-VAL-04 message issue in sdd-deviations.md as notes, not deviations.
+
+  P4-T1 plan: OK, go ahead.
+  Build P4-T1 as planned, run all the checks (lint, format, typecheck, test, API tests, build, e2e), then STOP and give me a short summary: files added, test count, coverage for the resources module, anything that failed or surprised you.
+  Do not commit, push, or update the prompt log until I say OK.
+  ```
+
+* What Claude Code gave back (1–2 lines): For P4-T3, quoted SDD 5.6.3 (API-07 "Request as in SRS 9.3 (tankers[], drivers[], stock[])") and 5.6.1 (expected_version only on plan writes): no base version, so the "versions 4 and 5" test stays. Built ResourcesModule (MOD-RES) with GET /resources/{day} for dispatcher and manager: latest version, master data joined, open trips of earlier days, locked flag, last update by/at, 404 ERR-API-01. Reported two surprises: the shared LocalDate accepted impossible days such as 2026-11-31 (toDbDate then threw, a 500), and the SDD module-boundary lint rules do not exist in the repo.
+* What I accepted / rejected / changed: Accepted P4-T1 with one fix first: the real-calendar check goes into the shared LocalDate (2026-11-31 and 2026-02-29 refused, 2028-02-29 accepted), the service's own check is removed, and every endpoint that takes a day is tested for 400 ERR-VAL-02. Asked for the boundary-lint item in the backlog (Phase 8), two commits (fix, then feat), this prompt-log commit, the push and the draft PR "Phase 4 – Resources"; the sdd-deviations.md changes go with P4-T4.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; pnpm test passes (api unit 277, +17 new; web 72; contracts 36; sample-data 52); pnpm test:api 604/604 (+16 new in resources-read.e2e-spec.ts; the TC-SEC-01 role matrix now covers API-06); coverage of src/resources 98% statements, 92.9% branches, 100% functions and lines; pnpm e2e 260 passed, 1 skipped.
+
+
+Entry 65 – P4-T1 fix, commits and draft PR
+
+* Prompt (exact):
+
+  ```text
+  OK on P4-T1, with one fix first.
+
+  1. Impossible dates: move the real-calendar check into the shared date format itself (so 2026-11-31 and 2026-02-29 fail there, 2028-02-29 passes), and remove the extra check from the resources service if it's now redundant. Then find every other endpoint that takes a day/date and confirm it now returns 400 ERR-VAL-02 (not 500) on 2026-11-31. Add one API test per such endpoint if none exists. Tell me which endpoints were affected before the fix.
+  2. Run all checks again (lint, format, typecheck, test, test:api, build, e2e).
+  3. If everything passes, make two commits:
+     - fix(contracts): refuse impossible calendar dates in the shared date format
+     - feat(resources): P4-T1 read resources (API-06)
+  4. Add to docs/backlog.md: "Module-boundary lint rules (SDD) not set up: no eslint-plugin-boundaries/madge. Add them, Phase 8." Include it in the feat commit.
+  5. Prompt log: fill in Entry 62's "accepted" field, add Entries 63 and 64. Commit as docs(prompt-log): entries 63-64.
+  6. Push phase-4-resources and open the draft PR "Phase 4 – Resources". Run graphify update . after.
+  7. The sdd-deviations.md changes go with P4-T4, as you suggested.
+
+  STOP after the PR is open. Give me: affected endpoints, test counts, CI status, PR link.
+  ```
+
+* What Claude Code gave back (1–2 lines): Moved the real-calendar check into the shared LocalDate (contracts) and removed the service's own check; API-06 on the API and eight date inputs in the mock (API-06, API-07, API-P3, API-09, API-10, API-11, API-P2, API-17 from/to) now give 400 ERR-VAL-02 on 2026-11-31, where before the API would have given a 500 and the mock 404, 200 (API-07 even saved a version for a day that does not exist) or 422. Committed fix(contracts), feat(resources) with the backlog line, and docs(prompt-log): entries 63-64; pushed and opened draft PR #14 "Phase 4 – Resources".
+* What I accepted / rejected / changed: Accepted P4-T1. Asked to check CI on PR #14 (stop if anything failed), to remove the "Generated with Claude Code" line from the PR description (no AI attribution in commits or PRs), and to plan P4-T2 only, with my earlier answers, the validation order, the error for each case, the tests, and where the P4-T3 lock check plugs in.
+* How I verified it (tests, manual trace, diff): Temporarily restored the old date format to record each endpoint's answer before the fix; pnpm lint, format:check, typecheck, build pass; contracts 53 (+17), web 81 (+9), api unit 265, sample-data 52; test:api 604/604; e2e 260 passed, 1 skipped; coverage of src/resources 98 / 92.85 / 100 / 100.
+
+
+Entry 66 – P4-T2 plan (API-07)
+
+* Prompt (exact):
+
+  ```text
+  Thanks, P4-T1 accepted.
+
+  1. Check CI on PR #14 (gh pr checks 14). If anything failed, stop and tell me why, don't fix yet.
+  2. Remove the "Generated with Claude Code" line from the PR description. No AI attribution in commits or PRs.
+  3. Plan P4-T2 Save resources (API-07) only, using the answers I already gave:
+     - rows left out keep their latest values; on the first save of a day, left-out tankers/drivers are unavailable and left-out stock is 0 L
+     - WARN-RES-01 counts only departed trips from earlier days, and never blocks the save
+     - every ID must exist and be active, no duplicates, at least one value must change
+     - each save writes a full new version in one transaction
+     The plan should cover: files to add or change, the validation order, the error for each case (code + field), and the tests (the decision table, the stock boundary values, and the database tests: rows copied, version +1, a forced failure leaves nothing behind).
+     Leave the lock check and the 409 for P4-T3, but tell me where it will plug in.
+
+  STOP after the plan. No code.
+  ```
+
+* What Claude Code gave back (1–2 lines): CI on PR #14 all green (8/8); removed the attribution line from the PR description. Planned P4-T2: pure save rules (IDs exist and are active, no duplicates, at least one change, merge over the latest version, WARN-RES-01), one transaction writing a full new version (latest + 1), the validation order with the P4-T3 plug-in point (advisory lock and locked check right after reading the latest version), the error and field for each case, the decision table R1–R9, the stock boundary values and the database tests. Raised four points: ERR-VAL-02 rather than ERR-VAL-03 for duplicates, a stock upper limit (the integer column would give a 500), the first save always accepted, and concurrent saves left to P4-T3.
+* What I accepted / rejected / changed: Approved the plan and the four points (ERR-VAL-02 "must appear only once"; .max(2147483647) with boundary tests at 2,147,483,647 and 2,147,483,648; first save always accepted, even with empty lists; P4-T3 fixes concurrent saves). Asked first to check whether the master data links fuel types to warehouses, then to build P4-T2 and stop with a summary, without committing.
+* How I verified it (tests, manual trace, diff): Ran gh pr checks 14 and read back the PR body; read SDD 5.6.3 (API-07), TBL-11 to TBL-14, 5.10.3 and SRS FR-07 to FR-09, 9.3, 14.2; read the contract, the MSW handler, the clock and the station repository's transaction pattern. No code changed.
+
+
+Entry 67 – P4-T2 Save resources (API-07)
+
+* Prompt (exact):
+
+  ```text
+  Plan approved. Answers to section 6:
+  1. Yes, duplicates use ERR-VAL-02 "must appear only once".
+  2. Yes, add .max(2147483647) to the contract, with a boundary test at 2,147,483,647 (accepted) and 2,147,483,648 (refused with 400, not 500).
+  3. Yes, the first save is always accepted, even with empty lists.
+  4. OK, P4-T3 fixes it next.
+
+  One check before building: does the master data say which fuel types each warehouse carries? If yes, the new version's stock rows are only the warehouse's own fuel pairs (not every warehouse x every fuel), and a request row for a fuel the warehouse doesn't carry gets ERR-VAL-02 on stock[i].fuel_type_id. If no such link exists, keep your plan. Tell me which case applies.
+
+  Then build P4-T2 as planned, run all checks (lint, format, typecheck, test, test:api, build, e2e), and STOP with a short summary: files, test counts, coverage of src/resources, anything that surprised you.
+  No commit, no push, no prompt log until I say OK.
+  ```
+
+* What Claude Code gave back (1–2 lines): Confirmed no warehouse-to-fuel-type link exists in the master data (TBL-04, TBL-05), so a version covers every active warehouse x every fuel type. Built PUT /resources/{day} for the dispatcher: pure save rules (active IDs, no duplicates, at least one change except on a first save, merge, WARN-RES-01), one transaction writing latest + 1 with the fixed clock; contract stock_l maximum 2,147,483,647; the mock aligned (duplicates, fuel_type_id field). Reported three surprises: seeded past days are locked, so saving them gave a 500 until P4-T3; one unexplained file-level failure of auth-session.e2e-spec.ts; a pg deprecation warning from Prisma's parallel include queries inside the transaction.
+* What I accepted / rejected / changed: Accepted P4-T2 with two things before committing: read the rows one after another inside the save transaction and confirm the warning is gone; run the full test:api 5 times and, if auth-session never fails, add a watch line to the backlog. Then run all checks, commit, add Entries 65-66, push and stop.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, build pass; contracts 59 (+6), web 88 (+7), api unit 302 (+37), sample-data 52; test:api 642 (+38: resources-save.e2e-spec.ts 31, role matrix); e2e 260 passed, 1 skipped; coverage of src/resources 100 / 98.07 / 100 / 100.
+
+
+Entry 68 – P4-T2 warning fix, 5 runs, commits
+
+* Prompt (exact):
+
+  ```text
+  P4-T2 looks good. Before committing:
+
+  1. Prisma warning: inside the save transaction, run the reads one after another (no Promise.all on the transaction client). Confirm the warning is gone from the test:api output.
+  2. The auth-session.e2e-spec.ts failure: run the full test:api 5 times in a row. If it fails again, capture the full error and stop to tell me before fixing. If it never fails in 5 runs, add a line to docs/backlog.md: "auth-session.e2e-spec.ts failed once as a whole file in a full test:api run (Dec 2026), not reproduced in 5 runs; watch for it."
+  3. Run all checks again.
+  4. If all green:
+     - commit: feat(resources): P4-T2 save resources (API-07)
+     - update the prompt log as planned (Entry 64 accepted, Entries 65 and 66), commit: docs(prompt-log): entries 65-66
+     - push, then graphify update .
+
+  STOP after the push. Give me: whether the warning is gone, the 5-run results, test counts, CI status on PR #14.
+  ```
+
+* What Claude Code gave back (1–2 lines): ResourceRepository.latest() now reads the version and its three row lists one query after another (the parallel queries came from Prisma's include, not from a Promise.all in the code); the warning was gone in all runs. Five full test:api runs passed 642/642 each; added the auth-session watch line to the backlog. Committed feat(resources): P4-T2 save resources (API-07) and docs(prompt-log): entries 65-66, pushed; CI pending at the push.
+* What I accepted / rejected / changed: Accepted P4-T2. Asked for the P4-T3 locking plan only: the per-day advisory lock at the plug-in point, the locked check (409 ERR-VAL-04), the trigger error turned into 409, a shared lock helper, trip times never blocked; with files, the order inside the transaction, the tests (state transitions, a truly overlapping concurrency test, a database test around the service, locked seeded past days) and how the two saves are made to overlap.
+* How I verified it (tests, manual trace, diff): Five consecutive pnpm --filter api test:api runs: 642/642 each, 0 deprecation warnings; all checks again: contracts 59, web 88, api unit 302, sample-data 52, test:api 642, e2e 260 passed / 1 skipped; coverage of src/resources 100 / 98.07 / 100 / 100; no attribution in the commit messages.
+
+
+Entry 69 – P4-T3 Locking plan
+
+* Prompt (exact):
+
+  ```text
+  P4-T2 accepted.
+
+  Plan P4-T3 Locking only, as agreed in the task list:
+  - the per-day lock pg_advisory_xact_lock(hashtext('day:'||day)) at the plug-in point, then the locked check → 409 ERR-VAL-04
+  - the database trigger error resource_day_locked turned into 409 ERR-VAL-04 (so saving a locked past day gives 409, not the 500 we saw in P4-T2)
+  - the lock helper shared, so plan generation and decisions can reuse it later
+  - trip-time recording (P4-T4) must not be blocked by this lock
+
+  The plan should cover: files to change, where the lock helper lives, the exact order inside the transaction, and the tests:
+  - state transitions (unlocked → locked → save refused)
+  - the concurrency test: two saves at the same moment give versions 4 and 5, nothing lost, no 500
+  - a database test that goes around the service and proves the trigger still refuses
+  - locked seeded past days (01 Nov and earlier) now give 409
+
+  Also say how the concurrency test makes the two saves truly overlap (not just run one after the other by luck).
+
+  STOP after the plan. No code.
+  ```
+
+* What Claude Code gave back (1–2 lines): Planned lockDay(tx, day) and the trigger check in core/prisma (shared, so plan generation and decisions reuse it without importing ResourcesModule); the order in the transaction (lock, latest read, locked → 409, row checks, write, commit); API-08 never takes the lock; displayDay moved to the contracts; tests for state transitions, concurrency, raw SQL and the repository around the service, and every locked seeded day. The overlap is forced by a test connection holding the 03 Nov lock until pg_locks shows both saves waiting, with a red-first run without lockDay. Raised Prisma's 5 s transaction timeout while waiting for the lock.
+* What I accepted / rejected / changed: Approved the plan; kept the 5 s timeout and no new error code; asked for a Phase 6 backlog line (plan generation must take the day lock only while writing its result). Asked that the pg_locks wait count only waiters on the 03 Nov key, then to build P4-T3 with the red-first run, run all checks and stop with a summary, without committing.
+* How I verified it (tests, manual trace, diff): Read SDD 5.10.3, the BR-30 trigger migration (20261202200000_platform_tables), the ERR-VAL-04 wording, the station repository's advisory lock and the mock's displayDay. No code changed.
+
+
+Entry 70 – P4-T3 Locking (BR-30, 409 ERR-VAL-04)
+
+* Prompt (exact):
+
+  ```text
+  Plan approved. On section 7: keep the 5 s timeout, no new error code (the SDD has none for this). Add to docs/backlog.md for Phase 6:
+  "Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500)."
+
+  One change to the concurrency test: the pg_locks wait must count only waiters on the 03 Nov key (filter on the advisory lock's key/objid), not every advisory lock in the database, so another test can't change the count.
+
+  Then build P4-T3 as planned, including the red-first run without lockDay (tell me what failure it showed). Run all checks (lint, format, typecheck, test, test:api, build, e2e) and STOP with a short summary: files, test counts, coverage of src/resources, how Prisma 7 wraps the trigger error, anything that surprised you.
+  No commit, no push, no prompt log until I say OK.
+  ```
+
+* What Claude Code gave back (1–2 lines): Built the per-day lock and the BR-30 check: 409 ERR-VAL-04 before any row check, nothing written; seeded past days now 409 instead of 500. A probe showed Prisma 7 with the pg adapter wraps the trigger's refusal as P2039 with SQLSTATE 23514 and drops the constraint name, so a 23514 is 409 only when resource_day_is_locked(day) confirms it. Red-first without lockDay: the concurrency test failed (the saves never waited) and a probe of 10 unlocked concurrent pairs gave 200 + 500 ERR-SYS-01 every time. Advisory locks are shared across test schemas, so test connections now carry application_name = schema and the waiter count filters on it as well as the 03 Nov key.
+* What I accepted / rejected / changed: Accepted P4-T3. Asked to note in sdd-deviations.md that the API detects the trigger by 23514 confirmed with resource_day_is_locked(day), since Prisma drops the constraint name; then commit P4-T3 with the backlog line and the note, fill Entry 66 and add Entries 67-70, push and stop.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, build pass; contracts 62 (+3), web 88, api unit 308 (+6), sample-data 52; test:api 656 (+14 in resources-lock.e2e-spec.ts); e2e 260 passed, 1 skipped; coverage of src/resources 100 / 98.27 / 100 / 100, src/core/prisma 100 / 91.66 / 100 / 100; the red-first run and the race probe as above.
+
+
+Entry 71 – P4-T3 commit, prompt log and push
+
+* Prompt (exact):
+
+  ```text
+  P4-T3 accepted.
+
+  1. Add a note to sdd-deviations.md: the SDD says the API maps the trigger's constraint name resource_day_locked to 409, but Prisma 7 with the pg adapter drops the constraint name (error P2039, SQLSTATE 23514 under meta.driverAdapterError.cause). The API instead treats a 23514 as "day locked" only if resource_day_is_locked(day) confirms it; any other 23514 stays a 500. Same result for the user, different detection.
+  2. Commit: feat(resources): P4-T3 locking (BR-30, 409 ERR-VAL-04), including the backlog line and the deviation note.
+  3. Prompt log: fill in Entry 66's "accepted" field and add Entries 67 to 70. Commit: docs(prompt-log): entries 67-70
+  4. Push, then graphify update .
+
+  STOP after the push. Give me the commits and the CI status on PR #14.
+  ```
+
+* What Claude Code gave back (1–2 lines): Added the P4-T3 row to sdd-deviations.md ("Note: same result, different detection": a 23514 counts as day locked only when resource_day_is_locked(day) confirms it); committed dc69b2a feat(resources): P4-T3 locking (BR-30, 409 ERR-VAL-04) with the backlog line and 3ff9850 docs(prompt-log): entries 67-70 (Entry 66 was already filled); pushed and ran graphify update . CI on PR #14 was pending right after the push.
+* What I accepted / rejected / changed: Accepted the commits and moved on to a repo check of the open pull requests and the security tab before P4-T4 (Entry 72).
+* How I verified it (tests, manual trace, diff): git log (no attribution lines), git status (clean, in sync with origin/phase-4-resources), gh pr checks 14 right after the push. Prompt copied from the session transcript.
+
+
+Entry 72 – Repo check: open pull requests and the security tab
+
+* Prompt (exact):
+
+  ```text
+  Before we continue Phase 4, a quick repo check. Don't change anything yet.
+
+  1. List all open PRs (gh pr list): for each, give the number, title, author (Dependabot or other), what it updates (package, from → to version, patch/minor/major), and its CI status.
+  2. Check the "Security and quality" tab: what is the 1 open item (code scanning, Dependabot, or secret scanning)? Give its severity, what it affects, and whether it touches code we actually run.
+  3. For each item, recommend one of: merge now / merge after Phase 4 / close / needs a fix. Major version bumps and anything with failing CI go under "needs a look", with the reason.
+
+  STOP after the list. No merges, no closes.
+  ```
+
+* What Claude Code gave back (1–2 lines): Listed 7 open PRs: #14 Phase 4 (draft, all green); Dependabot #13 (22 minor/patch updates), #12 (2 GitHub Actions), #11 @hookform/resolvers 6→7, #10 jsdom 30→31, #9 jest-dom 7→8 (all green); #4 cross-spawn 7.0.6→7.1.2 (conflicts, old run). The one open security item is Dependabot alert #5, minimatch 11.0.9 (low), pulled in only by @nestjs/cli and typescript-eslint (build tools, not code we run); no code scanning analysis and no secret alerts. Recommended: #12 merge now, #13 after Phase 4, #4 close, minimatch needs a pnpm override, #9-#11 need a look (major versions).
+* What I accepted / rejected / changed: Agreed with all recommendations; asked to squash-merge #12, close #4 with a comment, add a "Dependency updates after Phase 4" list to the backlog, push and wait for CI (Entry 73).
+* How I verified it (tests, manual trace, diff): gh pr list and gh pr view (versions, merge state), gh pr diff (lockfiles), gh api for code scanning, Dependabot and secret scanning alerts, pnpm-lock.yaml read for the packages that depend on minimatch 11 and the existing cross-spawn override. No change made. Prompt copied from the session transcript.
+
+
+Entry 73 – Merge #12, close #4, dependency list in the backlog
+
+* Prompt (exact):
+
+  ```text
+  Agreed with your recommendations. Do only this now:
+
+  1. Merge #12 (github-actions group) into main with a squash merge.
+  2. Close #4 (cross-spawn) with the comment: "Superseded: main already uses cross-spawn 7.1.2 through the pnpm override."
+  3. Add to docs/backlog.md a "Dependency updates after Phase 4" list:
+     - merge #13 (minor/patch group)
+     - minimatch alert #5: pnpm override 11.0.6–11.0.9 → ^11.0.10, in its own chore(deps) commit
+     - #11 @hookform/resolvers 6→7: read the v7 release notes, rebase, manual pass through the forms
+     - #10 jsdom 30→31 and #9 jest-dom 7→8: release notes, rebase, rerun CI
+     Commit it on phase-4-resources: docs(backlog): dependency updates after Phase 4. Push.
+  4. Wait for CI: watch the main run started by the #12 merge and PR #14's run (gh pr checks 14 --watch, in the background if it takes long). Tell me when both are all green. If anything fails, show me the failing job's error (gh run view <run-id> --log-failed) and STOP without fixing.
+
+  STOP after that. Don't start P4-T4.
+  ```
+
+* What Claude Code gave back (1–2 lines): Squash-merged #12 into main (4f622f1), closed #4 with the comment given, added the "Dependency updates after Phase 4" list to docs/backlog.md (#13, the minimatch override, #11, #10 and #9), committed 3bc51c6 docs(backlog): dependency updates after Phase 4, pushed and ran graphify update . CI on main (CI and ZAP) and all 8 checks of PR #14 passed.
+* What I accepted / rejected / changed: Accepted ("CI green, thanks") and asked for the P4-T4 plan (Entry 74).
+* How I verified it (tests, manual trace, diff): gh pr view 12 (MERGED, merge commit) and gh pr view 4 (CLOSED); prettier --check on the backlog; gh run watch on both main runs and gh pr checks 14 --watch, all passing. Prompt copied from the session transcript.
+
+
+Entry 74 – P4-T4 plan: trip times and cancel (API-08)
+
+* Prompt (exact):
+
+  ```text
+  CI green, thanks.
+
+  Plan P4-T4 Trip times + cancel (API-08) only, using what we agreed at the kickoff:
+  - trip states planned → departed → returned, or planned → cancelled; returned and cancelled are read-only
+  - cancel only while planned, with a reason of up to 200 characters
+  - times can be corrected until the return is recorded
+  - the trip must belong to a decided plan with at least one approved stop
+  - a departure in the future is refused, and so is a return in the future (the deviation we agreed)
+  - time_gap_min is computed when the return is recorded, and computed again after a correction
+  - trip_updated_by and trip_updated_at are stored
+  - the day lock must NOT block this endpoint (include the test from your P4-T3 plan: while a connection holds 01 Nov's lock, recording a trip time on 01 Nov answers 200 at once)
+  - every test that uses "now" runs on the fixed clock
+
+  The plan should cover: files, the validation order, the error for each case (code + field), and the tests (the full state-transition table, time boundary values, the precondition decision table, the FR-84 example 8 h 00 → 8 h 45 = +45 min / +9.4%, roles).
+  Also list the 3 sdd-deviations.md entries you'll add with this task: return in the future (deviation), SDD 5.4's "four trip columns" (note), the ERR-VAL-04 wording (note).
+
+  The prompt-log entries start at Entry 71.
+
+  STOP after the plan. No code.
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD API-08, SM-03, SEQ-08, SRS FR-79 and FR-84, the mock handler, the contracts, TBL-19 and the seeded trips, and planned trip.rules/repository/service/controller in ResourcesModule, the check order with the code and field of each case, a row lock (FOR UPDATE) against a cancel and a departure at the same moment, the tests (state table, time boundaries, precondition table, FR-84 example, roles, day lock, race) and the 3 sdd-deviations.md entries. Raised 4 points: "computed again" against returned being read-only, which plan status counts as decided, an earliest allowed time, and the mock looking up the trip before checking the body.
+* What I accepted / rejected / changed: Approved the plan with the row lock. Answers: keep SM-03 (returned stays read-only; the gap always uses the latest stored departure, no second deviation); only plan status decided (partly_decided gets 409); no earliest allowed time; move the mock's body check before the trip lookup. Asked for the red-first run without FOR UPDATE (Entry 75).
+* How I verified it (tests, manual trace, diff): SDD and SRS text read from the PDFs; the dev database queried for the seeded plans, routes, approved stops and route constraints; the decided-plan trigger and the mock read. No code changed. Prompt copied from the session transcript.
+
+
+Entry 75 – P4-T4 Trip times and cancel (API-08)
+
+* Prompt (exact):
+
+  ```text
+  Plan approved, with the row lock. Answers:
+  1. Keep SM-03: returned stays read-only. "Computed again" means the gap always uses the latest stored departure (your two cases). No second deviation.
+  2. Only plan status decided; partly_decided gets 409.
+  3. No earliest allowed time.
+  4. Yes, move the mock's body check before the trip lookup.
+
+  Build P4-T4 as planned, including the red-first run without FOR UPDATE (tell me what it showed). Add the 3 sdd-deviations.md entries.
+  Run all checks (lint, format, typecheck, test, test:api, build, e2e) and STOP with a short summary: files, test counts, coverage of src/resources, anything that surprised you.
+  No commit, no push, no prompt log until I say OK.
+  ```
+
+* What Claude Code gave back (1–2 lines): Built API-08: trip.rules.ts (SM-03, the time rules, the FR-84 gap and the Trip response), trip.repository.ts (the trip row locked FOR UPDATE, its plan status and approved stops), trip.service.ts (one transaction, fixed clock, never the day lock), trips.controller.ts; the API-08 body now picks its form by the cancel key, so errors name the field (a plain union answered "Request: Invalid input"); the mock checks the body first; the day-lock test helpers moved to test/support/day-lock.ts; the 3 sdd-deviations.md rows. Red-first without FOR UPDATE: a cancel and a departure forced to overlap both answered 200 (one "cancelled", one "departed") and the last write silently won.
+* What I accepted / rejected / changed: Accepted P4-T4. Asked to commit it with the 3 sdd-deviations.md rows, add Entries 71 to 75, push, run graphify update . and wait for CI on PR #14.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; contracts 74 (+12), web 97 (+9), api unit 362 (+54), sample-data 52; test:api 720 (+64, of which 58 in trips-update.e2e-spec.ts: every state × request cell, time and reason boundaries, the precondition table, +45 min / +9.4 %, the stored columns, 200 at once while 01 Nov's day lock is held, the forced race giving one 200 and one 409); e2e 260 passed, 1 skipped; coverage of src/resources 100 / 99.01 / 100 / 100. Two functions over the complexity limit were split before the final run. Prompt copied from the session transcript.
+
+
+Entry 76 – P4-T5 Trips list (API-P3)
+
+* Prompt (exact):
+
+  ```text
+  P4-T4 accepted.
+
+  P4-T5 Trips list (API-P3) is small and its rules are already agreed:
+  - only the routes of the day's current plan once it is decided; an empty list before that
+  - paged, default page size 50 (SDD 5.6.1)
+  - time_gap_pct computed on the server when the list is read (TBL-19 stores only minutes); reuse toTrip from P4-T4
+  - dispatcher and manager can read it; admin gets 403
+  - a bad day gives 400 ERR-VAL-02 on day
+
+  First list your plan in a few lines (files, tests). If anything is unclear or the SDD/SRS disagree with the rules above, STOP and ask me. If not, build it right away: tests for a day with trips / without / before decided / bad day, paging boundaries (page size, last page, page past the end), the gap % on the FR-84 example, and roles. Plus the mock parity tests.
+
+  Run all checks and STOP with a short summary: files, test counts, coverage of src/resources, anything that surprised you.
+  No commit, no push. Prompt log: this prompt is Entry 76; add it with the P4-T5 commit.
+  ```
+
+* What Claude Code gave back (1–2 lines): Listed the plan, then stopped on one unclear point: the mock (and API-08's precondition) only treat a route with an approved stop as a trip; after the answer "only approved routes", built TripsQuery (day + page), TripRepository.listForDay (the decided current plan's routes with an approved stop, by route ID in natural order, with the total; one SELECT shared with the API-08 locked read), TripService.list (toTrip, the gap % computed when read), GET /trips for dispatcher and manager, the mock paging and sorting the same way, and the tests. Swagger first crashed on the query parameter typed as TripsQuery (a Zod value and a type of the same name); typed as z.infer<typeof TripsQuery>, as the other lists.
+* What I accepted / rejected / changed: Answered "Only approved routes" to the question. Accepted P4-T5; asked to add a backlog watch line for the flaky Firefox forecast test, commit P4-T5 with it, add Entry 76, push, run graphify update . and wait for CI. After CI was green, accepted P4-T5 and asked for the P4-T6 plan (Entry 77).
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; contracts 74, web 107 (+10 mock parity tests: order, gap, paging, empty day, bad day and page), api unit 364 (+2), sample-data 52; test:api 752 (+32, of which 27 in trips-list.e2e-spec.ts: 01 Nov's 6 trips, R-07 +45 min / +9.4 % and R-08 −10 min / −2.6 %, a day without a plan, draft and partly decided plans empty, routes without an approved stop and an older plan of the same day left out, bad days, page sizes 1 / 6 / 200 and 0 / 201 / 1.5 refused, last page, pages past the end, page 0 and "abc", the four roles); coverage of src/resources 100 / 98.07 / 100 / 100; e2e 259 passed, 1 skipped, 1 failed: the Firefox forecast test (station picker search box) timed out once and passed 5/5 on rerun. Prompt copied from the session transcript.
+
+
+Entry 77 – P4-T6 plan: flow tests, mock/API parity, gates and docs
+
+* Prompt (exact):
+
+  ```text
+  P4-T5 accepted.
+
+  Plan P4-T6 Tests + CI only, as agreed at the kickoff:
+  - database-aware flow tests for UC-02 (dispatcher updates the day's resources) and UC-10 (dispatcher records trip times), each run end to end through the real API, step by step as the SRS use cases describe them (main flow + the alternative flows that apply to Phase 4)
+  - a check that the mock and the real API answer the same way for all Phase 4 endpoints (API-06, 07, 08, P3): same status, code and field on the same requests. Say how you'll do it so it stays maintained (shared cases, not copy-pasted tests)
+  - the gates on the Phase 4 code: statement coverage ≥ 80%, branch ≥ 70%, complexity ≤ 10, duplication < 3%. Report the current numbers and anything below a gate
+  - docs: Swagger complete for the 4 endpoints, backlog and sdd-deviations up to date, README if anything changed for running the API
+
+  The plan should list files, the use-case steps each flow test covers (with SRS references), and any gap you find between the use cases and what we built.
+
+  Prompt log: this prompt is Entry 77.
+
+  STOP after the plan. No code.
+  ```
+
+* What Claude Code gave back (1–2 lines): A plan with no code: UC-02 and UC-10 flow tests step by step (UC steps from the Requirement Elicitation document, rules from SRS FR-04, FR-07 to FR-13, FR-79, FR-84 and SDD SEQ-07/08), one shared parity table run by both the mock and the API with a guard test, the gate numbers (src/resources 100% / 98.08%, API 95.41% / 91.46%, complexity ≤ 10, duplication 1.13% in Phase 4 code and 1.59% repo-wide; Phase 4 tests alone 4.34%), the Swagger and docs work, and 7 gaps (G1-G7) between the use cases and the build.
+* What I accepted / rejected / changed: Approved the plan; G5 yes (a note that cancel comes from SDD SM-03 / API-08, not UC-10); asked for far-future parity times (2099) instead of 31 Dec 2026, because the mock's clock runs with real time (Entry 78).
+* How I verified it (tests, manual trace, diff): Read UC-02 and UC-10 (Requirement Elicitation 10), SRS FR-04, FR-07 to FR-13, FR-79, FR-84 and SDD 5.6.3, 5.10.3, SEQ-07/08 from the PDFs; ran pnpm test:cov (coverage-summary.mjs) and pnpm dup, plus jscpd on the Phase 4 files alone. No code changed. Prompt copied from the session transcript.
+
+
+Entry 78 – P4-T6 build: flow tests, shared parity table, gates, Swagger and docs
+
+* Prompt (exact):
+
+  ```text
+  Plan approved.
+  - G5: yes, add the note to sdd-deviations.md (cancel comes from SDD SM-03 / API-08, not from UC-10).
+  - Parity "future" times: don't use 31 Dec 2026. The mock's clock is real, so that date stops being in the future in 3 weeks and the tests break. Use a far date like 2099-12-31T08:00:00+01:00 (still future for both the mock and the API's fixed clock).
+
+  Build P4-T6 as planned (flow tests, shared parity table + guard test, the two duplication fixes, the untested branch, Swagger examples + check, sdd-deviations and backlog).
+  Run all checks and gates.
+
+  If everything passes and nothing surprised you: make the two commits you listed (prompt log: Entry 77 = the P4-T6 plan prompt, Entry 78 = this prompt), push, graphify update ., then wait for CI (gh pr checks 14 --watch, in the background if it takes long) and tell me when all checks are green. If any check fails, show me the failing job's error (gh run view <run-id> --log-failed) and STOP without fixing.
+
+  If anything fails locally or surprises you: STOP before committing and tell me.
+
+  Give me a short summary at the end: test counts, gate numbers, CI status.
+  ```
+
+* What Claude Code gave back (1–2 lines): Built P4-T6 and stopped before committing on one local failure: the mock answered 404 ERR-API-01 for R-01 (a route of the undecided 03 Nov plan), where the API answers 409 ERR-VAL-04. Two other surprises: 2099-12-31T08:00:00+01:00 is refused for its format (the contract takes UTC with Z only), so the two future cases passed for the wrong reason (now 2099-12-31T07:00:00Z, with the message checked); and Swagger showed API-P3's day as optional (the query decorator now marks a parameter without default as required).
+* What I accepted / rejected / changed: Chose option A: fix the mock so a route of an undecided plan gets 409 ERR-VAL-04, both parity sides 50/50, then commit with Entries 77 to 79 (Entry 79).
+* How I verified it (tests, manual trace, diff): Ran the two flow tests (UC-02 8, UC-10 9), the parity table on the API (50/50) and the mock (49/50), the Swagger test (8), the refactored Phase 4 API files (146) and the resources unit tests; lint and typecheck. Prompt copied from the session transcript.
+
+
+Entry 79 – P4-T6 mock fix and commit
+
+* Prompt (exact):
+
+  ```text
+  A: fix the mock so a route of an undecided plan gets 409 ERR-VAL-04, like the API. Rerun the parity tests (both sides must be 50/50).
+
+  Then finish the checks and gates. If all green: make the two commits, with the prompt log as Entries 77 and 78, plus Entry 79 for this prompt. Push, graphify update ., then wait for CI (gh pr checks 14 --watch, in the background if it takes long) and tell me when all checks are green. If any check fails, show me the failing job's error (gh run view <run-id> --log-failed) and STOP without fixing.
+
+  Short summary at the end: test counts, gate numbers, CI status.
+  ```
+
+* What Claude Code gave back (1–2 lines): The mock's API-08 now answers 409 ERR-VAL-04 for a route that is not a trip yet (the session's plans and the demo day's prepared plan), 404 only for an unknown route; one mock test for a generated plan's route. Both parity sides 50/50; all checks and gates green; committed test(resources): P4-T6 and docs(prompt-log): entries 77-79, pushed, ran graphify update . and waited for CI.
+* What I accepted / rejected / changed: Accepted P4-T6 as built and asked for /phase-review 4 next (Entry 80).
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, build pass; pnpm test: contracts 74, sample-data 58 (+6 parity guard), web 145 (+50 parity, −13 moved to the table, +1), api unit 366 (+2); test:cov API 1186 (test:api 820: +50 parity, +8 UC-02, +9 UC-10, +1 Swagger); coverage API 95.41% / 91.74%, src/resources 100% / 100%; highest complexity 10; duplication 1.09% repo-wide, 0.74% in the Phase 4 files (was 4.34%); e2e 260 passed, 1 skipped. Prompt copied from the session transcript.
+
+
+Entry 80 – Phase 4 review
+
+* Prompt (exact):
+
+  ```text
+  P4-T6 accepted.
+
+  Run /phase-review 4 on phase-4-resources against origin/main.
+  When the verdict is in, STOP and give me:
+  - the verdict (ready to merge or not)
+  - every finding: ID, severity, agent, file, one-line summary
+  - which ones are must-fix / should-fix before merge, and which can go to the backlog
+
+  Don't fix anything, don't merge. Prompt log: this prompt is Entry 80; add it with the review commit.
+  ```
+
+* What Claude Code gave back (1–2 lines): Ran /phase-review 4 (firewall, nitpick, tidy, then captain-drop and scribble) on e2e9168 against origin/main: verdict Ready to merge, 0 blockers, 8 findings (1 should fix CQ-P4-01, 7 nice to have); firewall found nothing.
+* What I accepted / rejected / changed: Accepted the review; asked to fix CQ-P4-01, QA-P4-01 and QA-P4-02 before merge and to move the other 5 findings, plus a note that the review agents can't read the SDD PDF, to the Phase 8 backlog (Entry 81).
+* How I verified it (tests, manual trace, diff): nitpick reran pnpm test:cov (1186 API tests pass, statements 95.41%, branches 91.74%) and lint; tidy ran jscpd (0.69% source, 0.44% tests) and the complexity check; read the five review files and copied their metrics into docs/reviews/metrics.md.
+
+
+Entry 81 – P4 review fixes
+
+* Prompt (exact):
+
+  ```text
+  Review accepted. Fix before merge:
+
+  1. CQ-P4-01: move the new checks in the two mock handlers into helper functions so their complexity goes back to (or under) the labels' 14 and 16. If that's not possible cleanly, tell me the real numbers and update the labels.
+  2. QA-P4-01: API-08 refuses a trip whose plan is not the day's current decided plan, with 409 ERR-VAL-04 (same rule as API-P3). Add an API test and a parity case for it, and make sure the P4-T5 note in sdd-deviations.md matches.
+  3. QA-P4-02: make the R1–R9 decision-table test run through the real service (with a fake repository), add the "day locked" column, and rewrite the "never takes the day lock" test so it fails if lockDay is called (prove it once by adding the call: red, then remove it).
+
+  Add the other 5 findings (CQ-P4-02, CQ-P4-03, CQ-P4-04, CQ-P4-05, QA-P4-03) to docs/backlog.md for Phase 8. Also add: "Review agents can't read the SDD PDF (no PDF tool); give them a text copy or a PDF tool."
+
+  Run all checks. If green:
+  - commit the review files: docs: P4 phase review
+  - commit the fixes: fix(resources): P4 review fixes (CQ-P4-01, QA-P4-01, QA-P4-02)
+  - prompt log: Entry 81 = this prompt; commit docs(prompt-log): entry 81
+  - push, graphify update ., then wait for CI (gh pr checks 14 --watch, in the background if it takes long) and tell me when all checks are green. If any check fails, show me the error (gh run view <run-id> --log-failed) and STOP without fixing.
+
+  Don't merge. STOP after CI.
+  ```
+
+* What Claude Code gave back (1–2 lines): CQ-P4-01: the mock's row, time and warning checks moved into helpers; API-07 and API-08 now measure 9 and 10, so both "MVP baseline P2-T8" exceptions were removed. QA-P4-01: API-08 refuses a trip of a plan that is not the day's current decided plan (409 ERR-VAL-04, `plan_is_current` in the trip read), with unit, service and API tests and the P4-T5 note updated; no parity case, because neither the seed nor the mock holds such a planned trip (asked; I chose "No case, log why", now a Phase 8 backlog line with the mock's missing history trips). QA-P4-02: the decision table runs through ResourceService.save on fake repositories as R1-R11 (R10 and R11: day locked); the day-lock test now fails on any SQL the service runs on the transaction. The other 5 findings and the PDF note are in the Phase 8 backlog.
+* What I accepted / rejected / changed: Accepted the review fixes (CI green on PR #14); asked to check the trigger switch-off is always restored, add a backlog watch line for the Prisma migration-lock timeout, then merge Phase 4 like Phase 3 (Entry 82).
+* How I verified it (tests, manual trace, diff): Red then green: adding `lockDay` to TripService made the day-lock test fail (it showed the pg_advisory_xact_lock SQL), and removing the `is_current` condition made the new API test fail. pnpm lint, format:check, typecheck, test (web 145 with parity 50/50), build, dup (1.09%) and e2e (260 passed, 1 skipped) pass; test:cov 1194 API tests pass, statements 95.41%, branches 91.76% (the first run failed one file's set-up on a Prisma migrate lock timeout; the rerun passed). Prompt copied from the session transcript.
+
+
+Entry 82 – Trigger check and Phase 4 merge
+
+* Prompt (exact):
+
+  ```text
+  Review fixes accepted.
+
+  Before merging:
+  1. Check that every place the tests switch off the decided-plan trigger switches it back on in a finally block (or afterEach), so it's restored even if a test fails. Fix it if not.
+  2. Add to docs/backlog.md: "Watch: a test file timed out once during setup waiting on Prisma's migration lock (Dec 2026, coverage run); passed on rerun."
+  3. Commit if anything changed, push, and wait for CI green.
+
+  Then merge Phase 4 exactly like Phase 3 (same merge method as PR #5, and a merge-log PR like #6):
+  - mark PR #14 ready for review and merge it into main
+  - open and merge the merge-log PR
+  - wait for CI on main (gh run watch, in the background if it takes long) and tell me when it's green. If anything fails, show me the error and STOP without fixing.
+
+  Prompt log: this prompt is Entry 82.
+  STOP after main is green. Don't start the dependency updates.
+  ```
+
+* What Claude Code gave back (1–2 lines): One place switches the trigger off (`retireCurrentPlan` in trips-update.e2e-spec.ts; database-roles only checks the app role cannot). It was already one implicit transaction; now an explicit BEGIN with a `finally` that rolls back on failure (the rollback also undoes the switch-off), plus an `afterEach` that checks the trigger is on after every test. Backlog watch line added.
+* What I accepted / rejected / changed: 
+* How I verified it (tests, manual trace, diff): Broke the UPDATE on purpose: the test failed on that error and the afterEach found the trigger on; removed the switch-on line: the afterEach failed ("expected 'D' to be 'O'"); restored, the file's 60 tests pass. Prompt copied from the session transcript.

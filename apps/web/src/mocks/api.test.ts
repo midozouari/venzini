@@ -12,6 +12,7 @@ import {
   Resources,
   StopDecisionResponse,
   Trip,
+  TripList,
   type EndpointId,
   type Role,
 } from '@venzini/contracts';
@@ -223,6 +224,76 @@ describe('resources and trips (UC-02, UC-10)', () => {
     expect((await call('GET', '/resources/2026-11-02')).status).toBe(404);
   });
 
+  it.each([
+    [
+      'an unknown tanker',
+      { tankers: [{ tanker_id: 'T-99', available: true }] },
+      'tankers[0].tanker_id',
+      'Tanker ID: must be an active tanker',
+    ],
+    [
+      'an unknown warehouse',
+      { stock: [{ warehouse_id: 'WH-XX', fuel_type_id: 'P95', stock_l: 1 }] },
+      'stock[0].warehouse_id',
+      'Warehouse ID: must be an active warehouse',
+    ],
+    [
+      'an unknown fuel type',
+      { stock: [{ warehouse_id: 'WH-RIV', fuel_type_id: 'LPG', stock_l: 1 }] },
+      'stock[0].fuel_type_id',
+      'Fuel type ID: must be a fuel type',
+    ],
+    [
+      'a duplicate tanker',
+      {
+        tankers: [
+          { tanker_id: 'T-01', available: true },
+          { tanker_id: 'T-01', available: false },
+        ],
+      },
+      'tankers[1].tanker_id',
+      'Tanker ID: must appear only once',
+    ],
+    [
+      'a duplicate driver',
+      {
+        drivers: [
+          { driver_id: 'D-01', available: true },
+          { driver_id: 'D-01', available: true },
+        ],
+      },
+      'drivers[1].driver_id',
+      'Driver ID: must appear only once',
+    ],
+    [
+      'a duplicate warehouse + fuel pair',
+      {
+        stock: [
+          { warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l: 1 },
+          { warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l: 2 },
+        ],
+      },
+      'stock[1].warehouse_id',
+      'Warehouse and fuel type: must appear only once',
+    ],
+    [
+      'stock above the column limit',
+      { stock: [{ warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l: 2_147_483_648 }] },
+      'stock[0].stock_l',
+      'Stock: must be 2,147,483,647 or less',
+    ],
+  ])('refuses %s with 400 ERR-VAL-02 like the API (P4-T2)', async (_, body, field, message) => {
+    await login('karim.b');
+    const res = await call('PUT', `/resources/${DAY}`, {
+      tankers: [],
+      drivers: [],
+      stock: [],
+      ...body,
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatchObject({ code: 'ERR-VAL-02', field, message });
+  });
+
   it('records departure then return, with the gap; cancels only planned trips (FR-79, FR-84)', async () => {
     await login('karim.b');
     const dep = await call('PATCH', '/trips/R-09', { actual_departure: '2026-11-01T04:10:00Z' });
@@ -240,6 +311,48 @@ describe('resources and trips (UC-02, UC-10)', () => {
     ).toBe('cancelled');
     const future = await call('PATCH', '/trips/R-12', { actual_departure: '2026-11-05T05:00:00Z' });
     expect(errorCode(future)).toBe('ERR-VAL-04');
+  });
+
+  // The status, code and field of API-06, API-07, API-08 and API-P3 are checked against the real API by
+  // the shared table (@venzini/sample-data/parity, parity.test.ts); the API-P3 tests below check the list
+  // content, as trips-list.e2e-spec.ts does on the real API (P4-T5).
+  it('API-P3: 01 Nov lists its 6 trips by route ID with the FR-84 gap; page 1 of 50 by default', async () => {
+    await login('sara.m');
+    const list = TripList.parse((await call('GET', '/trips?day=2026-11-01')).body);
+    expect([list.page, list.page_size, list.total]).toEqual([1, 50, 6]);
+    expect(list.items.map((t) => t.route_id)).toEqual([
+      'R-07',
+      'R-08',
+      'R-09',
+      'R-10',
+      'R-11',
+      'R-12',
+    ]);
+    expect(list.items[0]).toMatchObject({ time_gap_min: 45, time_gap_pct: 9.4 });
+  });
+
+  it.each([
+    ['page_size=1&page=1', 1, 1, ['R-07']],
+    ['page_size=4&page=2 (the last page)', 2, 4, ['R-11', 'R-12']],
+    ['page_size=4&page=3 (past the end)', 3, 4, []],
+    ['page_size=200', 1, 200, ['R-07', 'R-08', 'R-09', 'R-10', 'R-11', 'R-12']],
+  ])('API-P3 paging: %s', async (q, page, pageSize, ids) => {
+    await login('karim.b');
+    const list = TripList.parse(
+      (await call('GET', `/trips?day=2026-11-01&${q.split(' ')[0]}`)).body,
+    );
+    expect([list.page, list.page_size, list.total]).toEqual([page, pageSize, 6]);
+    expect(list.items.map((t) => t.route_id)).toEqual(ids);
+  });
+
+  it('API-P3: a day before its decision (03 Nov) has no trips', async () => {
+    await login('karim.b');
+    expect((await call('GET', `/trips?day=${DAY}`)).body).toEqual({
+      items: [],
+      page: 1,
+      page_size: 50,
+      total: 0,
+    });
   });
 });
 
@@ -262,6 +375,19 @@ describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 
     expect(errorCode(await call('POST', '/plans', { delivery_day: '2026-11-02' }))).toBe(
       'ERR-PLAN-02',
     );
+  });
+
+  it('API-08: a route of the generated plan, not decided yet, is 409 ERR-VAL-04 like the API (P4-T6)', async () => {
+    const plan = await generate();
+    await login('karim.b');
+    const res = await call('PATCH', `/trips/${plan.routes[0]!.route_id}`, {
+      actual_departure: '2026-11-01T05:00:00Z',
+    });
+    expect([res.status, errorCode(res), res.body.error.message]).toEqual([
+      409,
+      'ERR-VAL-04',
+      'The plan for 03 Nov 2026 is already decided. This data can no longer be changed.',
+    ]);
   });
 
   it('move ST012 to T-02 → overload blocks approval; Reset restores the optimal plan', async () => {
@@ -565,5 +691,27 @@ describe('history and administration (UC-08, UC-09, UC-11)', () => {
     expect(bad.body.error.field).toBe('tanks[0].safety_stock_l');
     const n = Network.parse((await call('GET', '/network')).body);
     expect(n.data_unavailable.map((d) => d.station_id)).toContain('ST021');
+  });
+});
+
+describe('impossible calendar dates (LocalDate, SDD 5.3.2): 400 ERR-VAL-02 on every endpoint with a day', () => {
+  const BAD = '2026-11-31';
+  const requests: [EndpointId, Role, string, string, unknown?][] = [
+    ['API-06', 'dispatcher', 'GET', `/resources/${BAD}`],
+    ['API-07', 'dispatcher', 'PUT', `/resources/${BAD}`, { tankers: [], drivers: [], stock: [] }],
+    ['API-P3', 'dispatcher', 'GET', `/trips?day=${BAD}`],
+    ['API-09', 'manager', 'GET', `/network?day=${BAD}`],
+    ['API-10', 'manager', 'GET', `/forecasts?station=ST014&fuel=DIESEL&ref_date=${BAD}`],
+    ['API-11', 'manager', 'POST', '/plans', { delivery_day: BAD }],
+    ['API-P2', 'manager', 'GET', `/plans?day=${BAD}`],
+    ['API-17', 'manager', 'GET', `/decisions?from=${BAD}`],
+    ['API-17', 'manager', 'GET', `/decisions?to=${BAD}`],
+  ];
+
+  it.each(requests)('%s as %s: %s %s', async (_id, role, method, path, body) => {
+    expect((await login(LOGINS[role])).status).toBe(200);
+    const res = await call(method, path, body);
+    expect(res.status).toBe(400);
+    expect(errorCode(res)).toBe('ERR-VAL-02');
   });
 });

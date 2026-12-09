@@ -1,13 +1,10 @@
 // Local dates (YYYY-MM-DD) to and from PostgreSQL `date` columns, which Prisma reads as midnight UTC.
 import { LocalDate } from '@venzini/contracts';
 
-/** The `date` value of a local date; refuses anything that is not YYYY-MM-DD or not a real day. */
+/** The `date` value of a local date; refuses anything that is not a real YYYY-MM-DD day (LocalDate). */
 export function toDbDate(day: string): Date {
-  const parsed = LocalDate.parse(day);
-  const date = new Date(`${parsed}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== parsed)
-    throw new RangeError(`Not a real day: ${day}`);
-  return date;
+  if (!LocalDate.safeParse(day).success) throw new RangeError(`Not a real day: ${day}`);
+  return new Date(`${day}T00:00:00.000Z`);
 }
 
 /** The local date of a `date` column. */
