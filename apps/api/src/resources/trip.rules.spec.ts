@@ -32,6 +32,7 @@ function trip(over: Partial<TripRecord> = {}): TripRecord {
     plan_id: 'PL-2204',
     delivery_day: '2026-11-01',
     plan_status: 'decided',
+    plan_is_current: true,
     approved_stops: 2,
     trip_no: 1,
     tanker_id: 'T-03',
@@ -172,23 +173,29 @@ describe('time boundary values (fixed now = 02 Nov 2026 08:00 Tunis)', () => {
   });
 });
 
-describe('FR-79 precondition decision table: plan status × approved stop', () => {
+describe('FR-79 precondition decision table: current plan × plan status × approved stop', () => {
   it.each([
-    ['draft', 0, false],
-    ['draft', 1, false],
-    ['edited', 1, false],
-    ['partly_decided', 1, false],
-    ['decided', 0, false],
-    ['decided', 1, true],
-    ['decided', 3, true],
-  ])('plan %s with %i approved stop(s) → allowed %s', (plan_status, approved_stops, allowed) => {
-    const run = () => checkApproved(trip({ plan_status, approved_stops }));
-    if (allowed) expect(run).not.toThrow();
-    else {
-      const e = errorOf(run);
-      expect([e.code, e.params]).toEqual(['ERR-VAL-04', { day: '01 Nov 2026' }]);
-    }
-  });
+    [true, 'draft', 0, false],
+    [true, 'draft', 1, false],
+    [true, 'edited', 1, false],
+    [true, 'partly_decided', 1, false],
+    [true, 'decided', 0, false],
+    [true, 'decided', 1, true],
+    [true, 'decided', 3, true],
+    [false, 'decided', 1, false],
+    [false, 'decided', 3, false],
+    [false, 'draft', 1, false],
+  ])(
+    'current %s, plan %s with %i approved stop(s) → allowed %s',
+    (plan_is_current, plan_status, approved_stops, allowed) => {
+      const run = () => checkApproved(trip({ plan_is_current, plan_status, approved_stops }));
+      if (allowed) expect(run).not.toThrow();
+      else {
+        const e = errorOf(run);
+        expect([e.code, e.params]).toEqual(['ERR-VAL-04', { day: '01 Nov 2026' }]);
+      }
+    },
+  );
 });
 
 describe('FR-84 gap', () => {

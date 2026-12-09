@@ -22,8 +22,9 @@ export class TripService {
 
   /**
    * API-08 (the body's shape is already checked by the controller): in one transaction, the trip row is
-   * locked; unknown → 404 ERR-API-01; not a decided plan or no approved stop → 409 ERR-VAL-04; then SM-03
-   * and the time rules (`nextTrip`); the trip columns are written with the dispatcher and the time.
+   * locked; unknown → 404 ERR-API-01; not the day's current decided plan or no approved stop → 409
+   * ERR-VAL-04 (the trips API-P3 lists); then SM-03 and the time rules (`nextTrip`); the trip columns
+   * are written with the dispatcher and the time.
    * It never takes the per-day lock (SDD 5.10.3): a decided day keeps recording its trips.
    */
   async update(routeId: string, body: UpdateTripRequest, actor: SessionUser): Promise<Trip> {

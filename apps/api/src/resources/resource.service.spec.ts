@@ -6,8 +6,10 @@
 // P4-T3: the day lock comes before the latest read; a locked day gives 409 ERR-VAL-04 before any row
 // check and writes nothing; a CHECK violation is 409 only when the database says the day is locked.
 // P4-T2 ResourceService.save (API-07): version number, saver and fixed-clock time, the merged full
-// version, "nothing changed" only after a first save, WARN-RES-01 asked for available tankers only.
+// version, "nothing changed" only after a first save, WARN-RES-01 asked for available tankers only;
+// the save decision table R1-R11 (day locked included) through the service, on fake repositories.
 // (The rules themselves: resource-save.rules.spec.ts; the database: resources-save.e2e-spec.ts.)
+import type { SaveResourcesRequest } from '@venzini/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VenziniError } from '../core/errors/venzini-error';
 import type { SessionUser } from '../core/security/session-user';
@@ -377,5 +379,103 @@ describe('ResourceService.save on a decided day (P4-T3, BR-30)', () => {
     repo.createVersion.mockRejectedValueOnce(other);
     await expect(svc.save('2026-11-03', body, actor)).rejects.toBe(other);
     expect(repo.isLocked).toHaveBeenCalledOnce();
+  });
+});
+
+// Decision table (SDD 5.6.3, BR-30 + the user's answers), run through ResourceService.save with fake
+// repositories: the outcome is the service's own (written or refused), never a copy of its logic.
+// Columns: day locked | IDs active | duplicate | first save | changed | available tanker with an older
+// departed trip → outcome, warnings. The API test repeats R3-R7 and R10 on PostgreSQL
+// (resources-save.e2e-spec.ts, resources-lock.e2e-spec.ts).
+describe('decision table R1-R11 (ResourceService.save)', () => {
+  type Outcome = 'day locked' | 'unknown ID' | 'duplicate' | 'nothing changed' | 'saved';
+  const empty = { tankers: [], drivers: [], stock: [] };
+  const body = (over: Partial<SaveResourcesRequest> = {}): SaveResourcesRequest => ({
+    ...empty,
+    ...over,
+  });
+  /** T-01 (active, available in the latest version) has not returned from a trip of 01 Nov. */
+  const openTrips = [{ tanker_id: 'T-01', route_id: 'R-0011', delivery_day: '2026-11-01' }];
+
+  /** The refusal's meaning, from the error the service threw (code, then the rule). */
+  function refusal(e: VenziniError): Outcome {
+    if (e.code === 'ERR-VAL-04') return 'day locked';
+    if (e.params.field === 'Resources') return 'nothing changed';
+    return e.params.rule === 'must appear only once' ? 'duplicate' : 'unknown ID';
+  }
+
+  async function save(latest: ResourceVersionRecord | null, request: SaveResourcesRequest) {
+    const { svc, repo, reference } = service(latest);
+    // Realistic fakes: only active masters, open trips only of the tankers asked for.
+    reference.tankers.mockImplementation(async (f: { status?: string } = {}) =>
+      tankers.filter((t) => !f.status || t.status === f.status),
+    );
+    repo.openTrips.mockImplementation(async (ids: string[]) =>
+      openTrips.filter((t) => ids.includes(t.tanker_id)),
+    );
+    try {
+      const r = await svc.save('2026-11-03', request, actor);
+      expect(repo.createVersion).toHaveBeenCalledOnce();
+      return { outcome: 'saved' as Outcome, warnings: r.warnings.length };
+    } catch (e) {
+      if (!(e instanceof VenziniError)) throw e;
+      expect(repo.createVersion).not.toHaveBeenCalled();
+      return { outcome: refusal(e), warnings: 0 };
+    }
+  }
+
+  const t01 = (available: boolean) => body({ tankers: [{ tanker_id: 'T-01', available }] });
+  const d01 = body({ drivers: [{ driver_id: 'D-01', available: true }] });
+  const rows: [string, ResourceVersionRecord | null, SaveResourcesRequest, Outcome, number][] = [
+    [
+      'R1 unknown ID',
+      version(),
+      body({ tankers: [{ tanker_id: 'T-99', available: true }] }),
+      'unknown ID',
+      0,
+    ],
+    [
+      'R2 duplicate',
+      version(),
+      body({
+        drivers: [
+          { driver_id: 'D-01', available: true },
+          { driver_id: 'D-01', available: false },
+        ],
+      }),
+      'duplicate',
+      0,
+    ],
+    ['R3 nothing changed', version(), t01(true), 'nothing changed', 0],
+    ['R4 changed, no open trip', version(), t01(false), 'saved', 0],
+    ['R5 changed, available tanker with an open trip', version(), d01, 'saved', 1],
+    ['R6 first save, empty lists', null, body(), 'saved', 0],
+    ['R7 first save, tanker with an open trip available', null, t01(true), 'saved', 1],
+    [
+      'R8 inactive ID',
+      version(),
+      body({ tankers: [{ tanker_id: 'T-02', available: true }] }),
+      'unknown ID',
+      0,
+    ],
+    [
+      'R9 changed, tanker with an open trip left unavailable',
+      version({ tankers: [{ tanker_id: 'T-01', available: false }] }),
+      body({ stock: [{ warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l: 1 }] }),
+      'saved',
+      0,
+    ],
+    ['R10 day locked, valid change', version({ locked: true }), d01, 'day locked', 0],
+    [
+      'R11 day locked, unknown ID (the lock comes first)',
+      version({ locked: true }),
+      body({ tankers: [{ tanker_id: 'T-99', available: true }] }),
+      'day locked',
+      0,
+    ],
+  ];
+
+  it.each(rows)('%s', async (_, latest, request, outcome, warnings) => {
+    expect(await save(latest, request)).toEqual({ outcome, warnings });
   });
 });

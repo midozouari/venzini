@@ -158,6 +158,20 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Open for Phase 6 (P4-T6).** SRS FR-11 and FR-12 alternative flow (SDD API-07 side effect): after a resources save, a current draft plan built on an older version must show `resources_changed: true` and a "Regenerate" action. The flag lives on the plan read (API-10), so it is tested with the plans in Phase 6.
 
+**Open for Phase 8 (P4 review, CQ-P4-02).** Comments out of date: `apps/api/src/resources/resources.module.ts:15` lists P4-T1 to P4-T4 but not P4-T5 (API-P3 trips list); the JSDoc blocks at `apps/api/src/resources/resource.service.ts:40` and `:54` run past 100 columns. Add P4-T5 and re-wrap.
+
+**Open for Phase 8 (P4 review, CQ-P4-03).** `DayQuery` (`packages/contracts/src/resources.ts:106`) checks the `:day` path value, not a query, and is identical to `PlanDayQuery` (`packages/contracts/src/plans.ts:156`). Keep one `DayParam` in `common.ts` for the path, `TripsQuery` and `PlanDayQuery` (optionally a `ZodParam` decorator).
+
+**Open for Phase 8 (P4 review, CQ-P4-04).** The `TripRecord` test builder is copied in `apps/api/src/resources/trip.rules.spec.ts:29` and `trip.service.spec.ts:31` (a jscpd clone). Export one `tripRecord(over)` from `apps/api/src/testing/` (next to `sm-03.ts`) and use it in both.
+
+**Open for Phase 8 (P4 review, CQ-P4-05).** `apps/web/src/mocks/handlers/util.ts` now only re-exports `displayDay` from `@venzini/contracts`. Import it from the contracts in its importers and delete `util.ts`.
+
+**Open for Phase 8 (P4 review, QA-P4-03).** One side of the new `UpdateTripRequest` error mapping (`packages/contracts/src/resources.ts:144-145`) is never tested. Add a case in `packages/contracts/src/validation.test.ts` with a non-object body that checks the message is not "must be true to cancel the trip".
+
+**Open for Phase 8 (P4 review, QA-P4-01).** The browser mock has none of the seed's decision-history trips (R-13 to R-39, the routes of the decided plans of 13 Oct to 01 Nov): for a past day, API-P3 lists that day's current decided plan's trips on the API but nothing on the mock, and API-08 on those routes answers 409 on the API but 404 on the mock. So the mock/API parity table has no case for QA-P4-01 (API-08 refuses a trip of a decided plan that is no longer the day's current plan): the table runs from seed data with no set-up step, and neither side holds a planned trip on such a plan (the seed's ones are all returned or cancelled, and the decided-plan trigger keeps a decided plan current). The API test covers the rule (`trips-update.e2e-spec.ts`). Add the history trips to the mock when the web app is connected to the API, then add the parity case.
+
+**Open for Phase 8 (P4 review).** Review agents can't read the SDD PDF (no PDF tool); give them a text copy or a PDF tool.
+
 **Dependency updates after Phase 4** (repo check, Dec 2026):
 
 - Merge #13 (npm minor/patch group, 22 updates).

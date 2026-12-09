@@ -13,6 +13,7 @@ type TripRow = Omit<TripRecord, 'delivery_day'> & { delivery_day: Date };
  */
 const SELECT_TRIP = Prisma.sql`
   SELECT r.route_id, r.plan_id, p.delivery_day, p.status::text AS plan_status,
+         p.is_current AS plan_is_current,
          (SELECT count(*)::int FROM stop s
            WHERE s.route_id = r.route_id AND s.decision_status = 'approved') AS approved_stops,
          r.trip_no::int AS trip_no, r.tanker_id, r.driver_id, d.full_name AS driver_name,

@@ -84,6 +84,97 @@ function undecidedRouteDay(routeId: string): string | null {
   return prepared.routes.some((r) => r.route_id === routeId) ? prepared.plan.delivery_day : null;
 }
 
+/**
+ * Applies the request's rows to `next` (a copy of the day's resources), in the API's order
+ * (resource-save.rules.ts): per list, per row, unknown ID then duplicate. The first error, or null.
+ */
+function applyRows(next: Resources, data: SaveResourcesRequest) {
+  const seen = new Set<string>();
+  for (const [i, t] of data.tankers.entries()) {
+    const row = next.tankers.find((x) => x.tanker_id === t.tanker_id);
+    if (!row) return rowError('Tanker ID', 'must be an active tanker', `tankers[${i}].tanker_id`);
+    if (repeated(seen, `T|${t.tanker_id}`))
+      return rowError('Tanker ID', ONCE, `tankers[${i}].tanker_id`);
+    row.available = t.available;
+  }
+  for (const [i, d] of data.drivers.entries()) {
+    const row = next.drivers.find((x) => x.driver_id === d.driver_id);
+    if (!row) return rowError('Driver ID', 'must be an active driver', `drivers[${i}].driver_id`);
+    if (repeated(seen, `D|${d.driver_id}`))
+      return rowError('Driver ID', ONCE, `drivers[${i}].driver_id`);
+    row.available = d.available;
+  }
+  for (const [i, s] of data.stock.entries()) {
+    const row = next.stock.find(
+      (x) => x.warehouse_id === s.warehouse_id && x.fuel_type_id === s.fuel_type_id,
+    );
+    if (!row) return unknownStock(next, s.warehouse_id, i);
+    if (repeated(seen, `S|${s.warehouse_id}|${s.fuel_type_id}`))
+      return rowError('Warehouse and fuel type', ONCE, `stock[${i}].warehouse_id`);
+    row.stock_l = s.stock_l;
+  }
+  return null;
+}
+
+/** WARN-RES-01 for each available tanker still out on a trip of an earlier day (FR-07). */
+function openTripWarnings(next: Resources, day: string): SaveResourcesResponse['warnings'] {
+  return next.tankers
+    .filter((t) => t.available)
+    .flatMap((t) => {
+      const trip = openTrip(t.tanker_id, day);
+      if (!trip) return [];
+      const ids = { tanker: t.tanker_id, trip: trip.route_id };
+      return [
+        {
+          code: 'WARN-RES-01' as const,
+          tanker_id: t.tanker_id,
+          route_id: trip.route_id,
+          message: formatMessage('WARN-RES-01', ids),
+        },
+      ];
+    });
+}
+
+/** 400 ERR-VAL-02 on a trip time, naming the field. */
+function timeError(field: 'actual_departure' | 'actual_return', rule: string) {
+  const label = field === 'actual_departure' ? 'Actual departure' : 'Actual return';
+  return fail('ERR-VAL-02', { field: label, rule }, { field });
+}
+
+/**
+ * FR-79 times, in the API's order (trip.rules.ts checkTimes): a departure is needed, not in the future;
+ * a return after the departure and not in the future. The first error, or null.
+ */
+function checkTimes(departure: string | null, ret: string | null) {
+  if (!departure)
+    return fail('ERR-VAL-01', { field: 'Actual departure' }, { field: 'actual_departure' });
+  if (Date.parse(departure) > nowMs())
+    return timeError('actual_departure', "can't be in the future");
+  if (ret && Date.parse(ret) <= Date.parse(departure))
+    return timeError('actual_return', 'must be after the departure');
+  if (ret && Date.parse(ret) > nowMs()) return timeError('actual_return', "can't be in the future");
+  return null;
+}
+
+/** Records the times: departed, or returned with the FR-84 gap (actual − estimated duration). */
+function recordTimes(trip: Trip, departure: string, ret: string | null): void {
+  trip.actual_departure = departure;
+  trip.trip_status = 'departed';
+  if (!ret) return;
+  const est = (Date.parse(trip.est_return) - Date.parse(trip.est_departure)) / 60_000;
+  const actual = (Date.parse(ret) - Date.parse(departure)) / 60_000;
+  trip.actual_return = ret;
+  trip.trip_status = 'returned';
+  trip.time_gap_min = Math.round(actual - est);
+  trip.time_gap_pct = round1(((actual - est) / est) * 100);
+}
+
+/** No trip for the route: 409 for a route of an undecided plan, as the API; 404 for an unknown one. */
+function noTrip(routeId: string) {
+  const day = undecidedRouteDay(routeId);
+  return day ? fail('ERR-VAL-04', { day: displayDay(day) }) : fail('ERR-API-01');
+}
+
 export const resourceHandlers = [
   http.get<{ day: string }>(
     api('/resources/:day'),
@@ -101,7 +192,6 @@ export const resourceHandlers = [
 
   http.put<{ day: string }>(
     api('/resources/:day'),
-    // eslint-disable-next-line complexity -- MVP baseline P2-T8 (14)
     route('API-07', async ({ request, params, user }) => {
       const day = params.day;
       if (!LocalDate.safeParse(day).success)
@@ -117,33 +207,8 @@ export const resourceHandlers = [
       const base = current ?? emptyDay(day);
       const next = clone(base);
 
-      // Same order as the API (resource-save.rules.ts): per list, per row, unknown ID then duplicate.
-      const seen = new Set<string>();
-      for (const [i, t] of body.data.tankers.entries()) {
-        const row = next.tankers.find((x) => x.tanker_id === t.tanker_id);
-        if (!row)
-          return rowError('Tanker ID', 'must be an active tanker', `tankers[${i}].tanker_id`);
-        if (repeated(seen, `T|${t.tanker_id}`))
-          return rowError('Tanker ID', ONCE, `tankers[${i}].tanker_id`);
-        row.available = t.available;
-      }
-      for (const [i, d] of body.data.drivers.entries()) {
-        const row = next.drivers.find((x) => x.driver_id === d.driver_id);
-        if (!row)
-          return rowError('Driver ID', 'must be an active driver', `drivers[${i}].driver_id`);
-        if (repeated(seen, `D|${d.driver_id}`))
-          return rowError('Driver ID', ONCE, `drivers[${i}].driver_id`);
-        row.available = d.available;
-      }
-      for (const [i, s] of body.data.stock.entries()) {
-        const row = next.stock.find(
-          (x) => x.warehouse_id === s.warehouse_id && x.fuel_type_id === s.fuel_type_id,
-        );
-        if (!row) return unknownStock(next, s.warehouse_id, i);
-        if (repeated(seen, `S|${s.warehouse_id}|${s.fuel_type_id}`))
-          return rowError('Warehouse and fuel type', ONCE, `stock[${i}].warehouse_id`);
-        row.stock_l = s.stock_l;
-      }
+      const rowFail = applyRows(next, body.data);
+      if (rowFail) return rowFail;
       const changed =
         JSON.stringify([next.tankers, next.drivers, next.stock]) !==
         JSON.stringify([base.tankers, base.drivers, base.stock]);
@@ -160,24 +225,7 @@ export const resourceHandlers = [
       next.tankers = next.tankers.map((t) => ({ ...t, open_trip: null }));
       store.state.resources[day] = next;
 
-      const warnings = next.tankers
-        .filter((t) => t.available)
-        .flatMap((t) => {
-          const trip = openTrip(t.tanker_id, day);
-          return trip
-            ? [
-                {
-                  code: 'WARN-RES-01' as const,
-                  tanker_id: t.tanker_id,
-                  route_id: trip.route_id,
-                  message: formatMessage('WARN-RES-01', {
-                    tanker: t.tanker_id,
-                    trip: trip.route_id,
-                  }),
-                },
-              ]
-            : [];
-        });
+      const warnings = openTripWarnings(next, day);
       const response: SaveResourcesResponse = {
         resource_version_id: next.resource_version_id,
         version_no: next.version_no,
@@ -207,16 +255,12 @@ export const resourceHandlers = [
 
   http.patch<{ routeId: string }>(
     api('/trips/:routeId'),
-    // eslint-disable-next-line complexity -- MVP baseline P2-T8 (16)
     route('API-08', async ({ request, params }) => {
       // The body first, then the trip: the real API validates before it looks the trip up.
       const body = await readBody(request, UpdateTripRequest);
       if ('error' in body) return body.error;
       const trip = store.state.trips.find((t) => t.route_id === params.routeId);
-      if (!trip) {
-        const day = undecidedRouteDay(params.routeId);
-        return day ? fail('ERR-VAL-04', { day: displayDay(day) }) : fail('ERR-API-01');
-      }
+      if (!trip) return noTrip(params.routeId);
       const day = displayDay(trip.delivery_day);
       const d = body.data;
 
@@ -230,38 +274,9 @@ export const resourceHandlers = [
         return fail('ERR-VAL-04', { day });
       const departure = d.actual_departure ?? trip.actual_departure;
       const ret = d.actual_return ?? null;
-      if (!departure)
-        return fail('ERR-VAL-01', { field: 'Actual departure' }, { field: 'actual_departure' });
-      if (Date.parse(departure) > nowMs())
-        return fail(
-          'ERR-VAL-02',
-          { field: 'Actual departure', rule: "can't be in the future" },
-          { field: 'actual_departure' },
-        );
-      if (ret && Date.parse(ret) <= Date.parse(departure))
-        return fail(
-          'ERR-VAL-02',
-          { field: 'Actual return', rule: 'must be after the departure' },
-          { field: 'actual_return' },
-        );
-      if (ret && Date.parse(ret) > nowMs())
-        return fail(
-          'ERR-VAL-02',
-          { field: 'Actual return', rule: "can't be in the future" },
-          { field: 'actual_return' },
-        );
-
-      trip.actual_departure = departure;
-      trip.trip_status = 'departed';
-      if (ret) {
-        // FR-84: gap = actual duration − estimated duration.
-        const est = (Date.parse(trip.est_return) - Date.parse(trip.est_departure)) / 60_000;
-        const actual = (Date.parse(ret) - Date.parse(departure)) / 60_000;
-        trip.actual_return = ret;
-        trip.trip_status = 'returned';
-        trip.time_gap_min = Math.round(actual - est);
-        trip.time_gap_pct = round1(((actual - est) / est) * 100);
-      }
+      const timeFail = checkTimes(departure, ret);
+      if (timeFail) return timeFail;
+      recordTimes(trip, departure!, ret);
       return json(trip);
     }),
   ),

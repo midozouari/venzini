@@ -15,6 +15,8 @@ export interface TripRecord {
   plan_id: string;
   delivery_day: string;
   plan_status: string;
+  /** The plan is the day's current plan (`plan.is_current`). */
+  plan_is_current: boolean;
   approved_stops: number;
   trip_no: number;
   tanker_id: string;
@@ -50,11 +52,13 @@ function timeError(field: 'actual_departure' | 'actual_return', rule: string): V
 }
 
 /**
- * FR-79 precondition: the trip belongs to a decided plan (status `decided` only; a partly decided plan is
- * not) and has at least one approved stop. Otherwise 409 ERR-VAL-04.
+ * FR-79 precondition: the trip belongs to the day's current plan, that plan is decided (status `decided`
+ * only; a partly decided plan is not) and the route has at least one approved stop: the trips API-P3
+ * lists. Otherwise 409 ERR-VAL-04.
  */
 export function checkApproved(trip: TripRecord): void {
-  if (trip.plan_status !== 'decided' || trip.approved_stops < 1) throw notChangeable(trip);
+  const approved = trip.plan_is_current && trip.plan_status === 'decided';
+  if (!approved || trip.approved_stops < 1) throw notChangeable(trip);
 }
 
 /**

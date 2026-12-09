@@ -5,7 +5,8 @@
 // - the body first (400 naming the field), then the trip (404), even for an unknown trip;
 // - SM-03 state transition table, every cell, each on a fresh trip;
 // - time boundary values and the cancel reason's length;
-// - FR-79 precondition decision table (plan status × approved stop), nothing written on 409;
+// - FR-79 precondition decision table (current plan × plan status × approved stop), nothing written on
+//   409; the trips API-08 accepts are the ones API-P3 lists;
 // - FR-84: 8 h 00 → 8 h 45 = +45 min, +9.4 %; the gap from the latest stored departure;
 // - gray box: trip columns, who and when are stored; nothing else in the route, plan or stops changes;
 // - the day lock never blocks API-08 (a test connection holds 01 Nov's lock);
@@ -54,6 +55,8 @@ function expectNotChangeable(res: request.Response) {
 
 interface TripOptions {
   plan?: 'draft' | 'edited' | 'partly_decided' | 'decided';
+  /** False: the copy is not 01 Nov's current plan (default: it is, as API-P3 requires). */
+  current?: boolean;
   /** One stop per entry (copied from R-09, which has two), with this decision. */
   stops?: ('approved' | 'rejected' | 'pending')[];
   status?: TripStatus;
@@ -72,10 +75,23 @@ const STATE_COLUMNS: Record<
 };
 
 /**
- * A fresh trip of its own: a copy of 01 Nov's decided plan PL-2204 (not the day's current plan), its
- * route R-09 and R-09's stops, built while the copy is a draft, then given the plan status asked for
- * (the decided-plan trigger only allows the trip columns once it is decided). Default: decided, two
- * approved stops, planned, estimated 05:00 → 13:00 UTC (8 h 00).
+ * Gray-box set-up only: 01 Nov's current plan stops being current, so a copy can take its place (one
+ * current plan per day). That plan is decided, and the decided-plan trigger refuses any change to it,
+ * so the trigger is switched off for this one UPDATE, in the same transaction. The app never does this.
+ */
+async function retireCurrentPlan(): Promise<void> {
+  await suite.db.query(
+    `ALTER TABLE plan DISABLE TRIGGER plan_decided_read_only;
+     UPDATE plan SET is_current = false WHERE delivery_day = '2026-11-01' AND is_current;
+     ALTER TABLE plan ENABLE TRIGGER plan_decided_read_only;`,
+  );
+}
+
+/**
+ * A fresh trip of its own: a copy of 01 Nov's decided plan PL-2204, its route R-09 and R-09's stops,
+ * built while the copy is a draft (made 01 Nov's current plan unless `current: false`), then given the
+ * plan status asked for (the decided-plan trigger only allows the trip columns once it is decided).
+ * Default: current, decided, two approved stops, planned, estimated 05:00 → 13:00 UTC (8 h 00).
  */
 async function newTrip(o: TripOptions = {}): Promise<string> {
   const plan = await suite.db.query<{ plan_id: string }>(
@@ -106,10 +122,11 @@ async function newTrip(o: TripOptions = {}): Promise<string> {
          FROM stop s WHERE route_id = 'R-09' ORDER BY stop_order OFFSET $4 LIMIT 1`,
       [planId, routeId, decision, i],
     );
-  await suite.db.query(`UPDATE plan SET status = $2::plan_status WHERE plan_id = $1`, [
-    planId,
-    o.plan ?? 'decided',
-  ]);
+  if (o.current ?? true) await retireCurrentPlan();
+  await suite.db.query(
+    `UPDATE plan SET status = $2::plan_status, is_current = $3 WHERE plan_id = $1`,
+    [planId, o.plan ?? 'decided', o.current ?? true],
+  );
   return routeId;
 }
 
@@ -297,6 +314,26 @@ describe('FR-79 precondition: a decided plan and at least one approved stop', ()
     expect((await patch(id, { actual_departure: DEP })).status).toBe(200);
   });
 
+  it("a decided plan that is no longer the day's current plan → 409, nothing written; API-P3 never lists it", async () => {
+    const old = await newTrip({ current: false });
+    const listed = await http()
+      .get(`${TRIPS}?day=2026-11-01`)
+      .set('Cookie', await loginAs('dispatcher'));
+    expect(listed.body.items.map((t: { route_id: string }) => t.route_id)).not.toContain(old);
+    const before = await stored(old);
+    expectNotChangeable(await patch(old, { actual_departure: DEP }));
+    expect(await stored(old)).toEqual(before);
+  });
+
+  it('the trip of the current decided plan is listed by API-P3 and accepted (the same rule)', async () => {
+    const id = await newTrip();
+    const listed = await http()
+      .get(`${TRIPS}?day=2026-11-01`)
+      .set('Cookie', await loginAs('dispatcher'));
+    expect(listed.body.items.map((t: { route_id: string }) => t.route_id)).toEqual([id]);
+    expect((await patch(id, { actual_departure: DEP })).status).toBe(200);
+  });
+
   it("the seeded 03 Nov draft plan's trip R-01 → 409 (03 Nov 2026)", async () => {
     const res = await patch('R-01', { actual_departure: DEP });
     expectError(res, 409, 'ERR-VAL-04');
@@ -401,7 +438,8 @@ describe('what the database stores (gray box)', () => {
 });
 
 describe('the day lock never blocks API-08 (SDD 5.10.3)', () => {
-  it("while a connection holds 01 Nov's lock, recording R-09's departure on 01 Nov answers 200 at once", async () => {
+  it("while a connection holds 01 Nov's lock, recording a 01 Nov departure answers 200 at once", async () => {
+    const id = await newTrip();
     const locked = await suite.db.query<{ locked: boolean }>(
       `SELECT resource_day_is_locked('2026-11-01') AS locked`,
     );
@@ -410,7 +448,7 @@ describe('the day lock never blocks API-08 (SDD 5.10.3)', () => {
     const lock = await holdDayLock(suite.schema.ownerUrl, '2026-11-01');
     try {
       const started = Date.now();
-      const res = await patch('R-09', { actual_departure: DEP });
+      const res = await patch(id, { actual_departure: DEP });
       const ms = Date.now() - started;
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect(res.body.trip_status).toBe('departed');

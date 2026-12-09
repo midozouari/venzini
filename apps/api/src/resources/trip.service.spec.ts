@@ -2,19 +2,14 @@
 // - order: one transaction, the trip row locked first, then 404 / precondition / SM-03 / times, then the
 //   write; nothing written on any refusal;
 // - the write carries the dispatcher and the clock's time (fixed clock, never the system time);
-// - the day lock is never taken (a decided day keeps recording trips).
+// - the day lock is never taken (a decided day keeps recording trips): the service runs no SQL of its
+//   own on the transaction, so neither lockDay nor a raw pg_advisory_xact_lock can slip in.
 // P4-T5 TripService.list (API-P3): the page asked for, each record as a Trip with the gap %.
 // (The rules: trip.rules.spec.ts; the database and HTTP: trips-update.e2e-spec.ts.)
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VenziniError } from '../core/errors/venzini-error';
 import type { SessionUser } from '../core/security/session-user';
 import { FixedClock } from '../testing/fixed-clock';
-
-const lockDay = vi.fn();
-vi.mock('../core/prisma/day-lock', async (original) => ({
-  ...(await original<typeof import('../core/prisma/day-lock')>()),
-  lockDay,
-}));
 import type { TripRepository } from './trip.repository';
 import type { TripRecord } from './trip.rules';
 import { TripService } from './trip.service';
@@ -34,6 +29,7 @@ function record(over: Partial<TripRecord> = {}): TripRecord {
     plan_id: 'PL-2204',
     delivery_day: '2026-11-01',
     plan_status: 'decided',
+    plan_is_current: true,
     approved_stops: 2,
     trip_no: 1,
     tanker_id: 'T-03',
@@ -53,11 +49,20 @@ function record(over: Partial<TripRecord> = {}): TripRecord {
 
 const calls: string[] = [];
 
+/** The SQL the service itself runs on the transaction (lockDay would run pg_advisory_xact_lock here). */
+const txSql: string[] = [];
+const recordSql = async (sql: TemplateStringsArray) => {
+  txSql.push(sql.join('?'));
+  return [];
+};
+/** A fake transaction client: prints as "tx" in `calls`, records any raw SQL run on it. */
+const tx = { toString: () => 'tx', $executeRaw: recordSql, $queryRaw: recordSql };
+
 function service(trip: TripRecord | null) {
   const repo = {
     transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => {
       calls.push('begin');
-      const result = await work('tx');
+      const result = await work(tx);
       calls.push('commit');
       return result;
     }),
@@ -85,7 +90,7 @@ async function errorOf(p: Promise<unknown>): Promise<VenziniError> {
 
 beforeEach(() => {
   calls.length = 0;
-  lockDay.mockClear();
+  txSql.length = 0;
 });
 
 describe('TripService.update', () => {
@@ -94,7 +99,7 @@ describe('TripService.update', () => {
     const trip = await svc.update('R-09', { actual_departure: '2026-11-01T05:10:00.000Z' }, actor);
 
     expect(calls).toEqual(['begin', 'lockTrip tx R-09', 'updateTrip tx', 'commit']);
-    expect(repo.updateTrip).toHaveBeenCalledWith('tx', 'R-09', {
+    expect(repo.updateTrip).toHaveBeenCalledWith(tx, 'R-09', {
       trip_status: 'departed',
       actual_departure: new Date('2026-11-01T05:10:00.000Z'),
       actual_return: null,
@@ -118,6 +123,7 @@ describe('TripService.update', () => {
   it.each([
     ['an unknown trip', null, 'ERR-API-01'],
     ['a plan that is not decided', record({ plan_status: 'partly_decided' }), 'ERR-VAL-04'],
+    ['a decided plan that is not current', record({ plan_is_current: false }), 'ERR-VAL-04'],
     ['no approved stop', record({ approved_stops: 0 }), 'ERR-VAL-04'],
     ['a returned trip', record({ trip_status: 'returned' }), 'ERR-VAL-04'],
   ])('%s → %s, nothing written', async (_case, trip, code) => {
@@ -138,11 +144,11 @@ describe('TripService.update', () => {
     expect(e.code).toBe('ERR-VAL-04');
   });
 
-  it('never takes the day lock (SDD 5.10.3)', async () => {
+  it('never takes the day lock (SDD 5.10.3): no SQL of its own on the transaction', async () => {
     const { svc } = service(record());
     await svc.update('R-09', { cancel: true, reason: 'Tanker breakdown' }, actor);
     await svc.update('R-09', { actual_departure: '2026-11-01T05:10:00.000Z' }, actor);
-    expect(lockDay).not.toHaveBeenCalled();
+    expect(txSql).toEqual([]);
   });
 });
 
