@@ -2300,5 +2300,26 @@ Entry 79 – P4-T6 mock fix and commit
   ```
 
 * What Claude Code gave back (1–2 lines): The mock's API-08 now answers 409 ERR-VAL-04 for a route that is not a trip yet (the session's plans and the demo day's prepared plan), 404 only for an unknown route; one mock test for a generated plan's route. Both parity sides 50/50; all checks and gates green; committed test(resources): P4-T6 and docs(prompt-log): entries 77-79, pushed, ran graphify update . and waited for CI.
-* What I accepted / rejected / changed: 
+* What I accepted / rejected / changed: Accepted P4-T6 as built and asked for /phase-review 4 next (Entry 80).
 * How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, build pass; pnpm test: contracts 74, sample-data 58 (+6 parity guard), web 145 (+50 parity, −13 moved to the table, +1), api unit 366 (+2); test:cov API 1186 (test:api 820: +50 parity, +8 UC-02, +9 UC-10, +1 Swagger); coverage API 95.41% / 91.74%, src/resources 100% / 100%; highest complexity 10; duplication 1.09% repo-wide, 0.74% in the Phase 4 files (was 4.34%); e2e 260 passed, 1 skipped. Prompt copied from the session transcript.
+
+
+Entry 80 – Phase 4 review
+
+* Prompt (exact):
+
+  ```text
+  P4-T6 accepted.
+
+  Run /phase-review 4 on phase-4-resources against origin/main.
+  When the verdict is in, STOP and give me:
+  - the verdict (ready to merge or not)
+  - every finding: ID, severity, agent, file, one-line summary
+  - which ones are must-fix / should-fix before merge, and which can go to the backlog
+
+  Don't fix anything, don't merge. Prompt log: this prompt is Entry 80; add it with the review commit.
+  ```
+
+* What Claude Code gave back (1–2 lines): Ran /phase-review 4 (firewall, nitpick, tidy, then captain-drop and scribble) on e2e9168 against origin/main: verdict Ready to merge, 0 blockers, 8 findings (1 should fix CQ-P4-01, 7 nice to have); firewall found nothing.
+* What I accepted / rejected / changed: Accepted the review; asked to fix CQ-P4-01, QA-P4-01 and QA-P4-02 before merge and to move the other 5 findings, plus a note that the review agents can't read the SDD PDF, to the Phase 8 backlog (Entry 81).
+* How I verified it (tests, manual trace, diff): nitpick reran pnpm test:cov (1186 API tests pass, statements 95.41%, branches 91.74%) and lint; tidy ran jscpd (0.69% source, 0.44% tests) and the complexity check; read the five review files and copied their metrics into docs/reviews/metrics.md.
