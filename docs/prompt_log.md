@@ -2323,3 +2323,30 @@ Entry 80 – Phase 4 review
 * What Claude Code gave back (1–2 lines): Ran /phase-review 4 (firewall, nitpick, tidy, then captain-drop and scribble) on e2e9168 against origin/main: verdict Ready to merge, 0 blockers, 8 findings (1 should fix CQ-P4-01, 7 nice to have); firewall found nothing.
 * What I accepted / rejected / changed: Accepted the review; asked to fix CQ-P4-01, QA-P4-01 and QA-P4-02 before merge and to move the other 5 findings, plus a note that the review agents can't read the SDD PDF, to the Phase 8 backlog (Entry 81).
 * How I verified it (tests, manual trace, diff): nitpick reran pnpm test:cov (1186 API tests pass, statements 95.41%, branches 91.74%) and lint; tidy ran jscpd (0.69% source, 0.44% tests) and the complexity check; read the five review files and copied their metrics into docs/reviews/metrics.md.
+
+
+Entry 81 – P4 review fixes
+
+* Prompt (exact):
+
+  ```text
+  Review accepted. Fix before merge:
+
+  1. CQ-P4-01: move the new checks in the two mock handlers into helper functions so their complexity goes back to (or under) the labels' 14 and 16. If that's not possible cleanly, tell me the real numbers and update the labels.
+  2. QA-P4-01: API-08 refuses a trip whose plan is not the day's current decided plan, with 409 ERR-VAL-04 (same rule as API-P3). Add an API test and a parity case for it, and make sure the P4-T5 note in sdd-deviations.md matches.
+  3. QA-P4-02: make the R1–R9 decision-table test run through the real service (with a fake repository), add the "day locked" column, and rewrite the "never takes the day lock" test so it fails if lockDay is called (prove it once by adding the call: red, then remove it).
+
+  Add the other 5 findings (CQ-P4-02, CQ-P4-03, CQ-P4-04, CQ-P4-05, QA-P4-03) to docs/backlog.md for Phase 8. Also add: "Review agents can't read the SDD PDF (no PDF tool); give them a text copy or a PDF tool."
+
+  Run all checks. If green:
+  - commit the review files: docs: P4 phase review
+  - commit the fixes: fix(resources): P4 review fixes (CQ-P4-01, QA-P4-01, QA-P4-02)
+  - prompt log: Entry 81 = this prompt; commit docs(prompt-log): entry 81
+  - push, graphify update ., then wait for CI (gh pr checks 14 --watch, in the background if it takes long) and tell me when all checks are green. If any check fails, show me the error (gh run view <run-id> --log-failed) and STOP without fixing.
+
+  Don't merge. STOP after CI.
+  ```
+
+* What Claude Code gave back (1–2 lines): CQ-P4-01: the mock's row, time and warning checks moved into helpers; API-07 and API-08 now measure 9 and 10, so both "MVP baseline P2-T8" exceptions were removed. QA-P4-01: API-08 refuses a trip of a plan that is not the day's current decided plan (409 ERR-VAL-04, `plan_is_current` in the trip read), with unit, service and API tests and the P4-T5 note updated; no parity case, because neither the seed nor the mock holds such a planned trip (asked; I chose "No case, log why", now a Phase 8 backlog line with the mock's missing history trips). QA-P4-02: the decision table runs through ResourceService.save on fake repositories as R1-R11 (R10 and R11: day locked); the day-lock test now fails on any SQL the service runs on the transaction. The other 5 findings and the PDF note are in the Phase 8 backlog.
+* What I accepted / rejected / changed: 
+* How I verified it (tests, manual trace, diff): Red then green: adding `lockDay` to TripService made the day-lock test fail (it showed the pg_advisory_xact_lock SQL), and removing the `is_current` condition made the new API test fail. pnpm lint, format:check, typecheck, test (web 145 with parity 50/50), build, dup (1.09%) and e2e (260 passed, 1 skipped) pass; test:cov 1194 API tests pass, statements 95.41%, branches 91.76% (the first run failed one file's set-up on a Prisma migrate lock timeout; the rerun passed). Prompt copied from the session transcript.
