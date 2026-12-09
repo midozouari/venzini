@@ -1,20 +1,41 @@
-import { Controller, Param, Patch } from '@nestjs/common';
+import { Controller, Get, Param, Patch } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { Trip, UpdateTripRequest } from '@venzini/contracts';
+import { Trip, TripList, TripsQuery, UpdateTripRequest } from '@venzini/contracts';
 import { Roles } from '../core/security/roles.decorator';
 import { CurrentUser, type SessionUser } from '../core/security/session-user';
 import { ZodResponse } from '../core/swagger/zod-response';
 import { ZodBody } from '../core/validation/zod-body';
+import { ApiZodQuery, ZodQuery } from '../core/validation/zod-query';
+import type { z } from 'zod';
 import { TripService } from './trip.service';
 
 /**
- * API-08 Trips (SDD 5.6.3, SEQ-08, SM-03; FR-79, FR-84, BR-29): the dispatcher records actual trip times
- * or cancels a planned trip. Manager and admin have no write access (FR-04).
+ * Trips (SDD 5.6.3, SEQ-08, SM-03; FR-79, FR-84, BR-29). API-P3: dispatcher and manager read a day's
+ * trips (UI-04 Trips tab). API-08: the dispatcher records actual trip times or cancels a planned trip;
+ * manager and admin have no write access (FR-04). The admin has no access to either.
  */
 @ApiTags('Trips')
 @Controller('trips')
 export class TripsController {
   constructor(private readonly trips: TripService) {}
+
+  @Roles('API-P3')
+  @Get()
+  @ApiOperation({
+    summary: "API-P3 List a day's trips (dispatcher, manager)",
+    description:
+      "The trips of the day's current plan once it is decided (each route with at least one approved " +
+      'stop), empty before that: route, tanker, driver, estimated and actual times, status and the gap ' +
+      'to the estimate in minutes and % (FR-84, the % computed when read). Paged: page 1 and page_size ' +
+      '50 by default, page_size up to 200 (SDD 5.6.1); by route ID. 400 ERR-VAL-02 naming the field for ' +
+      'a day that is not a real YYYY-MM-DD date or a bad page.',
+  })
+  @ApiZodQuery(TripsQuery)
+  @ZodResponse(200, TripList, "One page of the day's trips")
+  async list(@ZodQuery(TripsQuery) query: z.infer<typeof TripsQuery>): Promise<TripList> {
+    // Parsed with the contract, so only its fields ever leave the API.
+    return TripList.parse(await this.trips.list(query));
+  }
 
   @Roles('API-08')
   @Patch(':routeId')

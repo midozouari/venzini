@@ -1,10 +1,10 @@
 // API-06, API-07 resources; API-08, API-P3 trips (SDD 5.6.3, SEQ-07, SEQ-08, SM-03).
 import {
-  DayQuery,
   formatMessage,
   LocalDate,
   round1,
   SaveResourcesRequest,
+  TripsQuery,
   UpdateTripRequest,
   type Resources,
   type SaveResourcesResponse,
@@ -178,10 +178,18 @@ export const resourceHandlers = [
   http.get(
     api('/trips'),
     route('API-P3', ({ request }) => {
-      const q = readQuery(request, DayQuery);
+      // Trips exist in the mock only once the day's plan is decided, and only for routes with an
+      // approved stop (onDecided in plans.ts): the API's rule. Same order and paging as the API.
+      const q = readQuery(request, TripsQuery);
       if ('error' in q) return q.error;
-      const items = store.state.trips.filter((t) => t.delivery_day === q.data.day);
-      return json({ items, page: 1, page_size: Math.max(1, items.length), total: items.length });
+      const { day, page, page_size } = q.data;
+      const all = store.state.trips
+        .filter((t) => t.delivery_day === day)
+        .sort(
+          (a, b) => a.route_id.length - b.route_id.length || a.route_id.localeCompare(b.route_id),
+        );
+      const items = all.slice((page - 1) * page_size, page * page_size);
+      return json({ items, page, page_size, total: all.length });
     }),
   ),
 

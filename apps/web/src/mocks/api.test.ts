@@ -12,6 +12,7 @@ import {
   Resources,
   StopDecisionResponse,
   Trip,
+  TripList,
   type EndpointId,
   type Role,
 } from '@venzini/contracts';
@@ -375,6 +376,57 @@ describe('resources and trips (UC-02, UC-10)', () => {
     expect(
       errorCode(await call('PATCH', '/trips/R-99', { actual_departure: '2026-11-01T05:00:00Z' })),
     ).toBe('ERR-API-01');
+  });
+
+  // API-P3, same answers as the real API (P4-T5, trips-list.e2e-spec.ts).
+  it('API-P3 parity: 01 Nov lists its 6 trips by route ID with the FR-84 gap; page 1 of 50 by default', async () => {
+    await login('sara.m');
+    const list = TripList.parse((await call('GET', '/trips?day=2026-11-01')).body);
+    expect([list.page, list.page_size, list.total]).toEqual([1, 50, 6]);
+    expect(list.items.map((t) => t.route_id)).toEqual([
+      'R-07',
+      'R-08',
+      'R-09',
+      'R-10',
+      'R-11',
+      'R-12',
+    ]);
+    expect(list.items[0]).toMatchObject({ time_gap_min: 45, time_gap_pct: 9.4 });
+  });
+
+  it.each([
+    ['page_size=1&page=1', 1, 1, ['R-07']],
+    ['page_size=4&page=2 (the last page)', 2, 4, ['R-11', 'R-12']],
+    ['page_size=4&page=3 (past the end)', 3, 4, []],
+    ['page_size=200', 1, 200, ['R-07', 'R-08', 'R-09', 'R-10', 'R-11', 'R-12']],
+  ])('API-P3 parity: %s', async (q, page, pageSize, ids) => {
+    await login('karim.b');
+    const list = TripList.parse(
+      (await call('GET', `/trips?day=2026-11-01&${q.split(' ')[0]}`)).body,
+    );
+    expect([list.page, list.page_size, list.total]).toEqual([page, pageSize, 6]);
+    expect(list.items.map((t) => t.route_id)).toEqual(ids);
+  });
+
+  it('API-P3 parity: a day before its decision (03 Nov) has no trips', async () => {
+    await login('karim.b');
+    expect((await call('GET', `/trips?day=${DAY}`)).body).toEqual({
+      items: [],
+      page: 1,
+      page_size: 50,
+      total: 0,
+    });
+  });
+
+  it.each([
+    ['day=2026-02-30', 'day'],
+    ['day=2026-11-01&page_size=201', 'page_size'],
+    ['day=2026-11-01&page_size=0', 'page_size'],
+    ['day=2026-11-01&page=0', 'page'],
+  ])('API-P3 parity: %s → 400 ERR-VAL-02 naming the field', async (q, field) => {
+    await login('karim.b');
+    const res = await call('GET', `/trips?${q}`);
+    expect([errorCode(res), res.body.error.field]).toEqual(['ERR-VAL-02', field]);
   });
 });
 

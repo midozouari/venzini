@@ -152,6 +152,8 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Watch (P4-T2).** auth-session.e2e-spec.ts failed once as a whole file in a full test:api run (Dec 2026), not reproduced in 5 runs; watch for it.
 
+**Watch (P4-T5).** Flaky e2e on Firefox: forecast-screen test timed out waiting for the station picker search box once (Dec 2026), passed 5/5 on rerun; watch for it.
+
 **Open for Phase 6 (P4-T3).** Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).
 
 **Dependency updates after Phase 4** (repo check, Dec 2026):

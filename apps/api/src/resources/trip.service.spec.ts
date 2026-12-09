@@ -3,6 +3,7 @@
 //   write; nothing written on any refusal;
 // - the write carries the dispatcher and the clock's time (fixed clock, never the system time);
 // - the day lock is never taken (a decided day keeps recording trips).
+// P4-T5 TripService.list (API-P3): the page asked for, each record as a Trip with the gap %.
 // (The rules: trip.rules.spec.ts; the database and HTTP: trips-update.e2e-spec.ts.)
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VenziniError } from '../core/errors/venzini-error';
@@ -67,6 +68,7 @@ function service(trip: TripRecord | null) {
     updateTrip: vi.fn(async (tx: unknown) => {
       calls.push(`updateTrip ${String(tx)}`);
     }),
+    listForDay: vi.fn(async () => ({ items: trip ? [trip] : [], total: trip ? 7 : 0 })),
   };
   return { repo, svc: new TripService(repo as unknown as TripRepository, new FixedClock(NOW)) };
 }
@@ -141,5 +143,32 @@ describe('TripService.update', () => {
     await svc.update('R-09', { cancel: true, reason: 'Tanker breakdown' }, actor);
     await svc.update('R-09', { actual_departure: '2026-11-01T05:10:00.000Z' }, actor);
     expect(lockDay).not.toHaveBeenCalled();
+  });
+});
+
+describe('TripService.list (API-P3)', () => {
+  it('asks the repository for the page and maps each trip with the FR-84 gap %', async () => {
+    const returned = record({
+      trip_status: 'returned',
+      actual_departure: new Date('2026-11-01T05:00:00.000Z'),
+      actual_return: new Date('2026-11-01T13:45:00.000Z'),
+      time_gap_min: 45,
+    });
+    const { repo, svc } = service(returned);
+    const list = await svc.list({ day: '2026-11-01', page: 2, page_size: 1 });
+    expect(repo.listForDay).toHaveBeenCalledWith('2026-11-01', 2, 1);
+    expect(list).toMatchObject({ page: 2, page_size: 1, total: 7 });
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]).toMatchObject({ route_id: 'R-09', time_gap_min: 45, time_gap_pct: 9.4 });
+  });
+
+  it('an empty day is an empty page', async () => {
+    const { svc } = service(null);
+    expect(await svc.list({ day: '2026-11-03', page: 1, page_size: 50 })).toEqual({
+      items: [],
+      page: 1,
+      page_size: 50,
+      total: 0,
+    });
   });
 });

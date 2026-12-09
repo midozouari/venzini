@@ -1,6 +1,6 @@
 // API-06 to API-08 and API-P3: daily resources and trips (SDD 5.6.3).
 import { z } from 'zod';
-import { DriverRef, IsoDateTime, LocalDate, paginated, UserRef } from './common';
+import { DriverRef, IsoDateTime, LocalDate, PageQuery, paginated, UserRef } from './common';
 
 export const OpenTrip = z.object({ route_id: z.string(), delivery_day: LocalDate });
 
@@ -104,6 +104,10 @@ export const TripList = paginated(Trip);
 export type TripList = z.infer<typeof TripList>;
 
 export const DayQuery = z.object({ day: LocalDate });
+
+/** API-P3 query: the delivery day and the page (SDD 5.6.1: page 1, page_size 50 by default, max 200). */
+export const TripsQuery = DayQuery.extend(PageQuery.shape);
+export type TripsQuery = z.infer<typeof TripsQuery>;
 
 /** Longest cancel reason (SDD API-08, TBL-19 cancel_reason varchar(200)). */
 export const CANCEL_REASON_MAX = 200;
