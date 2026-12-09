@@ -2348,5 +2348,31 @@ Entry 81 – P4 review fixes
   ```
 
 * What Claude Code gave back (1–2 lines): CQ-P4-01: the mock's row, time and warning checks moved into helpers; API-07 and API-08 now measure 9 and 10, so both "MVP baseline P2-T8" exceptions were removed. QA-P4-01: API-08 refuses a trip of a plan that is not the day's current decided plan (409 ERR-VAL-04, `plan_is_current` in the trip read), with unit, service and API tests and the P4-T5 note updated; no parity case, because neither the seed nor the mock holds such a planned trip (asked; I chose "No case, log why", now a Phase 8 backlog line with the mock's missing history trips). QA-P4-02: the decision table runs through ResourceService.save on fake repositories as R1-R11 (R10 and R11: day locked); the day-lock test now fails on any SQL the service runs on the transaction. The other 5 findings and the PDF note are in the Phase 8 backlog.
-* What I accepted / rejected / changed: 
+* What I accepted / rejected / changed: Accepted the review fixes (CI green on PR #14); asked to check the trigger switch-off is always restored, add a backlog watch line for the Prisma migration-lock timeout, then merge Phase 4 like Phase 3 (Entry 82).
 * How I verified it (tests, manual trace, diff): Red then green: adding `lockDay` to TripService made the day-lock test fail (it showed the pg_advisory_xact_lock SQL), and removing the `is_current` condition made the new API test fail. pnpm lint, format:check, typecheck, test (web 145 with parity 50/50), build, dup (1.09%) and e2e (260 passed, 1 skipped) pass; test:cov 1194 API tests pass, statements 95.41%, branches 91.76% (the first run failed one file's set-up on a Prisma migrate lock timeout; the rerun passed). Prompt copied from the session transcript.
+
+
+Entry 82 – Trigger check and Phase 4 merge
+
+* Prompt (exact):
+
+  ```text
+  Review fixes accepted.
+
+  Before merging:
+  1. Check that every place the tests switch off the decided-plan trigger switches it back on in a finally block (or afterEach), so it's restored even if a test fails. Fix it if not.
+  2. Add to docs/backlog.md: "Watch: a test file timed out once during setup waiting on Prisma's migration lock (Dec 2026, coverage run); passed on rerun."
+  3. Commit if anything changed, push, and wait for CI green.
+
+  Then merge Phase 4 exactly like Phase 3 (same merge method as PR #5, and a merge-log PR like #6):
+  - mark PR #14 ready for review and merge it into main
+  - open and merge the merge-log PR
+  - wait for CI on main (gh run watch, in the background if it takes long) and tell me when it's green. If anything fails, show me the error and STOP without fixing.
+
+  Prompt log: this prompt is Entry 82.
+  STOP after main is green. Don't start the dependency updates.
+  ```
+
+* What Claude Code gave back (1–2 lines): One place switches the trigger off (`retireCurrentPlan` in trips-update.e2e-spec.ts; database-roles only checks the app role cannot). It was already one implicit transaction; now an explicit BEGIN with a `finally` that rolls back on failure (the rollback also undoes the switch-off), plus an `afterEach` that checks the trigger is on after every test. Backlog watch line added.
+* What I accepted / rejected / changed: 
+* How I verified it (tests, manual trace, diff): Broke the UPDATE on purpose: the test failed on that error and the afterEach found the trigger on; removed the switch-on line: the afterEach failed ("expected 'D' to be 'O'"); restored, the file's 60 tests pass. Prompt copied from the session transcript.

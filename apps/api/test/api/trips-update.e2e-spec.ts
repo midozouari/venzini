@@ -14,7 +14,7 @@
 import { CSRF_HEADER, CSRF_VALUE, type TripStatus } from '@venzini/contracts';
 import { Client } from 'pg';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { FixedClock } from '../../src/testing/fixed-clock';
 import { SM03_DEP, SM03_REQUESTS, SM03_RET, SM03_TABLE } from '../../src/testing/sm-03';
 import { dayLockWaiters, holdDayLock, until } from '../support/day-lock';
@@ -77,15 +77,34 @@ const STATE_COLUMNS: Record<
 /**
  * Gray-box set-up only: 01 Nov's current plan stops being current, so a copy can take its place (one
  * current plan per day). That plan is decided, and the decided-plan trigger refuses any change to it,
- * so the trigger is switched off for this one UPDATE, in the same transaction. The app never does this.
+ * so the trigger is switched off for this one UPDATE, inside a transaction. The app never does this.
+ * On any failure the `finally` rolls the transaction back, and the rollback also undoes the switch-off
+ * (PostgreSQL DDL is transactional): the trigger is never left off. `afterEach` checks it.
  */
 async function retireCurrentPlan(): Promise<void> {
-  await suite.db.query(
-    `ALTER TABLE plan DISABLE TRIGGER plan_decided_read_only;
-     UPDATE plan SET is_current = false WHERE delivery_day = '2026-11-01' AND is_current;
-     ALTER TABLE plan ENABLE TRIGGER plan_decided_read_only;`,
-  );
+  await suite.db.query('BEGIN');
+  let committed = false;
+  try {
+    await suite.db.query('ALTER TABLE plan DISABLE TRIGGER plan_decided_read_only');
+    await suite.db.query(
+      `UPDATE plan SET is_current = false WHERE delivery_day = '2026-11-01' AND is_current`,
+    );
+    await suite.db.query('ALTER TABLE plan ENABLE TRIGGER plan_decided_read_only');
+    await suite.db.query('COMMIT');
+    committed = true;
+  } finally {
+    if (!committed) await suite.db.query('ROLLBACK');
+  }
 }
+
+/** The decided-plan trigger is on after every test (`retireCurrentPlan` never leaves it off). */
+afterEach(async () => {
+  const t = await suite.db.query<{ tgenabled: string }>(
+    `SELECT tgenabled FROM pg_trigger
+      WHERE tgname = 'plan_decided_read_only' AND tgrelid = 'plan'::regclass`,
+  );
+  expect(t.rows[0]?.tgenabled).toBe('O'); // 'O': enabled; 'D': disabled
+});
 
 /**
  * A fresh trip of its own: a copy of 01 Nov's decided plan PL-2204, its route R-09 and R-09's stops,
