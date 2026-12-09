@@ -2095,3 +2095,119 @@ Entry 70 – P4-T3 Locking (BR-30, 409 ERR-VAL-04)
 * What Claude Code gave back (1–2 lines): Built the per-day lock and the BR-30 check: 409 ERR-VAL-04 before any row check, nothing written; seeded past days now 409 instead of 500. A probe showed Prisma 7 with the pg adapter wraps the trigger's refusal as P2039 with SQLSTATE 23514 and drops the constraint name, so a 23514 is 409 only when resource_day_is_locked(day) confirms it. Red-first without lockDay: the concurrency test failed (the saves never waited) and a probe of 10 unlocked concurrent pairs gave 200 + 500 ERR-SYS-01 every time. Advisory locks are shared across test schemas, so test connections now carry application_name = schema and the waiter count filters on it as well as the 03 Nov key.
 * What I accepted / rejected / changed: Accepted P4-T3. Asked to note in sdd-deviations.md that the API detects the trigger by 23514 confirmed with resource_day_is_locked(day), since Prisma drops the constraint name; then commit P4-T3 with the backlog line and the note, fill Entry 66 and add Entries 67-70, push and stop.
 * How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, build pass; contracts 62 (+3), web 88, api unit 308 (+6), sample-data 52; test:api 656 (+14 in resources-lock.e2e-spec.ts); e2e 260 passed, 1 skipped; coverage of src/resources 100 / 98.27 / 100 / 100, src/core/prisma 100 / 91.66 / 100 / 100; the red-first run and the race probe as above.
+
+
+Entry 71 – P4-T3 commit, prompt log and push
+
+* Prompt (exact):
+
+  ```text
+  P4-T3 accepted.
+
+  1. Add a note to sdd-deviations.md: the SDD says the API maps the trigger's constraint name resource_day_locked to 409, but Prisma 7 with the pg adapter drops the constraint name (error P2039, SQLSTATE 23514 under meta.driverAdapterError.cause). The API instead treats a 23514 as "day locked" only if resource_day_is_locked(day) confirms it; any other 23514 stays a 500. Same result for the user, different detection.
+  2. Commit: feat(resources): P4-T3 locking (BR-30, 409 ERR-VAL-04), including the backlog line and the deviation note.
+  3. Prompt log: fill in Entry 66's "accepted" field and add Entries 67 to 70. Commit: docs(prompt-log): entries 67-70
+  4. Push, then graphify update .
+
+  STOP after the push. Give me the commits and the CI status on PR #14.
+  ```
+
+* What Claude Code gave back (1–2 lines): Added the P4-T3 row to sdd-deviations.md ("Note: same result, different detection": a 23514 counts as day locked only when resource_day_is_locked(day) confirms it); committed dc69b2a feat(resources): P4-T3 locking (BR-30, 409 ERR-VAL-04) with the backlog line and 3ff9850 docs(prompt-log): entries 67-70 (Entry 66 was already filled); pushed and ran graphify update . CI on PR #14 was pending right after the push.
+* What I accepted / rejected / changed: Accepted the commits and moved on to a repo check of the open pull requests and the security tab before P4-T4 (Entry 72).
+* How I verified it (tests, manual trace, diff): git log (no attribution lines), git status (clean, in sync with origin/phase-4-resources), gh pr checks 14 right after the push. Prompt copied from the session transcript.
+
+
+Entry 72 – Repo check: open pull requests and the security tab
+
+* Prompt (exact):
+
+  ```text
+  Before we continue Phase 4, a quick repo check. Don't change anything yet.
+
+  1. List all open PRs (gh pr list): for each, give the number, title, author (Dependabot or other), what it updates (package, from → to version, patch/minor/major), and its CI status.
+  2. Check the "Security and quality" tab: what is the 1 open item (code scanning, Dependabot, or secret scanning)? Give its severity, what it affects, and whether it touches code we actually run.
+  3. For each item, recommend one of: merge now / merge after Phase 4 / close / needs a fix. Major version bumps and anything with failing CI go under "needs a look", with the reason.
+
+  STOP after the list. No merges, no closes.
+  ```
+
+* What Claude Code gave back (1–2 lines): Listed 7 open PRs: #14 Phase 4 (draft, all green); Dependabot #13 (22 minor/patch updates), #12 (2 GitHub Actions), #11 @hookform/resolvers 6→7, #10 jsdom 30→31, #9 jest-dom 7→8 (all green); #4 cross-spawn 7.0.6→7.1.2 (conflicts, old run). The one open security item is Dependabot alert #5, minimatch 11.0.9 (low), pulled in only by @nestjs/cli and typescript-eslint (build tools, not code we run); no code scanning analysis and no secret alerts. Recommended: #12 merge now, #13 after Phase 4, #4 close, minimatch needs a pnpm override, #9-#11 need a look (major versions).
+* What I accepted / rejected / changed: Agreed with all recommendations; asked to squash-merge #12, close #4 with a comment, add a "Dependency updates after Phase 4" list to the backlog, push and wait for CI (Entry 73).
+* How I verified it (tests, manual trace, diff): gh pr list and gh pr view (versions, merge state), gh pr diff (lockfiles), gh api for code scanning, Dependabot and secret scanning alerts, pnpm-lock.yaml read for the packages that depend on minimatch 11 and the existing cross-spawn override. No change made. Prompt copied from the session transcript.
+
+
+Entry 73 – Merge #12, close #4, dependency list in the backlog
+
+* Prompt (exact):
+
+  ```text
+  Agreed with your recommendations. Do only this now:
+
+  1. Merge #12 (github-actions group) into main with a squash merge.
+  2. Close #4 (cross-spawn) with the comment: "Superseded: main already uses cross-spawn 7.1.2 through the pnpm override."
+  3. Add to docs/backlog.md a "Dependency updates after Phase 4" list:
+     - merge #13 (minor/patch group)
+     - minimatch alert #5: pnpm override 11.0.6–11.0.9 → ^11.0.10, in its own chore(deps) commit
+     - #11 @hookform/resolvers 6→7: read the v7 release notes, rebase, manual pass through the forms
+     - #10 jsdom 30→31 and #9 jest-dom 7→8: release notes, rebase, rerun CI
+     Commit it on phase-4-resources: docs(backlog): dependency updates after Phase 4. Push.
+  4. Wait for CI: watch the main run started by the #12 merge and PR #14's run (gh pr checks 14 --watch, in the background if it takes long). Tell me when both are all green. If anything fails, show me the failing job's error (gh run view <run-id> --log-failed) and STOP without fixing.
+
+  STOP after that. Don't start P4-T4.
+  ```
+
+* What Claude Code gave back (1–2 lines): Squash-merged #12 into main (4f622f1), closed #4 with the comment given, added the "Dependency updates after Phase 4" list to docs/backlog.md (#13, the minimatch override, #11, #10 and #9), committed 3bc51c6 docs(backlog): dependency updates after Phase 4, pushed and ran graphify update . CI on main (CI and ZAP) and all 8 checks of PR #14 passed.
+* What I accepted / rejected / changed: Accepted ("CI green, thanks") and asked for the P4-T4 plan (Entry 74).
+* How I verified it (tests, manual trace, diff): gh pr view 12 (MERGED, merge commit) and gh pr view 4 (CLOSED); prettier --check on the backlog; gh run watch on both main runs and gh pr checks 14 --watch, all passing. Prompt copied from the session transcript.
+
+
+Entry 74 – P4-T4 plan: trip times and cancel (API-08)
+
+* Prompt (exact):
+
+  ```text
+  CI green, thanks.
+
+  Plan P4-T4 Trip times + cancel (API-08) only, using what we agreed at the kickoff:
+  - trip states planned → departed → returned, or planned → cancelled; returned and cancelled are read-only
+  - cancel only while planned, with a reason of up to 200 characters
+  - times can be corrected until the return is recorded
+  - the trip must belong to a decided plan with at least one approved stop
+  - a departure in the future is refused, and so is a return in the future (the deviation we agreed)
+  - time_gap_min is computed when the return is recorded, and computed again after a correction
+  - trip_updated_by and trip_updated_at are stored
+  - the day lock must NOT block this endpoint (include the test from your P4-T3 plan: while a connection holds 01 Nov's lock, recording a trip time on 01 Nov answers 200 at once)
+  - every test that uses "now" runs on the fixed clock
+
+  The plan should cover: files, the validation order, the error for each case (code + field), and the tests (the full state-transition table, time boundary values, the precondition decision table, the FR-84 example 8 h 00 → 8 h 45 = +45 min / +9.4%, roles).
+  Also list the 3 sdd-deviations.md entries you'll add with this task: return in the future (deviation), SDD 5.4's "four trip columns" (note), the ERR-VAL-04 wording (note).
+
+  The prompt-log entries start at Entry 71.
+
+  STOP after the plan. No code.
+  ```
+
+* What Claude Code gave back (1–2 lines): Read SDD API-08, SM-03, SEQ-08, SRS FR-79 and FR-84, the mock handler, the contracts, TBL-19 and the seeded trips, and planned trip.rules/repository/service/controller in ResourcesModule, the check order with the code and field of each case, a row lock (FOR UPDATE) against a cancel and a departure at the same moment, the tests (state table, time boundaries, precondition table, FR-84 example, roles, day lock, race) and the 3 sdd-deviations.md entries. Raised 4 points: "computed again" against returned being read-only, which plan status counts as decided, an earliest allowed time, and the mock looking up the trip before checking the body.
+* What I accepted / rejected / changed: Approved the plan with the row lock. Answers: keep SM-03 (returned stays read-only; the gap always uses the latest stored departure, no second deviation); only plan status decided (partly_decided gets 409); no earliest allowed time; move the mock's body check before the trip lookup. Asked for the red-first run without FOR UPDATE (Entry 75).
+* How I verified it (tests, manual trace, diff): SDD and SRS text read from the PDFs; the dev database queried for the seeded plans, routes, approved stops and route constraints; the decided-plan trigger and the mock read. No code changed. Prompt copied from the session transcript.
+
+
+Entry 75 – P4-T4 Trip times and cancel (API-08)
+
+* Prompt (exact):
+
+  ```text
+  Plan approved, with the row lock. Answers:
+  1. Keep SM-03: returned stays read-only. "Computed again" means the gap always uses the latest stored departure (your two cases). No second deviation.
+  2. Only plan status decided; partly_decided gets 409.
+  3. No earliest allowed time.
+  4. Yes, move the mock's body check before the trip lookup.
+
+  Build P4-T4 as planned, including the red-first run without FOR UPDATE (tell me what it showed). Add the 3 sdd-deviations.md entries.
+  Run all checks (lint, format, typecheck, test, test:api, build, e2e) and STOP with a short summary: files, test counts, coverage of src/resources, anything that surprised you.
+  No commit, no push, no prompt log until I say OK.
+  ```
+
+* What Claude Code gave back (1–2 lines): Built API-08: trip.rules.ts (SM-03, the time rules, the FR-84 gap and the Trip response), trip.repository.ts (the trip row locked FOR UPDATE, its plan status and approved stops), trip.service.ts (one transaction, fixed clock, never the day lock), trips.controller.ts; the API-08 body now picks its form by the cancel key, so errors name the field (a plain union answered "Request: Invalid input"); the mock checks the body first; the day-lock test helpers moved to test/support/day-lock.ts; the 3 sdd-deviations.md rows. Red-first without FOR UPDATE: a cancel and a departure forced to overlap both answered 200 (one "cancelled", one "departed") and the last write silently won.
+* What I accepted / rejected / changed: Accepted P4-T4. Asked to commit it with the 3 sdd-deviations.md rows, add Entries 71 to 75, push, run graphify update . and wait for CI on PR #14.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; contracts 74 (+12), web 97 (+9), api unit 362 (+54), sample-data 52; test:api 720 (+64, of which 58 in trips-update.e2e-spec.ts: every state × request cell, time and reason boundaries, the precondition table, +45 min / +9.4 %, the stored columns, 200 at once while 01 Nov's day lock is held, the forced race giving one 200 and one 409); e2e 260 passed, 1 skipped; coverage of src/resources 100 / 99.01 / 100 / 100. Two functions over the complexity limit were split before the final run. Prompt copied from the session transcript.
