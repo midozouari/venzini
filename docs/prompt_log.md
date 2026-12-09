@@ -2002,3 +2002,96 @@ Entry 66 – P4-T2 plan (API-07)
 * What Claude Code gave back (1–2 lines): CI on PR #14 all green (8/8); removed the attribution line from the PR description. Planned P4-T2: pure save rules (IDs exist and are active, no duplicates, at least one change, merge over the latest version, WARN-RES-01), one transaction writing a full new version (latest + 1), the validation order with the P4-T3 plug-in point (advisory lock and locked check right after reading the latest version), the error and field for each case, the decision table R1–R9, the stock boundary values and the database tests. Raised four points: ERR-VAL-02 rather than ERR-VAL-03 for duplicates, a stock upper limit (the integer column would give a 500), the first save always accepted, and concurrent saves left to P4-T3.
 * What I accepted / rejected / changed: Approved the plan and the four points (ERR-VAL-02 "must appear only once"; .max(2147483647) with boundary tests at 2,147,483,647 and 2,147,483,648; first save always accepted, even with empty lists; P4-T3 fixes concurrent saves). Asked first to check whether the master data links fuel types to warehouses, then to build P4-T2 and stop with a summary, without committing.
 * How I verified it (tests, manual trace, diff): Ran gh pr checks 14 and read back the PR body; read SDD 5.6.3 (API-07), TBL-11 to TBL-14, 5.10.3 and SRS FR-07 to FR-09, 9.3, 14.2; read the contract, the MSW handler, the clock and the station repository's transaction pattern. No code changed.
+
+
+Entry 67 – P4-T2 Save resources (API-07)
+
+* Prompt (exact):
+
+  ```text
+  Plan approved. Answers to section 6:
+  1. Yes, duplicates use ERR-VAL-02 "must appear only once".
+  2. Yes, add .max(2147483647) to the contract, with a boundary test at 2,147,483,647 (accepted) and 2,147,483,648 (refused with 400, not 500).
+  3. Yes, the first save is always accepted, even with empty lists.
+  4. OK, P4-T3 fixes it next.
+
+  One check before building: does the master data say which fuel types each warehouse carries? If yes, the new version's stock rows are only the warehouse's own fuel pairs (not every warehouse x every fuel), and a request row for a fuel the warehouse doesn't carry gets ERR-VAL-02 on stock[i].fuel_type_id. If no such link exists, keep your plan. Tell me which case applies.
+
+  Then build P4-T2 as planned, run all checks (lint, format, typecheck, test, test:api, build, e2e), and STOP with a short summary: files, test counts, coverage of src/resources, anything that surprised you.
+  No commit, no push, no prompt log until I say OK.
+  ```
+
+* What Claude Code gave back (1–2 lines): Confirmed no warehouse-to-fuel-type link exists in the master data (TBL-04, TBL-05), so a version covers every active warehouse x every fuel type. Built PUT /resources/{day} for the dispatcher: pure save rules (active IDs, no duplicates, at least one change except on a first save, merge, WARN-RES-01), one transaction writing latest + 1 with the fixed clock; contract stock_l maximum 2,147,483,647; the mock aligned (duplicates, fuel_type_id field). Reported three surprises: seeded past days are locked, so saving them gave a 500 until P4-T3; one unexplained file-level failure of auth-session.e2e-spec.ts; a pg deprecation warning from Prisma's parallel include queries inside the transaction.
+* What I accepted / rejected / changed: Accepted P4-T2 with two things before committing: read the rows one after another inside the save transaction and confirm the warning is gone; run the full test:api 5 times and, if auth-session never fails, add a watch line to the backlog. Then run all checks, commit, add Entries 65-66, push and stop.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, build pass; contracts 59 (+6), web 88 (+7), api unit 302 (+37), sample-data 52; test:api 642 (+38: resources-save.e2e-spec.ts 31, role matrix); e2e 260 passed, 1 skipped; coverage of src/resources 100 / 98.07 / 100 / 100.
+
+
+Entry 68 – P4-T2 warning fix, 5 runs, commits
+
+* Prompt (exact):
+
+  ```text
+  P4-T2 looks good. Before committing:
+
+  1. Prisma warning: inside the save transaction, run the reads one after another (no Promise.all on the transaction client). Confirm the warning is gone from the test:api output.
+  2. The auth-session.e2e-spec.ts failure: run the full test:api 5 times in a row. If it fails again, capture the full error and stop to tell me before fixing. If it never fails in 5 runs, add a line to docs/backlog.md: "auth-session.e2e-spec.ts failed once as a whole file in a full test:api run (Dec 2026), not reproduced in 5 runs; watch for it."
+  3. Run all checks again.
+  4. If all green:
+     - commit: feat(resources): P4-T2 save resources (API-07)
+     - update the prompt log as planned (Entry 64 accepted, Entries 65 and 66), commit: docs(prompt-log): entries 65-66
+     - push, then graphify update .
+
+  STOP after the push. Give me: whether the warning is gone, the 5-run results, test counts, CI status on PR #14.
+  ```
+
+* What Claude Code gave back (1–2 lines): ResourceRepository.latest() now reads the version and its three row lists one query after another (the parallel queries came from Prisma's include, not from a Promise.all in the code); the warning was gone in all runs. Five full test:api runs passed 642/642 each; added the auth-session watch line to the backlog. Committed feat(resources): P4-T2 save resources (API-07) and docs(prompt-log): entries 65-66, pushed; CI pending at the push.
+* What I accepted / rejected / changed: Accepted P4-T2. Asked for the P4-T3 locking plan only: the per-day advisory lock at the plug-in point, the locked check (409 ERR-VAL-04), the trigger error turned into 409, a shared lock helper, trip times never blocked; with files, the order inside the transaction, the tests (state transitions, a truly overlapping concurrency test, a database test around the service, locked seeded past days) and how the two saves are made to overlap.
+* How I verified it (tests, manual trace, diff): Five consecutive pnpm --filter api test:api runs: 642/642 each, 0 deprecation warnings; all checks again: contracts 59, web 88, api unit 302, sample-data 52, test:api 642, e2e 260 passed / 1 skipped; coverage of src/resources 100 / 98.07 / 100 / 100; no attribution in the commit messages.
+
+
+Entry 69 – P4-T3 Locking plan
+
+* Prompt (exact):
+
+  ```text
+  P4-T2 accepted.
+
+  Plan P4-T3 Locking only, as agreed in the task list:
+  - the per-day lock pg_advisory_xact_lock(hashtext('day:'||day)) at the plug-in point, then the locked check → 409 ERR-VAL-04
+  - the database trigger error resource_day_locked turned into 409 ERR-VAL-04 (so saving a locked past day gives 409, not the 500 we saw in P4-T2)
+  - the lock helper shared, so plan generation and decisions can reuse it later
+  - trip-time recording (P4-T4) must not be blocked by this lock
+
+  The plan should cover: files to change, where the lock helper lives, the exact order inside the transaction, and the tests:
+  - state transitions (unlocked → locked → save refused)
+  - the concurrency test: two saves at the same moment give versions 4 and 5, nothing lost, no 500
+  - a database test that goes around the service and proves the trigger still refuses
+  - locked seeded past days (01 Nov and earlier) now give 409
+
+  Also say how the concurrency test makes the two saves truly overlap (not just run one after the other by luck).
+
+  STOP after the plan. No code.
+  ```
+
+* What Claude Code gave back (1–2 lines): Planned lockDay(tx, day) and the trigger check in core/prisma (shared, so plan generation and decisions reuse it without importing ResourcesModule); the order in the transaction (lock, latest read, locked → 409, row checks, write, commit); API-08 never takes the lock; displayDay moved to the contracts; tests for state transitions, concurrency, raw SQL and the repository around the service, and every locked seeded day. The overlap is forced by a test connection holding the 03 Nov lock until pg_locks shows both saves waiting, with a red-first run without lockDay. Raised Prisma's 5 s transaction timeout while waiting for the lock.
+* What I accepted / rejected / changed: Approved the plan; kept the 5 s timeout and no new error code; asked for a Phase 6 backlog line (plan generation must take the day lock only while writing its result). Asked that the pg_locks wait count only waiters on the 03 Nov key, then to build P4-T3 with the red-first run, run all checks and stop with a summary, without committing.
+* How I verified it (tests, manual trace, diff): Read SDD 5.10.3, the BR-30 trigger migration (20261202200000_platform_tables), the ERR-VAL-04 wording, the station repository's advisory lock and the mock's displayDay. No code changed.
+
+
+Entry 70 – P4-T3 Locking (BR-30, 409 ERR-VAL-04)
+
+* Prompt (exact):
+
+  ```text
+  Plan approved. On section 7: keep the 5 s timeout, no new error code (the SDD has none for this). Add to docs/backlog.md for Phase 6:
+  "Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500)."
+
+  One change to the concurrency test: the pg_locks wait must count only waiters on the 03 Nov key (filter on the advisory lock's key/objid), not every advisory lock in the database, so another test can't change the count.
+
+  Then build P4-T3 as planned, including the red-first run without lockDay (tell me what failure it showed). Run all checks (lint, format, typecheck, test, test:api, build, e2e) and STOP with a short summary: files, test counts, coverage of src/resources, how Prisma 7 wraps the trigger error, anything that surprised you.
+  No commit, no push, no prompt log until I say OK.
+  ```
+
+* What Claude Code gave back (1–2 lines): Built the per-day lock and the BR-30 check: 409 ERR-VAL-04 before any row check, nothing written; seeded past days now 409 instead of 500. A probe showed Prisma 7 with the pg adapter wraps the trigger's refusal as P2039 with SQLSTATE 23514 and drops the constraint name, so a 23514 is 409 only when resource_day_is_locked(day) confirms it. Red-first without lockDay: the concurrency test failed (the saves never waited) and a probe of 10 unlocked concurrent pairs gave 200 + 500 ERR-SYS-01 every time. Advisory locks are shared across test schemas, so test connections now carry application_name = schema and the waiter count filters on it as well as the 03 Nov key.
+* What I accepted / rejected / changed: Accepted P4-T3. Asked to note in sdd-deviations.md that the API detects the trigger by 23514 confirmed with resource_day_is_locked(day), since Prisma drops the constraint name; then commit P4-T3 with the backlog line and the note, fill Entry 66 and add Entries 67-70, push and stop.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, build pass; contracts 62 (+3), web 88, api unit 308 (+6), sample-data 52; test:api 656 (+14 in resources-lock.e2e-spec.ts); e2e 260 passed, 1 skipped; coverage of src/resources 100 / 98.27 / 100 / 100, src/core/prisma 100 / 91.66 / 100 / 100; the red-first run and the race probe as above.
