@@ -2211,3 +2211,28 @@ Entry 75 – P4-T4 Trip times and cancel (API-08)
 * What Claude Code gave back (1–2 lines): Built API-08: trip.rules.ts (SM-03, the time rules, the FR-84 gap and the Trip response), trip.repository.ts (the trip row locked FOR UPDATE, its plan status and approved stops), trip.service.ts (one transaction, fixed clock, never the day lock), trips.controller.ts; the API-08 body now picks its form by the cancel key, so errors name the field (a plain union answered "Request: Invalid input"); the mock checks the body first; the day-lock test helpers moved to test/support/day-lock.ts; the 3 sdd-deviations.md rows. Red-first without FOR UPDATE: a cancel and a departure forced to overlap both answered 200 (one "cancelled", one "departed") and the last write silently won.
 * What I accepted / rejected / changed: Accepted P4-T4. Asked to commit it with the 3 sdd-deviations.md rows, add Entries 71 to 75, push, run graphify update . and wait for CI on PR #14.
 * How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; contracts 74 (+12), web 97 (+9), api unit 362 (+54), sample-data 52; test:api 720 (+64, of which 58 in trips-update.e2e-spec.ts: every state × request cell, time and reason boundaries, the precondition table, +45 min / +9.4 %, the stored columns, 200 at once while 01 Nov's day lock is held, the forced race giving one 200 and one 409); e2e 260 passed, 1 skipped; coverage of src/resources 100 / 99.01 / 100 / 100. Two functions over the complexity limit were split before the final run. Prompt copied from the session transcript.
+
+
+Entry 76 – P4-T5 Trips list (API-P3)
+
+* Prompt (exact):
+
+  ```text
+  P4-T4 accepted.
+
+  P4-T5 Trips list (API-P3) is small and its rules are already agreed:
+  - only the routes of the day's current plan once it is decided; an empty list before that
+  - paged, default page size 50 (SDD 5.6.1)
+  - time_gap_pct computed on the server when the list is read (TBL-19 stores only minutes); reuse toTrip from P4-T4
+  - dispatcher and manager can read it; admin gets 403
+  - a bad day gives 400 ERR-VAL-02 on day
+
+  First list your plan in a few lines (files, tests). If anything is unclear or the SDD/SRS disagree with the rules above, STOP and ask me. If not, build it right away: tests for a day with trips / without / before decided / bad day, paging boundaries (page size, last page, page past the end), the gap % on the FR-84 example, and roles. Plus the mock parity tests.
+
+  Run all checks and STOP with a short summary: files, test counts, coverage of src/resources, anything that surprised you.
+  No commit, no push. Prompt log: this prompt is Entry 76; add it with the P4-T5 commit.
+  ```
+
+* What Claude Code gave back (1–2 lines): Listed the plan, then stopped on one unclear point: the mock (and API-08's precondition) only treat a route with an approved stop as a trip; after the answer "only approved routes", built TripsQuery (day + page), TripRepository.listForDay (the decided current plan's routes with an approved stop, by route ID in natural order, with the total; one SELECT shared with the API-08 locked read), TripService.list (toTrip, the gap % computed when read), GET /trips for dispatcher and manager, the mock paging and sorting the same way, and the tests. Swagger first crashed on the query parameter typed as TripsQuery (a Zod value and a type of the same name); typed as z.infer<typeof TripsQuery>, as the other lists.
+* What I accepted / rejected / changed: Answered "Only approved routes" to the question. Accepted P4-T5; asked to add a backlog watch line for the flaky Firefox forecast test, commit P4-T5 with it, add Entry 76, push, run graphify update . and wait for CI.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; contracts 74, web 107 (+10 mock parity tests: order, gap, paging, empty day, bad day and page), api unit 364 (+2), sample-data 52; test:api 752 (+32, of which 27 in trips-list.e2e-spec.ts: 01 Nov's 6 trips, R-07 +45 min / +9.4 % and R-08 −10 min / −2.6 %, a day without a plan, draft and partly decided plans empty, routes without an approved stop and an older plan of the same day left out, bad days, page sizes 1 / 6 / 200 and 0 / 201 / 1.5 refused, last page, pages past the end, page 0 and "abc", the four roles); coverage of src/resources 100 / 98.07 / 100 / 100; e2e 259 passed, 1 skipped, 1 failed: the Firefox forecast test (station picker search box) timed out once and passed 5/5 on rerun. Prompt copied from the session transcript.
