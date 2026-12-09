@@ -52,7 +52,8 @@ export class ResourcesController {
       'Tankers, drivers and stock rows to change; rows left out keep the latest values (on the first ' +
       'save of a day: unavailable, 0 L). Every ID must exist and be active, appear once, and at least ' +
       'one value must change (400 ERR-VAL-02 naming the field, e.g. stock[2].stock_l). A full new ' +
-      'version (latest + 1) is written in one transaction (NFR-26). WARN-RES-01 for an available tanker ' +
+      'version (latest + 1) is written in one transaction (NFR-26), under the per-day lock; 409 ' +
+      'ERR-VAL-04 once the day is decided (BR-30). WARN-RES-01 for an available tanker ' +
       'with a departed trip of an earlier day; it never blocks the save (FR-07).',
   })
   @ApiParam({ name: 'day', description: 'Delivery day, YYYY-MM-DD', example: '2026-11-03' })

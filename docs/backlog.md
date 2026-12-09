@@ -152,6 +152,8 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Watch (P4-T2).** auth-session.e2e-spec.ts failed once as a whole file in a full test:api run (Dec 2026), not reproduced in 5 runs; watch for it.
 
+**Open for Phase 6 (P4-T3).** Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).
+
 ## 3. Not planned (SRS §20)
 
 Never part of Venzini: price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or warehouse stock; loading at another warehouse; split deliveries; mobile apps, live tracking or real integrations; FR-10; plan handover to drivers.

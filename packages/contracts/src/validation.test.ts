@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
+  displayDay,
   ERRORS,
   fieldLabel,
   fieldPath,
@@ -145,5 +146,15 @@ describe('LocalDate (SDD 5.3.2): YYYY-MM-DD and a real calendar day', () => {
       params: { field: 'Day', rule: 'must be a date (YYYY-MM-DD)' },
       field: 'day',
     });
+  });
+});
+
+describe('displayDay (NFR-31: the day in messages, e.g. ERR-VAL-04)', () => {
+  it.each([
+    ['2026-11-03', '03 Nov 2026'],
+    ['2026-01-15', '15 Jan 2026'],
+    ['2026-12-31', '31 Dec 2026'],
+  ])('%s → %s', (day, shown) => {
+    expect(displayDay(day)).toBe(shown);
   });
 });

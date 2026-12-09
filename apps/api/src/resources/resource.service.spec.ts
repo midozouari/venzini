@@ -3,13 +3,24 @@
 // - no version → 404 ERR-API-01;
 // - mapping: master data joined, rows sorted by ID, stock by warehouse then fuel display order, the
 //   latest open trip per tanker only, a row without master data fails loudly.
+// P4-T3: the day lock comes before the latest read; a locked day gives 409 ERR-VAL-04 before any row
+// check and writes nothing; a CHECK violation is 409 only when the database says the day is locked.
 // P4-T2 ResourceService.save (API-07): version number, saver and fixed-clock time, the merged full
 // version, "nothing changed" only after a first save, WARN-RES-01 asked for available tankers only.
 // (The rules themselves: resource-save.rules.spec.ts; the database: resources-save.e2e-spec.ts.)
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VenziniError } from '../core/errors/venzini-error';
 import type { SessionUser } from '../core/security/session-user';
 import { FixedClock } from '../testing/fixed-clock';
+
+// The day lock runs SQL; here it only records that it was taken (the API test proves it really waits).
+const calls: string[] = [];
+vi.mock('../core/prisma/day-lock', async (original) => ({
+  ...(await original<typeof import('../core/prisma/day-lock')>()),
+  lockDay: vi.fn(async (_tx: unknown, day: string) => {
+    calls.push(`lockDay ${day}`);
+  }),
+}));
 import type { ReferenceDataRepository } from '../data/reference-data.repository';
 import type {
   OpenTripRecord,
@@ -78,7 +89,11 @@ const NOW = '2026-11-02T07:00:00.000Z';
 
 function service(latest: ResourceVersionRecord | null, openTrips: OpenTripRecord[] = []) {
   const repo = {
-    latest: vi.fn().mockResolvedValue(latest),
+    latest: vi.fn(async () => {
+      calls.push('latest');
+      return latest;
+    }),
+    isLocked: vi.fn().mockResolvedValue(false),
     openTrips: vi.fn().mockResolvedValue(openTrips),
     transaction: vi.fn((work: (tx: unknown) => Promise<unknown>) => work('tx')),
     createVersion: vi.fn().mockResolvedValue({ resource_version_id: 'RV-0193', version_no: 4 }),
@@ -301,5 +316,66 @@ describe('ResourceService.save', () => {
           'Tanker T-01 has not returned from trip R-0011. Check before marking it available.',
       },
     ]);
+  });
+});
+
+describe('ResourceService.save on a decided day (P4-T3, BR-30)', () => {
+  const empty = { tankers: [], drivers: [], stock: [] };
+  beforeEach(() => {
+    calls.length = 0;
+  });
+
+  it('takes the day lock before reading the latest version', async () => {
+    const { svc } = service(version());
+    await svc.save(
+      '2026-11-03',
+      { ...empty, tankers: [{ tanker_id: 'T-02', available: true }] },
+      actor,
+    );
+    expect(calls).toEqual(['lockDay 2026-11-03', 'latest']);
+  });
+
+  it.each([
+    ['a valid change', { ...empty, tankers: [{ tanker_id: 'T-02', available: true }] }],
+    [
+      'an unknown ID (the lock comes first)',
+      { ...empty, tankers: [{ tanker_id: 'T-99', available: true }] },
+    ],
+    ['no change at all', empty],
+  ])('refuses %s with 409 ERR-VAL-04 and writes nothing', async (_, body) => {
+    const { svc, repo } = service(version({ locked: true }));
+    const e = await errorOf(svc.save('2026-11-03', body, actor));
+    expect(e).toMatchObject({ code: 'ERR-VAL-04', params: { day: '03 Nov 2026' } });
+    expect(repo.createVersion).not.toHaveBeenCalled();
+  });
+
+  const checkViolation = Object.assign(new Error('refused'), {
+    meta: { driverAdapterError: { cause: { originalCode: '23514' } } },
+  });
+
+  it('turns a CHECK violation on a day the database says is locked into 409 ERR-VAL-04', async () => {
+    const { svc, repo } = service(version());
+    repo.createVersion.mockRejectedValueOnce(checkViolation);
+    repo.isLocked.mockResolvedValueOnce(true);
+    const e = await errorOf(
+      svc.save(
+        '2026-11-03',
+        { ...empty, tankers: [{ tanker_id: 'T-02', available: true }] },
+        actor,
+      ),
+    );
+    expect(e).toMatchObject({ code: 'ERR-VAL-04', params: { day: '03 Nov 2026' } });
+    expect(repo.isLocked).toHaveBeenCalledWith('2026-11-03');
+  });
+
+  it('lets any other database error through unchanged (a 500)', async () => {
+    const { svc, repo } = service(version());
+    repo.createVersion.mockRejectedValueOnce(checkViolation); // day not locked: an ordinary CHECK
+    const body = { ...empty, tankers: [{ tanker_id: 'T-02', available: true }] };
+    await expect(svc.save('2026-11-03', body, actor)).rejects.toBe(checkViolation);
+    const other = new Error('connection lost');
+    repo.createVersion.mockRejectedValueOnce(other);
+    await expect(svc.save('2026-11-03', body, actor)).rejects.toBe(other);
+    expect(repo.isLocked).toHaveBeenCalledOnce();
   });
 });

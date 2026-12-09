@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isDayLocked } from '../core/prisma/day-lock';
 import { PrismaService } from '../core/prisma/prisma.service';
 import { fromDbDate, toDbDate } from '../data/dates';
 import type { Prisma } from '../generated/prisma/client';
@@ -100,6 +101,11 @@ export class ResourceRepository {
         stock_l: s.stock_l,
       })),
     };
+  }
+
+  /** BR-30, asked of the database after a refused write (outside the rolled-back transaction). */
+  isLocked(day: string): Promise<boolean> {
+    return isDayLocked(this.prisma, day);
   }
 
   /**

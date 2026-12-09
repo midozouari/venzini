@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import type { Resources, SaveResourcesRequest, SaveResourcesResponse } from '@venzini/contracts';
+import {
+  displayDay,
+  type Resources,
+  type SaveResourcesRequest,
+  type SaveResourcesResponse,
+} from '@venzini/contracts';
 import { Clock } from '../core/clock/clock';
 import { VenziniError } from '../core/errors/venzini-error';
+import { isCheckViolation, lockDay } from '../core/prisma/day-lock';
 import type { SessionUser } from '../core/security/session-user';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
 import {
@@ -24,9 +30,14 @@ function byId<T>(rows: T[], id: (row: T) => string): (key: string) => T {
   };
 }
 
+/** BR-30: the day's plan is decided, its resources are read-only (409 ERR-VAL-04). */
+function dayDecided(day: string): VenziniError {
+  return new VenziniError('ERR-VAL-04', { day: displayDay(day) });
+}
+
 /**
  * ResourceService (MOD-RES, SDD 5.2, 5.6.3): the day's tankers, drivers and warehouse stock.
- * P4-T1: API-06 read; P4-T2: API-07 save. Availability and stock come from the day's latest version (FR-12); capacity,
+ * P4-T1: API-06 read; P4-T2: API-07 save; P4-T3: the day lock and BR-30 (409 ERR-VAL-04). Availability and stock come from the day's latest version (FR-12); capacity,
  * compartments, names and home warehouses from the master data (FR-07, FR-08), through DATA.
  */
 @Injectable()
@@ -40,7 +51,7 @@ export class ResourceService {
   /**
    * API-07 (SDD 5.6.3, SEQ-07; the day and the body's shape are already checked by the controller):
    * every ID exists and is active, no row twice, at least one value changed (not on the day's first
-   * save); then a full new version (latest + 1) is written in one transaction (NFR-26). Rows left out
+   * save), and the day not decided (BR-30, 409 ERR-VAL-04); then a full new version (latest + 1) is written in one transaction (NFR-26). Rows left out
    * keep the latest version's values; on the first save they are unavailable and 0 L. WARN-RES-01 for
    * an available tanker with a departed trip of an earlier day never blocks the save (FR-07).
    */
@@ -50,30 +61,50 @@ export class ResourceService {
     actor: SessionUser,
   ): Promise<SaveResourcesResponse> {
     const masters = await this.activeMasters();
-    const { saved, rows } = await this.resources.transaction(async (tx) => {
-      const latest = await this.resources.latest(day, tx);
-      // P4-T3: the per-day advisory lock and the locked check (409 ERR-VAL-04, BR-30) go here.
-      checkRows(body, masters);
-      const base = baseOf(latest);
-      if (latest && !hasChange(body, base))
-        throw new VenziniError('ERR-VAL-02', {
-          field: 'Resources',
-          rule: 'change at least one value before saving',
-        });
-      const rows = mergeRows(body, base, masters);
-      const saved = await this.resources.createVersion(tx, {
-        delivery_day: day,
-        version_no: (latest?.version_no ?? 0) + 1,
-        saved_by: actor.id,
-        saved_at: this.clock.now(),
-        ...rows,
-      });
-      return { saved, rows };
-    });
-
+    const { saved, rows } = await this.writeVersion(day, body, actor, masters);
     const available = rows.tankers.filter((t) => t.available).map((t) => t.tanker_id);
     const trips = await this.resources.openTrips(available, day);
     return { ...saved, warnings: openTripWarnings(rows, trips) };
+  }
+
+  /**
+   * The save transaction (SDD 5.10.3): the day lock first, so the latest version read next is the true
+   * latest and a decision of the same day cannot slip in between; then the BR-30 check (409 ERR-VAL-04,
+   * nothing written), the row checks and the write. If the database trigger still refuses (a writer
+   * that skipped the lock), the refusal is 409 ERR-VAL-04 too; any other database error stays a 500.
+   */
+  private async writeVersion(
+    day: string,
+    body: SaveResourcesRequest,
+    actor: SessionUser,
+    masters: ActiveMasters,
+  ) {
+    try {
+      return await this.resources.transaction(async (tx) => {
+        await lockDay(tx, day);
+        const latest = await this.resources.latest(day, tx);
+        if (latest?.locked) throw dayDecided(day);
+        checkRows(body, masters);
+        const base = baseOf(latest);
+        if (latest && !hasChange(body, base))
+          throw new VenziniError('ERR-VAL-02', {
+            field: 'Resources',
+            rule: 'change at least one value before saving',
+          });
+        const rows = mergeRows(body, base, masters);
+        const saved = await this.resources.createVersion(tx, {
+          delivery_day: day,
+          version_no: (latest?.version_no ?? 0) + 1,
+          saved_by: actor.id,
+          saved_at: this.clock.now(),
+          ...rows,
+        });
+        return { saved, rows };
+      });
+    } catch (error) {
+      if (isCheckViolation(error) && (await this.resources.isLocked(day))) throw dayDecided(day);
+      throw error;
+    }
   }
 
   /** The active tankers, drivers and warehouses, and every fuel type (TBL-04 has no status). */
