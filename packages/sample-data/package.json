@@ -20,10 +20,10 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@venzini/config": "workspace:*",
-    "@vitest/coverage-istanbul": "5.0.5",
+    "@vitest/coverage-istanbul": "5.1.2",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@venzini/contracts": "workspace:*",
