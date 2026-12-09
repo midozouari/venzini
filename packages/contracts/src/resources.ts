@@ -40,6 +40,9 @@ export const Resources = z.object({
 });
 export type Resources = z.infer<typeof Resources>;
 
+/** Largest stock a warehouse_stock row holds (stock_l is a PostgreSQL integer). */
+export const STOCK_MAX_L = 2_147_483_647;
+
 export const SaveResourcesRequest = z.strictObject({
   tankers: z.array(z.strictObject({ tanker_id: z.string().min(1), available: z.boolean() })),
   drivers: z.array(z.strictObject({ driver_id: z.string().min(1), available: z.boolean() })),
@@ -47,7 +50,12 @@ export const SaveResourcesRequest = z.strictObject({
     z.strictObject({
       warehouse_id: z.string().min(1),
       fuel_type_id: z.string().min(1),
-      stock_l: z.number().int('must be a whole number').min(0, 'must be 0 or more'),
+      // Upper limit = the PostgreSQL integer column of TBL-14, so a larger value is a 400, not a 500.
+      stock_l: z
+        .number()
+        .int('must be a whole number')
+        .min(0, 'must be 0 or more')
+        .max(STOCK_MAX_L, 'must be 2,147,483,647 or less'),
     }),
   ),
 });
@@ -59,6 +67,7 @@ export const ResourceWarning = z.object({
   route_id: z.string(),
   message: z.string(),
 });
+export type ResourceWarning = z.infer<typeof ResourceWarning>;
 
 export const SaveResourcesResponse = z.object({
   resource_version_id: z.string(),

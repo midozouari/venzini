@@ -1,7 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import type { Resources } from '@venzini/contracts';
+import type { Resources, SaveResourcesRequest, SaveResourcesResponse } from '@venzini/contracts';
+import { Clock } from '../core/clock/clock';
 import { VenziniError } from '../core/errors/venzini-error';
+import type { SessionUser } from '../core/security/session-user';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
+import {
+  type ActiveMasters,
+  baseOf,
+  checkRows,
+  hasChange,
+  mergeRows,
+  openTripWarnings,
+} from './resource-save.rules';
 import { type OpenTripRecord, ResourceRepository } from './resource.repository';
 
 /** One known master record per ID, or a clear error: a version row always points at a master row (FK). */
@@ -16,7 +26,7 @@ function byId<T>(rows: T[], id: (row: T) => string): (key: string) => T {
 
 /**
  * ResourceService (MOD-RES, SDD 5.2, 5.6.3): the day's tankers, drivers and warehouse stock.
- * P4-T1: API-06 read. Availability and stock come from the day's latest version (FR-12); capacity,
+ * P4-T1: API-06 read; P4-T2: API-07 save. Availability and stock come from the day's latest version (FR-12); capacity,
  * compartments, names and home warehouses from the master data (FR-07, FR-08), through DATA.
  */
 @Injectable()
@@ -24,7 +34,63 @@ export class ResourceService {
   constructor(
     private readonly resources: ResourceRepository,
     private readonly reference: ReferenceDataRepository,
+    private readonly clock: Clock,
   ) {}
+
+  /**
+   * API-07 (SDD 5.6.3, SEQ-07; the day and the body's shape are already checked by the controller):
+   * every ID exists and is active, no row twice, at least one value changed (not on the day's first
+   * save); then a full new version (latest + 1) is written in one transaction (NFR-26). Rows left out
+   * keep the latest version's values; on the first save they are unavailable and 0 L. WARN-RES-01 for
+   * an available tanker with a departed trip of an earlier day never blocks the save (FR-07).
+   */
+  async save(
+    day: string,
+    body: SaveResourcesRequest,
+    actor: SessionUser,
+  ): Promise<SaveResourcesResponse> {
+    const masters = await this.activeMasters();
+    const { saved, rows } = await this.resources.transaction(async (tx) => {
+      const latest = await this.resources.latest(day, tx);
+      // P4-T3: the per-day advisory lock and the locked check (409 ERR-VAL-04, BR-30) go here.
+      checkRows(body, masters);
+      const base = baseOf(latest);
+      if (latest && !hasChange(body, base))
+        throw new VenziniError('ERR-VAL-02', {
+          field: 'Resources',
+          rule: 'change at least one value before saving',
+        });
+      const rows = mergeRows(body, base, masters);
+      const saved = await this.resources.createVersion(tx, {
+        delivery_day: day,
+        version_no: (latest?.version_no ?? 0) + 1,
+        saved_by: actor.id,
+        saved_at: this.clock.now(),
+        ...rows,
+      });
+      return { saved, rows };
+    });
+
+    const available = rows.tankers.filter((t) => t.available).map((t) => t.tanker_id);
+    const trips = await this.resources.openTrips(available, day);
+    return { ...saved, warnings: openTripWarnings(rows, trips) };
+  }
+
+  /** The active tankers, drivers and warehouses, and every fuel type (TBL-04 has no status). */
+  private async activeMasters(): Promise<ActiveMasters> {
+    const [tankers, drivers, warehouses, reference] = await Promise.all([
+      this.reference.tankers({ status: 'active' }),
+      this.reference.drivers({ status: 'active' }),
+      this.reference.warehouses({ status: 'active' }),
+      this.reference.reference(),
+    ]);
+    return {
+      tankerIds: tankers.map((t) => t.tanker_id),
+      driverIds: drivers.map((d) => d.driver_id),
+      warehouseIds: warehouses.map((w) => w.warehouse_id),
+      fuelTypeIds: reference.fuel_types.map((f) => f.fuel_type_id),
+    };
+  }
 
   /**
    * API-06 (the day is already checked by the controller with the contract's LocalDate): the latest

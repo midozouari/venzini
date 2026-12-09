@@ -52,6 +52,26 @@ function emptyDay(day: string): Resources {
   };
 }
 
+const ONCE = 'must appear only once';
+
+function rowError(field: string, rule: string, path: string) {
+  return fail('ERR-VAL-02', { field, rule }, { field: path });
+}
+
+/** True when the key was already seen (a row given twice); remembers it otherwise. */
+function repeated(seen: Set<string>, key: string): boolean {
+  if (seen.has(key)) return true;
+  seen.add(key);
+  return false;
+}
+
+/** A stock row of no warehouse x fuel pair: name the warehouse, or else the fuel type. */
+function unknownStock(day: Resources, warehouseId: string, i: number) {
+  return day.stock.some((x) => x.warehouse_id === warehouseId)
+    ? rowError('Fuel type ID', 'must be a fuel type', `stock[${i}].fuel_type_id`)
+    : rowError('Warehouse ID', 'must be an active warehouse', `stock[${i}].warehouse_id`);
+}
+
 export const resourceHandlers = [
   http.get<{ day: string }>(
     api('/resources/:day'),
@@ -85,36 +105,31 @@ export const resourceHandlers = [
       const base = current ?? emptyDay(day);
       const next = clone(base);
 
+      // Same order as the API (resource-save.rules.ts): per list, per row, unknown ID then duplicate.
+      const seen = new Set<string>();
       for (const [i, t] of body.data.tankers.entries()) {
         const row = next.tankers.find((x) => x.tanker_id === t.tanker_id);
         if (!row)
-          return fail(
-            'ERR-VAL-02',
-            { field: 'Tanker ID', rule: 'must be an active tanker' },
-            { field: `tankers[${i}].tanker_id` },
-          );
+          return rowError('Tanker ID', 'must be an active tanker', `tankers[${i}].tanker_id`);
+        if (repeated(seen, `T|${t.tanker_id}`))
+          return rowError('Tanker ID', ONCE, `tankers[${i}].tanker_id`);
         row.available = t.available;
       }
       for (const [i, d] of body.data.drivers.entries()) {
         const row = next.drivers.find((x) => x.driver_id === d.driver_id);
         if (!row)
-          return fail(
-            'ERR-VAL-02',
-            { field: 'Driver ID', rule: 'must be an active driver' },
-            { field: `drivers[${i}].driver_id` },
-          );
+          return rowError('Driver ID', 'must be an active driver', `drivers[${i}].driver_id`);
+        if (repeated(seen, `D|${d.driver_id}`))
+          return rowError('Driver ID', ONCE, `drivers[${i}].driver_id`);
         row.available = d.available;
       }
       for (const [i, s] of body.data.stock.entries()) {
         const row = next.stock.find(
           (x) => x.warehouse_id === s.warehouse_id && x.fuel_type_id === s.fuel_type_id,
         );
-        if (!row)
-          return fail(
-            'ERR-VAL-02',
-            { field: 'Warehouse ID', rule: 'must be an active warehouse and fuel type' },
-            { field: `stock[${i}].warehouse_id` },
-          );
+        if (!row) return unknownStock(next, s.warehouse_id, i);
+        if (repeated(seen, `S|${s.warehouse_id}|${s.fuel_type_id}`))
+          return rowError('Warehouse and fuel type', ONCE, `stock[${i}].warehouse_id`);
         row.stock_l = s.stock_l;
       }
       const changed =

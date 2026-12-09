@@ -12,6 +12,7 @@ import {
   riskLevelFromHours,
   roundHalfEven,
   SaveResourcesRequest,
+  STOCK_MAX_L,
 } from './index';
 
 describe('contracts', () => {
@@ -107,5 +108,29 @@ describe('request schemas', () => {
         stock: [{ warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l: -1 }],
       }).success,
     ).toBe(false);
+  });
+
+  it.each([
+    [-1, 'must be 0 or more'],
+    [1.5, 'must be a whole number'],
+    [2_147_483_648, 'must be 2,147,483,647 or less'],
+  ])('refuses stock %s: %s (FR-09, column limit)', (stock_l, message) => {
+    const r = SaveResourcesRequest.safeParse({
+      tankers: [],
+      drivers: [],
+      stock: [{ warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l }],
+    });
+    expect(r.error?.issues[0]?.message).toBe(message);
+    expect(r.error?.issues[0]?.path).toEqual(['stock', 0, 'stock_l']);
+  });
+
+  it.each([0, 1, STOCK_MAX_L])('accepts stock %s', (stock_l) => {
+    expect(
+      SaveResourcesRequest.safeParse({
+        tankers: [],
+        drivers: [],
+        stock: [{ warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l }],
+      }).success,
+    ).toBe(true);
   });
 });

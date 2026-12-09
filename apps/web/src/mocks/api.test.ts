@@ -223,6 +223,76 @@ describe('resources and trips (UC-02, UC-10)', () => {
     expect((await call('GET', '/resources/2026-11-02')).status).toBe(404);
   });
 
+  it.each([
+    [
+      'an unknown tanker',
+      { tankers: [{ tanker_id: 'T-99', available: true }] },
+      'tankers[0].tanker_id',
+      'Tanker ID: must be an active tanker',
+    ],
+    [
+      'an unknown warehouse',
+      { stock: [{ warehouse_id: 'WH-XX', fuel_type_id: 'P95', stock_l: 1 }] },
+      'stock[0].warehouse_id',
+      'Warehouse ID: must be an active warehouse',
+    ],
+    [
+      'an unknown fuel type',
+      { stock: [{ warehouse_id: 'WH-RIV', fuel_type_id: 'LPG', stock_l: 1 }] },
+      'stock[0].fuel_type_id',
+      'Fuel type ID: must be a fuel type',
+    ],
+    [
+      'a duplicate tanker',
+      {
+        tankers: [
+          { tanker_id: 'T-01', available: true },
+          { tanker_id: 'T-01', available: false },
+        ],
+      },
+      'tankers[1].tanker_id',
+      'Tanker ID: must appear only once',
+    ],
+    [
+      'a duplicate driver',
+      {
+        drivers: [
+          { driver_id: 'D-01', available: true },
+          { driver_id: 'D-01', available: true },
+        ],
+      },
+      'drivers[1].driver_id',
+      'Driver ID: must appear only once',
+    ],
+    [
+      'a duplicate warehouse + fuel pair',
+      {
+        stock: [
+          { warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l: 1 },
+          { warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l: 2 },
+        ],
+      },
+      'stock[1].warehouse_id',
+      'Warehouse and fuel type: must appear only once',
+    ],
+    [
+      'stock above the column limit',
+      { stock: [{ warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l: 2_147_483_648 }] },
+      'stock[0].stock_l',
+      'Stock: must be 2,147,483,647 or less',
+    ],
+  ])('refuses %s with 400 ERR-VAL-02 like the API (P4-T2)', async (_, body, field, message) => {
+    await login('karim.b');
+    const res = await call('PUT', `/resources/${DAY}`, {
+      tankers: [],
+      drivers: [],
+      stock: [],
+      ...body,
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatchObject({ code: 'ERR-VAL-02', field, message });
+  });
+
   it('records departure then return, with the gap; cancels only planned trips (FR-79, FR-84)', async () => {
     await login('karim.b');
     const dep = await call('PATCH', '/trips/R-09', { actual_departure: '2026-11-01T04:10:00Z' });

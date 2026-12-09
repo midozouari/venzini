@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../core/prisma/prisma.service';
 import { fromDbDate, toDbDate } from '../data/dates';
+import type { Prisma } from '../generated/prisma/client';
+import type { VersionRows } from './resource-save.rules';
 
 /** The latest resource version of a day (TBL-11) with its rows (TBL-12 to TBL-14). */
 export interface ResourceVersionRecord {
@@ -20,6 +22,14 @@ export interface ResourceVersionRecord {
   }[];
 }
 
+/** A new version to write (API-07): its number, who saved it and when, and the full set of rows. */
+export interface NewVersion extends VersionRows {
+  delivery_day: string;
+  version_no: number;
+  saved_by: string;
+  saved_at: Date;
+}
+
 /** A trip that has departed and not returned (WARN-RES-01). */
 export interface OpenTripRecord {
   tanker_id: string;
@@ -35,26 +45,45 @@ export interface OpenTripRecord {
 export class ResourceRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The day's current version (highest version_no, FR-12), or null when none was ever saved. */
-  async latest(day: string): Promise<ResourceVersionRecord | null> {
-    const row = await this.prisma.resourceVersion.findFirst({
+  /** Runs `work` in one transaction (NFR-26: a version is written whole or not at all). */
+  transaction<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(work);
+  }
+
+  /**
+   * The day's current version (highest version_no, FR-12), or null when none was ever saved.
+   * The version and its three row lists are read one query after another: an `include` of several
+   * relations makes Prisma send them in parallel, which a transaction's single connection must not get
+   * (pg: "client is already executing a query").
+   */
+  async latest(
+    day: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<ResourceVersionRecord | null> {
+    const row = await db.resourceVersion.findFirst({
       where: { delivery_day: toDbDate(day) },
       orderBy: { version_no: 'desc' },
-      include: {
-        saved_by_user: { select: { id: true, full_name: true } },
-        tanker_availability: { select: { tanker_id: true, available: true } },
-        driver_availability: { select: { driver_id: true, available: true } },
-        warehouse_stock: {
-          select: {
-            warehouse_id: true,
-            fuel_type_id: true,
-            stock_l: true,
-            fuel_type: { select: { display_order: true } },
-          },
-        },
-      },
+      include: { saved_by_user: { select: { id: true, full_name: true } } },
     });
     if (!row) return null;
+    const of = { resource_version_id: row.resource_version_id };
+    const tankers = await db.tankerAvailability.findMany({
+      where: of,
+      select: { tanker_id: true, available: true },
+    });
+    const drivers = await db.driverAvailability.findMany({
+      where: of,
+      select: { driver_id: true, available: true },
+    });
+    const stock = await db.warehouseStock.findMany({
+      where: of,
+      select: {
+        warehouse_id: true,
+        fuel_type_id: true,
+        stock_l: true,
+        fuel_type: { select: { display_order: true } },
+      },
+    });
     return {
       resource_version_id: row.resource_version_id,
       delivery_day: fromDbDate(row.delivery_day),
@@ -62,15 +91,37 @@ export class ResourceRepository {
       locked: row.locked,
       saved_by: row.saved_by_user,
       saved_at: row.saved_at.toISOString(),
-      tankers: row.tanker_availability,
-      drivers: row.driver_availability,
-      stock: row.warehouse_stock.map((s) => ({
+      tankers,
+      drivers,
+      stock: stock.map((s) => ({
         warehouse_id: s.warehouse_id,
         fuel_type_id: s.fuel_type_id,
         fuel_display_order: s.fuel_type.display_order,
         stock_l: s.stock_l,
       })),
     };
+  }
+
+  /**
+   * Writes one resource_version row (its ID from the database sequence, e.g. RV-0193) and all its tanker,
+   * driver and stock rows. Run inside `transaction`: if any row is refused (CHECK, FK), nothing is kept.
+   */
+  async createVersion(
+    tx: Prisma.TransactionClient,
+    version: NewVersion,
+  ): Promise<{ resource_version_id: string; version_no: number }> {
+    return tx.resourceVersion.create({
+      data: {
+        delivery_day: toDbDate(version.delivery_day),
+        version_no: version.version_no,
+        saved_by: version.saved_by,
+        saved_at: version.saved_at,
+        tanker_availability: { createMany: { data: version.tankers } },
+        driver_availability: { createMany: { data: version.drivers } },
+        warehouse_stock: { createMany: { data: version.stock } },
+      },
+      select: { resource_version_id: true, version_no: true },
+    });
   }
 
   /**

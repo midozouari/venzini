@@ -3,8 +3,13 @@
 // - no version → 404 ERR-API-01;
 // - mapping: master data joined, rows sorted by ID, stock by warehouse then fuel display order, the
 //   latest open trip per tanker only, a row without master data fails loudly.
+// P4-T2 ResourceService.save (API-07): version number, saver and fixed-clock time, the merged full
+// version, "nothing changed" only after a first save, WARN-RES-01 asked for available tankers only.
+// (The rules themselves: resource-save.rules.spec.ts; the database: resources-save.e2e-spec.ts.)
 import { describe, expect, it, vi } from 'vitest';
 import { VenziniError } from '../core/errors/venzini-error';
+import type { SessionUser } from '../core/security/session-user';
+import { FixedClock } from '../testing/fixed-clock';
 import type { ReferenceDataRepository } from '../data/reference-data.repository';
 import type {
   OpenTripRecord,
@@ -69,23 +74,40 @@ const drivers = [
   },
 ];
 
+const NOW = '2026-11-02T07:00:00.000Z';
+
 function service(latest: ResourceVersionRecord | null, openTrips: OpenTripRecord[] = []) {
   const repo = {
     latest: vi.fn().mockResolvedValue(latest),
     openTrips: vi.fn().mockResolvedValue(openTrips),
+    transaction: vi.fn((work: (tx: unknown) => Promise<unknown>) => work('tx')),
+    createVersion: vi.fn().mockResolvedValue({ resource_version_id: 'RV-0193', version_no: 4 }),
   };
   const reference = {
     tankers: vi.fn().mockResolvedValue(tankers),
     drivers: vi.fn().mockResolvedValue(drivers),
+    warehouses: vi.fn().mockResolvedValue([{ warehouse_id: 'WH-NOR' }, { warehouse_id: 'WH-RIV' }]),
+    reference: vi.fn().mockResolvedValue({
+      fuel_types: [{ fuel_type_id: 'P95' }, { fuel_type_id: 'DIESEL' }],
+    }),
   };
   return {
     repo,
+    reference,
     svc: new ResourceService(
       repo as unknown as ResourceRepository,
       reference as unknown as ReferenceDataRepository,
+      new FixedClock(NOW),
     ),
   };
 }
+
+const actor: SessionUser = {
+  id: 'u-1',
+  fullName: 'Karim B.',
+  role: 'dispatcher',
+  sessionId: 's-1',
+};
 
 async function errorOf(p: Promise<unknown>): Promise<VenziniError> {
   try {
@@ -165,5 +187,119 @@ describe('ResourceService.get', () => {
   it('fails loudly when a version row has no master record', async () => {
     const { svc } = service(version({ tankers: [{ tanker_id: 'T-99', available: true }] }));
     await expect(svc.get('2026-11-03')).rejects.toThrow('No master record for T-99');
+  });
+});
+
+describe('ResourceService.save', () => {
+  const empty = { tankers: [], drivers: [], stock: [] };
+
+  it('writes version 1 on the first save, even with empty lists, at the clock time', async () => {
+    const { svc, repo, reference } = service(null);
+    await svc.save('2026-11-20', empty, actor);
+
+    expect(reference.tankers).toHaveBeenCalledWith({ status: 'active' });
+    expect(reference.drivers).toHaveBeenCalledWith({ status: 'active' });
+    expect(reference.warehouses).toHaveBeenCalledWith({ status: 'active' });
+    expect(repo.latest).toHaveBeenCalledWith('2026-11-20', 'tx');
+    expect(repo.createVersion).toHaveBeenCalledWith('tx', {
+      delivery_day: '2026-11-20',
+      version_no: 1,
+      saved_by: 'u-1',
+      saved_at: new Date(NOW),
+      tankers: [
+        { tanker_id: 'T-01', available: false },
+        { tanker_id: 'T-02', available: false },
+      ],
+      drivers: [
+        { driver_id: 'D-01', available: false },
+        { driver_id: 'D-02', available: false },
+      ],
+      stock: [
+        { warehouse_id: 'WH-NOR', fuel_type_id: 'P95', stock_l: 0 },
+        { warehouse_id: 'WH-NOR', fuel_type_id: 'DIESEL', stock_l: 0 },
+        { warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l: 0 },
+        { warehouse_id: 'WH-RIV', fuel_type_id: 'DIESEL', stock_l: 0 },
+      ],
+    });
+  });
+
+  it('writes latest + 1, keeping the values of rows left out', async () => {
+    const { svc, repo } = service(version());
+    const r = await svc.save(
+      '2026-11-03',
+      { ...empty, tankers: [{ tanker_id: 'T-02', available: true }] },
+      actor,
+    );
+
+    expect(r).toEqual({ resource_version_id: 'RV-0193', version_no: 4, warnings: [] });
+    const written = repo.createVersion.mock.calls[0]![1] as Record<string, unknown>;
+    expect(written).toMatchObject({
+      version_no: 4,
+      tankers: [
+        { tanker_id: 'T-01', available: true },
+        { tanker_id: 'T-02', available: true },
+      ],
+      drivers: [
+        { driver_id: 'D-01', available: false },
+        { driver_id: 'D-02', available: true },
+      ],
+    });
+    expect(written.stock).toContainEqual({
+      warehouse_id: 'WH-RIV',
+      fuel_type_id: 'DIESEL',
+      stock_l: 480000,
+    });
+  });
+
+  it('refuses a save that changes nothing, and writes nothing', async () => {
+    const { svc, repo } = service(version());
+    const e = await errorOf(
+      svc.save(
+        '2026-11-03',
+        { ...empty, tankers: [{ tanker_id: 'T-01', available: true }] },
+        actor,
+      ),
+    );
+    expect(e).toMatchObject({
+      code: 'ERR-VAL-02',
+      params: { field: 'Resources', rule: 'change at least one value before saving' },
+    });
+    expect(e.field).toBeUndefined();
+    expect(repo.createVersion).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unknown ID before anything is written', async () => {
+    const { svc, repo } = service(version());
+    const e = await errorOf(
+      svc.save(
+        '2026-11-03',
+        { ...empty, drivers: [{ driver_id: 'D-99', available: true }] },
+        actor,
+      ),
+    );
+    expect(e).toMatchObject({ code: 'ERR-VAL-02', field: 'drivers[0].driver_id' });
+    expect(repo.createVersion).not.toHaveBeenCalled();
+  });
+
+  it('asks for open trips of available tankers only and warns without blocking (WARN-RES-01)', async () => {
+    const { svc, repo } = service(version(), [
+      { tanker_id: 'T-01', route_id: 'R-0011', delivery_day: '2026-11-01' },
+    ]);
+    const r = await svc.save(
+      '2026-11-03',
+      { ...empty, drivers: [{ driver_id: 'D-01', available: true }] },
+      actor,
+    );
+    expect(repo.openTrips).toHaveBeenCalledWith(['T-01'], '2026-11-03');
+    expect(repo.createVersion).toHaveBeenCalledOnce();
+    expect(r.warnings).toEqual([
+      {
+        code: 'WARN-RES-01',
+        tanker_id: 'T-01',
+        route_id: 'R-0011',
+        message:
+          'Tanker T-01 has not returned from trip R-0011. Check before marking it available.',
+      },
+    ]);
   });
 });

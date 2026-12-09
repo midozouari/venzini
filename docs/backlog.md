@@ -150,6 +150,8 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Open for Phase 8 (P4-T1).** Module-boundary lint rules (SDD) not set up: no eslint-plugin-boundaries/madge. Add them, Phase 8.
 
+**Watch (P4-T2).** auth-session.e2e-spec.ts failed once as a whole file in a full test:api run (Dec 2026), not reproduced in 5 runs; watch for it.
+
 ## 3. Not planned (SRS §20)
 
 Never part of Venzini: price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or warehouse stock; loading at another warehouse; split deliveries; mobile apps, live tracking or real integrations; FR-10; plan handover to drivers.

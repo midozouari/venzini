@@ -1,10 +1,16 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, Put } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { DayQuery, Resources } from '@venzini/contracts';
+import {
+  DayQuery,
+  Resources,
+  SaveResourcesRequest,
+  SaveResourcesResponse,
+} from '@venzini/contracts';
 import type { z } from 'zod';
 import { Roles } from '../core/security/roles.decorator';
+import { CurrentUser, type SessionUser } from '../core/security/session-user';
 import { ZodResponse } from '../core/swagger/zod-response';
-import { ZodValidationPipe } from '../core/validation/zod-body';
+import { ZodBody, ZodValidationPipe } from '../core/validation/zod-body';
 import { ResourceService } from './resource.service';
 
 /**
@@ -35,5 +41,27 @@ export class ResourcesController {
   ): Promise<Resources> {
     // Parsed with the contract, so only its fields ever leave the API.
     return Resources.parse(await this.resources.get(params.day));
+  }
+
+  @Roles('API-07')
+  @Put(':day')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'API-07 Save the resources of a delivery day (dispatcher)',
+    description:
+      'Tankers, drivers and stock rows to change; rows left out keep the latest values (on the first ' +
+      'save of a day: unavailable, 0 L). Every ID must exist and be active, appear once, and at least ' +
+      'one value must change (400 ERR-VAL-02 naming the field, e.g. stock[2].stock_l). A full new ' +
+      'version (latest + 1) is written in one transaction (NFR-26). WARN-RES-01 for an available tanker ' +
+      'with a departed trip of an earlier day; it never blocks the save (FR-07).',
+  })
+  @ApiParam({ name: 'day', description: 'Delivery day, YYYY-MM-DD', example: '2026-11-03' })
+  @ZodResponse(200, SaveResourcesResponse, 'The new version and any warnings')
+  async save(
+    @CurrentUser() actor: SessionUser,
+    @Param(new ZodValidationPipe(DayQuery)) params: z.infer<typeof DayQuery>,
+    @ZodBody(SaveResourcesRequest) body: SaveResourcesRequest,
+  ): Promise<SaveResourcesResponse> {
+    return SaveResourcesResponse.parse(await this.resources.save(params.day, body, actor));
   }
 }
