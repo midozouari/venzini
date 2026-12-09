@@ -105,16 +105,40 @@ export type TripList = z.infer<typeof TripList>;
 
 export const DayQuery = z.object({ day: LocalDate });
 
+/** Longest cancel reason (SDD API-08, TBL-19 cancel_reason varchar(200)). */
+export const CANCEL_REASON_MAX = 200;
+
+/** API-08 times: one or both; `cancel` is left out (it only picks this form, see UpdateTripRequest). */
 export const RecordTripTimesRequest = z
-  .strictObject({ actual_departure: IsoDateTime.optional(), actual_return: IsoDateTime.optional() })
+  .strictObject({
+    cancel: z.undefined().optional(),
+    actual_departure: IsoDateTime.optional(),
+    actual_return: IsoDateTime.optional(),
+  })
   .refine((v) => v.actual_departure !== undefined || v.actual_return !== undefined, {
     message: 'give a departure or a return time',
   });
 
+/** API-08 cancel, only while the trip is planned (SM-03); the reason is stored trimmed. */
 export const CancelTripRequest = z.strictObject({
   cancel: z.literal(true),
-  reason: z.string().trim().min(1).max(200),
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(CANCEL_REASON_MAX, `must be ${CANCEL_REASON_MAX} characters or less`),
 });
 
-export const UpdateTripRequest = z.union([CancelTripRequest, RecordTripTimesRequest]);
+/**
+ * API-08 body: the `cancel` key picks the form, so an error names the field that broke the rule
+ * (e.g. `reason`), not just "Request" as a plain union of the two forms would.
+ */
+export const UpdateTripRequest = z.discriminatedUnion(
+  'cancel',
+  [CancelTripRequest, RecordTripTimesRequest],
+  {
+    error: (issue) =>
+      issue.code === 'invalid_union' ? 'must be true to cancel the trip' : undefined,
+  },
+);
 export type UpdateTripRequest = z.infer<typeof UpdateTripRequest>;

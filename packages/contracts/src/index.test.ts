@@ -13,6 +13,8 @@ import {
   roundHalfEven,
   SaveResourcesRequest,
   STOCK_MAX_L,
+  toValidationFailure,
+  UpdateTripRequest,
 } from './index';
 
 describe('contracts', () => {
@@ -132,5 +134,77 @@ describe('request schemas', () => {
         stock: [{ warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l }],
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('API-08 body (UpdateTripRequest): the cancel key picks the form', () => {
+  const failure = (body: unknown) => {
+    const r = UpdateTripRequest.safeParse(body);
+    return r.success ? null : toValidationFailure(r.error);
+  };
+
+  it.each([
+    [{ actual_departure: '2026-11-01T05:00:00Z' }],
+    [{ actual_return: '2026-11-01T13:00:00.250Z' }],
+    [{ actual_departure: '2026-11-01T05:00:00Z', actual_return: '2026-11-01T13:00:00Z' }],
+    [{ cancel: true, reason: 'x'.repeat(200) }],
+  ])('accepts %j', (body) => {
+    expect(failure(body)).toBeNull();
+  });
+
+  it('stores the reason trimmed', () => {
+    expect(UpdateTripRequest.parse({ cancel: true, reason: '  Tanker breakdown ' })).toEqual({
+      cancel: true,
+      reason: 'Tanker breakdown',
+    });
+  });
+
+  it.each([
+    [
+      {},
+      {
+        code: 'ERR-VAL-02',
+        params: { field: 'Request', rule: 'give a departure or a return time' },
+      },
+    ],
+    [{ cancel: true }, { code: 'ERR-VAL-01', params: { field: 'Reason' }, field: 'reason' }],
+    [
+      { cancel: true, reason: '   ' },
+      { code: 'ERR-VAL-01', params: { field: 'Reason' }, field: 'reason' },
+    ],
+    [
+      { cancel: true, reason: 'x'.repeat(201) },
+      {
+        code: 'ERR-VAL-02',
+        params: { field: 'Reason', rule: 'must be 200 characters or less' },
+        field: 'reason',
+      },
+    ],
+    [
+      { cancel: false, reason: 'Tanker breakdown' },
+      {
+        code: 'ERR-VAL-02',
+        params: { field: 'Cancel', rule: 'must be true to cancel the trip' },
+        field: 'cancel',
+      },
+    ],
+    [
+      { cancel: true, reason: 'Tanker breakdown', actual_departure: '2026-11-01T05:00:00Z' },
+      {
+        code: 'ERR-VAL-02',
+        params: { field: 'Actual departure', rule: 'this field is not allowed' },
+        field: 'actual_departure',
+      },
+    ],
+    [
+      { actual_departure: '01/11/2026 05:00' },
+      {
+        code: 'ERR-VAL-02',
+        params: { field: 'Actual departure', rule: 'Invalid ISO datetime' },
+        field: 'actual_departure',
+      },
+    ],
+  ])('refuses %j naming the field', (body, expected) => {
+    expect(failure(body)).toEqual(expected);
   });
 });

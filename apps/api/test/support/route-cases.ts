@@ -79,6 +79,14 @@ export const ROUTE_CASES: Record<string, (ctx: CaseContext) => RouteCase> = {
       stock: [{ warehouse_id: 'WH-RIV', fuel_type_id: 'P95', stock_l: c.next() }],
     },
   }),
+  // R-11, the seeded open trip of decided 01 Nov: each call corrects its departure (a new second each
+  // time, all before any clock), so the trip stays departed and the request stays valid.
+  'TripsController.update': (c) => ({
+    params: { routeId: 'R-11' },
+    body: {
+      actual_departure: new Date(Date.UTC(2026, 10, 1, 4, 0, c.next() % 3600)).toISOString(),
+    },
+  }),
 };
 
 /** The route's path with its `:params` filled in. */

@@ -311,6 +311,71 @@ describe('resources and trips (UC-02, UC-10)', () => {
     const future = await call('PATCH', '/trips/R-12', { actual_departure: '2026-11-05T05:00:00Z' });
     expect(errorCode(future)).toBe('ERR-VAL-04');
   });
+
+  // Same answers as the real API (P4-T4, trips-update.e2e-spec.ts): code and field.
+  it.each([
+    [
+      'an unknown trip with a bad body: the body first',
+      'R-99',
+      { cancel: false, reason: 'x' },
+      'ERR-VAL-02',
+      'cancel',
+    ],
+    [
+      'a reason of 201 characters',
+      'R-12',
+      { cancel: true, reason: 'x'.repeat(201) },
+      'ERR-VAL-02',
+      'reason',
+    ],
+    ['a blank reason', 'R-12', { cancel: true, reason: '   ' }, 'ERR-VAL-01', 'reason'],
+    [
+      'cancel mixed with a time',
+      'R-12',
+      { cancel: true, reason: 'x', actual_departure: '2026-11-01T05:00:00Z' },
+      'ERR-VAL-02',
+      'actual_departure',
+    ],
+    [
+      'a return alone on a planned trip',
+      'R-12',
+      { actual_return: '2026-11-01T12:00:00Z' },
+      'ERR-VAL-01',
+      'actual_departure',
+    ],
+    [
+      'a departure in the future',
+      'R-12',
+      { actual_departure: '2026-11-02T07:00:01Z' },
+      'ERR-VAL-02',
+      'actual_departure',
+    ],
+    [
+      'a return equal to the departure',
+      'R-11',
+      { actual_return: '2026-11-01T04:20:00Z' },
+      'ERR-VAL-02',
+      'actual_return',
+    ],
+    [
+      'a return in the future',
+      'R-11',
+      { actual_return: '2026-11-02T07:00:01Z' },
+      'ERR-VAL-02',
+      'actual_return',
+    ],
+  ])('API-08 parity: %s', async (_case, routeId, body, code, field) => {
+    await login('karim.b');
+    const res = await call('PATCH', `/trips/${routeId}`, body);
+    expect([errorCode(res), res.body.error.field]).toEqual([code, field]);
+  });
+
+  it('API-08 parity: an unknown trip with a valid body is 404 ERR-API-01', async () => {
+    await login('karim.b');
+    expect(
+      errorCode(await call('PATCH', '/trips/R-99', { actual_departure: '2026-11-01T05:00:00Z' })),
+    ).toBe('ERR-API-01');
+  });
 });
 
 describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 7.2)', () => {

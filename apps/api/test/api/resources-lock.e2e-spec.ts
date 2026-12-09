@@ -14,6 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seed } from '../../prisma/seed-core';
 import { isCheckViolation } from '../../src/core/prisma/day-lock';
 import { ResourceRepository } from '../../src/resources/resource.repository';
+import { dayLockWaiters, holdDayLock as holdLock, until } from '../support/day-lock';
 import { ACCOUNTS, DEMO_PASSWORD } from '../support/route-cases';
 import { createTestApp, resetRateLimits, TestSchema } from '../support/test-app';
 
@@ -129,45 +130,9 @@ describe('state transitions: unlocked → locked → save refused (BR-30)', () =
 describe('concurrency: the per-day advisory lock (SDD 5.10.3)', () => {
   const DAY = '2026-11-03';
 
-  /**
-   * Saves of this test's own app waiting for the 03 Nov lock: advisory, not granted, on the key
-   * hashtext('day:2026-11-03') (pg_locks splits the bigint key into classid, the high 32 bits, and
-   * objid, the low 32 bits, with objsubid = 1), from a connection named after this test's schema.
-   */
-  async function waiters(day: string): Promise<number> {
-    const r = await db.query<{ n: number }>(
-      `SELECT count(*)::int AS n
-         FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
-        WHERE l.locktype = 'advisory' AND NOT l.granted AND l.objsubid = 1
-          AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
-          AND ((l.classid::bigint << 32) | l.objid::bigint) = hashtext($1)::bigint
-          AND a.application_name = $2`,
-      [`day:${day}`, schema.name],
-    );
-    return r.rows[0]!.n;
-  }
-
-  async function until(check: () => Promise<boolean>, what: string, ms = 5_000) {
-    const deadline = Date.now() + ms;
-    while (!(await check())) {
-      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-      await new Promise((r) => setTimeout(r, 20));
-    }
-  }
-
-  /** Holds the day's lock on a connection of its own until release() commits. */
-  async function holdDayLock(day: string) {
-    const holder = new Client({ connectionString: schema.ownerUrl });
-    await holder.connect();
-    await holder.query('BEGIN');
-    await holder.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`day:${day}`]);
-    return {
-      release: async () => {
-        await holder.query('COMMIT');
-        await holder.end();
-      },
-    };
-  }
+  // Saves of this test's own app waiting for the day's lock, and the lock held by the test.
+  const waiters = (day: string) => dayLockWaiters(db, day, schema.name);
+  const holdDayLock = (day: string) => holdLock(schema.ownerUrl, day);
 
   it('two saves at the same moment: versions 4 and 5, the second holds both changes, no 500', async () => {
     const before = await versions(DAY);

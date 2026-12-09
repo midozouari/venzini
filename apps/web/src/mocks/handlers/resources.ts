@@ -189,14 +189,15 @@ export const resourceHandlers = [
     api('/trips/:routeId'),
     // eslint-disable-next-line complexity -- MVP baseline P2-T8 (16)
     route('API-08', async ({ request, params }) => {
-      const trip = store.state.trips.find((t) => t.route_id === params.routeId);
-      if (!trip) return fail('ERR-API-01');
+      // The body first, then the trip: the real API validates before it looks the trip up.
       const body = await readBody(request, UpdateTripRequest);
       if ('error' in body) return body.error;
+      const trip = store.state.trips.find((t) => t.route_id === params.routeId);
+      if (!trip) return fail('ERR-API-01');
       const day = displayDay(trip.delivery_day);
       const d = body.data;
 
-      if ('cancel' in d) {
+      if (d.cancel === true) {
         // SM-03: only a planned trip can be cancelled.
         if (trip.trip_status !== 'planned') return fail('ERR-VAL-04', { day });
         Object.assign(trip, { trip_status: 'cancelled', cancel_reason: d.reason });
