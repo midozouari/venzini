@@ -1952,3 +1952,53 @@ Entry 64 – P4-T1 Read resources (API-06)
 * What Claude Code gave back (1–2 lines): For P4-T3, quoted SDD 5.6.3 (API-07 "Request as in SRS 9.3 (tankers[], drivers[], stock[])") and 5.6.1 (expected_version only on plan writes): no base version, so the "versions 4 and 5" test stays. Built ResourcesModule (MOD-RES) with GET /resources/{day} for dispatcher and manager: latest version, master data joined, open trips of earlier days, locked flag, last update by/at, 404 ERR-API-01. Reported two surprises: the shared LocalDate accepted impossible days such as 2026-11-31 (toDbDate then threw, a 500), and the SDD module-boundary lint rules do not exist in the repo.
 * What I accepted / rejected / changed: Accepted P4-T1 with one fix first: the real-calendar check goes into the shared LocalDate (2026-11-31 and 2026-02-29 refused, 2028-02-29 accepted), the service's own check is removed, and every endpoint that takes a day is tested for 400 ERR-VAL-02. Asked for the boundary-lint item in the backlog (Phase 8), two commits (fix, then feat), this prompt-log commit, the push and the draft PR "Phase 4 – Resources"; the sdd-deviations.md changes go with P4-T4.
 * How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; pnpm test passes (api unit 277, +17 new; web 72; contracts 36; sample-data 52); pnpm test:api 604/604 (+16 new in resources-read.e2e-spec.ts; the TC-SEC-01 role matrix now covers API-06); coverage of src/resources 98% statements, 92.9% branches, 100% functions and lines; pnpm e2e 260 passed, 1 skipped.
+
+
+Entry 65 – P4-T1 fix, commits and draft PR
+
+* Prompt (exact):
+
+  ```text
+  OK on P4-T1, with one fix first.
+
+  1. Impossible dates: move the real-calendar check into the shared date format itself (so 2026-11-31 and 2026-02-29 fail there, 2028-02-29 passes), and remove the extra check from the resources service if it's now redundant. Then find every other endpoint that takes a day/date and confirm it now returns 400 ERR-VAL-02 (not 500) on 2026-11-31. Add one API test per such endpoint if none exists. Tell me which endpoints were affected before the fix.
+  2. Run all checks again (lint, format, typecheck, test, test:api, build, e2e).
+  3. If everything passes, make two commits:
+     - fix(contracts): refuse impossible calendar dates in the shared date format
+     - feat(resources): P4-T1 read resources (API-06)
+  4. Add to docs/backlog.md: "Module-boundary lint rules (SDD) not set up: no eslint-plugin-boundaries/madge. Add them, Phase 8." Include it in the feat commit.
+  5. Prompt log: fill in Entry 62's "accepted" field, add Entries 63 and 64. Commit as docs(prompt-log): entries 63-64.
+  6. Push phase-4-resources and open the draft PR "Phase 4 – Resources". Run graphify update . after.
+  7. The sdd-deviations.md changes go with P4-T4, as you suggested.
+
+  STOP after the PR is open. Give me: affected endpoints, test counts, CI status, PR link.
+  ```
+
+* What Claude Code gave back (1–2 lines): Moved the real-calendar check into the shared LocalDate (contracts) and removed the service's own check; API-06 on the API and eight date inputs in the mock (API-06, API-07, API-P3, API-09, API-10, API-11, API-P2, API-17 from/to) now give 400 ERR-VAL-02 on 2026-11-31, where before the API would have given a 500 and the mock 404, 200 (API-07 even saved a version for a day that does not exist) or 422. Committed fix(contracts), feat(resources) with the backlog line, and docs(prompt-log): entries 63-64; pushed and opened draft PR #14 "Phase 4 – Resources".
+* What I accepted / rejected / changed: Accepted P4-T1. Asked to check CI on PR #14 (stop if anything failed), to remove the "Generated with Claude Code" line from the PR description (no AI attribution in commits or PRs), and to plan P4-T2 only, with my earlier answers, the validation order, the error for each case, the tests, and where the P4-T3 lock check plugs in.
+* How I verified it (tests, manual trace, diff): Temporarily restored the old date format to record each endpoint's answer before the fix; pnpm lint, format:check, typecheck, build pass; contracts 53 (+17), web 81 (+9), api unit 265, sample-data 52; test:api 604/604; e2e 260 passed, 1 skipped; coverage of src/resources 98 / 92.85 / 100 / 100.
+
+
+Entry 66 – P4-T2 plan (API-07)
+
+* Prompt (exact):
+
+  ```text
+  Thanks, P4-T1 accepted.
+
+  1. Check CI on PR #14 (gh pr checks 14). If anything failed, stop and tell me why, don't fix yet.
+  2. Remove the "Generated with Claude Code" line from the PR description. No AI attribution in commits or PRs.
+  3. Plan P4-T2 Save resources (API-07) only, using the answers I already gave:
+     - rows left out keep their latest values; on the first save of a day, left-out tankers/drivers are unavailable and left-out stock is 0 L
+     - WARN-RES-01 counts only departed trips from earlier days, and never blocks the save
+     - every ID must exist and be active, no duplicates, at least one value must change
+     - each save writes a full new version in one transaction
+     The plan should cover: files to add or change, the validation order, the error for each case (code + field), and the tests (the decision table, the stock boundary values, and the database tests: rows copied, version +1, a forced failure leaves nothing behind).
+     Leave the lock check and the 409 for P4-T3, but tell me where it will plug in.
+
+  STOP after the plan. No code.
+  ```
+
+* What Claude Code gave back (1–2 lines): CI on PR #14 all green (8/8); removed the attribution line from the PR description. Planned P4-T2: pure save rules (IDs exist and are active, no duplicates, at least one change, merge over the latest version, WARN-RES-01), one transaction writing a full new version (latest + 1), the validation order with the P4-T3 plug-in point (advisory lock and locked check right after reading the latest version), the error and field for each case, the decision table R1–R9, the stock boundary values and the database tests. Raised four points: ERR-VAL-02 rather than ERR-VAL-03 for duplicates, a stock upper limit (the integer column would give a 500), the first save always accepted, and concurrent saves left to P4-T3.
+* What I accepted / rejected / changed: Approved the plan and the four points (ERR-VAL-02 "must appear only once"; .max(2147483647) with boundary tests at 2,147,483,647 and 2,147,483,648; first save always accepted, even with empty lists; P4-T3 fixes concurrent saves). Asked first to check whether the master data links fuel types to warehouses, then to build P4-T2 and stop with a summary, without committing.
+* How I verified it (tests, manual trace, diff): Ran gh pr checks 14 and read back the PR body; read SDD 5.6.3 (API-07), TBL-11 to TBL-14, 5.10.3 and SRS FR-07 to FR-09, 9.3, 14.2; read the contract, the MSW handler, the clock and the station repository's transaction pattern. No code changed.
