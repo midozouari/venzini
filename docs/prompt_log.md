@@ -2234,5 +2234,71 @@ Entry 76 – P4-T5 Trips list (API-P3)
   ```
 
 * What Claude Code gave back (1–2 lines): Listed the plan, then stopped on one unclear point: the mock (and API-08's precondition) only treat a route with an approved stop as a trip; after the answer "only approved routes", built TripsQuery (day + page), TripRepository.listForDay (the decided current plan's routes with an approved stop, by route ID in natural order, with the total; one SELECT shared with the API-08 locked read), TripService.list (toTrip, the gap % computed when read), GET /trips for dispatcher and manager, the mock paging and sorting the same way, and the tests. Swagger first crashed on the query parameter typed as TripsQuery (a Zod value and a type of the same name); typed as z.infer<typeof TripsQuery>, as the other lists.
-* What I accepted / rejected / changed: Answered "Only approved routes" to the question. Accepted P4-T5; asked to add a backlog watch line for the flaky Firefox forecast test, commit P4-T5 with it, add Entry 76, push, run graphify update . and wait for CI.
+* What I accepted / rejected / changed: Answered "Only approved routes" to the question. Accepted P4-T5; asked to add a backlog watch line for the flaky Firefox forecast test, commit P4-T5 with it, add Entry 76, push, run graphify update . and wait for CI. After CI was green, accepted P4-T5 and asked for the P4-T6 plan (Entry 77).
 * How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; contracts 74, web 107 (+10 mock parity tests: order, gap, paging, empty day, bad day and page), api unit 364 (+2), sample-data 52; test:api 752 (+32, of which 27 in trips-list.e2e-spec.ts: 01 Nov's 6 trips, R-07 +45 min / +9.4 % and R-08 −10 min / −2.6 %, a day without a plan, draft and partly decided plans empty, routes without an approved stop and an older plan of the same day left out, bad days, page sizes 1 / 6 / 200 and 0 / 201 / 1.5 refused, last page, pages past the end, page 0 and "abc", the four roles); coverage of src/resources 100 / 98.07 / 100 / 100; e2e 259 passed, 1 skipped, 1 failed: the Firefox forecast test (station picker search box) timed out once and passed 5/5 on rerun. Prompt copied from the session transcript.
+
+
+Entry 77 – P4-T6 plan: flow tests, mock/API parity, gates and docs
+
+* Prompt (exact):
+
+  ```text
+  P4-T5 accepted.
+
+  Plan P4-T6 Tests + CI only, as agreed at the kickoff:
+  - database-aware flow tests for UC-02 (dispatcher updates the day's resources) and UC-10 (dispatcher records trip times), each run end to end through the real API, step by step as the SRS use cases describe them (main flow + the alternative flows that apply to Phase 4)
+  - a check that the mock and the real API answer the same way for all Phase 4 endpoints (API-06, 07, 08, P3): same status, code and field on the same requests. Say how you'll do it so it stays maintained (shared cases, not copy-pasted tests)
+  - the gates on the Phase 4 code: statement coverage ≥ 80%, branch ≥ 70%, complexity ≤ 10, duplication < 3%. Report the current numbers and anything below a gate
+  - docs: Swagger complete for the 4 endpoints, backlog and sdd-deviations up to date, README if anything changed for running the API
+
+  The plan should list files, the use-case steps each flow test covers (with SRS references), and any gap you find between the use cases and what we built.
+
+  Prompt log: this prompt is Entry 77.
+
+  STOP after the plan. No code.
+  ```
+
+* What Claude Code gave back (1–2 lines): A plan with no code: UC-02 and UC-10 flow tests step by step (UC steps from the Requirement Elicitation document, rules from SRS FR-04, FR-07 to FR-13, FR-79, FR-84 and SDD SEQ-07/08), one shared parity table run by both the mock and the API with a guard test, the gate numbers (src/resources 100% / 98.08%, API 95.41% / 91.46%, complexity ≤ 10, duplication 1.13% in Phase 4 code and 1.59% repo-wide; Phase 4 tests alone 4.34%), the Swagger and docs work, and 7 gaps (G1-G7) between the use cases and the build.
+* What I accepted / rejected / changed: Approved the plan; G5 yes (a note that cancel comes from SDD SM-03 / API-08, not UC-10); asked for far-future parity times (2099) instead of 31 Dec 2026, because the mock's clock runs with real time (Entry 78).
+* How I verified it (tests, manual trace, diff): Read UC-02 and UC-10 (Requirement Elicitation 10), SRS FR-04, FR-07 to FR-13, FR-79, FR-84 and SDD 5.6.3, 5.10.3, SEQ-07/08 from the PDFs; ran pnpm test:cov (coverage-summary.mjs) and pnpm dup, plus jscpd on the Phase 4 files alone. No code changed. Prompt copied from the session transcript.
+
+
+Entry 78 – P4-T6 build: flow tests, shared parity table, gates, Swagger and docs
+
+* Prompt (exact):
+
+  ```text
+  Plan approved.
+  - G5: yes, add the note to sdd-deviations.md (cancel comes from SDD SM-03 / API-08, not from UC-10).
+  - Parity "future" times: don't use 31 Dec 2026. The mock's clock is real, so that date stops being in the future in 3 weeks and the tests break. Use a far date like 2099-12-31T08:00:00+01:00 (still future for both the mock and the API's fixed clock).
+
+  Build P4-T6 as planned (flow tests, shared parity table + guard test, the two duplication fixes, the untested branch, Swagger examples + check, sdd-deviations and backlog).
+  Run all checks and gates.
+
+  If everything passes and nothing surprised you: make the two commits you listed (prompt log: Entry 77 = the P4-T6 plan prompt, Entry 78 = this prompt), push, graphify update ., then wait for CI (gh pr checks 14 --watch, in the background if it takes long) and tell me when all checks are green. If any check fails, show me the failing job's error (gh run view <run-id> --log-failed) and STOP without fixing.
+
+  If anything fails locally or surprises you: STOP before committing and tell me.
+
+  Give me a short summary at the end: test counts, gate numbers, CI status.
+  ```
+
+* What Claude Code gave back (1–2 lines): Built P4-T6 and stopped before committing on one local failure: the mock answered 404 ERR-API-01 for R-01 (a route of the undecided 03 Nov plan), where the API answers 409 ERR-VAL-04. Two other surprises: 2099-12-31T08:00:00+01:00 is refused for its format (the contract takes UTC with Z only), so the two future cases passed for the wrong reason (now 2099-12-31T07:00:00Z, with the message checked); and Swagger showed API-P3's day as optional (the query decorator now marks a parameter without default as required).
+* What I accepted / rejected / changed: Chose option A: fix the mock so a route of an undecided plan gets 409 ERR-VAL-04, both parity sides 50/50, then commit with Entries 77 to 79 (Entry 79).
+* How I verified it (tests, manual trace, diff): Ran the two flow tests (UC-02 8, UC-10 9), the parity table on the API (50/50) and the mock (49/50), the Swagger test (8), the refactored Phase 4 API files (146) and the resources unit tests; lint and typecheck. Prompt copied from the session transcript.
+
+
+Entry 79 – P4-T6 mock fix and commit
+
+* Prompt (exact):
+
+  ```text
+  A: fix the mock so a route of an undecided plan gets 409 ERR-VAL-04, like the API. Rerun the parity tests (both sides must be 50/50).
+
+  Then finish the checks and gates. If all green: make the two commits, with the prompt log as Entries 77 and 78, plus Entry 79 for this prompt. Push, graphify update ., then wait for CI (gh pr checks 14 --watch, in the background if it takes long) and tell me when all checks are green. If any check fails, show me the failing job's error (gh run view <run-id> --log-failed) and STOP without fixing.
+
+  Short summary at the end: test counts, gate numbers, CI status.
+  ```
+
+* What Claude Code gave back (1–2 lines): The mock's API-08 now answers 409 ERR-VAL-04 for a route that is not a trip yet (the session's plans and the demo day's prepared plan), 404 only for an unknown route; one mock test for a generated plan's route. Both parity sides 50/50; all checks and gates green; committed test(resources): P4-T6 and docs(prompt-log): entries 77-79, pushed, ran graphify update . and waited for CI.
+* What I accepted / rejected / changed: 
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, build pass; pnpm test: contracts 74, sample-data 58 (+6 parity guard), web 145 (+50 parity, −13 moved to the table, +1), api unit 366 (+2); test:cov API 1186 (test:api 820: +50 parity, +8 UC-02, +9 UC-10, +1 Swagger); coverage API 95.41% / 91.74%, src/resources 100% / 100%; highest complexity 10; duplication 1.09% repo-wide, 0.74% in the Phase 4 files (was 4.34%); e2e 260 passed, 1 skipped. Prompt copied from the session transcript.
