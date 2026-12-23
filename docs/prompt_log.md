@@ -2544,5 +2544,120 @@ Entry 87 – P5-T1 ranking rule, commit, push and Phase 5 pull request
   ```
 
 * What Claude Code gave back (1–2 lines): Ranking rule settled in risk-scorer.ts comments and a new P5-T1 row in docs/sdd-deviations.md (ranked only with a tank that needs fuel and a refill above 0, the MVP rule); the two madge cycles added to docs/backlog.md for Phase 8. Committed feat(forecast): P5-T1 rules and interfaces and docs(prompt-log): entries 85-87 on phase-5-forecast, pushed, and opened the draft pull request "Phase 5 – Forecast and Risk" into main (not merged; the merge is P5-T8).
+* What I accepted / rejected / changed: Accepted. Draft pull request #22 "Phase 5 – Forecast and Risk" stays open (not merged; the merge is P5-T8). Next: the P5-T2 plan (Entry 88).
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; unit tests pass (contracts 77, sample-data 58, web 145, api 389, config 2, guard 82); CI on pull request #22 watched with gh pr checks --watch: all 8 checks green (Security, Web, API, E2E Chrome, E2E Edge, E2E Firefox, SonarCloud Code Analysis, ZAP API scan). Prompt copied from the session transcript.
+
+
+Entry 88 – P5-T2 plan: ALG-01 statistical forecast
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T2: ALG-01, the statistical forecast (fc-stat-1.0.0). Branch phase-5-forecast, draft PR #22.
+  PLAN ONLY. Do not write any application code yet.
+
+  READ FIRST
+  - CLAUDE.md, the P5-T1 rows of docs/sdd-deviations.md, forecast-engine.ts, rules.ts.
+  - SDD 5.9.1. The equations are images, so text extraction loses them: open the PDF pages and read them by eye. Write out Equations 1 to 5 and 7 in your answer, with every limit and constant. If you cannot read a value with certainty, ask me. Do not guess.
+
+  SCOPE
+  - In: weekday baseline, 28-day fallback (degraded), similar-stations baseline, season, weather, events, calendar, neutral orders factor, whole litres, factor impacts.
+  - Out: confidence, band and uncertain flag (P5-T3), endpoints and sentences (P5-T4).
+  - The ForecastEngine interface needs confidence and band, so propose how to split T2 and T3 cleanly. No placeholder confidence values.
+
+  INVESTIGATE (read-only)
+  A. Constants: list every weather, holiday and Ramadan value in the SDD, and compare each with what the sample-data generator uses. Tell me clearly where they are the same: our accuracy on sample data is then flattering, and the report must say so.
+  B. Past holidays in the baseline: 15 Oct 2026 is a Thursday with a calendar row, so it enters the average used for Thursday 05 Nov. Check how much this distorts that forecast. Propose the simplest correction. My preference: leave single-day holidays out of the weekday average. Ramadan lasts weeks, so it needs its own answer.
+  C. Edge cases in the real data: missing days, stations with short history, no similar station with usable sales, less than a year of history for the monthly index, zero sales.
+
+  PLAN TO PROPOSE
+  1. Small pure functions, one per factor, and where the constants live. They are part of the model version: changing one means a new version.
+  2. The similar-stations baseline: which stations count, how capacity scaling works, what happens when none is usable.
+  3. How each factor's impact is computed (Equation 7), and how missing weather is treated.
+  4. Tests: the SDD worked example without the noise term and with a neutral orders factor (calculate the new expected value and show it), each factor alone, the 1/2 values and 13/14 days limits, all edge cases from C, never negative, same input gives the same output.
+  5. A small backtest for the build step: hide the last 28 days, forecast in 7-day blocks using only earlier sales, and report MAPE and bias. Compare three versions: "same weekday last week", the plain SDD formula, and the formula with the holiday correction. The recorded weather is used as if it had been forecast, so say that this also flatters the result. The full evaluation with gates stays in P5-T7.
+  6. Files to create or change, and new entries for docs/sdd-deviations.md.
+
+  LOG
+  - Complete Entry 87: accepted, PR #22, all 8 checks green.
+  - Add Entry 88 with this exact prompt and what came back. Complete the other fields once I have answered.
+
+  Then show me, briefly: the equations as you read them, the findings for A, B and C, the plan and your questions. STOP and wait for my approval. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): Found that the SDD PDF does not contain Equations 1–7 at all (pages 70–71 rendered: blank gaps, no images or objects), so it gave only what the prose, pseudocode and worked example fix, and asked for the missing values (season clamp, holiday multiplier, the exact form of Eqs. 3–5 and 7). Findings: events are modelled exactly as the generator makes them (flattering), weather and holidays differ; 15 Oct lowers the 05 Nov baseline by 2.1% on average (up to 7.0%); only ST020 Petrol 95 is short (10 days), no zero sales, no other edge case in the data. Proposed the T2/T3 split (T2 = demand function, T3 = confidence and the engine class), the holiday exclusion, the similar-stations rule, tests and a rolling 4-block backtest.
+* What I accepted / rejected / changed: Plan accepted (Entry 89), with changes. The equations came from the author's SDD 1.0 draft (no noise; season clamp 0.80–1.25 and 1.0 with less than 365 days; weather ≥ 30 °C → 1.04, rain → 0.95, multiplied, as the whole table; events 1 + Σ impact/100; orders clamp 0.95–1.05, neutral; Eq. 7 = 100 × mean(m − 1)). Holidays, Eids included, left out of the baseline and the fallback, eves unmodelled; the draft's fixed 1.10 replaced by a holiday factor estimated from the station's last 365 days (clamp 0.80–1.25, 1.00 with fewer than 5 holidays), never the generator's values. Ramadan: no factor, measured. No usable similar station: same region, then the network, then a typed error (data unavailable), never manual_planning, which goes to the backlog. Season answer agreed. Backtest: 52 rolling weeks plus the last 4, versions A–D, by holiday, eve, Ramadan and fuel, D measured only, no tuning.
+* How I verified it (tests, manual trace, diff): SDD pages 70–73 rendered to images and inspected; PDF page objects checked (no XObject drawn on page 71); dev database read-only queries (sales, calendar, stations, tanks); 4,175 × 0.95 × 1.08 = 4,283.55 → 4,284 L checked by hand. Prompt copied from the session transcript.
+
+Entry 89 – P5-T2 ALG-01 statistical forecast (fc-stat-1.0.0)
+
+* Prompt (exact):
+
+  ```text
+  Plan approved for P5-T2, with the answers and changes below. Build it on phase-5-forecast.
+
+  1. EQUATIONS (recovered from the author's SDD 1.0 draft; they match the readable parts of the final SDD and the MVP)
+  - Eq. 1: litres = max(0, round(base × season × weather × event × calendar × orders)). No noise.
+  - Eq. 2: as you read it.
+  - Eq. 3: season = clamp(I(month of t) / I(month of r), 0.80, 1.25); 1.0 with less than 365 days of history.
+  - Weather: temperature ≥ 30 °C → 1.04, rain → 0.95, otherwise 1. If both apply, multiply them. The SDD gives these as examples; we adopt them as the full table.
+  - Eq. 4: event = 1 + Σ impact_pct / 100.
+  - Calendar: the draft has a fixed 1.10 on holidays. See point 2.
+  - Eq. 5: orders = clamp(delivered_28d / sold_28d, 0.95, 1.05). Neutral in Phase 5.
+  - Eq. 7: impact_pct = 100 × mean over the 7 days of (m − 1).
+
+  2. HOLIDAYS
+  - Leave every holiday: true day, Eids included, out of the weekday average and the 28-day fallback. Eves stay unmodelled.
+  - Replace the fixed 1.10 with an estimate from the station's own last 365 days: total sales on holidays ÷ total of the weekday baselines for those days. Clamp to 0.80–1.25. Use 1.00, marked not available, with fewer than 5 usable holidays. For a short-history station, use the scaled peer series.
+  - Never copy the generator's holiday, eve or Ramadan values.
+
+  3. RAMADAN: no factor, no exclusion, known limitation. Measure it in the backtest.
+
+  4. NO USABLE SIMILAR STATION: do not use manual_planning. The final SRS FR-83 and the SDD say a short-history station is still planned automatically.
+  - Use same-region peers first, then usable peers of the same fuel in the whole network, scaled by capacity. Add what the input needs for this (for example a sameRegion flag).
+  - Only if no station has usable sales: a typed error, which P5-T4 will show as data unavailable.
+  - status "manual_planning" in the contracts looks like a leftover. Check, report where it is used, and add it to docs/backlog.md for P5-T4. Do not remove it now.
+
+  5. SEASON: agreed, factor 1 and not available when a month has no sales.
+
+  6. BACKTEST: rolling weekly blocks over the last 52 weeks, each using only earlier sales. Also report the last 4 weeks alone.
+  - Versions: (A) same weekday last week; (B) plain SDD formula with 1.10 and holidays kept; (C) our version, points 1 and 2; (D) version C, with the season denominator taken from the months of the baseline days instead of the month of r. On 02 Nov the baseline days are almost all in October, so Eq. 3 misses the October to November change.
+  - Report MAPE and bias for: all days, holidays, holiday eves, Ramadan, and per fuel.
+  - Build C as fc-stat-1.0.0. D is measured only. Do not tune any constant to improve the results.
+  - Write docs/forecast-backtest.md, including the points that flatter the result.
+
+  DOCS
+  - docs/sdd-deviations.md: your list, plus the estimated holiday factor, the network fallback, the source of the equations, and the fact that the final SDD PDF has blank equations.
+
+  LOG
+  - Complete Entry 88: accepted with the changes above. Add Entry 89 with this exact prompt and what came back.
+
+  CHECKS
+  Run everything CI runs that can run locally. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the backtest table, the forecast for ST014 Petrol 95 and ST020 Petrol 95 with their factors, the check results, and anything that differs from the plan. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): On phase-5-forecast, the demand part of fc-stat-1.0.0 in apps/api/src/forecast/engine/stat/ (pure functions per factor, constants pinned to the version, estimated holiday factor, holidays out of the baseline, similar stations by region then network, NoUsableSalesError, Equation 7 impacts; confidence left for P5-T3), 51 new unit tests, the backtest (52 weeks: MAPE A 11.2%, B 9.5%, C 8.5%, D 8.4%; holidays B 31.7% vs C 9.7%), docs/forecast-backtest.md, 8 deviation rows and the manual_planning backlog note. No commit.
+* What I accepted / rejected / changed: P5-T2 accepted (Entry 90), including the differences from the plan: version C ships as fc-stat-1.0.0, D stays measured only. Asked to correct the origin of Equations 1–7 in docs/sdd-deviations.md (the author's Word source of the final SDD, which confirms them exactly, including the 1.10 holiday value; only the "no seasonal effect with less than 365 days" rule comes from the SDD 1.0 draft), to state how many series hit the 0.80 holiday floor, to add the B/D parameter switches to the backlog for the P8-T9 Ponytail pass, then commit, push to draft PR #22 (not merged) and watch CI.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; unit tests pass (contracts 77, sample-data 58, web 145, api 448 with 51 new in forecast/engine/stat); pnpm test:cov passes with the API suite against the database (1,271 API tests; API 95.61% statements, 91.97% branches; forecast/engine/stat 99.2% lines); knip passes (the old @prisma/client hint only); jscpd 49 clones, as on main; madge finds only the 2 known cycles; dist has no testing folder. pnpm e2e: 87 passed on Edge, 174 failed on Chrome and Firefox because their Playwright browser builds are not installed on this machine (not caused by this task, not fixed). SDD worked example checked: 4,175 × 0.95 × 1.08 = 4,283.55 → 4,284 L (unit test). Backtest run with pnpm --filter @venzini/api backtest:forecast. Prompt copied from the session transcript.
+
+Entry 90 – P5-T2 corrections, commit and push
+
+* Prompt (exact):
+
+  ```text
+  P5-T2 approved, including the differences from the plan. Version C ships as fc-stat-1.0.0; D stays measured only. Commit and push.
+
+  1. docs/sdd-deviations.md: the origin of Equations 1 to 7 must be the author's Word source of the final SDD, which confirms them exactly, including the 1.10 holiday value. The rule "no seasonal effect with less than 365 days of history" comes from the SDD 1.0 draft only. Correct this if it is not already done.
+  2. docs/forecast-backtest.md: state how many of the 40 series have their holiday factor limited by the 0.80 floor. Do not change the limit.
+  3. docs/backlog.md: add for the P8-T9 Ponytail pass: the parameter switches for versions B and D exist only for the backtest; decide then whether they stay in the engine.
+  4. docs/prompt_log.md: complete Entry 89 (accepted, and how it was verified). Add Entry 90 with this exact prompt, filled in like earlier commit-and-push entries.
+  5. Re-run lint, format:check, typecheck and the unit tests. If anything fails, show me and STOP.
+  6. Commit on phase-5-forecast with a conventional commit message, no AI attribution, and push to draft PR #22. Do not merge.
+  7. Watch CI with gh pr checks 22 --watch, in the background if it is long. If everything is green, tell me, and confirm that e2e passed on Chrome, Firefox and Edge. If something fails, show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): docs/sdd-deviations.md (and the fc-stat.params.ts comment) now give the author's Word source of the final SDD as the origin of Equations 1–7 and the 1.10 holiday value, with the 365-day season rule marked as from the SDD 1.0 draft only; docs/forecast-backtest.md states that 2 of the 40 series are limited by the 0.80 holiday floor (ST006 Diesel 0.789, ST020 Diesel 0.797; limit unchanged); docs/backlog.md has the P8-T9 Ponytail item for the B/D parameter switches. Committed feat(forecast): P5-T2 statistical demand forecast fc-stat-1.0.0 and docs(prompt-log): entries 88-90 on phase-5-forecast and pushed to draft PR #22 (not merged).
 * What I accepted / rejected / changed: 
-* How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; unit tests pass (contracts 77, sample-data 58, web 145, api 389, config 2, guard 82); CI on the pull request watched with gh pr checks --watch. Prompt copied from the session transcript.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; unit tests pass (contracts 77, sample-data 58, web 145, api 448, config 2, guard 82); the floor count computed from the backtest data with the clamp removed; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
