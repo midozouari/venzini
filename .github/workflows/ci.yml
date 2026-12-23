@@ -300,4 +300,4 @@ jobs:
       # A failed quality gate fails the API job (report-only for the first result only, P3-T9).
       - name: SonarQube Cloud analysis and quality gate
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@v8.5.1
+        uses: SonarSource/sonarqube-scan-action@v9.0.0
