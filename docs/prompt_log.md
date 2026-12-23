@@ -2774,5 +2774,165 @@ Entry 93 – P5-T3 commit and push
   ```
 
 * What Claude Code gave back (1–2 lines): docs/forecast-backtest.md records the known limitation (the band is well calibrated, but confidence barely separates the real error on this data; the SDD penalties are kept for real weather forecasts and checked again in Phase 9 on real data). Committed feat(forecast): P5-T3 confidence, 80% band and statistical ForecastEngine and docs(prompt-log): entries 91-93 on phase-5-forecast and pushed to draft PR #22 (not merged).
-* What I accepted / rejected / changed: 
+* What I accepted / rejected / changed: Accepted. CI on draft pull request #22 was green, 8 of 8 checks (API, Web, Security, SonarCloud, ZAP API scan and E2E on Chrome, Firefox and Edge); E2E (Firefox) took about 17 minutes once and passed (noted in docs/backlog.md). Next: P5-T4 (Entry 94).
 * How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and the unit tests re-run before committing; the commits checked for AI attribution; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
+
+Entry 94 – P5-T4 forecast API plan
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T4: the forecast API (API-10 and API-19) with template sentences. Branch phase-5-forecast, draft PR #22.
+  PLAN ONLY. Do not write any application code yet.
+
+  READ FIRST
+  CLAUDE.md, the P5 rows of docs/sdd-deviations.md, the "Open for P5-T4" items in docs/backlog.md, contracts/forecasts.ts, templates.ts, the forecast mock handlers and fixtures, ForecastPage.tsx, SDD 5.6.4, 5.9.8 and TBL-17, SRS FR-17 to FR-23, FR-83 and FR-85.
+
+  SCOPE
+  - GET /forecasts (manager) and GET /forecasts/totals (manager: both levels; dispatcher: warehouse level only, D-17).
+  - Loading the inputs, saving forecasts, filling the sentences.
+  - Not in scope: risk, network endpoint, switching the frontend from the mocks to the API (Phase 8).
+
+  SETTLE THESE IN THE PLAN
+  1. Uncertain reasons: TPL-FC-08 only covers missing weather, and TPL-FC-09 short history. Forecasts are also uncertain because sales vary a lot, or because sales days are missing. Propose new short templates (under 25 words, plain language), the engine output needed to choose the reason, and the order when several apply. My preference: short history, missing weather, missing sales days, variation.
+  2. Sentences that may not fit: a factor that is not available (orders, holiday estimate), missing weather, seasonality with an impact of 0% but an index of −11%, an event that lowers demand while TPL-FC-04 says "raises", and a tank that does not run out within 7 days (TPL-FC-07). For each, say what the manager will read. Never a wrong or misleading sentence.
+  3. Tank level factor (TPL-FC-07): it needs the time-to-stockout function, so build it now as the pure function planned in packages/contracts/src/stockout.ts (Eq. 13 and 14), with its limit tests. The level is only known now, so show this factor only for the default reference date. ST017 has no level: not available. My preference: calculate this factor on read and do not store it.
+  4. Saving: what goes into input_version (every input that can change the result), reuse of an existing row, and two identical requests at the same time creating one row without an error. Only rows of the bound engine's model version. Check that the runtime database role has the rights it needs, and no more.
+  5. ref_date: default is latestSalesDate(). Propose the rule and the error code for a date after it, or too far back to have history. A past reference date must only use sales up to that date.
+  6. Errors: unknown or inactive station, a fuel the station does not have, and NoUsableSalesError shown as data unavailable (ERR-DATA-01). Propose the HTTP status.
+  7. manual_planning: the final SRS removed it, so I want it gone from the contract, the screen and the ERR-AI-01 wording, changed in the contract, the mock and the screen together. List every file affected first.
+  8. Totals (FR-85): total and band = sums over the stations, uncertain share per day, excluded stations with a reason. Warehouse totals must add up to the network total: say what happens to a station without a serving warehouse. The dispatcher response must contain no station-level values, including in "excluded".
+  9. Speed: totals need up to 20 forecasts per fuel. Load the data in bulk, not station by station, and measure against the SDD budgets (API-10 ≤ 200 ms for a saved forecast, pages ≤ 3 s).
+  10. Tests: success, validation, 401, 403 and 404 for both endpoints; the role matrix; response against the Zod schema; repeated and simultaneous requests; totals equal the sum of the station forecasts; every number, name and date in each sentence exists in the data (TC-AI-04b), on all 40 series; the ZAP scan covers the new endpoints.
+
+  LOG
+  - Complete Entry 93: accepted, CI 8 of 8 green. Add Entry 94 with this exact prompt and what came back.
+  - docs/backlog.md: add to the existing Firefox watch item that e2e on Firefox took about 17 minutes once on 23 Dec 2026, and passed.
+
+  Then show me, briefly: your answers to points 1 to 10, the exact text of every new or changed sentence, one full example response for ST014 Petrol 95, the files to create or change, and your questions. STOP and wait for my approval. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): A plan only, no application code. Points 1–10 settled with proposals: the engine outputs its ordered uncertain reasons (short history, missing weather, missing sales days, variation) with 2 new reason sentences; 15 new factor sentences and a changed TPL-FC-04 (raises or lowers) so no sentence is wrong; time to stockout in contracts/stockout.ts, with the tank level factor on read for the default date only; input_version = a hash of exactly what the engine receives plus the names and template version, INSERT … ON CONFLICT DO NOTHING, and the app role limited to SELECT and INSERT on forecast; ref_date within the 365 days up to the latest sales date (else 400 ERR-VAL-02); 404 ERR-API-01 for an unknown station or pair and 422 ERR-DATA-01 for no usable sales; manual_planning and ERR-AI-01 removed (absent from the final SRS); totals in bulk with a null-warehouse group and excluded_count; the test list. Questions asked; the Firefox note added to docs/backlog.md. No commit.
+* What I accepted / rejected / changed: Accepted with changes, in a final version of the task: TPL-FC-15 no longer says that recent sales include the season, TPL-FC-24 shortened, every sentence checked for any station, date and week; the stockout rule "meets or exceeds" is the SDD rule (Word source of Eq. 13), so no deviation row; the migration must work on the seeded fc-sim rows and the seed fills uncertain_reason; ForecastPage shows "Not available" for unavailable factors other than weather; excluded_count and the null group for managers approved; a signed-in manager ZAP scan and a delete path for the daily purge go to the backlog.
+* How I verified it (tests, manual trace, diff): Read CLAUDE.md, the P5 deviation rows, the P5-T4 backlog items, the contracts, templates, mock handlers, sample-data sentence code, ForecastPage.tsx, SDD 5.6.4, 5.9.3, 5.9.8, TBL-17 and NFR-02, and SRS FR-17 to FR-23, FR-83, FR-85 and 14.2; checked the seed (serving warehouses, event signs, ST014 Petrol 95 tank and sales) and the database grants. Prompt copied from the session transcript.
+
+
+Entry 95 – P5-T4 forecast API
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T4: build the forecast API (API-10 and API-19) with template sentences. Branch phase-5-forecast, draft PR #22. Your plan is approved with some changes. This message is the final version: where it differs from your earlier plan, follow this message.
+
+  SCOPE
+  GET /forecasts (manager) and GET /forecasts/totals (manager: both levels; dispatcher: warehouse level only, D-17). Not in scope: risk, the network endpoint, switching the frontend from the mocks to the API (Phase 8).
+
+  1. UNCERTAIN REASONS
+  - The engine result gets confidenceNotes: the ordered reasons, the variation in %, missing sales days, missing weather days.
+  - Order: short history, missing weather, missing sales days, variation. uncertain_reason shows the first reason only.
+  - Every uncertain forecast has at least one reason. Add this rule to the reusable engine check: reasons are present exactly when the forecast is uncertain.
+
+  2. SENTENCES (catalogue tpl-1.1.0 becomes tpl-1.2.0; TPL-FC-02, 06 and 07 stay)
+  - TPL-FC-04 (changed): "{event} on {date} {raises_lowers} expected demand by {pct}."
+  - TPL-FC-10: "Confidence is {pct}: sales data is missing for {days} of the last 28 days."
+  - TPL-FC-11: "Confidence is {pct}: sales here usually move about {spread} around their average."
+  - TPL-FC-12: "{fuel} sales at similar stations average {litres} per day on {weekday}s, scaled to this tank."
+  - TPL-FC-13: "Recent {fuel} sales average {litres} per day over the last 4 weeks." (degraded baseline)
+  - TPL-FC-14: "{fuel} sales at similar stations average {litres} per day over the last 4 weeks, scaled to this tank."
+  - TPL-FC-15: "{month} demand is usually {pct} {higher_lower} than average; no extra change is applied this week." (seasonality with 0% impact. Do not say that recent sales include it: on 02 Nov they are almost all from October.)
+  - TPL-FC-16: "{month} demand is usually {pct} {higher_lower} than in {ref_month}."
+  - TPL-FC-17: "{month} demand is usually close to the yearly average."
+  - TPL-FC-18: "Seasonality is not used: not enough sales history to compare months."
+  - TPL-FC-19: "No hot or rainy days are expected this week, so weather does not change demand."
+  - TPL-FC-20: "Weather is missing for {days} of 7 days; those days assume no weather effect."
+  - TPL-FC-21: "No local events are expected this week."
+  - TPL-FC-22: "{holiday} on {date}: too few past holidays to estimate its effect, so none is applied."
+  - TPL-FC-23: "No public holidays this week."
+  - TPL-FC-24: "Previous orders are not used in this forecast yet."
+  - TPL-FC-25: "Current stock ({litres}) lasts beyond {date} at the forecast demand."
+  - TPL-FC-26: "Current stock is unknown: this station has no tank level."
+  - TPL-FC-27: "{condition} weather ({temp} °C) on {date} {raises_lowers} demand by {pct}; weather is missing for {days} of 7 days."
+  - Weather conditions read "Hot", "Rainy" or "Hot and rainy". Every sentence stays under 25 words.
+  - Before building, check every sentence, old and new: it must be true for any station, any reference date and any week, not only the demo week. Change what fails and tell me which ones.
+
+  3. TANK LEVEL FACTOR
+  - New pure function packages/contracts/src/stockout.ts: hours to stockout and run-out day (Eq. 13 and 14).
+  - Rule: a day's demand that meets or exceeds what is left empties the tank. This is the SDD rule (Word source of Eq. 13: d* = min{d : L(d−1) ≤ ŷ(d)}), so no deviation row. A level of 0 or less gives 0 hours.
+  - Limit tests: exactly equal, 1 L more, 1 L less, days with no demand, level 0, lasts 7 days (null).
+  - Calculated on read, never stored, only when the reference date is the default one; otherwise the factor is left out. ST017 (no level) gets TPL-FC-26.
+
+  4. SAVING
+  - input_version = SHA-256, first 40 hex characters, of: exactly what the engine receives (sales, similar stations when the series is short, capacity, weather, events, calendar, past deliveries), the station and fuel names, and the template catalogue version.
+  - Read only rows of the bound engine's modelVersion.
+  - Write with INSERT … ON CONFLICT DO NOTHING, then read by the unique key.
+  - forecast_id: FC-{yyyymmdd}-{station}-{8 hex}.
+  - Migration: add uncertain_reason varchar(200), required exactly when confidence is below 70%, and revoke UPDATE, DELETE and TRUNCATE on forecast from venzini_app. Prove the rights in database-roles.e2e-spec.
+  - The 40 seeded fc-sim rows have no uncertain_reason and some are uncertain. The migration must work on a database that already contains them, and the seed must fill the column. Test the migration on an empty and on an already seeded database.
+
+  5. REF_DATE
+  - Default: latestSalesDate(). Allowed: latest − 364 to latest. Outside: 400 ERR-VAL-02, "Reference date: can't be after {date}" or "can't be before {date}".
+  - A past reference date only uses sales up to that date, own and similar stations. Test: a sale added after it gives the same forecast_id.
+
+  6. ERRORS
+  - 404 ERR-API-01: unknown or inactive station, or a fuel the station has no tank for.
+  - 422 ERR-DATA-01 "Data unavailable for {station}.": NoUsableSalesError.
+  - 400 for a bad query, 401 without a session, 403 ERR-AUTH-04 for the dispatcher and the admin.
+
+  7. REMOVE manual_planning
+  - contracts/forecasts.ts: status becomes z.literal('ok'). contracts/errors.ts: remove ERR-AI-01 and its mention; ERR-DATA-01 gets status 422. ForecastPage.tsx: that branch becomes an ERR-DATA-01 branch, with a new web test.
+  - ForecastPage.tsx also shows "Missing for some days" for every factor that is not available. Keep it for weather only; show "Not available" for the others. Add a web test.
+
+  8. TOTALS (FR-85)
+  - Sum of litres; band = sum of lows and sum of highs; uncertain share = uncertain litres ÷ total × 100, 1 decimal.
+  - Excluded: only stations with no usable sales, reason "Data unavailable for {station}." Add excluded_count to the contract and the mock data.
+  - A station without a serving warehouse goes in a warehouse_id: null group, for managers only, so warehouse totals add up to the network total.
+  - Dispatcher: no null group, excluded: [] plus excluded_count, never a station-level value; network level is 403.
+  - Unknown warehouse: 404. warehouse= with level=network: 400, with the mock aligned.
+
+  9. SPEED
+  - Totals load in bulk per fuel: one sales query, one query each for tanks and stations, calendar, deliveries and existing rows, weather and events once per region, one batched insert.
+  - A single forecast loads the other stations only when its own history is short.
+  - Measure with a local script (median and 95th percentile over 20 requests) against API-10 ≤ 200 ms for a stored forecast and pages ≤ 3 s. One API test checks totals < 3 s. The 200 ms figure is reported, not asserted.
+
+  10. TESTS
+  - Both endpoints: success, 400, 401, 403, 404, plus 422 for API-10; the role matrix in security-matrix.e2e-spec; every response parsed with Zod.
+  - 2 and 5 simultaneous requests give one row.
+  - Totals equal the sum of the 40 station forecasts.
+  - TC-AI-04b on all 40 series: every number, name and date in each sentence exists in the inputs or the result.
+
+  DOCS
+  - docs/sdd-deviations.md: ref_date window, 422, uncertain_reason column, forecast ID format, new templates, excluded_count and the null group.
+  - docs/backlog.md: close the two P5-T4 items. Add: signed-in manager ZAP scan for P8-T6; the future daily purge of unused forecasts (SDD 5.5.5) will need a way to delete, since DELETE is now revoked.
+  - If not already recorded: the season factor misses the change of month (version D in the backtest).
+
+  LOG
+  - Complete Entry 94: plan accepted with changes. Add Entry 95 with this exact prompt and what came back.
+
+  CHECKS
+  Run everything CI runs that can run locally, except the full e2e. This task changes the web app, so run the forecast e2e tests on Edge only. The db:check-seed failure on login_attempt is known: leave it, but tell me if any other table differs. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the real responses for ST014 Petrol 95, ST020 Petrol 95 and the Diesel warehouse totals (as manager and as dispatcher), the final text of every sentence, the measured speed, the check results, and anything that differs from this message. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): API-10 and API-19 built: ForecastService loads the inputs in bulk, hashes them (input_version), reuses the stored row of fc-stat-1.0.0 or inserts it (ON CONFLICT DO NOTHING); sentences from catalogue tpl-1.2.0 (TPL-FC-04/05 raises or lowers, new TPL-FC-10 to 29), uncertain reasons from the engine (confidenceNotes), stockout in contracts, tank level factor on read; migration with uncertain_reason (CHECK NOT VALID) and the REVOKE; manual_planning and ERR-AI-01 removed; excluded_count and the manager-only null group; tests (API-10 22, API-19 18, migration, TC-AI-04b on 40 series and 52 weeks); docs; query IDs checked by a pattern (400 for injected or lowercase IDs). No commit.
+* What I accepted / rejected / changed: Accepted, including the differences listed. One fix asked for (Entry 96): an empty tank (level 0) no longer says the stock "runs out" on day 1; new TPL-FC-30 "This tank is empty: no fuel is left at {station}.", hours to stockout kept at 0.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, pnpm test (contracts 84, sample-data 58, web 148, API 550), build, size, knip; pnpm test:api 885/885 after giving the planning-schema and BVA forecast rows their sentence (plus 4 BVA cases for the new check); test:cov; migrate on the seeded dev DB, no drift; check-seed differs only on login_attempt (known); gitleaks on the 60 changed files clean; pnpm audit no high; forecast e2e on Edge 5/5; perf: API-10 median 21-40 ms, API-19 32-33 ms (p95 under 50 ms). Empty-tank fix: unit test for levels 0 and −5 (TPL-FC-30, stockout 0 hours) and level 1 (still TPL-FC-07); lint, format:check, typecheck, unit tests (contracts 84, sample-data 58, web 148, API 551) and the forecast API tests (forecasts, totals, migration, database roles, TC-AI-04b: 73) re-run. Prompt copied from the session transcript.
+
+
+Entry 96 – P5-T4 commit and push
+
+* Prompt (exact):
+
+  ```text
+  P5-T4 approved, including the differences you listed. One fix, then commit and push.
+
+  1. A tank level of 0 must not say that the stock "runs out" on day 1. Add TPL-FC-30: "This tank is empty: no fuel is left at {station}." Use it when the level is 0, with a unit test. Keep the hours to stockout at 0.
+  2. docs/prompt_log.md: complete Entry 95 (accepted, with the empty-tank fix, and how it was verified). Add Entry 96 with this exact prompt, filled in like earlier commit-and-push entries.
+  3. Re-run lint, format:check, typecheck, the unit tests and the forecast API tests. If anything fails, show me and STOP.
+  4. Commit on phase-5-forecast with conventional commit messages, no AI attribution. Check with git status that no scratch file such as answers.json is included. Push to draft PR #22. Do not merge.
+  5. Watch CI with gh pr checks 22 --watch, in the background if it is long. If everything is green, tell me. If something fails, show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): TPL-FC-30 added (catalogue tpl-1.2.0) and used by the tank level factor when the level is 0 or less, with a unit test; hours to stockout stay 0. Committed feat(forecast): P5-T4 forecast API (API-10, API-19) and docs(prompt-log): entries 94-96 on phase-5-forecast and pushed to draft PR #22 (not merged).
+* What I accepted / rejected / changed: 
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, the unit tests and the forecast API tests re-run before committing; git status checked for scratch files (none); the commits checked for AI attribution; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
