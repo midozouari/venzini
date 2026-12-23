@@ -34,6 +34,13 @@ import { FORECAST_ENGINE } from './forecast.tokens';
 /** ref_date may go back 364 days from the latest sales date: one year of reference dates (P5-T4). */
 export const REF_DATE_MAX_DAYS_BACK = 364;
 
+/** A tank's 7 forecast values in litres (day 1 first), or null when they cannot be made (ERR-DATA-01). */
+export interface TankForecast {
+  stationId: string;
+  fuelTypeId: string;
+  forecastL: readonly number[] | null;
+}
+
 /** A tank whose forecast could not be made: no station has usable sales (ERR-DATA-01). */
 interface Unavailable {
   tank: FuelTank;
@@ -165,9 +172,11 @@ export class ForecastService {
       throw new VenziniError('ERR-API-01');
     if (latest === null) throw dataUnavailable('the network');
 
-    const tanks = fuelTanks(stations, fuel.fuel_type_id);
-    const data = await this.load({ id: fuel.fuel_type_id, name: fuel.name }, latest, tanks);
-    const results = await this.make(data, tanks);
+    const results = await this.makeFuel(
+      { id: fuel.fuel_type_id, name: fuel.name },
+      latest,
+      stations,
+    );
     const inScope = (t: FuelTank) =>
       query.warehouse === undefined || t.servingWarehouseId === query.warehouse;
     const members: TotalsMember[] = results
@@ -195,6 +204,53 @@ export class ForecastService {
       excluded: query.stationLevel ? excluded : [],
       excluded_count: excluded.length,
     };
+  }
+
+  /**
+   * P5-T6 (API-09): the 7 forecast values of every tank of the given active stations at the default
+   * reference date (the latest sales date), loaded and made in bulk per fuel, as API-19 does, so the same
+   * stored rows are reused. Only the tanks `wanted` (by default all) are made; the others still count as
+   * similar stations (FR-83), so the inputs equal those of API-10 and API-19. forecastL is null when the
+   * forecast cannot be made (no usable sales, ERR-DATA-01), for every tank when there are no sales at all.
+   */
+  async latestForecasts(
+    stations: readonly Station[],
+    fuels: readonly FuelData['fuel'][],
+    wanted: (stationId: string, fuelTypeId: string) => boolean = () => true,
+  ): Promise<TankForecast[]> {
+    const latest = await this.reference.latestSalesDate();
+    const perFuel = await Promise.all(
+      fuels.map(async (fuel): Promise<TankForecast[]> => {
+        const tanks = fuelTanks(stations, fuel.id).filter((t) => wanted(t.stationId, fuel.id));
+        if (latest === null)
+          return tanks.map((t) => ({
+            stationId: t.stationId,
+            fuelTypeId: fuel.id,
+            forecastL: null,
+          }));
+        const results = await this.makeFuel(fuel, latest, stations, tanks);
+        return results.map((r) => ({
+          stationId: r.tank.stationId,
+          fuelTypeId: fuel.id,
+          forecastL: 'stored' in r ? r.stored.daily.map((d) => d.litres) : null,
+        }));
+      }),
+    );
+    return perFuel.flat();
+  }
+
+  /**
+   * The forecasts of one fuel at `ref` (API-19, API-09): every active station's tank of the fuel is a
+   * possible similar station; `made` (by default all of them) are made.
+   */
+  private async makeFuel(
+    fuel: FuelData['fuel'],
+    ref: string,
+    stations: readonly Station[],
+    made?: readonly FuelTank[],
+  ): Promise<(Made | Unavailable)[]> {
+    const tanks = fuelTanks(stations, fuel.id);
+    return this.make(await this.load(fuel, ref, tanks), made ?? tanks);
   }
 
   /**
@@ -306,7 +362,7 @@ export function referenceDate(asked: string | undefined, latest: string | null):
   return asked;
 }
 
-/** The row to store: the engine's result with its sentences (catalogue tpl-1.2.0). */
+/** The row to store: the engine's result with its sentences (catalogue TEMPLATE_CATALOG_VERSION). */
 function toStored(
   key: ForecastKey,
   stationId: string,

@@ -197,6 +197,23 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Open for Phase 8.** SonarCloud: nested template literals in apps/api/src/core/prisma/day-lock.ts:13 (readability).
 
+**Open for Phase 8 (P5-T6).** API-09: the mock (`apps/web/src/mocks/handlers/network.ts`, fixture `packages/sample-data/fixtures/network.json`) and the real API agree on the shape and the meaning: same stations, tanks, levels, %, safety stocks, station and tank risk levels, alert pairs and order, `data_unavailable`, warehouses, tankers and stock (`network.e2e-spec.ts` checks this). Differences to align when the web app is connected to the API:
+
+- Hours: the fixture uses the old fc-sim-1.1.0 forecasts, rounded to whole hours; the API uses fc-stat-1.0.0, rounded down to 0.1 h. 27 of the 38 tanks with a level differ, by up to 14.4 h, but none changes risk level. The alerts are ST014 Diesel 14 → 14.4 h, ST005 Petrol 95 18 → 17.3 h and ST019 Diesel 20 → 17.4 h (sentences 18 → 17 and 20 → 17 hours). ST015 Diesel: 150 h in the fixture, null (lasts the 7 days) in the API.
+- `plan_status` on 03 Nov: null in the fixture, `draft` in the API (the seed's PL-2211).
+- Station order: the fixture lists stations by region (ST007 before ST006, ST019 before ST009); the API lists them by ID.
+- `as_of`: `2026-11-02T07:00:00Z` in the fixture, `2026-11-02T07:00:00.000Z` in the API (the same time).
+- Missing data: the mock marks a station "data unavailable" as soon as one tank has no level, and calls a new station's reason "No forecast yet"; the API keeps the known tank's risk and names the fuel ("No Diesel tank level", "No Diesel forecast").
+- Alert sentences: the mock rounds hours to the nearest whole hour and has no 1 hour, less than 1 hour or empty-tank sentence (TPL-RISK-H1, H0, HE in the API).
+- `tankers_total`: the mock counts the day's resource rows, the API the active tankers.
+
+**Open for Phase 8 (P5-T6).** Two screen changes for API-09 (not made in P5-T6):
+
+1. `formatHours` (`apps/web/src/lib/format.ts`) rounds to the nearest hour, so a high-risk tank at 23.9 h shows "24 h". The screen must round hours down, like the API (to 0.1 h in hours_to_stockout), so a high-risk tank never shows 24 h.
+2. A station with one tank without a level or forecast (`data_available: true` and a `data_unavailable` item) shows its risk and "Tank level unknown." on that tank, but never the reason. `RiskList` and `StationDetails` only show the reason when `data_available` is false. Show the `data_unavailable` reason for any station listed there.
+
+**Open for Phase 8 (P5-T6).** SDD 5.4 dependency table: add RiskModule → ResourcesModule (ResourceService.latestVersion) and the plain read of the day's current plan status, with the module-boundary rules (docs/sdd-deviations.md, P5-T6).
+
 **Dependency updates after Phase 4** (repo check, Dec 2026):
 
 - Merge #13 (npm minor/patch group, 22 updates).

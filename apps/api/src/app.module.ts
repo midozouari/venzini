@@ -5,8 +5,17 @@ import { CoreModule } from './core/core.module';
 import { DataModule } from './data/data.module';
 import { ForecastModule } from './forecast/forecast.module';
 import { ResourcesModule } from './resources/resources.module';
+import { RiskModule } from './risk/risk.module';
 
 @Module({
-  imports: [CoreModule, DataModule, AuthModule, AdminModule, ResourcesModule, ForecastModule],
+  imports: [
+    CoreModule,
+    DataModule,
+    AuthModule,
+    AdminModule,
+    ResourcesModule,
+    ForecastModule,
+    RiskModule,
+  ],
 })
 export class AppModule {}

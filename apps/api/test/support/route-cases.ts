@@ -69,6 +69,7 @@ export const ROUTE_CASES: Record<string, (ctx: CaseContext) => RouteCase> = {
     params: { id: 'ST001' },
     body: { name: `Matrix Station ${pad(c.next())}` },
   }),
+  'NetworkController.get': () => ({ query: { day: '2026-11-03' } }),
   'ResourcesController.get': () => ({ params: { day: '2026-11-03' } }),
   // A day of its own, so the matrix's saves never change the seeded 03 Nov versions.
   'ResourcesController.save': (c) => ({

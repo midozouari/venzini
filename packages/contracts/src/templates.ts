@@ -1,6 +1,6 @@
 // Fixed explanation sentences with typed blanks (ALG-08, D-11). No text is generated.
 
-export const TEMPLATE_CATALOG_VERSION = 'tpl-1.2.0';
+export const TEMPLATE_CATALOG_VERSION = 'tpl-1.3.0';
 
 export const TEMPLATES = {
   'TPL-FC-01': 'Recent {fuel} sales average {litres} per day on {weekday}s.',
@@ -42,6 +42,12 @@ export const TEMPLATES = {
   'TPL-FC-30': 'This tank is empty: no fuel is left at {station}.',
   'TPL-RISK-H':
     '{station} is high risk: current {fuel} stock covers {hours} hours of forecast demand.',
+  // tpl-1.3.0 (P5-T6): TPL-RISK-H stays true for every time to stockout. {hours} is whole hours rounded
+  // down (2 or more); one hour, less than one hour and an empty tank have their own sentence.
+  'TPL-RISK-H1': '{station} is high risk: current {fuel} stock covers 1 hour of forecast demand.',
+  'TPL-RISK-H0':
+    '{station} is high risk: current {fuel} stock covers less than 1 hour of forecast demand.',
+  'TPL-RISK-HE': '{station} is high risk: the {fuel} tank is empty.',
   'TPL-RISK-M':
     '{station} is medium risk: current {fuel} stock covers {hours} hours of forecast demand.',
   'TPL-RISK-L': '{station} is low risk: current {fuel} stock lasts more than 3 days.',

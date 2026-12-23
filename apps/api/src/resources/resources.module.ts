@@ -17,5 +17,7 @@ import { TripsController } from './trips.controller';
   imports: [DataModule],
   controllers: [ResourcesController, TripsController],
   providers: [ResourceRepository, ResourceService, TripRepository, TripService],
+  // P5-T6: RiskModule reads the day's latest version for the API-09 KPIs (ResourceService.latestVersion).
+  exports: [ResourceService],
 })
 export class ResourcesModule {}
