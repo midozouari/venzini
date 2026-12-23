@@ -76,6 +76,11 @@ export class TestSchema {
     migrate(this.urls.owner, this.name);
   }
 
+  /** Runs `prisma migrate deploy` again: applies the migrations not yet recorded (migration tests). */
+  deploy(): void {
+    migrate(this.urls.owner, this.name);
+  }
+
   async drop(): Promise<void> {
     await this.asOwner((client) => client.query(`DROP SCHEMA IF EXISTS ${this.name} CASCADE`));
   }

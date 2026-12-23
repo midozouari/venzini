@@ -134,6 +134,8 @@ export interface ForecastRow {
   overall_confidence: number;
   baseline: 'own' | 'similar_stations';
   baseline_note: string | null;
+  /** P5-T4: the uncertain sentence, set exactly when overall_confidence < 70. */
+  uncertain_reason: string | null;
 }
 export interface PlanRow {
   plan_id: string;

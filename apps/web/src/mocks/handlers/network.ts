@@ -73,6 +73,13 @@ export const networkHandlers = [
       if ('error' in q) return q.error;
       // D-17: a dispatcher reads per-warehouse totals only, never station-level values.
       if (q.data.level === 'network' && user!.role !== 'manager') return fail('ERR-AUTH-04');
+      // As the API (P5-T4): one warehouse only at warehouse level.
+      if (q.data.level === 'network' && q.data.warehouse !== undefined)
+        return fail(
+          'ERR-VAL-02',
+          { field: 'Warehouse', rule: 'is only allowed at warehouse level' },
+          { field: 'warehouse' },
+        );
       const totals = fixtures.totals[q.data.level][q.data.fuel];
       if (!totals) return fail('ERR-API-01');
       const groups = q.data.warehouse

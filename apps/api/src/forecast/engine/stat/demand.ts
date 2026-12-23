@@ -64,6 +64,7 @@ export function forecastDemand(
     similar,
     degraded: daily.some((d) => d.degraded),
     factors: buildFactors({
+      referenceDate: input.referenceDate,
       daily,
       calendar: input.calendar,
       events: input.events,

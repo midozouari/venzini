@@ -442,6 +442,7 @@ function totalsFixture(state: GeneratorState, forecasts: Forecast[]): Fixtures['
         };
       }),
       excluded: [],
+      excluded_count: 0,
     };
   };
   return {

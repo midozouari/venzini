@@ -174,6 +174,18 @@ describe('network, forecasts and totals (UC-03, UC-04)', () => {
     const r = await call('GET', '/forecasts/totals?level=warehouse&fuel=P95&warehouse=WH-RIV');
     expect(r.status).toBe(200);
     expect(r.body.groups.map((g: { warehouse_id: string }) => g.warehouse_id)).toEqual(['WH-RIV']);
+    expect(r.body.excluded_count).toBe(0);
+  });
+
+  it('refuses a warehouse at network level with ERR-VAL-02, as the API (P5-T4)', async () => {
+    await login('sara.m');
+    const r = await call('GET', '/forecasts/totals?level=network&fuel=P95&warehouse=WH-RIV');
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatchObject({
+      code: 'ERR-VAL-02',
+      field: 'warehouse',
+      message: 'Warehouse: is only allowed at warehouse level',
+    });
   });
 });
 

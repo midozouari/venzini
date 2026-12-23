@@ -9,10 +9,11 @@ import {
   SIMILAR_STATIONS_CONFIDENCE_CAP_PCT,
 } from '@venzini/contracts';
 import { dayRange, fromDbDate, toDbDate } from '../data/dates';
-import type {
-  ForecastEngine,
-  ForecastInput,
-  ForecastResult,
+import {
+  UNCERTAIN_REASON_ORDER,
+  type ForecastEngine,
+  type ForecastInput,
+  type ForecastResult,
 } from '../forecast/engine/forecast-engine';
 
 /** TBL-17: model_version is varchar(20). */
@@ -123,6 +124,19 @@ const factorRules: Check = (_engine, _input, r) => {
   return when([[new Set(names).size !== names.length, 'FR-22: each factor at most once']]);
 };
 
+/** P5-T4: an uncertain forecast says why; reasons exactly when uncertain, each once, in the fixed order. */
+const reasonRules: Check = (_engine, _input, r) => {
+  const reasons = r.confidenceNotes.reasons;
+  const ordered = UNCERTAIN_REASON_ORDER.filter((x) => reasons.includes(x));
+  return when([
+    [
+      reasons.length > 0 !== r.uncertain,
+      'BR-27: uncertain reasons are present exactly when the forecast is uncertain',
+    ],
+    [reasons.join() !== ordered.join(), 'BR-27: uncertain reasons each once, in the fixed order'],
+  ]);
+};
+
 const CHECKS: Check[] = [
   versionRules,
   horizonRules,
@@ -131,6 +145,7 @@ const CHECKS: Check[] = [
   confidenceRules,
   shortHistoryRules,
   factorRules,
+  reasonRules,
 ];
 
 /** Each broken rule as one sentence naming its ID; empty when the result keeps every rule. */

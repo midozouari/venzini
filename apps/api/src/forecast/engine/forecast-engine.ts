@@ -95,7 +95,10 @@ interface FactorBase<F extends EngineFactorName> {
   factor: F;
   /** Signed average effect over the 7 days, in % (ALG-01 Eq. 7). 0 when the factor has no effect. */
   impactPct: number;
-  /** False when the factor could not be used (missing weather on some day, orders in Phase 5). */
+  /**
+   * False when the factor could not be used (missing weather on some day, orders in Phase 5, a holiday
+   * of the week whose effect cannot be estimated).
+   */
   available: boolean;
 }
 
@@ -104,10 +107,22 @@ interface FactorBase<F extends EngineFactorName> {
  * and dates only; ForecastModule fills the template. No text is generated.
  */
 export type FactorResult =
-  /** TPL-FC-01: the day-1 baseline and the weekday it describes (the weekday of `day`). */
-  | (FactorBase<'recent_sales'> & { averageLitres: number; day: string })
-  /** TPL-FC-02: month (1–12) of day 1 and its monthly index against the yearly average, in %. */
-  | (FactorBase<'seasonality'> & { month: number; indexPct: number })
+  /**
+   * TPL-FC-01, 12 to 14: the day-1 baseline and the weekday it describes (the weekday of `day`);
+   * `degraded` when that baseline is the 28-day mean instead (ALG-01).
+   */
+  | (FactorBase<'recent_sales'> & { averageLitres: number; day: string; degraded: boolean })
+  /**
+   * TPL-FC-02, 15 to 18: month (1–12) of day 1 and its monthly index against the yearly average, in %.
+   * `change`: the first target month other than the reference month, which the week's multipliers move
+   * to, with its usual difference from the reference month in whole % (TPL-FC-16); null when every
+   * target day is in the reference month (no change applied).
+   */
+  | (FactorBase<'seasonality'> & {
+      month: number;
+      indexPct: number;
+      change: { month: number; refMonth: number; usualPct: number } | null;
+    })
   /** TPL-FC-03: the day where weather moves demand most (null when none does); days without weather. */
   | (FactorBase<'weather'> & {
       strongest: {
@@ -126,6 +141,33 @@ export type FactorResult =
   | (FactorBase<'calendar'> & { holiday: { date: string; name: string; effectPct: number } | null })
   /** TPL-FC-06: deliveries vs sales over the last 28 days, in %; null while the factor is neutral. */
   | (FactorBase<'previous_orders'> & { ratioPct: number | null });
+
+/**
+ * Why a forecast is uncertain (BR-27), in the order the API names them (P5-T4): a similar-stations
+ * baseline (capped at 60%); missing weather on a day under 70%; more than 5% of the last 28 days without
+ * sales (Eq. 9); a day under 70% from the variation of sales and the horizon alone.
+ */
+export type UncertainReason =
+  'short_history' | 'missing_weather' | 'missing_sales_days' | 'variation';
+
+export const UNCERTAIN_REASON_ORDER: readonly UncertainReason[] = [
+  'short_history',
+  'missing_weather',
+  'missing_sales_days',
+  'variation',
+];
+
+/** What the uncertain sentence needs (TPL-FC-08 to 11). */
+export interface ConfidenceNotes {
+  /** Every reason that applies, in UNCERTAIN_REASON_ORDER; empty exactly when not uncertain. */
+  reasons: readonly UncertainReason[];
+  /** The largest daily cv of the week, in whole % (TPL-FC-11). */
+  variationPct: number;
+  /** Days of the 28 up to the reference date without a sales record (TPL-FC-10). */
+  missingSalesDays: number;
+  /** Target days without weather (TPL-FC-08). */
+  missingWeatherDays: number;
+}
 
 /** Where the baseline came from (TBL-17 forecast_baseline, FR-83). */
 export type ForecastBaseline = 'own' | 'similar_stations';
@@ -149,6 +191,8 @@ export interface ForecastResult {
   degraded: boolean;
   /** Each engine factor at most once, in any order; ForecastModule sorts them by |impact| (Eq. 7). */
   factors: readonly FactorResult[];
+  /** Why the forecast is uncertain, and the values its sentence needs. */
+  confidenceNotes: ConfidenceNotes;
 }
 
 export interface ForecastEngine {

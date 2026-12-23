@@ -186,8 +186,9 @@ export function TotalsView({ levels, header }: { levels: Level[]; header?: React
             ) : (
               <span />
             )}
-            {totals.data && totals.data.excluded.length > 0 ? (
-              <Callout icon={ListX} title={`${totals.data.excluded.length} stations not included`}>
+            {totals.data && totals.data.excluded_count > 0 ? (
+              // A dispatcher gets only the count (D-17): no station is named.
+              <Callout icon={ListX} title={`${totals.data.excluded_count} stations not included`}>
                 {totals.data.excluded.map((e) => `${e.station_id}: ${e.reason}`).join(' · ')}
               </Callout>
             ) : (

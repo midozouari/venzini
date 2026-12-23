@@ -8,6 +8,7 @@ import type { DemandDay, DemandMultipliers } from './demand.types';
 import { monthOf } from './days';
 
 export interface FactorSources {
+  referenceDate: string;
   daily: readonly DemandDay[];
   calendar: readonly CalendarEntry[];
   events: readonly LocalEvent[];
@@ -30,6 +31,7 @@ export function buildFactors(src: FactorSources): FactorResult[] {
       available: true,
       averageLitres: Math.round(day1.baselineLitres),
       day: day1.date,
+      degraded: day1.degraded,
     },
     {
       factor: 'seasonality',
@@ -37,6 +39,7 @@ export function buildFactors(src: FactorSources): FactorResult[] {
       available: src.daily.every((d) => d.seasonAvailable),
       month,
       indexPct: index === undefined ? 0 : wholePct(index),
+      change: monthChange(src),
     },
     weatherResult(src.daily, impact('weather')),
     eventResult(src, impact('event')),
@@ -48,6 +51,24 @@ export function buildFactors(src: FactorSources): FactorResult[] {
       ratioPct: null,
     },
   ];
+}
+
+/**
+ * TPL-FC-16: the first target month other than the reference month, and how its index usually compares
+ * with the reference month's (unclamped, in whole %). Null when the week stays in the reference month or
+ * an index is missing (then the factor is not available).
+ */
+function monthChange(
+  src: FactorSources,
+): { month: number; refMonth: number; usualPct: number } | null {
+  const refMonth = monthOf(src.referenceDate);
+  const other = src.daily.find((d) => monthOf(d.date) !== refMonth);
+  if (!other) return null;
+  const month = monthOf(other.date);
+  const target = src.indexes?.get(month);
+  const ref = src.indexes?.get(refMonth);
+  if (target === undefined || ref === undefined || !(ref > 0)) return null;
+  return { month, refMonth, usualPct: wholePct(target / ref) };
 }
 
 /** TPL-FC-03: the day where weather moves demand most (the first of equals); days without weather. */
@@ -97,7 +118,8 @@ function calendarResult(src: FactorSources, impactValue: number): FactorResult {
   return {
     factor: 'calendar',
     impactPct: impactValue,
-    available: src.holiday.available,
+    // A week without holiday needs no estimate: the factor is 1 and known.
+    available: !first || src.holiday.available,
     holiday: first
       ? { date: first.date, name: first.name, effectPct: wholePct(src.holiday.value) }
       : null,

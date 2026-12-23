@@ -499,6 +499,8 @@ model Forecast {
   uncertain          Boolean          @default(dbgenerated())
   baseline           ForecastBaseline
   baseline_note      String?          @db.VarChar(200)
+  /// P5-T4: the uncertain sentence; raw SQL CHECK: set exactly when overall_confidence < 70.
+  uncertain_reason   String?          @db.VarChar(200)
   created_at         DateTime         @default(now()) @db.Timestamptz(6)
 
   tank Tank @relation(fields: [station_id, fuel_type_id], references: [station_id, fuel_type_id], onDelete: Restrict)

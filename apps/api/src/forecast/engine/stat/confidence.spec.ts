@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SimilarStationSales } from '../forecast-engine';
 import {
+  confidenceNotes,
   dayConfidence,
   forecastBand,
   gapShare,
@@ -211,5 +212,61 @@ describe('gapShare (g of Eq. 9)', () => {
     const series = full();
     series.delete('2026-10-05');
     expect(gapShare(series, REF, C)).toBe(0);
+  });
+});
+
+describe('confidenceNotes (P5-T4 uncertain reasons)', () => {
+  const p = FC_STAT_1_0_0.confidence;
+  /** 7 days at the given confidences; `missing` days have no weather. */
+  const days = (confidences: number[], missing: number[] = []) =>
+    confidences.map((confidence, i) => ({
+      confidence,
+      missingInputs: missing.includes(i) ? ['weather'] : [],
+    }));
+  const notes = (
+    confidences: number[],
+    over: { cv?: number; missing?: number[]; gapDays?: number; similar?: boolean } = {},
+  ) =>
+    confidenceNotes(
+      {
+        daily: days(confidences, over.missing),
+        cvs: confidences.map(() => over.cv ?? 0.1),
+        gapDays: over.gapDays ?? 0,
+        similar: over.similar ?? false,
+      },
+      p,
+    );
+
+  it('no reason when no day is under 70%, whatever the inputs', () => {
+    expect(notes([85, 83, 81, 79, 77, 75, 73], { missing: [6], gapDays: 5 })).toEqual({
+      reasons: [],
+      variationPct: 10,
+      missingSalesDays: 5,
+      missingWeatherDays: 1,
+    });
+  });
+
+  it('variation: a day under 70% from cv and the horizon alone (95 − 100·cv − 2(d − 1))', () => {
+    // cv 0.15: day 7 is 95 − 15 − 12 = 68.
+    expect(notes([80, 78, 76, 74, 72, 70, 68], { cv: 0.15 }).reasons).toEqual(['variation']);
+    // cv 0.13: day 7 is 70 from cv alone; 58 only because of its missing weather.
+    expect(notes([82, 80, 78, 76, 74, 72, 58], { cv: 0.13, missing: [6] }).reasons).toEqual([
+      'missing_weather',
+    ]);
+  });
+
+  it('missing sales days: more than 5% of 28 (2 days are 7.1%, 1 day is 3.6%)', () => {
+    const low = [75, 73, 71, 69, 67, 65, 63];
+    expect(notes(low, { cv: 0.1, gapDays: 2 }).reasons).toEqual(['missing_sales_days']);
+    expect(
+      notes([85, 83, 81, 79, 77, 75, 63], { cv: 0.1, gapDays: 1, missing: [6] }).reasons,
+    ).toEqual(['missing_weather']);
+  });
+
+  it('every reason that applies, in the fixed order', () => {
+    expect(
+      notes([50, 48, 46, 44, 42, 40, 38], { cv: 0.3, missing: [0], gapDays: 20, similar: true })
+        .reasons,
+    ).toEqual(['short_history', 'missing_weather', 'missing_sales_days', 'variation']);
   });
 });

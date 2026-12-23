@@ -1,6 +1,7 @@
 // Scenario sets SC-01 to SC-08 (SRS 16.1, SDD 5.11.3 and 8.2) as overlays on the base data set (P2-T6).
 // Applied only when seeding an empty database. SC-02 to SC-08 (except SC-05) seed no plan for the demo
 // day: the base plan PL-2211 was computed for the base resources, so the manager generates a new one.
+import { fillTemplate, isUncertain } from '@venzini/contracts';
 import { REFERENCE_DATE } from '../master';
 import { levelForHours } from '../planning';
 import { addDays, dayRange } from '../dates';
@@ -204,6 +205,18 @@ function sc06(d: Dataset): Dataset {
   };
 }
 
+/**
+ * SC-07's uncertain sentence (the forecast table requires one below 70%, P5-T4): TPL-FC-11 with the
+ * spread read back from day 1's 80% band, cv = (high − litres) ÷ (1.28 × litres × sqrt(1 + 1/4)).
+ */
+function sc07Reason(confidence: number, day: DailyValue): string {
+  const cv = (day.band_high - day.litres) / (1.28 * day.litres * Math.sqrt(1.25));
+  return fillTemplate('TPL-FC-11', {
+    pct: `${confidence}%`,
+    spread: `${Math.round(cv * 100)}%`,
+  });
+}
+
 /** SC-07: several urgent tanks and low-confidence forecasts. */
 function sc07(base: Dataset): Dataset {
   let d = base;
@@ -220,7 +233,12 @@ function sc07(base: Dataset): Dataset {
         ...v,
         confidence: i === 0 ? c.confidence : Math.max(v.confidence, c.confidence),
       }));
-      return { ...f, daily_values: days, overall_confidence: c.confidence };
+      return {
+        ...f,
+        daily_values: days,
+        overall_confidence: c.confidence,
+        uncertain_reason: isUncertain(c.confidence) ? sc07Reason(c.confidence, days[0]!) : null,
+      };
     }),
   };
 }

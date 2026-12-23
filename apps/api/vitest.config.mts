@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 // Vitest for the API (decided in P1-T7 instead of the SDD's Jest: NestJS 12 is ES-module only, and Jest
 // loads it only behind Node's --experimental-vm-modules flag). File names and folders follow SDD 8.1.
 // SWC compiles the TypeScript with decorator metadata, which Nest's dependency injection needs.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     swc.vite({
       // Also files with a query (Istanbul loads untested files as "file.ts?...&vitest-uncovered-coverage").
@@ -40,6 +40,22 @@ export default defineConfig({
           hookTimeout: 60_000,
         },
       },
+      // P5-T4 speed measurement (pnpm perf:forecast, vitest --mode perf): only in that mode, so neither
+      // pnpm test, pnpm test:api nor the coverage run ever includes it.
+      ...(mode === 'perf'
+        ? [
+            {
+              extends: true as const,
+              test: {
+                name: 'perf',
+                include: ['test/perf/**/*.perf.ts'],
+                globalSetup: ['test/support/prepare-test-db.ts'],
+                testTimeout: 300_000,
+                hookTimeout: 120_000,
+              },
+            },
+          ]
+        : []),
     ],
     // Istanbul (P2-T8). Gate: statements >= 80% and branches >= 70% over src, plus SDD 8.1 / NFR-28:
     // 80% lines on the engine modules. json-summary feeds the GitHub run summary
@@ -63,4 +79,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

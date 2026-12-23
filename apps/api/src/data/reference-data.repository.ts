@@ -187,6 +187,41 @@ export class ReferenceDataRepository {
     return rows.map((r) => ({ date: fromDbDate(r.sale_date), litres: r.litres_sold }));
   }
 
+  /**
+   * Daily sales of one fuel at the given stations from `from` to `to`, both included, by station then date:
+   * one query for a whole fuel (API-19 totals, and the similar stations of FR-83).
+   */
+  async fuelSales(
+    fuelTypeId: string,
+    stationIds: readonly string[],
+    from: string,
+    to: string,
+  ): Promise<StationSalesDay[]> {
+    if (stationIds.length === 0) return [];
+    const rows = await this.prisma.salesHistory.findMany({
+      where: {
+        fuel_type_id: fuelTypeId,
+        station_id: { in: [...stationIds] },
+        sale_date: { gte: toDbDate(from), lte: toDbDate(to) },
+      },
+      select: { station_id: true, sale_date: true, litres_sold: true },
+      orderBy: [{ station_id: 'asc' }, { sale_date: 'asc' }],
+    });
+    return rows.map((r) => ({
+      station_id: r.station_id,
+      date: fromDbDate(r.sale_date),
+      litres: r.litres_sold,
+    }));
+  }
+
+  /** One fuel type with its display name, or null when the ID is unknown. */
+  async fuelType(fuelTypeId: string): Promise<{ fuel_type_id: string; name: string } | null> {
+    return this.prisma.fuelType.findUnique({
+      where: { fuel_type_id: fuelTypeId },
+      select: { fuel_type_id: true, name: true },
+    });
+  }
+
   /** Daily sales of one fuel at every station of a region: the similar-stations fallback (ALG-01, FR-83). */
   async regionSalesHistory(
     region: string,

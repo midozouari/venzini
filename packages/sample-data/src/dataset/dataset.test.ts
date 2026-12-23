@@ -12,7 +12,7 @@ import { HISTORY_END, HISTORY_RULES, HISTORY_START, HOLDOUT_DAYS, HOLDOUT_START 
 import type { Dataset } from './types';
 
 /** SHA-256 of the whole data set. Change it only on purpose, after reviewing the difference. */
-const PINNED_HASH = 'ea2ba966086e7a8438041e7bb60b4e67a11a632128a773f775ced0e07972cff2';
+const PINNED_HASH = '0748494218526540c08ed5a3d75d0d7481a695147035d791543acd32ede78254';
 
 let result: DatasetResult;
 let d: Dataset;
@@ -232,6 +232,7 @@ describe('database rules (apps/api/prisma/migrations)', () => {
     expectAll(d.forecast, (r) => Array.isArray(r.daily_values) && r.daily_values.length === 7);
     expectAll(d.forecast, (r) => r.overall_confidence >= 0 && r.overall_confidence <= 100);
     expectAll(d.forecast, (r) => r.baseline !== 'similar_stations' || r.baseline_note !== null);
+    expectAll(d.forecast, (r) => r.overall_confidence < 70 === (r.uncertain_reason !== null));
     expectAll(d.forecast, (r) => r.forecast_id.length <= 40 && r.input_version.length <= 40);
     const current = d.plan.filter((p) => p.is_current).map((p) => p.delivery_day);
     expect(new Set(current).size).toBe(current.length);

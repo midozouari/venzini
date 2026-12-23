@@ -2,10 +2,14 @@
 // weekly blocks, each forecast from the sales up to its reference date only. Not the TC-AI-01 evaluation
 // (P5-T7).
 // Reads the seed's tables (sales_history, external_factor, station, tank), never the generator's truth.
-import { isUncertain, type LocalEvent, type WeatherDay } from '@venzini/contracts';
+import { type LocalEvent, type WeatherDay } from '@venzini/contracts';
 import { buildDataset } from '@venzini/sample-data/dataset';
 import type { CalendarEntry, SalesDay } from '../../src/data/data.types';
-import type { ForecastInput, SimilarStationSales } from '../../src/forecast/engine/forecast-engine';
+import type {
+  ForecastInput,
+  SimilarStationSales,
+  UncertainReason as EngineReason,
+} from '../../src/forecast/engine/forecast-engine';
 import { addDays } from '../../src/forecast/engine/stat/days';
 import { forecastDemand } from '../../src/forecast/engine/stat/demand';
 import type { DemandForecast } from '../../src/forecast/engine/stat/demand.types';
@@ -193,23 +197,23 @@ export interface Point {
 export type UncertainReason =
   'variation' | 'missing weather' | 'missing sales days' | 'short history';
 
+/** The engine's labels in the backtest's words and order (unchanged printouts). */
+const LABELS: [EngineReason, UncertainReason][] = [
+  ['variation', 'variation'],
+  ['missing_weather', 'missing weather'],
+  ['missing_sales_days', 'missing sales days'],
+  ['short_history', 'short history'],
+];
+
 /**
- * The reasons of an uncertain forecast: `variation` when a day under 70% is under 70% from cv and the
- * horizon alone; `missing weather` when a day under 70% has no weather; `missing sales days` when g > 5%;
- * `short history` for a similar-stations baseline (capped at 60%).
+ * The reasons of an uncertain forecast, as the engine gives them (confidence.ts confidenceNotes, P5-T4):
+ * `variation` when a day under 70% is under 70% from cv and the horizon alone; `missing weather` when a
+ * day under 70% has no weather; `missing sales days` when g > 5%; `short history` for a similar-stations
+ * baseline (capped at 60%).
  */
 export function uncertainReasons(f: StatisticalForecast): UncertainReason[] {
-  if (!f.result.uncertain) return [];
-  const p = FC_STAT_1_0_0.confidence;
-  const low = f.result.daily.flatMap((d, i) => (isUncertain(d.confidence) ? [{ d, i }] : []));
-  const fromCv = (i: number) =>
-    Math.round(p.start - 100 * (f.variation[i]?.cv ?? 0) - p.perDay * i);
-  const reasons: UncertainReason[] = [];
-  if (low.some(({ i }) => isUncertain(fromCv(i)))) reasons.push('variation');
-  if (low.some(({ d }) => d.missingInputs.length > 0)) reasons.push('missing weather');
-  if (f.gapShare > p.gapShareAbove) reasons.push('missing sales days');
-  if (f.result.baseline === 'similar_stations') reasons.push('short history');
-  return reasons;
+  const reasons = f.result.confidenceNotes.reasons;
+  return LABELS.filter(([engine]) => reasons.includes(engine)).map(([, label]) => label);
 }
 
 /** One forecast of the backtest (one tank, one block) under one ALG-02 method. */

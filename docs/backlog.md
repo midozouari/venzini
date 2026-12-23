@@ -154,13 +154,19 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Watch (P4-T2).** auth-session.e2e-spec.ts failed once as a whole file in a full test:api run (Dec 2026), not reproduced in 5 runs; watch for it.
 
-**Watch (P4-T5).** Flaky e2e on Firefox: forecast-screen test timed out waiting for the station picker search box once (Dec 2026), passed 5/5 on rerun; watch for it.
+**Watch (P4-T5).** Flaky e2e on Firefox: forecast-screen test timed out waiting for the station picker search box once (Dec 2026), passed 5/5 on rerun; watch for it. Once on 23 Dec 2026 (P5-T3, pull request #22), E2E (Firefox) took about 17 minutes instead of the usual 3–4, and passed.
 
 **Watch (P4 review).** A test file timed out once during setup waiting on Prisma's migration lock (Dec 2026, coverage run); passed on rerun.
 
-**Open for P5-T4 (P5-T1).** The forecast API (API-10, API-19, and the forecasts API-09 reads) must read only `forecast` rows of the current engine's model version (`modelVersion` of the engine bound to `FORECAST_ENGINE`), so the seeded `fc-sim-1.1.0` rows (MVP data) are never returned.
+**Closed in P5-T4 (P5-T1).** API-10 and API-19 read only `forecast` rows of the bound engine's model version (`fc-stat-1.0.0`), so the seeded `fc-sim-1.1.0` rows are never returned (`test/api/forecasts.e2e-spec.ts`). API-09 reads forecasts in P5-T5 and must keep the same rule.
 
-**Open for P5-T4 (P5-T2).** `status: "manual_planning"` looks like an MVP leftover from the old FR-83 "Manual planning flag" (row FR-83 above; the final SRS renamed FR-83 "Short sales history" and says a short-history station is still planned automatically). It is used in two places: the `Forecast` contract (`packages/contracts/src/forecasts.ts:36`, `status: z.enum(['ok', 'manual_planning'])`) and the forecast screen (`apps/web/src/pages/forecast/ForecastPage.tsx:91`), which then shows ERR-AI-01 "Manual planning needed for {station} {fuel}: …". No mock fixture returns it. The engine now never needs manual planning: a short history uses same-region, then network similar stations, and only when no station has usable sales does it throw `NoUsableSalesError` (`apps/api/src/forecast/engine/stat/sales-series.ts`). In P5-T4, show that case as data unavailable, then decide with the user whether to remove `manual_planning` and the ERR-AI-01 wording from the contract and the screen (not removed in P5-T2).
+**Closed in P5-T4 (P5-T2).** `manual_planning` and ERR-AI-01 are removed (not in the final SRS): the `Forecast` contract's `status` is always `ok`; no usable sales is 422 ERR-DATA-01 "Data unavailable for {station}.", which the forecast screen shows instead.
+
+**Open for P8-T6 (P5-T4).** The ZAP scan runs without a session on pull requests (every forecast request is 401) and as the admin on schedule (403). Add a scan signed in as the manager (`sara.m`), so API-10 and API-19 are scanned past the login. It writes forecast rows into the CI database.
+
+**Open for later (P5-T4, SDD 5.5.5).** The daily purge of forecasts that no plan uses is not built. The runtime role `venzini_app` can no longer delete `forecast` rows (migration `20261223090000_forecast_api`), so the purge needs its own way to delete: a job running as the owner role, or a narrow `SECURITY DEFINER` function, decided when the purge is built.
+
+**Open for Phase 9 (P5-T2, P5-T4).** The season factor misses the change of month: fc-stat-1.0.0 divides by the reference month's index (Eq. 3), while the weekday baseline comes from the last 4 weeks. On 02 Nov 2026 the baseline is almost all October sales but the week is forecast with no seasonal change, so a −11% November is not applied. Version D of the backtest (denominator from the months of the baseline days, `docs/forecast-backtest.md`) measured this: MAPE 8.4% against 8.5%, yearly bias −1.5% against −0.7%. Not shipped; recheck with the trained model.
 
 **Open for P8-T9, Ponytail pass (P5-T2, P5-T3).** The forecast parameters (`StatParams` in `apps/api/src/forecast/engine/stat/fc-stat.params.ts`) have switches that only the backtest uses:
 

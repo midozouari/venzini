@@ -19,7 +19,8 @@
     "db:reset": "tsx prisma/db-reset.ts",
     "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "db:check-seed": "tsx prisma/check-seed.ts",
-    "backtest:forecast": "tsx test/backtest/run-forecast-backtest.ts"
+    "backtest:forecast": "tsx test/backtest/run-forecast-backtest.ts",
+    "perf:forecast": "prisma generate && vitest run --mode perf --project perf"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.2",

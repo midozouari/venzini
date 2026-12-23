@@ -390,6 +390,7 @@ function forecastRows(fx: Fixtures): ForecastRow[] {
     overall_confidence: f.overall_confidence,
     baseline: f.baseline,
     baseline_note: f.baseline_note,
+    uncertain_reason: f.uncertain_reason,
   }));
 }
 

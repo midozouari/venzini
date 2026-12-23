@@ -172,6 +172,9 @@ describe('planning tables (P2-T3, SDD 5.5)', () => {
   });
 
   describe('forecast (TBL-17)', () => {
+    // P5-T4: a sentence exactly below 70% (forecast_uncertain_reason_check).
+    const reasonFor = (confidence: number) =>
+      confidence < 70 ? `'Confidence is ${confidence}%.'` : 'NULL';
     const forecastSql = (
       id: string,
       confidence: number,
@@ -179,9 +182,10 @@ describe('planning tables (P2-T3, SDD 5.5)', () => {
       baseline = "'own', NULL",
     ) =>
       `INSERT INTO forecast (forecast_id, station_id, fuel_type_id, reference_date, model_version,
-         input_version, daily_values, factors, overall_confidence, baseline, baseline_note)
+         input_version, daily_values, factors, overall_confidence, baseline, baseline_note,
+         uncertain_reason)
        VALUES ('${id}', 'ST-T1', 'DIESEL', '2026-11-02', 'fc-sim-1.1.0', 'in-${id}', '${days}', '[]',
-         ${confidence}, ${baseline}) RETURNING uncertain`;
+         ${confidence}, ${baseline}, ${reasonFor(confidence)}) RETURNING uncertain`;
 
     it('computes uncertain from the confidence (BR-27) and accepts 24-character IDs', async () => {
       expect(await value(forecastSql('FC-ST001-DIESEL-20261102', 69))).toBe(true);

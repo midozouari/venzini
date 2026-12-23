@@ -84,11 +84,17 @@ const stock = (litres: number) =>
   `INSERT INTO warehouse_stock (resource_version_id, warehouse_id, fuel_type_id, stock_l)
    SELECT resource_version_id, 'WH-T1', 'P95', ${litres} FROM resource_version LIMIT 1`;
 
-const forecast = (confidence: number, dayCount = 7) =>
+/** A forecast row; by default with the uncertain sentence exactly below 70% (P5-T4). */
+const forecast = (
+  confidence: number,
+  dayCount = 7,
+  reason: string | null = confidence < 70 ? 'Confidence is low.' : null,
+) =>
   `INSERT INTO forecast (forecast_id, station_id, fuel_type_id, reference_date, model_version,
-     input_version, daily_values, factors, overall_confidence, baseline, baseline_note)
+     input_version, daily_values, factors, overall_confidence, baseline, baseline_note,
+     uncertain_reason)
    VALUES ('FC-BVA', 'ST-T1', 'P95', '2026-11-02', 'fc-sim-1.1.0', 'in-bva', '${days(dayCount)}', '[]',
-     ${confidence}, 'own', NULL)`;
+     ${confidence}, 'own', NULL, ${reason === null ? 'NULL' : `'${reason}'`})`;
 
 /** A route of T-T2 (T-T1 already has trip 1 in the fixture plan). */
 const route = (tripNo: number, times?: { departure: string; return: string }) =>
@@ -251,6 +257,18 @@ const GROUPS: [string, Probe[]][] = [
       rejected('forecast of 6 days', forecast(80, 6), 'forecast_daily_values_check'),
       accepted('forecast of 7 days', forecast(80, 7)),
       rejected('forecast of 8 days', forecast(80, 8), 'forecast_daily_values_check'),
+      accepted('forecast 69 % with an uncertain sentence', forecast(69, 7, 'Confidence is 69%.')),
+      rejected(
+        'forecast 69 % without one',
+        forecast(69, 7, null),
+        'forecast_uncertain_reason_check',
+      ),
+      accepted('forecast 70 % without one', forecast(70, 7, null)),
+      rejected(
+        'forecast 70 % with one',
+        forecast(70, 7, 'Confidence is 70%.'),
+        'forecast_uncertain_reason_check',
+      ),
     ],
   ],
   [

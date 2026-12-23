@@ -229,8 +229,16 @@ describe('forecastDemand (ALG-01, fc-stat-1.0.0)', () => {
           available: true,
           averageLitres: 1000,
           day: '2026-11-03',
+          degraded: false,
         },
-        { factor: 'seasonality', impactPct: 0, available: true, month: 11, indexPct: 0 },
+        {
+          factor: 'seasonality',
+          impactPct: 0,
+          available: true,
+          month: 11,
+          indexPct: 0,
+          change: null,
+        },
         {
           factor: 'weather',
           impactPct: -0.7, // (0.95 − 1) / 7
@@ -244,9 +252,40 @@ describe('forecastDemand (ALG-01, fc-stat-1.0.0)', () => {
           available: true,
           event: { date: '2026-11-05', name: 'A football match', impactPct: 8 },
         },
-        { factor: 'calendar', impactPct: 0, available: false, holiday: null },
+        // No holiday this week: nothing to estimate, so the factor is known (P5-T4).
+        { factor: 'calendar', impactPct: 0, available: true, holiday: null },
         { factor: 'previous_orders', impactPct: 0, available: false, ratioPct: null },
       ]);
+    });
+
+    it('names a holiday of the week it cannot estimate as not available (P5-T4)', () => {
+      const input = forecastInput({
+        calendar: [{ date: '2026-11-04', name: 'A holiday', holiday: true }],
+      });
+      expect(factor(input, 'calendar')).toEqual({
+        factor: 'calendar',
+        impactPct: 0,
+        available: false,
+        holiday: { date: '2026-11-04', name: 'A holiday', effectPct: 0 },
+      });
+    });
+
+    it('names the month the week moves to and how it usually compares (P5-T4)', () => {
+      // Reference 29 Oct 2026: day 1 is 30 Oct, days 3 to 7 are in November. October sells 1,000 L a
+      // day, November 900 L: November's index is 10% below October's.
+      const ref = '2026-10-29';
+      const input = forecastInput({
+        referenceDate: ref,
+        sales: dailySales(addDays(ref, -392), ref, (d) => (d.slice(5, 7) === '11' ? 900 : 1000)),
+        weather: plainWeek(ref),
+      });
+      expect(factor(input, 'seasonality')).toMatchObject({
+        available: true,
+        month: 10,
+        change: { month: 11, refMonth: 10, usualPct: -10 },
+      });
+      const stays = factor(forecastInput(), 'seasonality');
+      expect(stays).toMatchObject({ change: null, impactPct: 0 });
     });
 
     it('names the first holiday of the week with the estimated effect', () => {

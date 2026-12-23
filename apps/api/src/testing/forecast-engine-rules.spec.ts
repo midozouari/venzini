@@ -86,9 +86,16 @@ const engine: ForecastEngine = {
           available: true,
           averageLitres: 1000,
           day: WEEK[0]!,
+          degraded: false,
         },
         { factor: 'previous_orders', impactPct: 0, available: false, ratioPct: null },
       ],
+      confidenceNotes: {
+        reasons: overall >= 70 ? [] : short ? ['short_history'] : ['missing_weather'],
+        variationPct: 0,
+        missingSalesDays: 28 - salesDaysInWindow(i),
+        missingWeatherDays: noWeather.size,
+      },
     });
   },
 };
@@ -134,7 +141,14 @@ describe('forecastRuleViolations', () => {
     const withOverall = (pct: number, uncertain: boolean) =>
       check(input(), (r) => {
         const daily = r.daily.map((d, k) => ({ ...d, confidence: k === 6 ? pct : 90 }));
-        return { ...r, daily, overallConfidence: pct, uncertain };
+        const reasons = uncertain ? (['variation'] as const) : [];
+        return {
+          ...r,
+          daily,
+          overallConfidence: pct,
+          uncertain,
+          confidenceNotes: { ...r.confidenceNotes, reasons },
+        };
       });
     expect(await withOverall(69, true)).toEqual([]);
     expect(await withOverall(70, false)).toEqual([]);
@@ -158,6 +172,27 @@ describe('forecastRuleViolations', () => {
     expect(unnamed).toContain(
       'AI-20: 2026-11-07 missing weather named only when the input says so',
     );
+  });
+
+  it('needs a reason exactly when uncertain, each once, in the fixed order (P5-T4)', async () => {
+    const withReasons = (reasons: ForecastResult['confidenceNotes']['reasons']) =>
+      check(input(), (r) => ({ ...r, confidenceNotes: { ...r.confidenceNotes, reasons } }));
+    const present = 'BR-27: uncertain reasons are present exactly when the forecast is uncertain';
+    const order = 'BR-27: uncertain reasons each once, in the fixed order';
+    expect(await withReasons(['variation'])).toContain(present);
+    const noWeather = input().weather.map((w): WeatherDay =>
+      w.date >= '2026-11-05'
+        ? { date: w.date, available: false, code: 'ERR-AI-02', input: 'weather' }
+        : w,
+    );
+    const uncertain = input({ weather: noWeather });
+    expect((await engine.forecast(uncertain)).uncertain).toBe(true);
+    expect(await check(uncertain)).toEqual([]);
+    const set = (reasons: ForecastResult['confidenceNotes']['reasons']) =>
+      check(uncertain, (r) => ({ ...r, confidenceNotes: { ...r.confidenceNotes, reasons } }));
+    expect(await set([])).toContain(present);
+    expect(await set(['variation', 'missing_weather'])).toContain(order);
+    expect(await set(['missing_weather', 'missing_weather'])).toContain(order);
   });
 
   it('catches each other broken rule', async () => {

@@ -2,7 +2,12 @@
 // 80% band and the week's uncertain flag (Equations 8 to 12), all from how much the sales vary. Equations
 // 8 and 10 are corrected (docs/sdd-deviations.md, P5-T3); the SDD's versions stay measurable. Pure.
 import { capSimilarStationsConfidence, isUncertain } from '@venzini/contracts';
-import type { SimilarStationSales } from '../forecast-engine';
+import {
+  UNCERTAIN_REASON_ORDER,
+  type ConfidenceNotes,
+  type SimilarStationSales,
+  type UncertainReason,
+} from '../forecast-engine';
 import { weekdayBaseline } from './baseline';
 import { addDays, clamp, daysEndingOn, mean } from './days';
 import type { StatParams } from './fc-stat.params';
@@ -151,10 +156,14 @@ export function similarVariation(
   return { cv: Math.sqrt(a * a + b * b), source: 'similar', peers: { a, b } };
 }
 
+/** The days of the last 28 up to the reference date with no sales record. */
+export function gapDays(own: Series, referenceDate: string, params: ConfidenceParams): number {
+  return daysEndingOn(referenceDate, params.gapWindowDays).filter((d) => !own.has(d)).length;
+}
+
 /** g of Eq. 9: the share of the last 28 days up to the reference date with no sales record. */
 export function gapShare(own: Series, referenceDate: string, params: ConfidenceParams): number {
-  const days = daysEndingOn(referenceDate, params.gapWindowDays);
-  return days.filter((d) => !own.has(d)).length / days.length;
+  return gapDays(own, referenceDate, params) / params.gapWindowDays;
 }
 
 export interface DayConfidenceInput {
@@ -211,4 +220,40 @@ export function overallConfidence(daily: readonly number[]): {
 } {
   const overall = Math.min(...daily);
   return { overallConfidence: overall, uncertain: isUncertain(overall) };
+}
+
+export interface NotesInput {
+  /** Each day's confidence and missing inputs, day 1 first. */
+  daily: readonly { confidence: number; missingInputs: readonly unknown[] }[];
+  /** Each day's cv (Eq. 8), day 1 first. */
+  cvs: readonly number[];
+  gapDays: number;
+  similar: boolean;
+}
+
+/**
+ * Why the forecast is uncertain (P5-T4), every reason that applies, in UNCERTAIN_REASON_ORDER. When not
+ * uncertain, none. When uncertain, at least one: without a similar baseline, missing weather or missing
+ * sales days, a day under 70% is under 70% from cv and the horizon alone (Eq. 9), which is `variation`.
+ */
+export function confidenceNotes(x: NotesInput, params: ConfidenceParams): ConfidenceNotes {
+  const low = x.daily.flatMap((d, i) => (isUncertain(d.confidence) ? [{ d, i }] : []));
+  const fromCv = (i: number) =>
+    clamp(
+      Math.round(params.start - 100 * (x.cvs[i] ?? params.unknownCv) - params.perDay * i),
+      0,
+      100,
+    );
+  const applies: Record<UncertainReason, boolean> = {
+    short_history: x.similar,
+    missing_weather: low.some(({ d }) => d.missingInputs.length > 0),
+    missing_sales_days: x.gapDays / params.gapWindowDays > params.gapShareAbove,
+    variation: low.some(({ i }) => isUncertain(fromCv(i))),
+  };
+  return {
+    reasons: low.length === 0 ? [] : UNCERTAIN_REASON_ORDER.filter((r) => applies[r]),
+    variationPct: Math.round(100 * Math.max(0, ...x.cvs)),
+    missingSalesDays: x.gapDays,
+    missingWeatherDays: x.daily.filter((d) => d.missingInputs.length > 0).length,
+  };
 }

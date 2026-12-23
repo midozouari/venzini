@@ -9,9 +9,10 @@ import type {
   MissingInput,
 } from '../forecast-engine';
 import {
+  confidenceNotes,
   dayConfidence,
   forecastBand,
-  gapShare,
+  gapDays,
   overallConfidence,
   sameWeekdayVariation,
   similarVariation,
@@ -51,7 +52,8 @@ export function withConfidence(
   demand: DemandForecast,
   params: StatParams,
 ): StatisticalForecast {
-  const g = gapShare(toSeries(input.sales), input.referenceDate, params.confidence);
+  const gaps = gapDays(toSeries(input.sales), input.referenceDate, params.confidence);
+  const g = gaps / params.confidence.gapWindowDays;
   const similar = demand.baseline === 'similar_stations';
   const variations = dailyVariation(input, demand, params);
   const daily = demand.daily.map((d, i): ForecastDayResult => {
@@ -79,6 +81,15 @@ export function withConfidence(
       baseline: demand.baseline,
       degraded: demand.degraded,
       factors: demand.factors,
+      confidenceNotes: confidenceNotes(
+        {
+          daily,
+          cvs: daily.map((_, i) => variations[i]?.cv ?? params.confidence.unknownCv),
+          gapDays: gaps,
+          similar,
+        },
+        params.confidence,
+      ),
     },
     demand,
     gapShare: g,
