@@ -1,6 +1,6 @@
 // P5-T2 and P5-T3 backtest of the statistical forecast (ALG-01 and ALG-02) on the sample data: rolling
 // weekly blocks, each forecast from the sales up to its reference date only. Not the TC-AI-01 evaluation
-// (P5-T7).
+// (P5-T7, test/ai/forecast-evaluation.ts), which reuses its input builder and metrics.
 // Reads the seed's tables (sales_history, external_factor, station, tank), never the generator's truth.
 import { type LocalEvent, type WeatherDay } from '@venzini/contracts';
 import { buildDataset } from '@venzini/sample-data/dataset';
@@ -104,17 +104,21 @@ function addFactor(
 const between = <T extends { date: string }>(list: readonly T[], from: string, to: string) =>
   list.filter((x) => x.date >= from && x.date <= to);
 
-/** The ForecastInput ForecastModule will build in P5-T4, from the sample data, for one reference date. */
+/**
+ * The ForecastInput ForecastModule will build in P5-T4, from the sample data, for one reference date: only
+ * the sales up to `ref`, over the `historyDays` the engine reads (TC-AI-01 passes the bound engine's).
+ */
 export function inputFor(
   data: SampleData,
   stationId: string,
   fuel: string,
   ref: string,
+  historyDays: number = FC_STAT_1_0_0.historyDays,
 ): ForecastInput | null {
   const station = data.stations.find((s) => s.id === stationId);
   const capacityL = data.capacity.get(key(stationId, fuel));
   if (!station || capacityL === undefined) return null;
-  const from = addDays(ref, -(FC_STAT_1_0_0.historyDays - 1));
+  const from = addDays(ref, -(historyDays - 1));
   const last = addDays(ref, 7);
   const similarStations: SimilarStationSales[] = data.stations
     .filter((s) => s.id !== stationId && data.capacity.has(key(s.id, fuel)))
@@ -372,15 +376,20 @@ export interface Metrics {
   bias: number;
 }
 
-export function metrics(points: readonly Point[], v: Variant): Metrics {
-  if (points.length === 0) return { n: 0, mape: Number.NaN, bias: Number.NaN };
+/** MAPE and bias of forecast litres against actual sales (the definitions above; TC-AI-01 reuses them). */
+export function errorMetrics(pairs: readonly { actual: number; forecast: number }[]): Metrics {
+  if (pairs.length === 0) return { n: 0, mape: Number.NaN, bias: Number.NaN };
   let ape = 0;
   let err = 0;
   let sold = 0;
-  for (const p of points) {
-    ape += Math.abs(p.forecast[v] - p.actual) / p.actual;
-    err += p.forecast[v] - p.actual;
+  for (const p of pairs) {
+    ape += Math.abs(p.forecast - p.actual) / p.actual;
+    err += p.forecast - p.actual;
     sold += p.actual;
   }
-  return { n: points.length, mape: (100 * ape) / points.length, bias: (100 * err) / sold };
+  return { n: pairs.length, mape: (100 * ape) / pairs.length, bias: (100 * err) / sold };
+}
+
+export function metrics(points: readonly Point[], v: Variant): Metrics {
+  return errorMetrics(points.map((p) => ({ actual: p.actual, forecast: p.forecast[v] })));
 }

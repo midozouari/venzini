@@ -153,7 +153,7 @@ describe('API-09 on the seed (03 Nov 2026)', () => {
     expect(stationOf(n, 'ST017')).toMatchObject({ risk_level: null, data_available: false });
   });
 
-  it('alerts only for high-risk tanks, shortest time first, with the TPL-RISK-H sentences', async () => {
+  it('TC-AI-04b: alerts only for high-risk tanks, shortest time first, with grounded TPL-RISK-H sentences', async () => {
     const n = await networkOf();
     expect(n.alerts).toEqual([
       {
@@ -354,7 +354,7 @@ describe('API-09 missing data never hides a danger', () => {
   });
 });
 
-describe('API-09 the TPL-RISK-H sentences in every case', () => {
+describe('TC-AI-04b: API-09 the TPL-RISK-H sentences in every case', () => {
   async function alertOf(level: number) {
     await setLevel('ST014', 'DIESEL', level);
     const n = await networkOf();
@@ -434,5 +434,24 @@ describe('API-09 when no forecast can be made', () => {
     );
     expect(n.data_unavailable.find((d) => d.station_id === 'ST017')!.reason).toBe('No tank level');
     expectGrounded(n);
+  });
+
+  it('no sales at all: the day after today in Tunis, no risk anywhere, every station says why', async () => {
+    await suite.db.query('DELETE FROM sales_history');
+    const tomorrow = () => {
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(
+        new Date(),
+      );
+      return new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    };
+    const before = tomorrow();
+    const n = await networkOf();
+    expect([before, tomorrow()]).toContain(n.delivery_day);
+    expect(n.stations.every((s) => s.risk_level === null && !s.data_available)).toBe(true);
+    expect(n.alerts).toEqual([]);
+    expect(n.kpis.high_risk_stations).toBe(0);
+    expect(n.data_unavailable).toHaveLength(20);
+    expect(n.data_unavailable.find((d) => d.station_id === 'ST014')!.reason).toBe('No forecast');
+    expect(n.data_unavailable.find((d) => d.station_id === 'ST017')!.reason).toBe('No tank level');
   });
 });

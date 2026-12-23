@@ -283,7 +283,7 @@ jobs:
       - name: Coverage (Istanbul; statements 80%, branches 70%, engine lines 80%; lcov for SonarQube)
         run: pnpm test:cov
 
-      - name: Run summary (coverage, BVA tests, complexity)
+      - name: Run summary (coverage, forecast accuracy, BVA tests, complexity)
         if: always()
         working-directory: apps/api
         run: node scripts/coverage-summary.mjs

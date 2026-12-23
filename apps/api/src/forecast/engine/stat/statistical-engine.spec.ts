@@ -72,7 +72,7 @@ describe('StatisticalForecastEngine', () => {
     expect([r.overallConfidence, r.uncertain]).toEqual([67, true]);
   });
 
-  it('flags 69% and not 70% (BR-27)', async () => {
+  it('TC-AI-02: flags 69% and not 70% (BR-27)', async () => {
     const at70 = await run({ sales: salesOf(withCv(0.13)) }); // 95 − 13 − 12
     const at69 = await run({ sales: salesOf(withCv(0.14)) });
     expect([at70.overallConfidence, at70.uncertain]).toEqual([70, false]);

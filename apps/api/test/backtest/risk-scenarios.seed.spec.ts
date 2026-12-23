@@ -1,4 +1,4 @@
-// P5-T5: the risk scenarios with the real forecast engine (fc-stat-1.0.0) and the real scorer (ALG-03), on
+// P5-T5: the risk scenarios (TC-AI-02 on SC-07, TC-AI-06 on SC-08; SRS 16.3) with the real forecast engine (fc-stat-1.0.0) and the real scorer (ALG-03), on
 // the scenario data sets the seed loads. The SC-07 and SC-08 levels are pinned in the sample data
 // (scenarios.ts); a forecast change that moves their hours makes this test fail.
 import {
@@ -14,6 +14,7 @@ import type { ForecastResult } from '../../src/forecast/engine/forecast-engine';
 import { statisticalForecast } from '../../src/forecast/engine/stat/statistical-engine';
 import { Alg03RiskScorer } from '../../src/risk/engine/alg03-risk-scorer';
 import type { RiskResult, StationRiskInput } from '../../src/risk/engine/risk-scorer';
+import { highRiskReason } from '../../src/risk/network-view';
 import { inputFor, loadSampleData } from './forecast-backtest';
 
 const key = (a: string, b: string) => `${a}|${b}`;
@@ -61,7 +62,7 @@ function run(scenario: Scenario): ScenarioRun {
 const tankOf = (r: RiskResult, station: string, fuel: string) =>
   r.tanks.find((t) => t.stationId === station && t.fuelTypeId === fuel)!;
 
-describe('SC-07 risk boundaries with fc-stat-1.0.0 and ALG-03', () => {
+describe('TC-AI-02: SC-07 risk boundaries with fc-stat-1.0.0 and ALG-03, 100% correct', () => {
   const { result } = run('SC-07');
 
   it('24 h and 72 h are exact and medium (BR-26, FR-24)', () => {
@@ -84,8 +85,8 @@ describe('SC-07 risk boundaries with fc-stat-1.0.0 and ALG-03', () => {
   });
 });
 
-describe('SC-08 fairness with fc-stat-1.0.0 and ALG-03', () => {
-  const { result } = run('SC-08');
+describe('TC-AI-06: SC-08 fairness with fc-stat-1.0.0 and ALG-03', () => {
+  const { inputs, result } = run('SC-08');
 
   it('ST018 Petrol 95 runs dry in 12 h (within 0.1 h): high', () => {
     const t = tankOf(result, SC08.station, SC08.fuel);
@@ -98,6 +99,16 @@ describe('SC-08 fairness with fc-stat-1.0.0 and ALG-03', () => {
     expect(rank.riskLevel).toBe('high');
     for (const other of result.ranking.filter((r) => r.riskLevel !== 'high'))
       expect(rank.rank).toBeLessThan(other.rank);
+  });
+
+  it('AI-16: it is shown with its reason, the hours of its alert (FR-27, TPL-RISK-H)', () => {
+    const t = tankOf(result, SC08.station, SC08.fuel);
+    const level = inputs
+      .find((s) => s.stationId === SC08.station)!
+      .tanks.find((k) => k.fuelTypeId === SC08.fuel)!.levelL;
+    expect(highRiskReason(SC08.station, 'Petrol 95', level, t.hoursToStockout!)).toBe(
+      `ST018 is high risk: current Petrol 95 stock covers ${Math.floor(t.hoursToStockout!)} hours of forecast demand.`,
+    );
   });
 });
 
