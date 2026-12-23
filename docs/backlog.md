@@ -174,12 +174,15 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Open for Phase 8 (P4 review).** Review agents can't read the SDD PDF (no PDF tool); give them a text copy or a PDF tool.
 
+**Open for Phase 8.** SonarCloud: nested template literals in apps/api/src/core/prisma/day-lock.ts:13 (readability).
+
 **Dependency updates after Phase 4** (repo check, Dec 2026):
 
 - Merge #13 (npm minor/patch group, 22 updates).
 - Dependabot alert #5 (minimatch, low, build tools only): add the pnpm override `minimatch@>=11.0.6 <11.0.10` → `^11.0.10`, in its own `chore(deps)` commit.
 - #11 `@hookform/resolvers` 6 → 7 (major, runs in the web forms): read the v7 release notes, rebase, then a manual pass through the forms.
 - #10 `jsdom` 30 → 31 and #9 `@testing-library/jest-dom` 7 → 8 (major, test only): read the release notes, rebase, rerun CI.
+- `semver` GHSA-rfgr-cjwv-66j6 (moderate, 2 advisories in `pnpm audit`, lint tools only): 7.8.5 via `typescript-eslint` › `@typescript-eslint/typescript-estree` (patched in 7.8.6) and 6.3.1 via `eslint-plugin-react-hooks` › `@babel/core` (patched in 6.3.2). The Security job only blocks high or critical, so no override yet; take the fixed versions when Dependabot's minor/patch group brings them, or add overrides in Phase 8.
 
 ## 3. Not planned (SRS §20)
 
