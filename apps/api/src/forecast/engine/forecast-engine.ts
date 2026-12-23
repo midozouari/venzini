@@ -9,10 +9,15 @@ import type { FactorName, LocalEvent, WeatherCondition, WeatherDay } from '@venz
 import type { z } from 'zod';
 import type { CalendarEntry, SalesDay } from '../../data/data.types';
 
-/** The sales of one other station of the same region and fuel, with its tank capacity (FR-83). */
+/**
+ * The sales of one other active station with a tank of the same fuel, with its tank capacity (FR-83).
+ * Same-region stations are used first; the others only when no same-region station has usable sales.
+ */
 export interface SimilarStationSales {
   stationId: string;
   capacityL: number;
+  /** True when the station is in the forecast station's region. */
+  sameRegion: boolean;
   sales: readonly SalesDay[];
 }
 
@@ -38,7 +43,10 @@ export interface ForecastInput {
    * has no sales record (a gap); fewer than 14 days in the last 28 means a short history (FR-83).
    */
   sales: readonly SalesDay[];
-  /** The same fuel at the other active stations of the region, over the same days (FR-83). */
+  /**
+   * The same fuel at the other active stations of the network, over the same days, each marked
+   * `sameRegion` (FR-83). Only read when the station has a short history.
+   */
   similarStations: readonly SimilarStationSales[];
   /**
    * Exactly one entry for each of the 7 target days, in date order. Missing weather is explicit:
