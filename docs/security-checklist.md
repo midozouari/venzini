@@ -46,7 +46,8 @@ Last updated: P3-T9 (04 Dec 2026), final for Phase 3.
 `pnpm audit` found 1 critical, 1 high and 2 moderate vulnerabilities on 03 Dec 2026, all in transitive
 dependencies. The first Snyk dependency scan (CI on pull request #5) found one more critical issue that
 `pnpm audit` does not report, in `mysql2`. Prisma 7.10.1 (the latest stable release) still pins all three
-vulnerable versions, so three `overrides` in `pnpm-workspace.yaml` force the patched ones. **Remove each
+vulnerable versions, so three `overrides` in `pnpm-workspace.yaml` force the patched ones (a fourth, for
+`minimatch`, was added after Phase 4). **Remove each
 override once Prisma ships the fixed version**: Dependabot, `pnpm audit` or Snyk show it when the override is
 no longer needed.
 
@@ -55,6 +56,7 @@ no longer needed.
 | `cross-spawn` | GHSA-ghv9-86vm-4v8m: command injection on Windows when spawning batch files | critical | `prisma` › `@prisma/dev` › `foreground-child` › `cross-spawn` | `cross-spawn@<7.1.0` → `^7.1.2` | Patched in 7.1.0; same major, so `foreground-child`'s `^7.0.6` range still holds |
 | `effect`      | GHSA-7589-6fvf-x4pw: ReDoS in `Schema.TemplateLiteral` | high     | `prisma` › `@prisma/config` › `effect`                | `effect@<3.22.1` → `^3.22.6`    | Patched in 3.22.1; `@prisma/config` pins exactly 3.20.0     |
 | `mysql2`      | SNYK-JS-MYSQL2-23188839: SQL injection (Snyk only; not in `pnpm audit`) | critical | `prisma` › `mysql2` | `mysql2@<3.25.0` → `^3.26.1` | Patched in 3.25.0; `prisma` pins exactly 3.24.4. Venzini uses PostgreSQL and never imports `mysql2` (a driver bundled with the Prisma CLI), so the real risk is low, but the gate fails on it |
+| `minimatch`   | GHSA-3924-r96c-gp9w: proto key bypasses cache-key weighting in the shared matcher cache (Dependabot alert #5) | low | `typescript-eslint` › `@typescript-eslint/typescript-estree` › `minimatch`; `@nestjs/cli` › `minimatch` | `minimatch@>=11.0.6 <11.0.10` → `^11.0.10` | Patched in 11.0.10; same major, so the `^11.0.1` ranges still hold. Build tools only, never shipped. Remove once both parents require ≥ 11.0.10 |
 
 No override for `minimatch` (GHSA-c859-jr93-m5j4 and GHSA-g3hv-75wg-m249, moderate): `typescript-eslint`
 8.72.1 required `minimatch ^10.2.2`, which does not accept the patched 11.x. Instead `typescript-eslint` was

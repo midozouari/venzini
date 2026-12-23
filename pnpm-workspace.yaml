@@ -28,3 +28,6 @@ overrides:
   # SNYK-JS-MYSQL2-23188839, mysql2 <3.25.0 (critical, SQL injection; found by Snyk, not by pnpm audit),
   # via prisma (pinned 3.24.4). Venzini uses PostgreSQL and never imports mysql2.
   'mysql2@<3.25.0': ^3.26.1
+  # GHSA-3924-r96c-gp9w, minimatch 11.0.6-11.0.9 (low, cache-key bypass), via typescript-eslint and
+  # @nestjs/cli (build tools only, never shipped).
+  'minimatch@>=11.0.6 <11.0.10': ^11.0.10
