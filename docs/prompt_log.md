@@ -2374,5 +2374,59 @@ Entry 82 – Trigger check and Phase 4 merge
   ```
 
 * What Claude Code gave back (1–2 lines): One place switches the trigger off (`retireCurrentPlan` in trips-update.e2e-spec.ts; database-roles only checks the app role cannot). It was already one implicit transaction; now an explicit BEGIN with a `finally` that rolls back on failure (the rollback also undoes the switch-off), plus an `afterEach` that checks the trigger is on after every test. Backlog watch line added. CI green on 515411e. The merge was refused because the branch was behind main (Dependabot CI bump 4f622f1, PR #12); asked, I chose "Update branch": gh pr update-branch 14 merged main in (9257509), CI green again. PR #14 "Phase 4 – Resources" marked ready and merged with a merge commit: a01118baed0fca4465fd294d1ae786187957ca61 on 09 Dec 2026, 04:31 UTC, parents 4f622f1 (main) and 9257509 (phase-4-resources); the remote and local branches deleted. This entry was recorded through the merge-log PR docs/p4-merge-log.
-* What I accepted / rejected / changed: 
+* What I accepted / rejected / changed: Accepted the Phase 4 merge; asked next for the dependency updates listed in the backlog: merge the minor/patch group and the minimatch override, and a report on the major updates before merging them (Entry 83).
 * How I verified it (tests, manual trace, diff): Broke the UPDATE on purpose: the test failed on that error and the afterEach found the trigger on; removed the switch-on line: the afterEach failed ("expected 'D' to be 'O'"); restored, the file's 60 tests pass. gh pr checks 14 (all 8 pass on 515411e and on 9257509), gh pr view 14 (state MERGED, merge commit a01118b, parents checked with git log), git ls-remote (no phase-4-resources on origin). Prompt copied from the session transcript.
+
+
+Entry 83 – Dependency updates after Phase 4
+
+* Prompt (exact):
+
+  ```text
+  Context: Venzini repo, main branch. Phase 4 is merged (PR #14, merge-log PR #15). Read docs/backlog.md, section "Dependency updates after Phase 4". Rules from CLAUDE.md apply: no AI attribution in commits or PRs, prompt log in docs/prompt_log.md (check the last entry number and continue from it).
+
+  Step 0: list all open PRs and open security alerts now (Dependabot may have opened new ones since Dec 9). Compare with the backlog list and tell me what's new.
+
+  Step 1, low risk, do it now:
+  - The minor/patch group PR (was #13; use the newest one if Dependabot replaced it): update it with main, wait for CI green, merge it.
+  - minimatch alert #5 (if still open): on a new branch chore/minimatch-override, add the pnpm override (11.0.6–11.0.9 → ^11.0.10), open a PR, wait for CI green, merge. Confirm the alert closes.
+  - Add to docs/backlog.md for Phase 8: "SonarCloud: nested template literals in apps/api/src/core/prisma/day-lock.ts:13 (readability)." Include it in the minimatch PR.
+
+  Step 2, the major updates (#11 @hookform/resolvers 6→7, #10 jsdom 30→31, #9 jest-dom 7→8, plus any new major ones from step 0): don't merge yet. For each, read the release notes and tell me: the breaking changes, whether any of them touch our code (with file names), and your recommendation (merge / merge with a fix / wait).
+
+  For every CI wait: gh pr checks <n> --watch (in the background if it takes long). If anything fails, show me the error (gh run view <run-id> --log-failed) and STOP without fixing.
+
+  STOP after step 2's report.
+  ```
+
+* What Claude Code gave back (1–2 lines): New since 09 Dec: PR #19 replaced #13 (minor/patch group, now 39 updates), PR #18 (SonarQube scan action 8.5.1 → 9.0.0, major) and Dependabot alert #6 (vite 8.3.0–8.3.6, critical; #19 bumps vite 8.3.5 → 8.4.4). #19 was already up to date with main, CI green, merged with a merge commit (0f5f3cb). On chore/minimatch-override: the pnpm override `minimatch@>=11.0.6 <11.0.10` → `^11.0.10` (now 11.0.21, alert #5, GHSA-3924-r96c-gp9w), documented in docs/security-checklist.md, plus the SonarCloud day-lock.ts:13 line for Phase 8 in docs/backlog.md; PR #20 opened. CI on #20 failed in Security (pnpm audit: pnpm 12.4.2 itself, critical GHSA-jg5c-8mvg-5wph, and parse5 8.0.1 via jsdom 30, high GHSA-wp8c-jm64-5g84, alert #9), both already on main, so it stopped without merging. Report on the major updates (#11, #10, #9, #18): no breaking change touches our code; merge all four once Security is green.
+* What I accepted / rejected / changed: Accepted the report and the fix; asked for one PR (pnpm, jsdom 31, the minimatch override and backlog line from #20, semver logged), then merging #9, #18 and #11 one at a time (Entry 84).
+* How I verified it (tests, manual trace, diff): gh pr checks 19 (7 of 7 pass), gh pr view 19 (MERGED), pnpm why minimatch (only 11.0.21 and 3.1.5 left), gh pr checks 20 (Security fail, the other 7 pass) and gh run view --log-failed, Dependabot alert states through gh api. Prompt copied from the session transcript.
+
+
+Entry 84 – Security fixes in one PR, then the major updates
+
+* Prompt (exact):
+
+  ```text
+  Yes, but in one PR, because a pnpm-only fix still fails Security on parse5:
+
+  1. New branch chore/security-fixes from main, containing:
+     - packageManager → the latest pnpm 12.x (≥ 12.10.0); update anything in CI that pins the pnpm version, and tell me the exact command to update pnpm on my machine
+     - jsdom 30 → 31.0.1 (same change as #10)
+     - the minimatch override from #20
+     - the Sonar backlog line from #20
+     - the semver moderate advisories: log them in docs/backlog.md (Security only blocks high/critical)
+  2. Open the PR, wait for CI. Security must be green with pnpm audit showing no high or critical.
+  3. If green: merge it (merge commit), then close #10 and #20 with the comment "Superseded by #<new PR>". Check that alerts #5 and #9 close.
+  4. Then for #9, #18 and #11, one at a time: update with main, wait for CI green, merge. If one fails, STOP and show me the error.
+  5. Prompt log: correct Entry 83's line about #20's CI, add this prompt as the next entry, in the security-fixes PR.
+
+  For every CI wait: gh pr checks <n> --watch (in the background if it takes long). If anything fails, show me the error (gh run view <run-id> --log-failed) and STOP without fixing.
+
+  STOP at the end with: what's merged, the open alerts left (should be 0 high/critical), and the pnpm update command for my machine.
+  ```
+
+* What Claude Code gave back (1–2 lines): Branch chore/security-fixes: packageManager pnpm 12.4.2 → 12.30.1 (latest 12.x; CI reads it from package.json, apps/api/Dockerfile pinned it too), jsdom ^31.0.1 (locks 31.3.0, parse5 8.1.1), the minimatch override and the Sonar backlog line from #20, and the semver moderate advisories logged in docs/backlog.md. Local pnpm audit: 2 moderate, no high or critical.
+* What I accepted / rejected / changed: 
+* How I verified it (tests, manual trace, diff): pnpm audit (2 moderate), format:check, lint, typecheck, web tests (145 of 145) locally; CI on the security-fixes PR, then on #9, #18 and #11; Dependabot alert states through gh api. Prompt copied from the session transcript.
