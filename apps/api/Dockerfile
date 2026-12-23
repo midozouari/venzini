@@ -6,7 +6,7 @@
 # ---- build: install the workspace, build contracts + Prisma client + API ----
 FROM node:26-alpine AS build
 # Node 26 no longer ships Corepack, so pnpm is installed with npm (same version as packageManager).
-RUN npm install -g pnpm@12.4.2
+RUN npm install -g pnpm@12.30.1
 WORKDIR /repo
 
 # Manifests first, so the dependency layer is reused while only source files change.
