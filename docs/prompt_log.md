@@ -2659,5 +2659,120 @@ Entry 90 – P5-T2 corrections, commit and push
   ```
 
 * What Claude Code gave back (1–2 lines): docs/sdd-deviations.md (and the fc-stat.params.ts comment) now give the author's Word source of the final SDD as the origin of Equations 1–7 and the 1.10 holiday value, with the 365-day season rule marked as from the SDD 1.0 draft only; docs/forecast-backtest.md states that 2 of the 40 series are limited by the 0.80 holiday floor (ST006 Diesel 0.789, ST020 Diesel 0.797; limit unchanged); docs/backlog.md has the P8-T9 Ponytail item for the B/D parameter switches. Committed feat(forecast): P5-T2 statistical demand forecast fc-stat-1.0.0 and docs(prompt-log): entries 88-90 on phase-5-forecast and pushed to draft PR #22 (not merged).
-* What I accepted / rejected / changed: 
+* What I accepted / rejected / changed: Accepted. CI on draft pull request #22 was green, 8 of 8 checks (API, Web, Security, SonarCloud, ZAP API scan and E2E), with e2e passing on all 3 browsers (Chrome, Firefox and Edge). Next: P5-T3 (Entry 91).
 * How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; unit tests pass (contracts 77, sample-data 58, web 145, api 448, config 2, guard 82); the floor count computed from the backtest data with the clamp removed; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
+
+Entry 91 – P5-T3 ALG-02 confidence, band and the ForecastEngine
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T3: ALG-02 (confidence, 80% band, uncertain flag), then the complete ForecastEngine. Branch phase-5-forecast, draft PR #22.
+  Read CLAUDE.md, the P5-T1 and P5-T2 rows of docs/sdd-deviations.md, forecast-engine.ts, the stat/ folder and SDD 5.9.2. If anything below conflicts with the code or the SRS, STOP and ask before building.
+
+  1. EQUATIONS (confirmed from the author's Word source; d = 1..7)
+  - Eq. 8: cv = s / mean, over the same weekday of the last 8 weeks. s is the population standard deviation (divide by n, not n − 1).
+  - Eq. 9: conf = clamp(round(95 − 100·cv − 2(d − 1) − 12·M − 10·[g > 5%]), 0, 100). M = missing inputs that day (only weather can be missing). g = share of missing days in the last 28.
+  - Eq. 10: sigma = cv × litres × (1 + 0.05(d − 1)).
+  - Eq. 11: band = [max(0, litres − 1.28·sigma), litres + 1.28·sigma].
+  - Eq. 12: overall = lowest day; uncertain when overall < 70.
+  - Similar-stations baseline: every day capped at 60.
+
+  2. RULES TO APPLY
+  - Leave holidays out of cv, as in the P5-T2 baseline. Otherwise one holiday lowers the confidence for 8 weeks. Add a deviation row.
+  - Similar-stations forecast: compute cv from the scaled peer series, and g from the station's own days.
+  - Fewer than 2 usable values for cv: use the variation of the last 28 days, holidays left out. If that is impossible too, propose a rule and tell me.
+  - The neutral orders factor never lowers confidence.
+  - Band in whole litres, always with 0 ≤ low ≤ litres ≤ high.
+  - Constants go in the fc-stat-1.0.0 parameters, pinned by the existing test.
+
+  3. COMPLETE ENGINE
+  - StatisticalForecastEngine implements ForecastEngine, using the P5-T2 demand function.
+  - Create ForecastModule and bind FORECAST_ENGINE. No endpoint, no sentences, no database writes: that is P5-T4.
+  - Run the reusable engine check on it, on unit cases and on all 40 seeded series at 02 Nov 2026.
+
+  4. TESTS
+  - The SDD example: cv 0.08 gives 87% on day 1 and 75% on day 7; with weather missing on day 5, 67% and uncertain. Day 3 with 4,021 L gives a band of 3,568 to 4,474 L: check the exact rounding and tell me if it differs.
+  - Limits: 69 and 70; exactly 1 and 2 missing days out of 28; 13 and 14 days of sales; the cap at 60; clamp at 0; cv = 0; zero litres.
+  - Same input gives the same output.
+
+  5. MEASURE, on the same 52 weeks as the P5-T2 backtest
+  - Band coverage: share of real sales inside the band, overall and per horizon day 1 to 7. The SRS target is at least 75% (TC-AI-01).
+  - Share of forecasts flagged uncertain, with the reasons: variation, missing weather, missing sales days, short history.
+  - Is the confidence meaningful? MAPE per confidence group: below 70, 70 to 79, 80 and above.
+  - For the demo week: which of the 40 forecasts are uncertain, and why.
+  - Add the results to docs/forecast-backtest.md. Do not tune any constant. If coverage is below 75%, or if confidence does not follow the real error, show me and propose options, but change nothing.
+
+  LOG
+  - Complete Entry 90: accepted, CI 8 of 8 green, e2e on all 3 browsers. Add Entry 91 with this exact prompt and what came back.
+
+  CHECKS
+  Run everything CI runs that can run locally, except e2e, which CI covers. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the measurements from point 5, the full result for ST014 Petrol 95 and ST020 Petrol 95, the check results, and anything that differs from this prompt. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): On phase-5-forecast, ALG-02 in apps/api/src/forecast/engine/stat/confidence.ts (Equations 8–12, holidays out of cv, 28-day fallback and a proposed cv = 1 rule, constants pinned in fc-stat-1.0.0), StatisticalForecastEngine, ForecastModule binding FORECAST_ENGINE, the engine rule check on unit cases and on all 40 seeded series, and the ALG-02 backtest in docs/forecast-backtest.md (band coverage 75.6% over 52 weeks, 77.5% over the last 4, days 1–4 below 75%; 29.5% of forecasts uncertain; confidence follows the error only below 70%; demo week 22 of 40 uncertain), with options proposed and nothing tuned. 6 deviation rows. No commit.
+* What I accepted / rejected / changed: The code was accepted, including the cv = 1 rule. The method was corrected before committing, because the measurements showed Equations 8 and 10 to be weak: a pooled cv per tank, sigma = cv × litres × sqrt(1 + 1/n) without growth per day, and for similar stations cv = sqrt(a² + b²). S0/S1/S2 were to be compared on two years with a decision rule fixed in advance, plus a new-station experiment; the litres must not change (Entry 92).
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, test (contracts 77, sample-data 58, web 145, api 486, config 2, guard 82), build, size, knip, audit, jscpd, madge, db:migrate, db:drift, test:cov with the API tests (API 1,309 tests, 95.83% statements, 92.17% branches) and gitleaks on the changed paths pass; db:check-seed fails on the local database only (login_attempt 22 rows, expected 10, from earlier local sign-ins), not fixed. The SDD band example (3,568 to 4,474 L) checked by hand and by a unit test. Prompt copied from the session transcript.
+
+Entry 92 – P5-T3 corrected Equations 8 and 10
+
+* Prompt (exact):
+
+  ```text
+  P5-T3: the code is approved, including the cv = 1 rule. The measurements show that Equations 8 and 10 are weak, so we correct them before committing. The litres must not change.
+
+  1. CORRECTED METHOD
+  - cv, pooled over all weekdays: take the last 8 weeks without holidays. For each weekday with at least 2 values, r = y / (mean of that weekday) − 1. Then cv = sqrt(Σ r² / (N − W)), with N = values used and W = weekdays used. One cv per tank and reference date.
+  - Band: sigma = cv × litres × sqrt(1 + 1/n), with n = values in that day's baseline. No growth per day, because all 7 days use the same baseline and the measured error hardly grows. Keep ±1.28.
+  - Confidence: Eq. 9 unchanged, with the new cv.
+  - Similar-stations baseline: cv = sqrt(a² + b²), with a = mean of the usable peers' own pooled cv, and b = spread (standard deviation ÷ mean) of the peers' capacity-scaled baselines. With one peer only, b = 0: say so in the deviation row. The cap at 60 stays.
+  - Keep the existing fallbacks. Check that they still make sense with the pooled cv and tell me.
+  - Keep the version name fc-stat-1.0.0: nothing has been stored or released with it. Update the pinning test.
+
+  2. TEST IT FAIRLY
+  - Compare: S0 = SDD Equations 8 and 10; S1 = the corrected method; S2 = S1 with the 5% growth per day.
+  - First on the earlier 52 weeks (the year before the current backtest), then confirm on the latest 52 weeks. If the earlier year lacks history for some inputs, say which.
+  - Report: coverage overall and per day 1 to 7, share of uncertain forecasts with reasons, MAPE and coverage per confidence group, and the demo-week list.
+  - New-station experiment: for each normal series, hide all but its last 10 sales days and forecast it as a short-history station. Report MAPE, bias and coverage. This tests the similar-stations method on far more than ST020.
+
+  3. DECISION RULE, fixed before you look at the results
+  - Adopt S1 if, in both years, overall coverage is between 75% and 85% and every day 1 to 7 is at least 75%.
+  - If it fails, show me the numbers and STOP. Do not adjust any constant to pass.
+
+  4. TESTS
+  - The SDD confidence example still gives 87%, 75% and 67%. The day-3 band, with cv 0.08, 4,021 L and n = 4, is now 3,561 to 4,481 L.
+  - Pooled cv by hand on a small example, holidays left out, weekdays with 1 value ignored, one peer, several peers, zero litres.
+
+  5. DOCS AND LOG
+  - docs/sdd-deviations.md: the corrected Equations 8 and 10, with the reason and the evidence.
+  - docs/forecast-backtest.md: S0, S1 and S2 side by side for both years, and the new-station experiment. Say that our generated data has similar noise for every tank, so confidence can only separate stations a little, if you confirm that from the results.
+  - docs/prompt_log.md: complete Entry 91 (code accepted, method corrected). Add Entry 92 with this exact prompt and what came back.
+
+  CHECKS: the same as last time. The db:check-seed failure comes from my local sign-ins: leave it.
+
+  Then show me the comparison tables, the demo-week uncertain list, ST014 and ST020 Petrol 95, the check results, and any difference from this prompt. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): The pooled cv per tank, sigma × sqrt(1 + 1/n) without growth, and sqrt(a² + b²) for similar stations, all in fc-stat-1.0.0 (litres unchanged; S0 and S2 kept as backtest-only switches). S0/S1/S2 compared on the earlier and the latest 52 weeks: S1 passes the fixed rule in both (83.3% and 82.9% in band, lowest day 81.1% and 81.5%); S0 fails on day 1 and S2 goes above 85%. New-station experiment: S1 81.6% and 81.7% in band (S0 50–52%). Demo week: 19 of 40 uncertain. The noise per tank differs moderately and cv follows it (correlation 0.95), so the "similar noise" statement was not written as given. 2 new and 3 updated deviation rows. No commit.
+* What I accepted / rejected / changed: Accepted, including the differences listed (the peer level as the mean of the 7 weekday baselines, the fallbacks, the backtest-only reason definitions, the √(7/8) test series). S1 was adopted by the decision rule fixed in advance: 83.3% and 82.9% in band overall, lowest day 81.1% and 81.5%, in both years; S0 and S2 failed it. The limitation that confidence barely separates the real error, while the band is well calibrated, was to be recorded, keeping the SDD penalties for real weather forecasts and checking again in Phase 9 (Entry 93).
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, test (contracts 77, sample-data 58, web 145, api 491, config 2, guard 82), build, size, knip, audit, jscpd (49 clones), madge (the 2 known cycles), db:migrate, db:drift, test:cov with the API tests (API 1,314 tests, 95.79% statements, 91.68% branches) and gitleaks on the changed paths pass; db:check-seed fails on the local database only (login_attempt 22 rows, expected 10, from local sign-ins), left as asked. The pooled cv, the a/b parts and the band 3,561 to 4,481 L checked by hand in unit tests; the litres of the backtest and of ST014 and ST020 compared with P5-T2. Prompt copied from the session transcript.
+
+Entry 93 – P5-T3 commit and push
+
+* Prompt (exact):
+
+  ```text
+  P5-T3 approved with S1, including the differences you listed. Commit and push.
+
+  1. docs/sdd-deviations.md or docs/forecast-backtest.md, wherever it fits: record as a known limitation that the confidence percentage barely separates the real error on this data, while the band is well calibrated. Reason to keep the SDD penalties: with real weather forecasts, later days and missing weather should affect the error. To be checked again in Phase 9 on real data.
+  2. docs/prompt_log.md: complete Entry 92 (accepted, S1 adopted by the rule fixed in advance, and how it was verified). Add Entry 93 with this exact prompt, filled in like earlier commit-and-push entries.
+  3. Re-run lint, format:check, typecheck and the unit tests. If anything fails, show me and STOP.
+  4. Commit on phase-5-forecast with a conventional commit message, no AI attribution, and push to draft PR #22. Do not merge.
+  5. Watch CI with gh pr checks 22 --watch, in the background if it is long. If everything is green, tell me. If something fails, show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): docs/forecast-backtest.md records the known limitation (the band is well calibrated, but confidence barely separates the real error on this data; the SDD penalties are kept for real weather forecasts and checked again in Phase 9 on real data). Committed feat(forecast): P5-T3 confidence, 80% band and statistical ForecastEngine and docs(prompt-log): entries 91-93 on phase-5-forecast and pushed to draft PR #22 (not merged).
+* What I accepted / rejected / changed: 
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and the unit tests re-run before committing; the commits checked for AI attribution; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
