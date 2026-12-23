@@ -2934,5 +2934,25 @@ Entry 96 – P5-T4 commit and push
   ```
 
 * What Claude Code gave back (1–2 lines): TPL-FC-30 added (catalogue tpl-1.2.0) and used by the tank level factor when the level is 0 or less, with a unit test; hours to stockout stay 0. Committed feat(forecast): P5-T4 forecast API (API-10, API-19) and docs(prompt-log): entries 94-96 on phase-5-forecast and pushed to draft PR #22 (not merged).
-* What I accepted / rejected / changed: 
+* What I accepted / rejected / changed: Accepted. Pushed to draft PR #22; CI failed on the SonarCloud quality gate only (reliability rating D: rule typescript:S2871, bare .sort() in forecast-totals.ts:64 and forecast.service.ts:215; the API job failed at its SonarCloud step, its tests passed); the other 6 checks passed. Fixed in Entry 97.
 * How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, the unit tests and the forecast API tests re-run before committing; git status checked for scratch files (none); the commits checked for AI attribution; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
+
+
+Entry 97 – Fix SonarCloud S2871 on PR #22
+
+* Prompt (exact):
+
+  ```text
+  Fix the SonarCloud failure on PR #22 (rule typescript:S2871), then push.
+
+  1. forecast-totals.ts:64 and forecast.service.ts:215: replace the bare .sort() with .sort((a, b) => a.localeCompare(b)), as the rest of the API does. Check that the rest of this branch's new code has no other bare .sort(). Do not touch older code.
+  2. CLAUDE.md: add one short coding rule: always give .sort() a compare function, because SonarCloud refuses it otherwise.
+  3. docs/prompt_log.md: complete Entry 96 (pushed; CI failed on SonarCloud only, rule S2871, fixed in Entry 97). Add Entry 97 with this exact prompt, filled in like earlier entries.
+  4. Re-run lint, format:check, typecheck, the unit tests and the forecast API tests. If anything fails, show me and STOP.
+  5. Commit with a conventional commit message, no AI attribution, and push to draft PR #22. Do not merge.
+  6. Watch CI with gh pr checks 22 --watch, in the background if it is long. If everything is green, tell me. If something fails, show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): The 2 bare .sort() calls SonarCloud flagged and the 5 others this branch adds (forecast API test and backtest code) now sort with (a, b) => a.localeCompare(b); older code untouched. CLAUDE.md gains the rule; committed fix(forecast): sort with a compare function (SonarCloud S2871) on phase-5-forecast and pushed to draft PR #22 (not merged).
+* What I accepted / rejected / changed: 
+* How I verified it (tests, manual trace, diff): git diff main...HEAD searched for added bare .sort() calls (none left); pnpm lint, format:check, typecheck, the unit tests and the forecast API tests re-run before committing; the commit checked for AI attribution; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.

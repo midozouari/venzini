@@ -68,7 +68,7 @@ export function loadSampleData(): SampleData {
     stations: dataset.station
       .filter((s) => s.status === 'active')
       .map((s) => ({ id: s.station_id, region: s.region })),
-    fuels: [...new Set(dataset.tank.map((t) => t.fuel_type_id))].sort(),
+    fuels: [...new Set(dataset.tank.map((t) => t.fuel_type_id))].sort((a, b) => a.localeCompare(b)),
     capacity: new Map(dataset.tank.map((t) => [key(t.station_id, t.fuel_type_id), t.capacity_l])),
     sales,
     salesByDay: new Map([...sales].map(([k, v]) => [k, new Map(v.map((s) => [s.date, s.litres]))])),

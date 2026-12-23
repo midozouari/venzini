@@ -212,7 +212,7 @@ export class ForecastService {
     const day1 = addDays(ref, 1);
     const last = addDays(ref, 7);
     const ids = tanks.map((t) => t.stationId);
-    const regions = [...new Set(tanks.map((t) => t.region))].sort();
+    const regions = [...new Set(tanks.map((t) => t.region))].sort((a, b) => a.localeCompare(b));
     const [salesRows, calendar, deliveries, weather, events] = await Promise.all([
       sales ? Promise.resolve(null) : this.reference.fuelSales(fuel.id, ids, from, ref),
       this.reference.calendar(from, last),

@@ -71,6 +71,7 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
   - `e2e`: Playwright, with Chrome, Firefox and Edge at 1366×768.
   - `docs`.
 - The browser never computes a business value. `dangerouslySetInnerHTML` is banned (lint rule).
+- Always give `.sort()` a compare function (for text: `.sort((a, b) => a.localeCompare(b))`); SonarCloud refuses a bare `.sort()` (rule S2871).
 - Demo accounts (fake, mock only): `sara.m` (manager), `karim.b` (dispatcher), `nadia.a` (admin). Password: `venzini-demo`.
 
 ## Way of working

@@ -211,7 +211,7 @@ describe('TC-AI-04b: every blank of every sentence comes from the input or the r
     }
     // The seed's year has holidays (which lower demand), events up and down, weeks that move into the
     // next month, missing weather and short histories.
-    expect([...used].sort()).toEqual(
+    expect([...used].sort((a, b) => a.localeCompare(b))).toEqual(
       expect.arrayContaining([
         'TPL-FC-01',
         'TPL-FC-04',

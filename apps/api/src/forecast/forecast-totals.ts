@@ -61,7 +61,7 @@ export function totalsGroups(request: TotalsRequest, members: readonly TotalsMem
     ...new Set(members.map((m) => m.servingWarehouseId).filter((w): w is string => w !== null)),
   ]
     .filter((w) => request.warehouse === undefined || w === request.warehouse)
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
   const groups = warehouses.map((w) =>
     totalsGroup(
       w,

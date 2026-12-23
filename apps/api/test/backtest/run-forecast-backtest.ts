@@ -43,7 +43,7 @@ function table(title: string, points: Point[]): string {
     ['Holiday eves', points.filter((p) => p.eve)],
     ['Ramadan', points.filter((p) => p.ramadan)],
     ...[...new Set(points.map((p) => p.fuel))]
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .map((fuel): [string, Point[]] => [`Fuel ${fuel}`, points.filter((p) => p.fuel === fuel)]),
   ];
   const head = `| Days | n | ${ORDER.map((v) => `${v} MAPE | ${v} bias`).join(' | ')} |`;
@@ -218,7 +218,9 @@ function newStationTable(list: NewStationPoint[]): string {
 
 /** How much the noise differs between tanks: S1 cv per tank against its real error. */
 function tankNoise(forecasts: ForecastRecord[], points: Point[]): string {
-  const tanks = [...new Set(points.map((p) => `${p.stationId} ${p.fuel}`))].sort();
+  const tanks = [...new Set(points.map((p) => `${p.stationId} ${p.fuel}`))].sort((a, b) =>
+    a.localeCompare(b),
+  );
   const rows = tanks.flatMap((t) => {
     const f = forecasts.filter((x) => x.method === 'S1' && `${x.stationId} ${x.fuel}` === t);
     const pts = points.filter((p) => `${p.stationId} ${p.fuel}` === t);

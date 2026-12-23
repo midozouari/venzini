@@ -146,7 +146,10 @@ describe('API-10 success', () => {
     const { rows } = await suite.db.query<{ model_version: string }>(
       "SELECT model_version FROM forecast WHERE station_id = 'ST001' AND fuel_type_id = 'DIESEL'",
     );
-    expect(rows.map((r) => r.model_version).sort()).toEqual(['fc-sim-1.1.0', 'fc-stat-1.0.0']);
+    expect(rows.map((r) => r.model_version).sort((a, b) => a.localeCompare(b))).toEqual([
+      'fc-sim-1.1.0',
+      'fc-stat-1.0.0',
+    ]);
   });
 
   it('the stored row matches the answer and is reused by the next request (NFR-13)', async () => {
