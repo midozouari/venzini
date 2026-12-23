@@ -174,6 +174,8 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Open for Phase 8 (P4 review).** Review agents can't read the SDD PDF (no PDF tool); give them a text copy or a PDF tool.
 
+**Open for Phase 8.** SonarCloud: nested template literals in apps/api/src/core/prisma/day-lock.ts:13 (readability).
+
 **Dependency updates after Phase 4** (repo check, Dec 2026):
 
 - Merge #13 (npm minor/patch group, 22 updates).
