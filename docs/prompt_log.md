@@ -3111,4 +3111,72 @@ Entry 100 – P5-T6 API-09 network overview
   Do not merge and do not start P5-T7.
   ```
 
-* How I verified it (tests, manual trace, diff): new unit tests of the builder (shown hours, the sentences, missing data, KPIs, alert order, as_of) and 22 API tests (access, bad days, the seed, the day parameter, missing data, an inactive station, the sentences, TC-AI-04b, agreement with the mock fixture); the role matrix with the new route; speed measured with pnpm perf:network; the local CI checks except e2e (the web app is not changed): all passed (unit tests API 620, contracts 84, sample-data 58, web 148; API tests 912 of 912) except check-seed, the known login_attempt count of the local database. Measured speed: first call 244 ms, repeated calls 88 ms median and 99 ms p95 (budget 400 ms). The data-set diff proved the version string is the only change to the base seed. Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompts copied from the session transcript.
+* How I verified it (tests, manual trace, diff): new unit tests of the builder (shown hours, the sentences, missing data, KPIs, alert order, as_of) and 22 API tests (access, bad days, the seed, the day parameter, missing data, an inactive station, the sentences, TC-AI-04b, agreement with the mock fixture); the role matrix with the new route; speed measured with pnpm perf:network; the local CI checks except e2e (the web app is not changed): all passed (unit tests API 620, contracts 84, sample-data 58, web 148; API tests 912 of 912) except check-seed, the known login_attempt count of the local database. Measured speed: first call 244 ms, repeated calls 88 ms median and 99 ms p95 (budget 400 ms). The data-set diff proved the version string is the only change to the base seed. Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompts copied from the session transcript. After pushing, CI on pull request #22: 8 of 8 checks green (commit d3520cf; E2E Firefox 4 min 5 s).
+
+
+Entry 101 – P5-T7 tests and CI for the forecast and risk
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T7: tests + CI for the forecast and risk. Branch phase-5-forecast, draft PR #22. Direct build, STOP before committing.
+  Read CLAUDE.md, SRS 16.3 (TC-AI rows) and FR-27, SDD 8.1 and 8.2, docs/forecast-backtest.md, docs/stqa-plan.md, docs/sample-data-rules.md and apps/api/test/backtest/. Reuse the backtest code. Do not change the forecast engine, its parameters, the sample data or any threshold to make a test pass. If a gate fails, STOP and show me.
+
+  1. TC-AI-01, ACCURACY (runs in pnpm test, so CI fails if it breaks)
+  - Evaluate the engine class that forecast.module.ts binds to FORECAST_ENGINE, so a new model in Phase 9 is judged by the same test.
+  - Held-back period: 06 Oct to 02 Nov 2026, all 40 series, as 4 weekly forecasts, each using only sales up to its own reference date. Prove it with a test: changing any sale after the reference date does not change the forecast.
+  - Gates: MAPE <= 15%, |bias| <= 5%, 80% band coverage >= 75%. Use the metric definitions of docs/forecast-backtest.md. Expected: about 8.9%, +2.9% and 84.0%. If you get something else, explain why.
+  - Check that the number of evaluated days is the expected one, so the test can never pass on missing data.
+  - Report without a gate: per fuel, per region, the worst 5 series, and the same evaluation with no weather, because the normal one uses the recorded weather and flatters the result.
+
+  2. TC-AI-01b, ROBUSTNESS (all series, reference date 02 Nov)
+  - No weather: a forecast is still produced, confidence is lower, and weather is named as missing.
+  - 10% of the sales history removed (fixed seed): a forecast is still produced. Check where confidence drops and whether the missing days are named, following the engine's 5% rule. Report any series where confidence does not drop, and why.
+  - No events: a forecast is still produced. The SRS expects lower confidence, but we decided in P5-T3 that a day without an event row means "no event". Test the real behavior and add this TC to the existing deviation row.
+
+  3. OTHER AI TESTS
+  - TC-AI-02, TC-AI-04b and TC-AI-06 already have tests: check that they meet the SRS row, put the TC ID in their names, and add only what is missing.
+  - TC-AI-04c, Phase 5 part: 0 forecasts and 0 risk levels without an explanation. The network API only gives a reason for high risk. Check what FR-27 requires for medium and low, and report the gap with a proposal. Do not build it.
+
+  4. FLOW TEST
+  - One API test like the Phase 4 flows: the manager logs in, opens the network, takes the most urgent alert, opens its forecast, then the totals. Levels, hours, risk and litres must agree between API-09, API-10 and API-19.
+
+  5. PROVE THE GATES WORK
+  - Temporarily break the engine in three ways: litres +10%, band half as wide, holidays put back in the baseline. Show which test fails for each one. If none fails, tell me. Then restore everything and show git diff is clean for src.
+
+  6. CI AND DOCS
+  - CI run summary: add MAPE, bias, band coverage and their gates next to the coverage rows.
+  - Coverage gates stay as they are. Show the coverage of the forecast and risk folders, and add tests only for uncovered branches that matter.
+  - New docs/ai-evaluation.md, short: method, results, gates, limits. State clearly that the data is generated, so this proves that the pipeline works, not real-world accuracy. Update docs/stqa-plan.md with the bias and coverage gates.
+
+  LOG
+  - Complete Entry 100: CI 8 of 8 green. Add Entry 101 with this exact prompt and what came back.
+
+  CHECKS
+  Run what CI runs locally, skip e2e unless the web app changed. Report how much time the new tests add. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the results against each gate, the worst series, the no-weather results, the three break tests, the FR-27 gap, the check results, and anything that differs from this prompt. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): The TC-AI-01 evaluation of the engine bound to FORECAST_ENGINE on 06 Oct – 02 Nov 2026 (1,079 days, 4 weekly forecasts, a test that a later sale changes nothing) runs in pnpm test: MAPE 8.9%, bias +2.9%, coverage 84.1%, all gates pass; TC-AI-01b (no weather, 10% of history removed, no events), TC-AI-04c (Phase 5 part), TC IDs in the TC-AI-02, 04b and 06 tests, a UC-03 → UC-04 flow test, the accuracy rows in the CI summary, docs/ai-evaluation.md. Two of the three engine breaks fail a gate; holidays back in the baseline fail only a unit test and the SC-07 pins. FR-27 gap (no medium or low reason in API-09) reported with a proposal; not committed.
+* What I accepted / rejected / changed: Accepted. The holidays-back-in-the-baseline break stays covered by its unit test and the SC-07 tests, and the gates are not changed: the held-back weeks have too few holidays for any gate to see it, which docs/ai-evaluation.md now says under its limits. The FR-27 gap is accepted as proposed, for Phase 6: every plan stop gets its reason, medium and low included, and the TC-AI-04c todo becomes a real test then (docs/backlog.md); the API-09 contract stays as it is. Accepted the 1,079 scored days (every held-back sale), the apps/api/test/ai folder (SDD 8.1) and the separate removals of weather, events and 10% of history. The TC-AI-01b deviation row now also covers the 10% removal (12 of 40 series without a drop, and the three reasons). My answer (exact):
+
+  ```text
+  P5-T7 accepted. Decisions:
+  - The "holidays back in the baseline" break stays covered by its unit test and the SC-07 tests. Say in docs/ai-evaluation.md (limits) that the gates cannot see it, because the held-back weeks have too few holidays. Do not change the gates.
+  - FR-27: accepted as proposed, for Phase 6. Every plan stop gets its reason, medium and low included. Add it to docs/backlog.md under Phase 6, with the TC-AI-04c todo to turn into a real test. The API-09 contract stays as it is.
+  - The 1,079 scored days, the test folder and the separate removals (weather, events, 10% of history) are accepted.
+
+  1. docs/sdd-deviations.md: the TC-AI-01b row must also cover the 10% removal. The SRS expects lower confidence, but in 12 of 40 series it does not drop. Give the three reasons you found.
+  2. Complete Entry 101: what I accepted and why, how it was verified, and this prompt.
+  3. Run format:check, lint and typecheck, and gitleaks on the staged files. Re-run other tests only if you change code.
+  4. Commit in two commits, no AI attribution:
+     - test(ai): P5-T7 forecast evaluation gates and flow test
+     - docs: P5-T7 AI evaluation and prompt log entry 101
+  5. Push to phase-5-forecast, then watch CI on draft PR #22 with gh pr checks 22 --watch (in the background if it takes long).
+  6. If CI is green, report the 8 checks, the API job time compared with 7m59s before, and the three gate values shown in the CI run summary. If anything fails, show me the exact error and STOP without fixing it.
+
+  Do not merge and do not start P5-T8.
+  ```
+
+* How I verified it (tests, manual trace, diff): the gated tests run in pnpm test; TC-AI-01 matched the expected values (8.9%, +2.9%, 84.1% on 1,079 days; the 7 extra days against the backtest's 1,072 are ST020 Petrol 95's first week). Each of the three engine breaks was run against the 637 unit tests and then removed (git diff of src/forecast/engine clean). The backtest printout is unchanged after reusing its code. Local CI checks except e2e (the web app is not changed): audit, knip, lint, format, typecheck, unit tests (API 637, contracts 84, sample-data 58, web 148), build, size, migrate, drift, API tests 919 of 919 (1 todo), coverage, run summary, API build, duplication and gitleaks all passed; check-seed failed on the known login_attempt count of the local database. The first run of the API tests timed out on the database (P1002) while another job loaded the machine; they passed when re-run alone. One added test covers API-09 with no sales at all. Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompts copied from the session transcript.

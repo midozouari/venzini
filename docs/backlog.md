@@ -181,6 +181,8 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Open for Phase 6 (P4-T6).** SRS FR-11 and FR-12 alternative flow (SDD API-07 side effect): after a resources save, a current draft plan built on an older version must show `resources_changed: true` and a "Regenerate" action. The flag lives on the plan read (API-10), so it is tested with the plans in Phase 6.
 
+**Open for Phase 6 (P5-T7, FR-27, TC-AI-04c).** Every plan stop gets its reason (`stop.reason`, API-11), medium and low risk included: the TPL-RISK-H family (with H1, H0 and HE), TPL-RISK-M and TPL-RISK-L, with hours rounded down as in API-09, and the FR-27 generic reason (risk level and time to stockout only) when template data is missing. Then turn the todo in `apps/api/test/api/tc-ai-04c-coverage.e2e-spec.ts` ("every medium- and low-risk station has a reason") into a real test that counts stops without a reason (0). The API-09 contract stays as it is: today it gives a reason only for high-risk tanks (16 seeded stations, 5 medium and 11 low, have none).
+
 **Open for Phase 8 (P4 review, CQ-P4-02).** Comments out of date: `apps/api/src/resources/resources.module.ts:15` lists P4-T1 to P4-T4 but not P4-T5 (API-P3 trips list); the JSDoc blocks at `apps/api/src/resources/resource.service.ts:40` and `:54` run past 100 columns. Add P4-T5 and re-wrap.
 
 **Open for Phase 8 (P4 review, CQ-P4-03).** `DayQuery` (`packages/contracts/src/resources.ts:106`) checks the `:day` path value, not a query, and is identical to `PlanDayQuery` (`packages/contracts/src/plans.ts:156`). Keep one `DayParam` in `common.ts` for the path, `TripsQuery` and `PlanDayQuery` (optionally a `ZodParam` decorator).

@@ -1,6 +1,6 @@
 # Forecast backtest: fc-stat-1.0.0 (P5-T2, P5-T3)
 
-A quick check of the statistical forecast (ALG-01 and ALG-02, SDD 5.9.1 and 5.9.2) on the sample data, made while building it. **It is not the TC-AI-01 evaluation:** that one, with its gates (MAPE ≤ 15%, |bias| ≤ 5%, 80% band coverage ≥ 75%), comes in P5-T7.
+A quick check of the statistical forecast (ALG-01 and ALG-02, SDD 5.9.1 and 5.9.2) on the sample data, made while building it. **It is not the TC-AI-01 evaluation:** that one, with its gates (MAPE ≤ 15%, |bias| ≤ 5%, 80% band coverage ≥ 75%), is in `docs/ai-evaluation.md` (P5-T7). It reuses this backtest's input builder and metrics.
 
 ## Method
 
