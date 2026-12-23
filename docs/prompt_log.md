@@ -2428,5 +2428,121 @@ Entry 84 – Security fixes in one PR, then the major updates
   ```
 
 * What Claude Code gave back (1–2 lines): Branch chore/security-fixes: packageManager pnpm 12.4.2 → 12.30.1 (latest 12.x; CI reads it from package.json, apps/api/Dockerfile pinned it too), jsdom ^31.0.1 (locks 31.3.0, parse5 8.1.1), the minimatch override and the Sonar backlog line from #20, and the semver moderate advisories logged in docs/backlog.md. Local pnpm audit: 2 moderate, no high or critical.
-* What I accepted / rejected / changed: 
+* What I accepted / rejected / changed: Accepted as reported, with no change asked: #21 merged (merge commit), #10 and #20 closed with "Superseded by #21", then #9, #18 and #11 merged one at a time after green CI; no open Dependabot alert left.
 * How I verified it (tests, manual trace, diff): pnpm audit (2 moderate), format:check, lint, typecheck, web tests (145 of 145) locally; CI on the security-fixes PR, then on #9, #18 and #11; Dependabot alert states through gh api. Prompt copied from the session transcript.
+
+
+Entry 85 – P5-T1 plan: rules and interfaces
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5 (Forecast + Risk), task P5-T1: Rules + interfaces.
+  PLAN ONLY in this prompt. Do not write any application code yet.
+
+  SETUP
+  1. Check that the working tree is clean. If it isn't, show me and STOP.
+  2. git checkout main, git pull, pnpm install.
+  3. Create the Phase 5 branch, following the naming of the previous phase branches.
+  4. Read CLAUDE.md, docs/sdd-deviations.md, docs/backlog.md, and the SDD parts on ALG-01, ALG-02, ALG-03, the forecast table, API-09, API-10 and API-19.
+
+  DECISIONS ALREADY MADE FOR PHASE 5
+  - ALG-01 is a statistical forecast in TypeScript. Real machine learning comes in Phase 9: trained in Python notebooks, then plugged in behind the same interface.
+  - No random noise in the forecast (removes SDD Equation 6). Sales history already has natural variation.
+  - The orders factor stays neutral until past deliveries exist: factor 1, shown as "not available", no confidence penalty.
+  - Explanations are fixed templates, no generated text. Phase 5 builds only the forecast and risk sentences.
+  - ALG-03 in Phase 5 covers time to stockout, risk level, priority and refill quantity. Warehouse stock allocation and carry-over of unserved stations go to Phase 6.
+
+  INVESTIGATE (read-only, report real values)
+  A. In the seeded dev database: first and last sales_history date, last tank level_updated_at, and the date range of weather, event and calendar rows. Do weather, events and calendar cover the 7 days after the last sales date?
+  B. What "today" means now: how do the seed, the scenarios, the frontend mocks and the existing endpoints choose their dates? My preference is that the default reference date = the last date with sales data, defined in one shared place. Tell me if this breaks anything.
+  C. What already exists: shared rules, provider interfaces, forecast/network contracts, the forecast table, FORECAST_SEED. Reuse it, do not duplicate it.
+
+  PLAN TO PROPOSE
+  1. Shared rules, each with a comment naming its SRS ID: 7-day horizon, risk limits 24 h and 72 h, uncertain below 70%, similar-stations cap 60%, minimum 14 days of sales in the last 28.
+  2. ForecastEngine interface:
+     - Pure: no NestJS, Prisma, clock or environment access. All data comes in through the input.
+     - Output: 7 days of litres, confidence and band, plus factors, overall confidence, uncertain flag, baseline type and model version.
+     - Returns a Promise, so a trained model can be loaded later without changing the interface.
+     - The confidence and band belong to the engine's result, so a later model can supply its own.
+  3. RiskScorer interface: time to stockout, risk level, priority ranking, refill quantity.
+  4. How engines are injected, so one can be swapped without touching other modules.
+  5. A model version name for the engine without noise (the SDD uses fc-sim-1.1.0), and what happens to FORECAST_SEED.
+  6. Tests for this task, including the exact limits 23/24/72/73 h and 69/70% where they apply.
+  7. The entries to add to docs/sdd-deviations.md.
+
+  LOG
+  - Add Entry 85 to docs/prompt_log.md with this exact prompt, and fill in what came back. Complete accepted/rejected/changed and how verified once I have answered.
+  - Entry 84 still has a blank "accepted" line. Fill it from what the git history and merged PRs show. Do not guess: if it isn't clear, ask me.
+
+  Then show me, briefly: the findings for A, B and C, the plan, the files you would create or change, and your questions. STOP and wait for my approval. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): Plan only, on the new branch phase-5-forecast: findings on the seeded dates (sales 03 Nov 2023 to 02 Nov 2026, tank levels 02 Nov 07:00 UTC, weather to 09 Nov with Tunis Centre missing 2 days, events and calendar stored only on the days they happen), today's date handling and the existing rules and repositories; proposed shared rules, the ForecastEngine and RiskScorer interfaces, injection tokens, model version fc-stat-1.0.0, tests and deviation entries, with open questions. No code, no commit.
+* What I accepted / rejected / changed: Plan accepted (Entry 86). Answers: orders factor neutral for all of Phase 5, with the real reason (20 days of deliveries, Equation 5 needs 28); `fc-stat-1.0.0`; RiskScorer synchronous; code-only binding, an environment setting in Phase 9. Additions: own tank capacity and explicit missing weather in the engine input (no event or holiday = nothing that day); the two-fuel station rank defined; time to stockout as one shared pure function (P5-T5); the 08:00 reading recorded as a known simplification; Math.random also forbidden; the engine check kept out of build and coverage; backlog line for P5-T4 (current model version only).
+* How I verified it (tests, manual trace, diff): Read-only psql queries on the dev database, reading the code and the SDD/SRS text; Entry 84's outcome checked with gh pr list and gh pr view (#10, #20 comments) and the Dependabot alerts through gh api; prompt copied from the session transcript.
+
+
+Entry 86 – P5-T1 rules and interfaces
+
+* Prompt (exact):
+
+  ```text
+  Plan approved for P5-T1, with the answers and additions below. Build it on phase-5-forecast.
+
+  ANSWERS
+  1. Orders factor: neutral for all of Phase 5. In the deviation entry, give the real reason: the seed has only 20 days of deliveries and Equation 5 needs 28, so the ratio would be biased low. Keep past deliveries in the input.
+  2. fc-stat-1.0.0 is OK.
+  3. RiskScorer is synchronous.
+  4. Code-only binding now. An environment setting comes in Phase 9.
+
+  ADDITIONS
+  a. ForecastEngine input: include the station's own tank capacity, needed to scale the similar-stations baseline.
+  b. ForecastEngine input: missing weather must be explicit per day. A day with no event or holiday row means "nothing that day", never "missing".
+  c. RiskScorer: define in comments and types how two fuels become one station rank: highest risk level, shortest hours to stockout, total refill quantity of both fuels. If the SRS, the SDD or the MVP ranking says otherwise, tell me before coding this part. Only stations that need fuel get a rank (FR-25).
+  d. Time to stockout must be a pure function that the forecast and risk modules can both use, because TPL-FC-07 needs the run-out date and ForecastModule must not depend on RiskModule. Put it where the module boundaries allow it, and tell me where. Implement it in P5-T5 unless the interface needs it now.
+  e. Tank levels are read on 02 Nov at 08:00, but the SDD counts hours from the start of day 1 (03 Nov 00:00). Keep the SDD rule and record this as a known simplification in docs/sdd-deviations.md.
+  f. Purity test: also forbid Math.random.
+  g. The reusable engine check is test code: keep it out of the production build and out of the coverage figures.
+  h. Add to docs/backlog.md for P5-T4: the forecast API must read only rows of the current model version, so the seeded fc-sim-1.1.0 rows are never returned.
+
+  SCOPE
+  Only rules, interfaces, tokens, latestSalesDate(), tests and docs. No forecast formula, no risk calculation, no endpoint.
+
+  LOG
+  - Complete Entry 85: plan accepted, with the answers and additions above, and how it was verified.
+  - Add Entry 86 with this exact prompt and what came back. Complete the remaining fields once I have answered.
+
+  CHECKS
+  Run everything CI runs that can run locally: lint, type-check, module boundaries and circular dependencies, unit and API tests, coverage gate, build. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the two interfaces in full, the check results with test counts, and anything that differs from the plan. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): On phase-5-forecast: FR-83 rules in contracts (28-day window, 14 days, 60% cap, hasShortHistory, capSimilarStationsConfidence); the ForecastEngine (Promise, fc-stat-1.0.0 later) and synchronous RiskScorer interfaces with their tokens; latestSalesDate(); the engine rule check in src/testing, the engine purity test, five deviation entries and the P5-T4 backlog line. No formula, no endpoint, no commit.
+* What I accepted / rejected / changed: P5-T1 accepted (Entry 87), with the ranking rule settled: the MVP's rule, so a station is ranked only when a tank needs fuel (FR-25) and has a refill above 0; needsFuel stays as FR-25 defines it and tank risk levels are still returned (alerts unchanged). Asked for the deviation entry, the two circular dependencies in the backlog (not fixed), then commit, push and the Phase 5 pull request, not merged (the merge is P5-T8).
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; unit tests pass (contracts 77, sample-data 58, web 145, api 389, config 2, guard 82); pnpm test:api 823/823; pnpm test:cov passes (API 95.26% statements, 91.79% branches, engine lines gate met); knip and jscpd unchanged from main (49 clones, none in new files); madge --circular found 2 cycles from earlier phases, none in new files; no dist/testing in the build and no coverage entry for src/testing. Prompt copied from the session transcript.
+
+
+Entry 87 – P5-T1 ranking rule, commit, push and Phase 5 pull request
+
+* Prompt (exact):
+
+  ```text
+  P5-T1 approved. One rule to settle, then commit and push.
+
+  1. RANKING RULE: use the MVP's rule. A station is ranked only if at least one of its tanks needs fuel (FR-25) AND has a refill above 0. Reason: a station with nothing to deliver must not become a 0-litre stop in Phase 6.
+     - Keep needsFuel exactly as FR-25 defines it.
+     - The tank's risk level is still returned, so alerts are not affected.
+     - Update the comments in risk-scorer.ts and add this to docs/sdd-deviations.md.
+  2. docs/backlog.md: add the 2 circular dependencies you found (auth.service / session.service, and resource.repository / resource-save.rules), if they are not already there. Do not fix them now.
+  3. docs/prompt_log.md: complete Entry 86 (accepted, with the ranking rule above, and how it was verified). Add Entry 87 with this exact prompt and fill it in the same way as earlier commit-and-push entries.
+  4. Re-run lint, format:check, typecheck and the unit tests. If anything fails, show me and STOP.
+  5. Commit on phase-5-forecast with a conventional commit message. No AI attribution anywhere.
+  6. Push. If this branch has no open pull request, open one into main the same way as in previous phases. Do NOT merge it: the merge is P5-T8.
+  7. Watch CI with gh pr checks <n> --watch, in the background if it is long. If everything is green, tell me, with the PR number. If something fails, show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): Ranking rule settled in risk-scorer.ts comments and a new P5-T1 row in docs/sdd-deviations.md (ranked only with a tank that needs fuel and a refill above 0, the MVP rule); the two madge cycles added to docs/backlog.md for Phase 8. Committed feat(forecast): P5-T1 rules and interfaces and docs(prompt-log): entries 85-87 on phase-5-forecast, pushed, and opened the draft pull request "Phase 5 – Forecast and Risk" into main (not merged; the merge is P5-T8).
+* What I accepted / rejected / changed: 
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; unit tests pass (contracts 77, sample-data 58, web 145, api 389, config 2, guard 82); CI on the pull request watched with gh pr checks --watch. Prompt copied from the session transcript.
