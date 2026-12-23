@@ -2954,5 +2954,89 @@ Entry 97 – Fix SonarCloud S2871 on PR #22
   ```
 
 * What Claude Code gave back (1–2 lines): The 2 bare .sort() calls SonarCloud flagged and the 5 others this branch adds (forecast API test and backtest code) now sort with (a, b) => a.localeCompare(b); older code untouched. CLAUDE.md gains the rule; committed fix(forecast): sort with a compare function (SonarCloud S2871) on phase-5-forecast and pushed to draft PR #22 (not merged).
-* What I accepted / rejected / changed: 
+* What I accepted / rejected / changed: Accepted: CI on pull request #22 green, 8 of 8 checks (API, Web, Security, SonarCloud, ZAP API scan, E2E Chrome, Edge and Firefox). Next task given in Entry 98.
 * How I verified it (tests, manual trace, diff): git diff main...HEAD searched for added bare .sort() calls (none left); pnpm lint, format:check, typecheck, the unit tests and the forecast API tests re-run before committing; the commit checked for AI attribution; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
+
+
+Entry 98 – P5-T5 ALG-03 risk scorer
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T5: ALG-03, the risk scorer. Branch phase-5-forecast, draft PR #22.
+  Read CLAUDE.md, risk/engine/risk-scorer.ts, contracts/stockout.ts, rules.ts, the P5-T1 rows of docs/sdd-deviations.md, SDD 5.9.3, SRS FR-24 and FR-25, and the MVP logic in sample-data/src/planning.ts (for comparison only: do not import or copy it). If anything below conflicts with them, STOP and ask before building.
+
+  SCOPE
+  The pure scorer and its module binding. No endpoint, no sentences, no database: that is P5-T6. No warehouse allocation or carry-over: Phase 6.
+
+  1. PER TANK
+  - hoursToStockout: the shared stockout() function. Do not write a second one.
+  - riskLevel: riskLevelFromHours on the exact hours, never on rounded hours.
+  - needsFuel (FR-25): the projected level falls below the safety stock on at least one of the 7 days. Exactly equal is not below.
+  - refillL (Eq. 17): 100 × floor(min(S + Σ forecast − L, K − L) / 100), never negative; 0 when the tank does not need fuel.
+
+  2. PER STATION
+  - riskLevel = highest of its tanks; hoursToStockout = shortest, null only when no tank runs dry; refillL = total.
+  - Ranked only if at least one tank needs fuel and has refillL > 0.
+  - Order (Eq. 16): risk (high first), carried over first, hours (shortest first, null last), refill (largest first), distance (shortest first), station ID. Use the exact hours.
+  - Missing distance (ERR-DATA-02, as in scenario SC-06): make distanceKm nullable. The tank risks are still returned, and null sorts last on the distance key. Phase 6 decides whether the station can be delivered.
+  - The result never depends on the order of the input.
+
+  3. MODULE
+  - A class implementing RiskScorer in risk/engine/, and a RiskModule that binds RISK_SCORER. The purity test must cover it.
+  - Update the comments in risk-scorer.ts that still describe stockout() as future work.
+
+  4. TESTS
+  - SDD example: L = 9,500, K = 20,000, S = 4,000, forecasts 4,047, 3,915, 4,021 for days 1 to 3 and a week total of 29,154: 57 h, medium, refill 10,500 L.
+  - Limits: just under 24 h, 24, 72, just over 72 h; level equal to the safety stock and 1 L below; refill of 99, 100 and 199 L of free space; full tank; empty tank; zero demand.
+  - A decision table for the ranking: one case per key, where only that key decides. Include AI-16: a remote, low-volume, high-risk station stays ahead of every medium-risk one.
+  - Two fuels with different risks; a station with one fuel; shuffled input gives the same output.
+
+  5. MEASURE, read-only, on the seeded data at 02 Nov 2026 with the real fc-stat-1.0.0 forecasts
+  - Number of tanks and stations at high, medium and low risk, compared with the MVP fixtures (3 high, 5 medium, 11 low, 1 without data).
+  - The first 10 ranked stations with their risk, hours, refill and distance.
+  - Tell me which stations changed level compared with the MVP, and why. The seeded tank levels were chosen for the old fc-sim forecasts, so differences are expected.
+  - Same reason for SC-07: say whether its tanks still give 23, 24, 72 and 73 hours with the real forecasts. Do not change the seed or the scenarios: propose options if something no longer works.
+
+  LOG
+  - Complete Entry 97: accepted, CI 8 of 8 green. Add Entry 98 with this exact prompt and what came back.
+
+  CHECKS
+  Run what CI runs locally, except e2e. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the ranking table, the comparison with the MVP, the check results, and anything that differs from this prompt. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): Alg03RiskScorer (risk/engine/alg03-risk-scorer.ts) with the shared stockout(), BR-26 on exact hours, FR-25 needs fuel, Eq. 17 refill and the Eq. 16 ranking (null hours and null distance last, input-order independent); RiskModule binds RISK_SCORER; 30 new unit tests (29 for the scorer, 1 for the module). Measured on the seed with fc-stat-1.0.0: 3 high, 5 medium, 11 low stations plus ST017 without data, the same as the MVP; 19 ranked, only ST004/ST011, ST001/ST010 and ST018 move. SC-07's 73 h tank now gives 70.6 h (medium), so options were proposed. Not committed.
+* What I accepted / rejected / changed: Accepted, with the listed differences (tanks sorted by station and fuel, a station given twice refused, no station result for unranked stations, RiskModule not yet in AppModule). SC-07: option A, pinned levels from fc-stat-1.0.0 with an API-side test (Entry 99).
+* How I verified it (tests, manual trace, diff): the SDD 5.9.3 example, boundary values and a decision table in alg03-risk-scorer.spec.ts; a read-only measurement on the seeded data compared with the MVP fixtures (network.json, plans/optimal.json); the local CI checks except e2e (all passed except check-seed, the known login_attempt count of the local database). Prompt copied from the session transcript.
+
+
+Entry 99 – P5-T5 SC-07 and SC-08 levels, commit and push
+
+* Prompt (exact):
+
+  ```text
+  P5-T5 approved, including the differences you listed. SC-07: option A. Then commit and push.
+
+  1. SC-07 HOURS
+  - Set new levels for the 4 tanks, worked out once from the real fc-stat-1.0.0 forecasts. 24 h and 72 h must be exact and medium. 23 h must be high and 73 h low, each within 0.1 h of its target.
+  - Add an API-side test that loads SC-07, runs the real engine and scorer, and checks the hours and risk levels, so a forecast change shows up as a failing test.
+  - The existing sample-data test checks these hours against the stored fc-sim rows: adapt it so nothing contradicts the new levels.
+
+  2. CHECK THE OTHER PROMISES (real engine, real scorer)
+  - SC-07 confidence of 69% and 70%: it was set in the stored fc-sim rows, which the API no longer reads. Tell me what the real engine gives. Do not edit the sales history to force it: the 69/70 limit is already covered by unit tests. Record it in docs/sdd-deviations.md and correct the scenario description if it is no longer true.
+  - SC-06 (ST019 Diesel without history, no Tunis South weather, no distances for ST016) and SC-08 (ST018 at high risk, 12 h): check that they still show what their descriptions promise. If SC-08 needs a new level, do it the same way as SC-07. If anything else is broken, show me and STOP.
+
+  3. DOCS AND LOG
+  - docs/sdd-deviations.md: the scenario levels are now based on fc-stat-1.0.0.
+  - docs/prompt_log.md: complete Entry 98 (accepted, option A, and how it was verified). Add Entry 99 with this exact prompt, filled in like earlier commit-and-push entries.
+
+  4. Re-run lint, format:check, typecheck, all unit tests and the API tests. The base seed (SC-01) must not change. If anything fails, show me and STOP.
+  5. Commit on phase-5-forecast with conventional commit messages, no AI attribution, and push to draft PR #22. Do not merge.
+  6. Watch CI with gh pr checks 22 --watch, in the background if it is long. If everything is green, tell me, with the results of points 1 and 2. If something fails, show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): SC-07 and SC-08 levels pinned from fc-stat-1.0.0 (ST001 P95 632 L = 23.02 h high, ST005 Diesel 692 L = 24 h, ST009 P95 1,941 L = 72 h, both medium, ST012 Diesel 2,170 L = 73.01 h low; ST018 P95 189 L = 12.03 h high), checked with the real engine and scorer by test/backtest/risk-scenarios.seed.spec.ts, which also checks SC-06. The real engine gives 76% and 63% where SC-07 promised 69% and 70%: recorded in docs/sdd-deviations.md and the scenario description corrected. Committed on phase-5-forecast and pushed to draft PR #22 (not merged).
+* What I accepted / rejected / changed: 
+* How I verified it (tests, manual trace, diff): the new API-side scenario test (7 tests); the sample-data scenario tests adapted to the pinned levels; the pinned base-set hash unchanged (SC-01); pnpm lint, format:check, typecheck, all unit tests and the API tests re-run before committing; git status checked for scratch files; the commits checked for AI attribution; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
