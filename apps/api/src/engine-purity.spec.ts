@@ -37,10 +37,15 @@ function impurities(code: string): string[] {
 }
 
 describe('engine purity', () => {
-  it('finds the engine folders, the forecast and risk interfaces included', () => {
+  it('finds the engine folders, the forecast and risk engines included', () => {
     const files = engineFiles();
     expect(files).toEqual(
-      expect.arrayContaining(['forecast/engine/forecast-engine.ts', 'risk/engine/risk-scorer.ts']),
+      expect.arrayContaining([
+        'forecast/engine/forecast-engine.ts',
+        'forecast/engine/stat/statistical-engine.ts',
+        'risk/engine/risk-scorer.ts',
+        'risk/engine/alg03-risk-scorer.ts',
+      ]),
     );
   });
 

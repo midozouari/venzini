@@ -1,13 +1,14 @@
 // RiskScorer (MOD-RISK, ALG-03 in Phase 5, SDD 5.9.3): time to stockout, risk level, refill quantity and
-// the delivery priority of the stations that need fuel. Bound with the token RISK_SCORER (risk.tokens.ts).
-// Synchronous: ALG-03 is a set of fixed rules, not a trained model.
+// the delivery priority of the stations that need fuel. Bound with the token RISK_SCORER (risk.tokens.ts)
+// to Alg03RiskScorer (alg03-risk-scorer.ts) in RiskModule. Synchronous: ALG-03 is a set of fixed rules,
+// not a trained model.
 //
 // Pure (SDD Appendix B, ADR-02): no NestJS, Prisma, clock, environment or random source
 // (engine-purity.spec.ts). Phase 6 adds warehouse stock allocation (Eq. 18–19) and sets `carriedOver`.
 //
-// Time to stockout (Eq. 13–14) is one shared pure function, so ForecastModule (TPL-FC-07 run-out date) can
-// use it without depending on RiskModule. It goes in packages/contracts/src/stockout.ts (P5-T5), next to
-// rules.ts and road-distance.ts: contracts is the package every module may import.
+// Time to stockout (Eq. 13–14) is the shared pure function stockout() in packages/contracts/src/stockout.ts,
+// so ForecastModule (TPL-FC-07 run-out date) and this scorer use the same rule without depending on each
+// other.
 import type { RiskLevel } from '@venzini/contracts';
 
 /** One tank of a station, with its level and forecast. */
@@ -28,8 +29,12 @@ export interface TankRiskInput {
 /** One station to score. */
 export interface StationRiskInput {
   stationId: string;
-  /** Road distance in km from its serving warehouse (Eq. 16, key 5). */
-  distanceKm: number;
+  /**
+   * Road distance in km from its serving warehouse (Eq. 16, key 5). Null when it is unknown (ERR-DATA-02,
+   * scenario SC-06): the tanks are still scored and the station sorts last on this key; Phase 6 decides
+   * whether it can be delivered.
+   */
+  distanceKm: number | null;
   /** Left unserved on the previous day (Eq. 16, key 2). Always false in Phase 5; Phase 6 sets it. */
   carriedOver: boolean;
   tanks: readonly TankRiskInput[];
@@ -39,7 +44,10 @@ export interface StationRiskInput {
 export interface TankRisk {
   stationId: string;
   fuelTypeId: string;
-  /** Hours from the start of day 1 until the tank is empty (Eq. 14); null when it lasts the 7 days. */
+  /**
+   * Hours from the start of day 1 until the tank is empty (Eq. 14, stockout()); null when it lasts the 7
+   * days. Exact, never rounded: the risk level and the ranking use this value; only the display rounds.
+   */
   hoursToStockout: number | null;
   /** BR-26 from hoursToStockout (riskLevelFromHours): < 24 h high, 24–72 h medium, > 72 h low, null low. */
   riskLevel: RiskLevel;
@@ -69,13 +77,14 @@ export interface StationPriority {
   refillL: number;
   /**
    * 1 = most urgent. Sorted by (Eq. 16, FR-25): risk level high first; carried over first; hours to
-   * stockout shortest first (null last); refillL largest first; distanceKm shortest first; station ID.
+   * stockout shortest first (null last); refillL largest first; distanceKm shortest first (null last);
+   * station ID. Exact hours, never rounded.
    */
   rank: number;
 }
 
 export interface RiskResult {
-  /** Every tank given, in input order. */
+  /** Every tank given, by station ID then fuel type ID, so the result never depends on the input order. */
   tanks: readonly TankRisk[];
   /** Only stations with a tank that needs fuel (FR-25) and has refillL > 0, rank 1 first. */
   ranking: readonly StationPriority[];

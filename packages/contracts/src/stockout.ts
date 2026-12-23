@@ -1,5 +1,5 @@
 // ALG-03 time to stockout (SDD 5.9.3 Equations 13 and 14): one pure function shared by ForecastModule
-// (the tank level factor, TPL-FC-07 and TPL-FC-25) and later RiskModule (P5-T5).
+// (the tank level factor, TPL-FC-07 and TPL-FC-25) and RiskModule (Alg03RiskScorer, P5-T5).
 
 export interface Stockout {
   /** Hours from the start of day 1 until the tank is empty (Eq. 14). */
