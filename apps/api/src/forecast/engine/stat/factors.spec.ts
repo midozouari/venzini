@@ -2,7 +2,7 @@ import type { WeatherDay } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
 import { dailySales } from '../../../testing/forecast-input';
 import { addDays, monthOf } from './days';
-import { FC_STAT_1_0_0, type DemandParams } from './fc-stat.params';
+import { FC_STAT_1_0_0, type StatParams } from './fc-stat.params';
 import {
   eventFactor,
   holidayDays,
@@ -149,7 +149,7 @@ describe('holidayFactor (estimated from the station, P5-T2)', () => {
     '2026-05-01',
     '2026-07-25',
   ];
-  const run = (count: number, onHoliday: number, params: DemandParams = FC_STAT_1_0_0) => {
+  const run = (count: number, onHoliday: number, params: StatParams = FC_STAT_1_0_0) => {
     const days = new Set(HOLIDAYS.slice(0, count));
     const series = toSeries(
       dailySales(addDays(REF, -392), REF, (d) => (days.has(d) ? onHoliday : 1000)),

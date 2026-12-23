@@ -20,12 +20,28 @@ describe('fc-stat-1.0.0 parameters', () => {
         minHolidays: 5,
         excludeFromBaseline: true,
       },
+      confidence: {
+        cvMethod: 'pooled',
+        cvWeeks: 8,
+        minValues: 2,
+        fallbackDays: 28,
+        unknownCv: 1,
+        start: 95,
+        perDay: 2,
+        perMissingInput: 12,
+        gapWindowDays: 28,
+        gapShareAbove: 0.05,
+        gapPenalty: 10,
+      },
+      band: { z: 1.28, growthPerDay: 0, baselineError: true },
     });
   });
 
   it('cannot be changed at run time', () => {
     expect(Object.isFrozen(FC_STAT_1_0_0)).toBe(true);
     expect(Object.isFrozen(FC_STAT_1_0_0.holiday)).toBe(true);
+    expect(Object.isFrozen(FC_STAT_1_0_0.confidence)).toBe(true);
+    expect(Object.isFrozen(FC_STAT_1_0_0.band)).toBe(true);
     expect(FC_STAT_1_0_0.version.length).toBeLessThanOrEqual(20); // TBL-17 varchar(20)
   });
 });

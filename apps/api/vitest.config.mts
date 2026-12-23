@@ -19,12 +19,13 @@ export default defineConfig({
   test: {
     environment: 'node',
     projects: [
-      // Unit tests: no database, no Docker (pnpm test).
+      // Unit tests: no database, no Docker (pnpm test). test/backtest holds the checks on the seeded
+      // sample data, which src cannot import (P5-T3).
       {
         extends: true,
         test: {
           name: 'unit',
-          include: ['src/**/*.spec.ts'],
+          include: ['src/**/*.spec.ts', 'test/backtest/**/*.spec.ts'],
           setupFiles: ['test/support/quiet-nest-logger.ts'],
         },
       },

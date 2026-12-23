@@ -162,7 +162,14 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Open for P5-T4 (P5-T2).** `status: "manual_planning"` looks like an MVP leftover from the old FR-83 "Manual planning flag" (row FR-83 above; the final SRS renamed FR-83 "Short sales history" and says a short-history station is still planned automatically). It is used in two places: the `Forecast` contract (`packages/contracts/src/forecasts.ts:36`, `status: z.enum(['ok', 'manual_planning'])`) and the forecast screen (`apps/web/src/pages/forecast/ForecastPage.tsx:91`), which then shows ERR-AI-01 "Manual planning needed for {station} {fuel}: …". No mock fixture returns it. The engine now never needs manual planning: a short history uses same-region, then network similar stations, and only when no station has usable sales does it throw `NoUsableSalesError` (`apps/api/src/forecast/engine/stat/sales-series.ts`). In P5-T4, show that case as data unavailable, then decide with the user whether to remove `manual_planning` and the ERR-AI-01 wording from the contract and the screen (not removed in P5-T2).
 
-**Open for P8-T9, Ponytail pass (P5-T2).** The forecast parameters (`DemandParams` in `apps/api/src/forecast/engine/stat/fc-stat.params.ts`) have switches that only the backtest uses: `holiday.mode: 'fixed'` with `holiday.excludeFromBaseline: false` (version B, the plain SDD formula) and `season.denominator: 'baseline_days'` (version D, measured only). fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or move into the backtest (`apps/api/test/backtest/`).
+**Open for P8-T9, Ponytail pass (P5-T2, P5-T3).** The forecast parameters (`StatParams` in `apps/api/src/forecast/engine/stat/fc-stat.params.ts`) have switches that only the backtest uses:
+
+- `holiday.mode: 'fixed'` with `holiday.excludeFromBaseline: false`: version B, the plain SDD formula.
+- `season.denominator: 'baseline_days'`: version D, measured only.
+- `confidence.cvMethod: 'same_weekday'` with `band.baselineError: false` and `band.growthPerDay: 0.05`: S0, the SDD's Equations 8 and 10.
+- `band.growthPerDay: 0.05` alone: S2.
+
+fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or move into the backtest (`apps/api/test/backtest/`).
 
 **Open for Phase 6 (P4-T3).** Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).
 

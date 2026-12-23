@@ -4,11 +4,11 @@ import { dailySales, forecastInput, plainWeek } from '../../../testing/forecast-
 import type { ForecastInput } from '../forecast-engine';
 import { addDays, monthOf } from './days';
 import { forecastDemand } from './demand';
-import { FC_STAT_1_0_0, type DemandParams } from './fc-stat.params';
+import { FC_STAT_1_0_0, type StatParams } from './fc-stat.params';
 import { NoUsableSalesError } from './sales-series';
 
 const REF = '2026-11-02'; // a Monday; day 1 = Tuesday 03 Nov
-const litresOf = (input: ForecastInput, params?: DemandParams) =>
+const litresOf = (input: ForecastInput, params?: StatParams) =>
   forecastDemand(input, params).daily.map((d) => d.litres);
 const factor = (input: ForecastInput, name: string) =>
   forecastDemand(input).factors.find((f) => f.factor === name);
@@ -137,7 +137,7 @@ describe('forecastDemand (ALG-01, fc-stat-1.0.0)', () => {
       calendar: [{ date: '2026-10-15', name: 'Evacuation Day', holiday: true }],
     });
     expect(litresOf(input)[2]).toBe(1000);
-    const plain: DemandParams = {
+    const plain: StatParams = {
       ...FC_STAT_1_0_0,
       holiday: { ...FC_STAT_1_0_0.holiday, mode: 'fixed', excludeFromBaseline: false },
     };
@@ -149,7 +149,7 @@ describe('forecastDemand (ALG-01, fc-stat-1.0.0)', () => {
     const input = forecastInput({
       sales: dailySales(addDays(ref, -392), ref, (d) => (monthOf(d) === 11 ? 1100 : 1000)),
     });
-    const d: DemandParams = {
+    const d: StatParams = {
       ...FC_STAT_1_0_0,
       season: { ...FC_STAT_1_0_0.season, denominator: 'baseline_days' },
     };

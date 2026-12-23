@@ -1,12 +1,12 @@
 // ALG-01 (SDD 5.9.1), the demand part of fc-stat-1.0.0: 7 daily litres from the weekday baseline and the
 // multipliers of Equation 1, without noise (P5-T1). Confidence, band and the uncertain flag (ALG-02) are
-// added in P5-T3, which turns this into the ForecastEngine. Pure: same input, same output (NFR-13).
+// added by confidence.ts; statistical-engine.ts joins both. Pure: same input, same output (NFR-13).
 import { FORECAST_DAYS, type WeatherDay } from '@venzini/contracts';
 import type { ForecastInput } from '../forecast-engine';
 import { weekdayBaseline } from './baseline';
 import { buildFactors } from './demand-factors';
 import { addDays, monthOf } from './days';
-import { FC_STAT_1_0_0, type DemandParams } from './fc-stat.params';
+import { FC_STAT_1_0_0, type StatParams } from './fc-stat.params';
 import {
   eventFactor,
   holidayDays,
@@ -23,7 +23,7 @@ import { forecastSeries, NoUsableSalesError, type Series } from './sales-series'
 
 interface DayContext {
   input: ForecastInput;
-  params: DemandParams;
+  params: StatParams;
   series: Series;
   excluded: ReadonlySet<string>;
   holidays: ReadonlySet<string>;
@@ -38,7 +38,7 @@ interface DayContext {
  */
 export function forecastDemand(
   input: ForecastInput,
-  params: DemandParams = FC_STAT_1_0_0,
+  params: StatParams = FC_STAT_1_0_0,
 ): DemandForecast {
   const { series, baseline, similar } = forecastSeries(input);
   const holidays = holidayDays(input.calendar);
@@ -60,6 +60,7 @@ export function forecastDemand(
     modelVersion: params.version,
     daily,
     baseline,
+    series,
     similar,
     degraded: daily.some((d) => d.degraded),
     factors: buildFactors({
@@ -95,6 +96,7 @@ function demandDay(ctx: DayContext, date: string): DemandDay {
     date,
     litres: Math.max(0, Math.round(base.litres * product)),
     baselineLitres: base.litres,
+    baselineValues: base.days.length,
     degraded: base.degraded,
     multipliers,
     seasonAvailable: season.available,

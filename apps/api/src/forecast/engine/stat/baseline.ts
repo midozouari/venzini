@@ -1,5 +1,5 @@
 // ALG-01 Equation 2: the weekday baseline, with the 28-day fallback (SDD 5.9.1).
-import type { DemandParams } from './fc-stat.params';
+import type { StatParams } from './fc-stat.params';
 import { addDays, daysEndingOn, mean } from './days';
 import type { Series } from './sales-series';
 
@@ -22,7 +22,7 @@ export function weekdayBaseline(
   target: string,
   lastKnown: string,
   excluded: ReadonlySet<string>,
-  params: DemandParams['weekday'],
+  params: StatParams['weekday'],
 ): Baseline | null {
   const usable = (d: string) => d <= lastKnown && series.has(d) && !excluded.has(d);
   const same = Array.from({ length: params.weeks }, (_, i) => addDays(target, -7 * (i + 1))).filter(

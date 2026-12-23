@@ -4,7 +4,7 @@ import type { LocalEvent, WeatherDay } from '@venzini/contracts';
 import type { CalendarEntry } from '../../../data/data.types';
 import { weekdayBaseline } from './baseline';
 import { addDays, clamp, daysEndingOn, mean, monthOf } from './days';
-import type { DemandParams } from './fc-stat.params';
+import type { StatParams } from './fc-stat.params';
 import type { Series } from './sales-series';
 
 export interface Multiplier {
@@ -25,7 +25,7 @@ export type MonthlyIndexes = ReadonlyMap<number, number>;
 export function monthlyIndexes(
   series: Series,
   referenceDate: string,
-  params: DemandParams['season'],
+  params: StatParams['season'],
 ): MonthlyIndexes | null {
   const year = daysEndingOn(referenceDate, params.windowDays);
   const first = year[0] ?? referenceDate;
@@ -53,7 +53,7 @@ export function seasonFactor(
   indexes: MonthlyIndexes | null,
   targetMonth: number,
   denominatorMonths: readonly number[],
-  params: DemandParams['season'],
+  params: StatParams['season'],
 ): Multiplier {
   const numerator = indexes?.get(targetMonth);
   const denominators = denominatorMonths.map((m) => indexes?.get(m));
@@ -65,7 +65,7 @@ export function seasonFactor(
 }
 
 /** The weather table: ≥ 30 °C → 1.04, rain → 0.95, both multiply. Missing weather: 1, not available. */
-export function weatherFactor(day: WeatherDay, params: DemandParams['weather']): Multiplier {
+export function weatherFactor(day: WeatherDay, params: StatParams['weather']): Multiplier {
   if (!day.available) return NEUTRAL;
   const hot = day.temp_c >= params.hotFromC ? params.hot : 1;
   const rain = day.condition === 'rain' ? params.rain : 1;
@@ -92,7 +92,7 @@ export function holidayFactor(
   holidays: ReadonlySet<string>,
   excluded: ReadonlySet<string>,
   referenceDate: string,
-  params: DemandParams,
+  params: StatParams,
 ): Multiplier {
   const p = params.holiday;
   if (p.mode === 'fixed') return { value: p.fixed, available: true };
