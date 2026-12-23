@@ -3038,5 +3038,77 @@ Entry 99 – P5-T5 SC-07 and SC-08 levels, commit and push
   ```
 
 * What Claude Code gave back (1–2 lines): SC-07 and SC-08 levels pinned from fc-stat-1.0.0 (ST001 P95 632 L = 23.02 h high, ST005 Diesel 692 L = 24 h, ST009 P95 1,941 L = 72 h, both medium, ST012 Diesel 2,170 L = 73.01 h low; ST018 P95 189 L = 12.03 h high), checked with the real engine and scorer by test/backtest/risk-scenarios.seed.spec.ts, which also checks SC-06. The real engine gives 76% and 63% where SC-07 promised 69% and 70%: recorded in docs/sdd-deviations.md and the scenario description corrected. Committed on phase-5-forecast and pushed to draft PR #22 (not merged).
-* What I accepted / rejected / changed: 
+* What I accepted / rejected / changed: Accepted. CI on pull request #22: 8 of 8 checks green (commit 6229f97).
 * How I verified it (tests, manual trace, diff): the new API-side scenario test (7 tests); the sample-data scenario tests adapted to the pinned levels; the pinned base-set hash unchanged (SC-01); pnpm lint, format:check, typecheck, all unit tests and the API tests re-run before committing; git status checked for scratch files; the commits checked for AI attribution; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
+
+
+Entry 100 – P5-T6 API-09 network overview
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T6: API-09 GET /network (manager only). Branch phase-5-forecast, draft PR #22.
+  Read CLAUDE.md, contracts/network.ts, the /network mock handler, NetworkPage.tsx, StationDetails.tsx and RiskPanel.tsx, forecast.service.ts, the risk/ folder, SDD 5.4 and 5.6.4 (API-09), SRS FR-14 to FR-16, FR-24 and FR-27. If anything below conflicts with them, STOP and ask before building.
+
+  1. DATA
+  - Every active station with its tanks, the active warehouses, the KPIs, alerts and data_unavailable, in the existing Network contract.
+  - Forecasts of both fuels come from ForecastService in bulk (add an exported method and reuse the existing code), always at the default reference date. Risk comes from RISK_SCORER. Add RiskModule to AppModule.
+  - The answer needs no ranking and no distances: that is Phase 6. Do not load what is not used.
+
+  2. THE day PARAMETER
+  - Default: reference date + 1 (03 Nov on the seed). It only selects the resources and the plan status of that day. Levels, risks and alerts always describe the present, because the tank level is only known now. Document this in the OpenAPI description.
+  - No resources for the day: tankers_available 0, warehouse_stock empty, tankers_total = active tankers. No plan: plan_status null.
+  - Use the latest resource version and the current plan of the day.
+
+  3. MISSING DATA: never hide a danger
+  - A station with no known tank level: data_available false, risk null, reason "No tank level".
+  - A station with one known and one unknown level: keep the known tank's risk as the station's risk, still raise its alert, and also list the station in data_unavailable with a reason naming the fuel. Check that the screen shows this correctly, and tell me if it needs a change.
+  - A tank whose forecast cannot be made: same rule, with a reason about the forecast.
+  - high_risk_stations and alerts use exact risk levels.
+
+  4. HOURS SHOWN
+  - The risk level uses exact hours. The shown hours are rounded down to 1 decimal, so a high-risk tank at 23.98 h never shows 24. In sentences, whole hours rounded down.
+  - TPL-RISK-H must read well in every case: 1 hour (singular), less than 1 hour, and an empty tank. Show me the final sentences. Each stays under 25 words and must always be true.
+
+  5. as_of
+  - Use the oldest reading among the tank levels shown, so "Levels as of" is never more optimistic than the data. If no level is known, propose what to return within the contract.
+
+  6. MODULE BOUNDARIES
+  - SDD 5.4 lets RiskModule use Forecast, Explanation, Data and Core only, but the KPIs need resources and the plan status. Propose the cleanest way without a dependency cycle, build it, and add the deviation row.
+
+  7. TESTS
+  - Success, 400 for a bad day, 401, 403 for dispatcher and admin, the role matrix, the response against the Zod schema.
+  - On the seed: 3 high, 5 medium, 11 low, 1 without data; alerts only for high-risk tanks, shortest time first; levels equal the database.
+  - Every case of points 2, 3 and 4. An inactive station never appears.
+  - Every number and name in the sentences exists in the data (TC-AI-04b).
+  - The mock and the real API agree on the shape and the meaning. Hours and litres may differ, because the fixtures use the old fc-sim forecasts: list the differences for Phase 8 in docs/backlog.md.
+  - Speed: first call and repeated calls against the SDD budget of 400 ms (NFR-20). Report it, do not assert it.
+
+  LOG
+  - Complete Entry 99: accepted, CI 8 of 8 green. Add Entry 100 with this exact prompt and what came back.
+
+  CHECKS
+  Run what CI runs locally. Skip e2e, unless you change the web app: then run the network e2e tests on Edge only. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the real KPIs, alerts and data_unavailable, the ST014 and ST017 entries, the final sentences, the measured speed, the check results, and anything that differs from this prompt. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): GET /network (manager) in RiskModule: NetworkController, RiskService and a pure builder (network-view.ts). It uses the forecasts of every tank in bulk at the default reference date (new ForecastService.latestForecasts), the ALG-03 risks, the day's latest resources (ResourceService.latestVersion, a new module edge) and the current plan's status (a plain query). A missing level or forecast never hides the other tank's risk. Hours are rounded down to 0.1 h, and catalogue tpl-1.3.0 adds TPL-RISK-H1, H0 and HE. On the seed: 3 high, 5 medium, 11 low, 1 without data, 3 alerts. Deviations and mock differences recorded; not committed.
+* What I accepted / rejected / changed: Accepted, with the five listed differences. Kept the tpl-1.3.0 bump and the updated seed hash, because the catalogue version must identify the exact sentences used. Accepted the plain query for the plan status (no Risk → Routing cycle), and data_available true for a partly missing station, so a known danger is never hidden. The two screen changes (formatHours must round down like the API; show the data_unavailable reason for a partly missing station) stay in docs/backlog.md for Phase 8. My answer (exact):
+
+  ```text
+  P5-T6 accepted. Keep the tpl-1.3.0 bump and the updated seed hash. The five differences are accepted, and the two screen changes stay in docs/backlog.md for Phase 8.
+
+  1. In docs/backlog.md, make sure the formatHours item says the screen must round hours down like the API, so a high-risk tank never shows 24 h.
+  2. Complete Entry 100: what I accepted (the bump, because the version must identify the exact sentences used; the plan status query; data_available true for a partly missing station) and how it was verified. Include this prompt.
+  3. Run format:check, lint and typecheck once more, and gitleaks on the staged files. Do not re-run the other tests, unless you change code.
+  4. Commit in two commits, no AI attribution:
+     - feat(risk): P5-T6 network API (API-09)
+     - docs(prompt-log): entry 100
+  5. Push to phase-5-forecast, then watch CI on draft PR #22 with gh pr checks 22 --watch (in the background if it takes long).
+  6. If CI is green, report the 8 checks and the Firefox E2E time. If anything fails, show me the exact error and STOP without fixing it.
+
+  Do not merge and do not start P5-T7.
+  ```
+
+* How I verified it (tests, manual trace, diff): new unit tests of the builder (shown hours, the sentences, missing data, KPIs, alert order, as_of) and 22 API tests (access, bad days, the seed, the day parameter, missing data, an inactive station, the sentences, TC-AI-04b, agreement with the mock fixture); the role matrix with the new route; speed measured with pnpm perf:network; the local CI checks except e2e (the web app is not changed): all passed (unit tests API 620, contracts 84, sample-data 58, web 148; API tests 912 of 912) except check-seed, the known login_attempt count of the local database. Measured speed: first call 244 ms, repeated calls 88 ms median and 99 ms p95 (budget 400 ms). The data-set diff proved the version string is the only change to the base seed. Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompts copied from the session transcript.
