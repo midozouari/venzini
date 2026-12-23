@@ -29,6 +29,9 @@ export {
 export {
   applyScenario,
   isScenario,
+  SC06,
+  SC07_HOURS,
+  SC08,
   SCENARIO_DESCRIPTIONS,
   SCENARIOS,
   type Scenario,

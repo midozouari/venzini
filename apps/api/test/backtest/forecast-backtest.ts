@@ -53,8 +53,10 @@ export interface SampleData {
 
 const key = (a: string, b: string) => `${a}|${b}`;
 
-export function loadSampleData(): SampleData {
-  const { dataset } = buildDataset();
+/** The sample data of the base set, or of a scenario's data set (applyScenario). */
+export function loadSampleData(
+  dataset: ReturnType<typeof buildDataset>['dataset'] = buildDataset().dataset,
+): SampleData {
   const sales = new Map<string, SalesDay[]>();
   for (const r of dataset.sales_history) {
     const k = key(r.station_id, r.fuel_type_id);
