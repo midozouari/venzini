@@ -143,6 +143,15 @@ describe('ReferenceDataRepository: history, calendar and parameters', () => {
     expect(await repo.salesHistory('ST999', 'DIESEL', '2026-01-01', '2026-06-30')).toEqual([]);
   });
 
+  it('gives the latest sales date as the default reference date (P5-T1)', async () => {
+    const latest = data.sales_history.reduce(
+      (max, r) => (r.sale_date > max ? r.sale_date : max),
+      '',
+    );
+    expect(latest).toBe('2026-11-02');
+    expect(await repo.latestSalesDate()).toBe(latest);
+  });
+
   it('reads the sales of a whole region for the similar-stations fallback (FR-83)', async () => {
     const region = data.station.find((s) => s.station_id === 'ST001')!.region;
     const ids = new Set(data.station.filter((s) => s.region === region).map((s) => s.station_id));

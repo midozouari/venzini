@@ -1,0 +1,153 @@
+// ForecastEngine (MOD-FC, ALG-01 and ALG-02, SDD 5.9.1 and 5.9.2): the interface every forecasting engine
+// implements. Phase 5 adds a statistical engine; Phase 9 adds a model trained in Python and swaps it in
+// behind this interface (binding token FORECAST_ENGINE, forecast.tokens.ts), with no change elsewhere.
+//
+// Pure (SDD Appendix B, ADR-02): an engine imports no NestJS or Prisma and reads no clock, environment or
+// random source (engine-purity.spec.ts). Everything it uses comes in through ForecastInput; the same input
+// always gives the same result (NFR-13).
+import type { FactorName, LocalEvent, WeatherCondition, WeatherDay } from '@venzini/contracts';
+import type { z } from 'zod';
+import type { CalendarEntry, SalesDay } from '../../data/data.types';
+
+/** The sales of one other station of the same region and fuel, with its tank capacity (FR-83). */
+export interface SimilarStationSales {
+  stationId: string;
+  capacityL: number;
+  sales: readonly SalesDay[];
+}
+
+/** Litres delivered to this tank on one day by an approved plan (previous orders, FR-19, D-28). */
+export interface DeliveryDay {
+  date: string;
+  litres: number;
+}
+
+/** What the engine forecasts from. Dates are local days "YYYY-MM-DD". */
+export interface ForecastInput {
+  stationId: string;
+  fuelTypeId: string;
+  /**
+   * The last day of known sales. Day 1 is the next day (FR-18). The caller chooses it (by default the
+   * latest sales date, ReferenceDataRepository.latestSalesDate()); the engine never reads a clock.
+   */
+  referenceDate: string;
+  /** The station's own tank capacity in litres: scales the similar-stations baseline (FR-83). */
+  capacityL: number;
+  /**
+   * Own daily sales from referenceDate − historyDays + 1 to referenceDate, in date order. A day absent here
+   * has no sales record (a gap); fewer than 14 days in the last 28 means a short history (FR-83).
+   */
+  sales: readonly SalesDay[];
+  /** The same fuel at the other active stations of the region, over the same days (FR-83). */
+  similarStations: readonly SimilarStationSales[];
+  /**
+   * Exactly one entry for each of the 7 target days, in date order. Missing weather is explicit:
+   * `available: false` (ERR-AI-02). Only weather can be missing.
+   */
+  weather: readonly WeatherDay[];
+  /**
+   * The region's events on the target days. A day without an entry had no event ("nothing that day"),
+   * never "missing data".
+   */
+  events: readonly LocalEvent[];
+  /**
+   * Calendar entries (holidays, Ramadan) from the first history day to the last target day. A day without
+   * an entry is an ordinary day ("nothing that day"), never "missing data".
+   */
+  calendar: readonly CalendarEntry[];
+  /**
+   * Past approved deliveries of this tank, from referenceDate − 27 to referenceDate. Phase 5 keeps the
+   * orders factor neutral (factor 1, not available, no confidence penalty): docs/sdd-deviations.md, P5-T1.
+   */
+  pastDeliveries: readonly DeliveryDay[];
+}
+
+/** An input missing on a forecast day, which lowers that day's confidence (ALG-02 Eq. 9, AI-20). */
+export type MissingInput = 'weather';
+
+/** One forecast day (TBL-17 daily_values, API-10 daily). */
+export interface ForecastDayResult {
+  /** Target day: referenceDate + 1 … + 7. */
+  date: string;
+  /** Whole litres, ≥ 0 (FR-18). */
+  litres: number;
+  /** Whole percent, 0 to 100 (FR-21). */
+  confidence: number;
+  /** The 80% band, whole litres: 0 ≤ bandLow ≤ litres ≤ bandHigh (ALG-02 Eq. 11). */
+  bandLow: number;
+  bandHigh: number;
+  /** Inputs missing on this day; empty when none. Feeds TPL-FC-08. */
+  missingInputs: readonly MissingInput[];
+}
+
+/** The factors an engine reports. `current_tank_level` is not one: ForecastModule adds it (TPL-FC-07). */
+export type EngineFactorName = Exclude<z.infer<typeof FactorName>, 'current_tank_level'>;
+
+interface FactorBase<F extends EngineFactorName> {
+  factor: F;
+  /** Signed average effect over the 7 days, in % (ALG-01 Eq. 7). 0 when the factor has no effect. */
+  impactPct: number;
+  /** False when the factor could not be used (missing weather on some day, orders in Phase 5). */
+  available: boolean;
+}
+
+/**
+ * One factor with the values its fixed sentence needs (ALG-08, TPL-FC-01 to 06). The engine gives numbers
+ * and dates only; ForecastModule fills the template. No text is generated.
+ */
+export type FactorResult =
+  /** TPL-FC-01: the day-1 baseline and the weekday it describes (the weekday of `day`). */
+  | (FactorBase<'recent_sales'> & { averageLitres: number; day: string })
+  /** TPL-FC-02: month (1–12) of day 1 and its monthly index against the yearly average, in %. */
+  | (FactorBase<'seasonality'> & { month: number; indexPct: number })
+  /** TPL-FC-03: the day where weather moves demand most (null when none does); days without weather. */
+  | (FactorBase<'weather'> & {
+      strongest: {
+        date: string;
+        condition: WeatherCondition;
+        tempC: number;
+        effectPct: number;
+      } | null;
+      missingDays: number;
+    })
+  /** TPL-FC-04: the first event of the week, null when there is none. */
+  | (FactorBase<'local_events'> & {
+      event: { date: string; name: string; impactPct: number } | null;
+    })
+  /** TPL-FC-05: the first holiday of the week, null when there is none. */
+  | (FactorBase<'calendar'> & { holiday: { date: string; name: string; effectPct: number } | null })
+  /** TPL-FC-06: deliveries vs sales over the last 28 days, in %; null while the factor is neutral. */
+  | (FactorBase<'previous_orders'> & { ratioPct: number | null });
+
+/** Where the baseline came from (TBL-17 forecast_baseline, FR-83). */
+export type ForecastBaseline = 'own' | 'similar_stations';
+
+/**
+ * The engine's result (TBL-17, API-10). Confidence and band are part of it, so a later model can supply
+ * its own. Rules every engine must keep (BR-27, FR-21, FR-83) are checked by testing/forecast-engine-rules.ts.
+ */
+export interface ForecastResult {
+  /** The engine's version, stored with every forecast (AI-18, TBL-17 varchar(20)). */
+  modelVersion: string;
+  /** Exactly 7 days, day 1 first (FR-18). */
+  daily: readonly ForecastDayResult[];
+  /** The lowest daily confidence (FR-21, ALG-02 Eq. 12). */
+  overallConfidence: number;
+  /** overallConfidence < 70 (BR-27, isUncertain). */
+  uncertain: boolean;
+  /** similar_stations when the station has a short history (FR-83); confidence then capped at 60%. */
+  baseline: ForecastBaseline;
+  /** True when a same-weekday baseline had fewer than 2 values and the 28-day mean was used (ALG-01). */
+  degraded: boolean;
+  /** Each engine factor at most once, in any order; ForecastModule sorts them by |impact| (Eq. 7). */
+  factors: readonly FactorResult[];
+}
+
+export interface ForecastEngine {
+  /** The version written into every result, e.g. "fc-stat-1.0.0". */
+  readonly modelVersion: string;
+  /** How many days of history, up to the reference date, the engine reads (sales, calendar). */
+  readonly historyDays: number;
+  /** A Promise, so a trained model can be loaded or called later without changing the interface. */
+  forecast(input: ForecastInput): Promise<ForecastResult>;
+}

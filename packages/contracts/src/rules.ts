@@ -1,14 +1,20 @@
 // Rules fixed by the SRS (SDD 6.4). They are constants, not settings, and each names its SRS ID.
 import type { RiskLevel, Severity } from './common';
 
-/** BR-26: high when time to stockout is under 24 h. */
+/** BR-26 (FR-24): high when time to stockout is under 24 h. */
 export const RISK_HIGH_BELOW_HOURS = 24;
-/** BR-26: medium from 24 h to 72 h inclusive; low above. */
+/** BR-26 (FR-24): medium from 24 h to 72 h inclusive; low above. */
 export const RISK_MEDIUM_MAX_HOURS = 72;
-/** BR-27: a forecast is uncertain when its confidence is below 70%. */
+/** BR-27 (FR-23): a forecast is uncertain when its confidence is below 70%. */
 export const UNCERTAIN_BELOW_PCT = 70;
-/** FR-18: forecasts cover 7 days. */
+/** FR-18: forecasts cover 7 days; day 1 is the day after the reference date. */
 export const FORECAST_DAYS = 7;
+/** FR-83, FR-19: sales days are counted over the last 28 days up to the reference date. */
+export const SALES_WINDOW_DAYS = 28;
+/** FR-83: fewer than 14 days of sales in that window means a similar-stations forecast. */
+export const MIN_SALES_DAYS = 14;
+/** FR-83: the confidence of a similar-stations forecast is capped at 60%. */
+export const SIMILAR_STATIONS_CONFIDENCE_CAP_PCT = 60;
 /** D-18, FR-63: lateness severity bands (minutes). */
 export const LATENESS_LOW_MAX_MIN = 60;
 export const LATENESS_MEDIUM_MAX_MIN = 180;
@@ -36,6 +42,16 @@ export function riskLevelFromHours(hours: number | null): RiskLevel {
 /** BR-27: uncertain below 70%; 69% is flagged, 70% is not. */
 export function isUncertain(confidencePct: number): boolean {
   return confidencePct < UNCERTAIN_BELOW_PCT;
+}
+
+/** FR-83: a short history (13 of 28 days) is forecast from similar stations; 14 days is enough. */
+export function hasShortHistory(daysWithSales: number): boolean {
+  return daysWithSales < MIN_SALES_DAYS;
+}
+
+/** FR-83: a similar-stations forecast never shows more than 60% confidence (61 → 60, 60 stays 60). */
+export function capSimilarStationsConfidence(confidencePct: number): number {
+  return Math.min(confidencePct, SIMILAR_STATIONS_CONFIDENCE_CAP_PCT);
 }
 
 /** D-18 (RISK-04): ≤ 60 min low, 61–180 medium, > 180 high. Only called for lateness > 0. */

@@ -1,0 +1,86 @@
+// RiskScorer (MOD-RISK, ALG-03 in Phase 5, SDD 5.9.3): time to stockout, risk level, refill quantity and
+// the delivery priority of the stations that need fuel. Bound with the token RISK_SCORER (risk.tokens.ts).
+// Synchronous: ALG-03 is a set of fixed rules, not a trained model.
+//
+// Pure (SDD Appendix B, ADR-02): no NestJS, Prisma, clock, environment or random source
+// (engine-purity.spec.ts). Phase 6 adds warehouse stock allocation (Eq. 18–19) and sets `carriedOver`.
+//
+// Time to stockout (Eq. 13–14) is one shared pure function, so ForecastModule (TPL-FC-07 run-out date) can
+// use it without depending on RiskModule. It goes in packages/contracts/src/stockout.ts (P5-T5), next to
+// rules.ts and road-distance.ts: contracts is the package every module may import.
+import type { RiskLevel } from '@venzini/contracts';
+
+/** One tank of a station, with its level and forecast. */
+export interface TankRiskInput {
+  fuelTypeId: string;
+  /**
+   * The level at the start of day 1 (SDD Eq. 13). The stored level is read earlier (02 Nov 08:00 in the
+   * seed) and used as is: a known simplification, docs/sdd-deviations.md, P5-T1. Never null: tanks without
+   * a level (ERR-DATA-01) are left out before scoring.
+   */
+  levelL: number;
+  capacityL: number;
+  safetyStockL: number;
+  /** The 7 forecast values in litres, day 1 first (FR-18). */
+  forecastL: readonly number[];
+}
+
+/** One station to score. */
+export interface StationRiskInput {
+  stationId: string;
+  /** Road distance in km from its serving warehouse (Eq. 16, key 5). */
+  distanceKm: number;
+  /** Left unserved on the previous day (Eq. 16, key 2). Always false in Phase 5; Phase 6 sets it. */
+  carriedOver: boolean;
+  tanks: readonly TankRiskInput[];
+}
+
+/** The result for one tank (FR-24, FR-28). */
+export interface TankRisk {
+  stationId: string;
+  fuelTypeId: string;
+  /** Hours from the start of day 1 until the tank is empty (Eq. 14); null when it lasts the 7 days. */
+  hoursToStockout: number | null;
+  /** BR-26 from hoursToStockout (riskLevelFromHours): < 24 h high, 24–72 h medium, > 72 h low, null low. */
+  riskLevel: RiskLevel;
+  /** The projected level falls below the safety stock on one of the 7 days (FR-25, SDD 5.9.3). */
+  needsFuel: boolean;
+  /**
+   * Refill to cover the week plus the safety stock, capped by the free space (BR-04), rounded down to
+   * 100 L (Eq. 17). 0 when the tank does not need fuel.
+   */
+  refillL: number;
+}
+
+/**
+ * One ranked station (FR-25). Its two fuels become one station like this:
+ * - riskLevel: the highest risk level of its tanks (FR-47, highestRisk);
+ * - hoursToStockout: the shortest time to stockout of its tanks (null only when no tank runs dry);
+ * - refillL: the total refill quantity of its tanks.
+ * A station is ranked only when at least one tank both needs fuel (FR-25) and has refillL > 0, so a
+ * station with nothing to deliver never becomes a 0-litre stop (the MVP rule, sample-data planning.ts
+ * priorityRanks; docs/sdd-deviations.md, P5-T1). An unranked tank keeps its own risk level in `tanks`,
+ * so alerts (FR-15) are not affected.
+ */
+export interface StationPriority {
+  stationId: string;
+  riskLevel: RiskLevel;
+  hoursToStockout: number | null;
+  refillL: number;
+  /**
+   * 1 = most urgent. Sorted by (Eq. 16, FR-25): risk level high first; carried over first; hours to
+   * stockout shortest first (null last); refillL largest first; distanceKm shortest first; station ID.
+   */
+  rank: number;
+}
+
+export interface RiskResult {
+  /** Every tank given, in input order. */
+  tanks: readonly TankRisk[];
+  /** Only stations with a tank that needs fuel (FR-25) and has refillL > 0, rank 1 first. */
+  ranking: readonly StationPriority[];
+}
+
+export interface RiskScorer {
+  score(stations: readonly StationRiskInput[]): RiskResult;
+}

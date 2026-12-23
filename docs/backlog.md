@@ -148,6 +148,8 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Open for Phase 8 (P3 review, QA-P3-02).** A few defensive branches are never taken by the tests: the absent-method and absent-IP fallbacks in `apps/api/src/core/security/csrf.guard.ts` and `apps/api/src/auth/session.guard.ts`, and the no-transaction default of `revokeAllForUser` in `apps/api/src/auth/session.repository.ts`. Add one unit case each (a request with no `ip`, a repository call without a transaction).
 
+**Open for Phase 8 (P5-T1).** Two circular imports in the API, found by a one-off `madge --circular` run (no cycle check runs in CI yet): `apps/api/src/auth/auth.service.ts` ↔ `apps/api/src/auth/session.service.ts`, and `apps/api/src/resources/resource.repository.ts` ↔ `apps/api/src/resources/resource-save.rules.ts`. Break them (for example, move the shared type or function into its own file), and add the cycle check to CI with the module-boundary rules below.
+
 **Open for Phase 8 (P4-T1).** Module-boundary lint rules (SDD) not set up: no eslint-plugin-boundaries/madge. Add them, Phase 8.
 
 **Watch (P4-T2).** auth-session.e2e-spec.ts failed once as a whole file in a full test:api run (Dec 2026), not reproduced in 5 runs; watch for it.
@@ -155,6 +157,8 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 **Watch (P4-T5).** Flaky e2e on Firefox: forecast-screen test timed out waiting for the station picker search box once (Dec 2026), passed 5/5 on rerun; watch for it.
 
 **Watch (P4 review).** A test file timed out once during setup waiting on Prisma's migration lock (Dec 2026, coverage run); passed on rerun.
+
+**Open for P5-T4 (P5-T1).** The forecast API (API-10, API-19, and the forecasts API-09 reads) must read only `forecast` rows of the current engine's model version (`modelVersion` of the engine bound to `FORECAST_ENGINE`), so the seeded `fc-sim-1.1.0` rows (MVP data) are never returned.
 
 **Open for Phase 6 (P4-T3).** Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).
 
