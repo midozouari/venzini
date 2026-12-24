@@ -3179,4 +3179,102 @@ Entry 101 – P5-T7 tests and CI for the forecast and risk
   Do not merge and do not start P5-T8.
   ```
 
-* How I verified it (tests, manual trace, diff): the gated tests run in pnpm test; TC-AI-01 matched the expected values (8.9%, +2.9%, 84.1% on 1,079 days; the 7 extra days against the backtest's 1,072 are ST020 Petrol 95's first week). Each of the three engine breaks was run against the 637 unit tests and then removed (git diff of src/forecast/engine clean). The backtest printout is unchanged after reusing its code. Local CI checks except e2e (the web app is not changed): audit, knip, lint, format, typecheck, unit tests (API 637, contracts 84, sample-data 58, web 148), build, size, migrate, drift, API tests 919 of 919 (1 todo), coverage, run summary, API build, duplication and gitleaks all passed; check-seed failed on the known login_attempt count of the local database. The first run of the API tests timed out on the database (P1002) while another job loaded the machine; they passed when re-run alone. One added test covers API-09 with no sales at all. Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompts copied from the session transcript.
+* How I verified it (tests, manual trace, diff): the gated tests run in pnpm test; TC-AI-01 matched the expected values (8.9%, +2.9%, 84.1% on 1,079 days; the 7 extra days against the backtest's 1,072 are ST020 Petrol 95's first week). Each of the three engine breaks was run against the 637 unit tests and then removed (git diff of src/forecast/engine clean). The backtest printout is unchanged after reusing its code. Local CI checks except e2e (the web app is not changed): audit, knip, lint, format, typecheck, unit tests (API 637, contracts 84, sample-data 58, web 148), build, size, migrate, drift, API tests 919 of 919 (1 todo), coverage, run summary, API build, duplication and gitleaks all passed; check-seed failed on the known login_attempt count of the local database. The first run of the API tests timed out on the database (P1002) while another job loaded the machine; they passed when re-run alone. One added test covers API-09 with no sales at all. Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompts copied from the session transcript. After pushing, CI on pull request #22: 8 of 8 checks green (commit b5083b9; API job 5 min 23 s against 7 min 59 s before); the CI run summary shows MAPE 8.9% (gate 15%), bias +2.9% (gate 5%) and band coverage 84.1% (gate 75%).
+
+
+Entry 102 – P5-T8 step 1: Phase 5 review
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T8, step 1: phase review. P5-T7 is accepted, CI 8 of 8 green on b5083b9 (API job 5m23s).
+
+  BEFORE THE REVIEW
+  1. git fetch origin. Tell me if phase-5-forecast is behind main, and what is missing. Do not update the branch yet.
+  2. The review agents cannot read the SDD and SRS PDFs. Extract their text to a temporary folder outside the repo (or a git-ignored one) and give the agents the paths. Tell them that the equations are blank in the SDD PDF: for ALG-01 to ALG-03, docs/sdd-deviations.md and the code comments are the reference. If the agents cannot read that folder, tell me and continue without it.
+
+  REVIEW
+  Run /phase-review 5 on phase-5-forecast against origin/main: firewall, nitpick and tidy in parallel, then captain-drop, then scribble. Besides their normal rules, ask them to check:
+  - firewall: the new endpoints (API-09, API-10, API-19) for roles, input validation and leaked data, what the dispatcher receives from API-19, the database rights on the forecast table, and whether many different ref_date values could fill the forecast table or overload the API.
+  - nitpick: the three evaluation gates, tests that can never fail, boundary values of ALG-02 and ALG-03, and every Phase 5 row of docs/sdd-deviations.md against the code.
+  - tidy: duplicated logic between API-09, API-10 and API-19, unused code, and functions close to the complexity limit. The engine switches used only by the backtest are already planned for P8-T9: do not report them again.
+
+  WHEN THE VERDICT IS IN, STOP AND GIVE ME
+  - the verdict: ready to merge or not
+  - every finding: ID, severity, agent, file, one-line summary, and whether it is real or a false alarm after you check it in the code
+  - your proposal for each one: fix before the merge, or backlog, with the reason
+  - the numbers of each agent next to the Phase 4 ones
+
+  LOG
+  Complete Entry 101 with the CI result. Add Entry 102 with this exact prompt. Leave everything uncommitted: it goes in with the fixes.
+
+  Do not fix anything, do not commit, do not merge.
+  ```
+
+* What Claude Code gave back (1–2 lines): phase-5-forecast was not behind main (0 behind, 16 ahead). The SDD, SRS and elicitation text was extracted to the git-ignored build/pdf-text/ for the agents. /phase-review 5 on b5083b9: firewall High 0 / Medium 0 / Low 2 and no secrets; nitpick statements 96.44%, branches 92.46%, 7 defects; tidy highest complexity 10 (test code, 8 in production), duplication 0.12%, 9 findings; captain-drop ready to merge, 0 blockers, 17 findings (18 reported, 1 duplicate). All 17 were checked in the code and are real; the proposal was to fix 13 before the merge and put the rest in the backlog. Entry 101 got the CI result. Claude Code had described API-19 to the agents as a risk endpoint; it is the forecast totals (FR-85), which firewall and tidy corrected.
+* What I accepted / rejected / changed: The review is accepted. Corrected: the proposal has 12 findings to fix, not 13. Fixed before the merge, because each is small and changes no result: QA-P5-01, CQ-P5-01, CQ-P5-02 (deviation row now, the code move to Phase 6), QA-P5-02 with CQ-P5-09, QA-P5-03, QA-P5-04, QA-P5-05, QA-P5-06, QA-P5-07, CQ-P5-04, CQ-P5-06 and CQ-P5-07. Backlog: SEC-P5-01 goes into the existing purge item (the growth is bounded); SEC-P5-02 is accepted with a deviation row and a backlog item (minimum group size or a warning), because the seed has at least 6 stations per warehouse; CQ-P5-03, CQ-P5-05 and CQ-P5-08 with their reasons (no change in behaviour; CQ-P5-05 goes with the P8-T9 engine clean-up). The fixes must keep fc-stat-1.0.0, the three gate values and the seed hash.
+* How I verified it (tests, manual trace, diff): each of the 17 findings was read again at its file and line. The shownHours finding was checked by running the function on 10 million values (the correction never applied). Nitpick's first pnpm test:cov run hit the known database timeout (P1002); its second run passed. The review files, metrics rows and report notes were checked with Prettier. Prompt copied from the session transcript.
+
+
+Entry 103 – P5-T8 step 2: Phase 5 review fixes
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T8, step 2: review fixes. Review accepted. Your table has 12 findings to fix, not 13. The findings are in docs/reviews/phase-5/.
+
+  FIX NOW
+  1. QA-P5-01: assert the reason of each of the 12 series whose confidence does not drop. Prove the test can fail: break one reason, show it red, restore.
+  2. CQ-P5-01: one shared helper in contracts for the 28-day count, used by both places.
+  3. CQ-P5-02: deviation row now. The code move goes to the backlog for Phase 6.
+  4. QA-P5-02 / CQ-P5-09: a test that buildInput and inputFor give the same input for a sample of tanks. Include ST020 Petrol 95 (short history) and one tank with missing sales days. If they differ, STOP and show me.
+  5. QA-P5-03: check the literal sentence with "12 hours".
+  6. QA-P5-04: the three missing tests.
+  7. QA-P5-05: remove the dead line and correct the comment. Add a test with the largest number below 24: it must be high risk and show 23.9.
+  8. QA-P5-06: deviation row.
+  9. QA-P5-07: correct the P5-T4 row.
+  10. CQ-P5-04: delete regionSalesHistory and anything only it used.
+  11. CQ-P5-06: the three stale comments.
+  12. CQ-P5-07: reuse the one function.
+
+  BACKLOG
+  - SEC-P5-01: add it to the existing purge item.
+  - SEC-P5-02: accepted. Add a deviation row (a warehouse with a single station for a fuel would reveal its forecast to a dispatcher; the seed has at least 6 stations per warehouse), and a backlog item: minimum group size, or a warning when a warehouse has only one station.
+  - CQ-P5-03, CQ-P5-05 and CQ-P5-08, with their reasons.
+
+  THE FIXES MUST NOT CHANGE ANY RESULT
+  The model version stays fc-stat-1.0.0. The three gate values must stay 8.86%, +2.92% and 84.06%, and the seed hash must stay the same. If any of them changes, STOP and show me.
+
+  CHECKS, LOG, COMMITS
+  - Run what CI runs locally. Skip e2e unless the web app changed. The login_attempt difference in check-seed is known. If the database times out (P1002), run that suite again alone.
+  - Complete Entry 102: what I accepted and why. Add Entry 103 with this exact prompt.
+  - If everything passes, make three commits, no AI attribution:
+    - docs: P5 phase review
+    - fix(forecast): P5 review fixes
+    - docs(prompt-log): entries 102-103
+  - Run gitleaks on the staged files, push to phase-5-forecast, run graphify update . and watch CI with gh pr checks 22 --watch (in the background if it takes long).
+  - Report each fix in one line, the red-then-green proof, the three gate values, and the 8 checks. If anything fails for a cause outside these fixes, show me the error and STOP without fixing it.
+
+  Do not merge.
+  ```
+
+* What Claude Code gave back (1–2 lines): The 12 fixes. QA-P5-01 asserts the reason of each of the 12 series. CQ-P5-01 uses one salesDaysInWindow in the contracts (the third copy in testing/ included). QA-P5-02 adds a test that the API input and the TC-AI-01 input give the same forecast for all 40 series at 02 Nov and 05 Oct 2026. QA-P5-03 checks the literal "12 hours". QA-P5-04 adds three tests (API-10 and API-19 with no sales at all, an engine failure passed on as 500). QA-P5-05 removes the dead line, with a test at the largest number below 24. CQ-P5-04 deletes regionSalesHistory (its test now covers fuelSales). CQ-P5-06 and CQ-P5-07 fix the comments and reuse one function. Docs: deviation rows (sentences outside MOD-EXPL, weekly held-back forecasts, TPL-FC-30, the single-station warehouse, no deliveries in TC-AI-01), one limits line, and backlog items (purge, minimum group size, CQ-P5-03, CQ-P5-05, CQ-P5-08, option C for Phase 9).
+* What I accepted / rejected / changed: Item 4 stopped first: the API's buildInput and the test's inputFor do not give the same input (similar stations only for a short history and in ID order in the API; no deliveries in the test), although the forecast was the same for the 4 sample tanks. Decision: option A. The test checks what the engine reads and the forecast for all 40 series at 02 Nov and 05 Oct 2026, with the field comparison kept for the 4 sample tanks. Deliveries go in a deviation row and in the limits of docs/ai-evaluation.md, and option C (TC-AI-01 with the production buildInput) goes in the backlog for Phase 9, because a trained model may use the deliveries. Items 1, 2, 3, 8 and 9 and the backlog, including the third copy of the 28-day count that was replaced, were accepted as done.
+
+  ```text
+  Option A for item 4, with these additions:
+
+  1. Compare the forecast for all 40 series, not only the 4 sample tanks: the result from the API input must equal the result from the test input (litres, band, confidence, uncertain reasons). Do it for two reference dates: 02 Nov 2026 and 05 Oct 2026, the first one used by TC-AI-01. If it makes the test slow, load the data once and reuse it.
+  2. Keep the detailed field comparison for the 4 sample tanks, as you proposed.
+  3. If any series gives a different forecast, STOP and show me.
+  4. Add the row about the deliveries in docs/sdd-deviations.md, and one line in the limits of docs/ai-evaluation.md.
+  5. Backlog, Phase 9 (before the new engine is switched on): option C. TC-AI-01 must build its inputs with the production buildInput, deliveries included, because a trained model may use them. Same if the orders factor is activated earlier.
+
+  What you already did for items 1, 2, 3, 8 and 9 and the backlog is accepted, including the third copy you replaced.
+
+  Then continue the previous prompt from item 5 to the end, with the same rules: no result may change, the three commits, push, CI watch, and the final report. Put this decision and this prompt in Entry 103.
+
+  Do not merge.
+  ```
+
+* How I verified it (tests, manual trace, diff): QA-P5-01 red then green: with ST012 Diesel's reason changed to "at most 1 missing day" the test failed ("ST012 DIESEL: expected 3 to be less than 2"); restored, 10 of 10 passed. The input comparison passed 12 of 12 (all 40 forecasts equal at both dates). Results unchanged: model fc-stat-1.0.0; TC-AI-01 MAPE 8.86%, bias +2.92%, coverage 84.06% on 1,079 days; seed hash a9f7e50a…9d04, equal to the pinned hash. Local CI checks except e2e (the web app is not changed): audit, knip, lint, format, typecheck, unit tests (API 639, contracts 85, sample-data 58, web 148), build, size, migrate, drift, run summary, API build, duplication and gitleaks passed; check-seed failed on the known login_attempt count. The API tests and the coverage run failed each time on the database migration lock (P1002), in a different file each run; every failed file passed when run alone (9 files, then uc-02-resources.flow), so the local coverage report was not written and the coverage numbers come from CI. Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompts copied from the session transcript.
