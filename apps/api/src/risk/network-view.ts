@@ -6,8 +6,9 @@
 // Only a station with no tank risk at all is "data unavailable" (data_available false, risk null, FR-14).
 // Risk levels, high_risk_stations and the alert order use the exact hours; the shown hours are rounded
 // down to 0.1 h and the sentences to whole hours, so a shown value never looks safer than the data.
-import { fillTemplate, highestRisk, type Network, type PlanStatus } from '@venzini/contracts';
+import { highestRisk, type Network, type PlanStatus } from '@venzini/contracts';
 import type { Station, TankRecord } from '../data/data.types';
+import { highRiskReason } from '../explanation/risk-reasons';
 import type { ResourceVersionRecord } from '../resources/resource.repository';
 import type { TankRisk } from './engine/risk-scorer';
 
@@ -18,24 +19,6 @@ import type { TankRisk } from './engine/risk-scorer';
  */
 export function shownHours(hours: number): number {
   return Math.floor(hours * 10) / 10;
-}
-
-/**
- * The FR-27 reason of a high-risk tank (TPL-RISK-H family, catalogue tpl-1.3.0), always true:
- * an empty tank; less than 1 hour; exactly 1 whole hour (singular); otherwise whole hours rounded down.
- */
-export function highRiskReason(
-  stationId: string,
-  fuelName: string,
-  levelL: number,
-  hours: number,
-): string {
-  const values = { station: stationId, fuel: fuelName };
-  if (levelL <= 0) return fillTemplate('TPL-RISK-HE', values);
-  const whole = Math.floor(hours);
-  if (whole < 1) return fillTemplate('TPL-RISK-H0', values);
-  if (whole === 1) return fillTemplate('TPL-RISK-H1', values);
-  return fillTemplate('TPL-RISK-H', { ...values, hours: whole });
 }
 
 export interface NetworkInput {

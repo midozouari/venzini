@@ -1,6 +1,10 @@
-// The forecast's sentences (ALG-08, D-11, TPL-FC-01 to 30, added in catalogue tpl-1.2.0): each factor,
-// the uncertain reason and the baseline note, filled from the engine's numbers with fillTemplate. No text
-// is generated; every blank comes from the input or the result (TC-AI-04b). Pure.
+// The forecast's sentences (MOD-EXPL, ALG-08, D-11, TPL-FC-01 to 30, added in catalogue tpl-1.2.0): each
+// factor, the uncertain reason and the baseline note, filled from the engine's numbers with fillTemplate.
+// No text is generated; every blank comes from the input or the result (TC-AI-04b). Pure.
+//
+// Forecast uses Explanation, never the opposite (P6-T0): this file imports nothing from forecast/. It
+// declares only the facts its sentences read; the engine's ForecastResult (forecast/engine/
+// forecast-engine.ts) must fit them, which the compiler checks where ForecastService calls explainForecast.
 import {
   displayDay,
   type Factor,
@@ -10,10 +14,51 @@ import {
   type WeatherCondition,
 } from '@venzini/contracts';
 import type { z } from 'zod';
-import type { FactorResult, ForecastResult, UncertainReason } from './engine/forecast-engine';
 
 type FactorRow = z.infer<typeof Factor>;
-type Of<F extends FactorResult['factor']> = Extract<FactorResult, { factor: F }>;
+
+/** One engine factor with the values its sentence needs (the engine's FactorResult, TPL-FC-01 to 06). */
+export type FactorFacts = { impactPct: number; available: boolean } & (
+  | { factor: 'recent_sales'; averageLitres: number; day: string; degraded: boolean }
+  | {
+      factor: 'seasonality';
+      month: number;
+      indexPct: number;
+      change: { month: number; refMonth: number; usualPct: number } | null;
+    }
+  | {
+      factor: 'weather';
+      strongest: {
+        date: string;
+        condition: WeatherCondition;
+        tempC: number;
+        effectPct: number;
+      } | null;
+      missingDays: number;
+    }
+  | { factor: 'local_events'; event: { date: string; name: string; impactPct: number } | null }
+  | { factor: 'calendar'; holiday: { date: string; name: string; effectPct: number } | null }
+  | { factor: 'previous_orders'; ratioPct: number | null }
+);
+
+/** Why a forecast is uncertain (the engine's UncertainReason, BR-27). */
+export type UncertainReason =
+  'short_history' | 'missing_weather' | 'missing_sales_days' | 'variation';
+
+/** What the sentences read from the engine's result (its ForecastResult). */
+export interface ForecastFacts {
+  overallConfidence: number;
+  baseline: 'own' | 'similar_stations';
+  factors: readonly FactorFacts[];
+  confidenceNotes: {
+    reasons: readonly UncertainReason[];
+    variationPct: number;
+    missingSalesDays: number;
+    missingWeatherDays: number;
+  };
+}
+
+type Of<F extends FactorFacts['factor']> = Extract<FactorFacts, { factor: F }>;
 
 const MONTHS = [
   'January',
@@ -44,7 +89,7 @@ const higherLower = (n: number) => (n > 0 ? 'higher' : 'lower');
 export interface ExplainContext {
   stationId: string;
   fuelName: string;
-  result: ForecastResult;
+  result: ForecastFacts;
 }
 
 export interface Explanations {
@@ -101,7 +146,7 @@ function reasonSentence(
   }
 }
 
-function factorSentence(f: FactorResult, ctx: ExplainContext): string {
+function factorSentence(f: FactorFacts, ctx: ExplainContext): string {
   switch (f.factor) {
     case 'recent_sales':
       return recentSales(f, ctx);

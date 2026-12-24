@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ForecastInput, ForecastResult } from '../../src/forecast/engine/forecast-engine';
 import { addDays } from '../../src/forecast/engine/stat/days';
 import { statisticalForecast } from '../../src/forecast/engine/stat/statistical-engine';
-import { explainForecast, tankLevelFactor } from '../../src/forecast/forecast-explanations';
+import { explainForecast, tankLevelFactor } from '../../src/explanation/forecast-explanations';
 import { inputFor, loadSampleData, type SampleData } from './forecast-backtest';
 
 const FUEL_NAMES: Record<string, string> = { P95: 'Petrol 95', DIESEL: 'Diesel' };

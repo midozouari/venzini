@@ -17,7 +17,11 @@ import { ReferenceDataRepository } from '../data/reference-data.repository';
 import type { ForecastEngine, ForecastResult } from './engine/forecast-engine';
 import { addDays } from './engine/stat/days';
 import { NoUsableSalesError } from './engine/stat/sales-series';
-import { explainForecast, sortFactors, tankLevelFactor } from './forecast-explanations';
+import {
+  explainForecast,
+  sortFactors,
+  tankLevelFactor,
+} from '../explanation/forecast-explanations';
 import {
   buildInput,
   forecastId,

@@ -2,7 +2,7 @@
 // those the seeded year never reaches (decision table: factor state → template).
 import { describe, expect, it } from 'vitest';
 import { stockout } from '@venzini/contracts';
-import type { FactorResult, ForecastResult } from './engine/forecast-engine';
+import type { FactorResult, ForecastResult } from '../forecast/engine/forecast-engine';
 import { explainForecast, sortFactors, tankLevelFactor } from './forecast-explanations';
 
 const WEEK = ['03', '04', '05', '06', '07', '08', '09'].map((d) => `2026-11-${d}`);
