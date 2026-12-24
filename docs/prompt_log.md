@@ -3357,5 +3357,208 @@ Entry 105 – P6-T0: Phase 6 start (migration lock, explanation module)
   ```
 
 * What Claude Code gave back (1–2 lines): The cancelled run had only created phase-6-routing from main (9ffc67e, not pushed) and corrected the status line of CLAUDE.md and AGENTS.md (Phases 1 to 5 merged, Phase 6 in progress); both kept. P6-T0a: `PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1` only for the deploys of the per-file test schemas (`test/support/test-app.ts`); no migration touches roles, default privileges or extensions; checked on Prisma 7.10.1 (lock held by another session: deploy with the variable 6.3 s, without it P1002). test:api 119 s, 116 s, 124 s (124 s before the fix, which passed that time) and test:cov, all green, no P1002. P6-T0b: `apps/api/src/explanation/` (MOD-EXPL) with `forecast-explanations.ts` and `risk-reasons.ts` (`highRiskReason`) and their tests; explanation imports nothing from forecast/ or risk/ (it declares the facts its sentences read, `ForecastFacts`, checked against the engine's `ForecastResult` by the compiler); deviation row updated, both backlog items closed.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted as delivered, including the late gitleaks scan (the three commits were scanned with gitleaks in Docker before the push, not before each commit). New standing rule: run gitleaks in Docker on the staged files before every commit; if it cannot run, stop and say so.
 * How I verified it (tests, manual trace, diff): Prisma docs (advisory locking, environment variables, v7) and a lock probe on a throwaway schema in venzini_test. Locally, as CI: audit, knip, lint, format:check, typecheck, test, build, size, db:migrate, db:drift, db:check-seed (only the known login_attempt difference: 22 rows, expected 10), test:api, test:cov (89 files) and the coverage summary (statements 96.67% and branches 92.88%, unchanged with the same 2015 statements; MAPE 8.9%, bias +2.9%, band 84.1%, BVA 79/79, complexity ≤ 10). TC-AI-04b and TC-AI-04c pass; only the import path of forecast-sentences.seed.spec.ts changed. E2E skipped (web app unchanged). Prompt copied from the session transcript.
+
+
+Entry 106 – P6-T1 to P6-T4 plan: allocation, routing (ALG-04) and cost (ALG-05)
+
+* Prompt (exact):
+
+  ```text
+  P6-T0 accepted. Entry 105: accepted as delivered, including the late gitleaks scan.
+  From now on, run gitleaks in Docker on the staged files BEFORE every commit. If it cannot run, STOP and tell me.
+
+  P6-T1 to P6-T4, ENGINE PART: ALLOCATION, ROUTING (ALG-04) AND COST (ALG-05). PLAN ONLY.
+  Write no code, commit nothing. Show me the plan and STOP.
+
+  READ FIRST
+  - CLAUDE.md, docs/backlog.md (Open for Phase 6), docs/sdd-deviations.md.
+  - SDD 5.9.3 to 5.9.5, 5.10.1, 5.10.2, 8.1, 8.2. SRS FR-26 to FR-43, FR-78, AIC-03, BR-04 to BR-08, BR-16 to BR-25, BR-31, TC-AI-03, TC-AI-03b.
+  - risk/engine, the distance matrix, packages/contracts/src/plans.ts, the plan tables in schema.prisma, and packages/sample-data/src/planning.ts (the MVP's scripted version, for reference only).
+
+  THE EQUATIONS (blank in the SDD PDF, copied here from my Word source)
+  - Eq. 18: w*(s) = argmin over w of dist(s, w)
+  - Eq. 19: g_i = min(q_i, R_(i-1)); R_i = R_(i-1) - g_i; R_0 = stock(w, fuel), stations in priority order
+  - Eq. 20: t_j = max(a_j, t_i + u_i + tau_ij), with t_j <= b_j (a, b = window opening and closing)
+  - Eq. 21: u_i = 15 + 3 * q_i / 1000 minutes
+  - Eq. 22: t_dep(2) = t_ret(1) + 30 min; t_ret(2) <= 22:00. The depot opens at 05:00.
+  - Eq. 23: minimise in this order (N_stockout, sum over unserved s of (n + 1 - rank_s), sum of route costs). N_stockout = stops reached after their stockout time + high-risk stations left unserved.
+  - Eq. 24: insertion cost of k between i and j = d_ik + d_kj - d_ij
+  - Eq. 25: 2-opt gain = d_ac + d_bd - d_ab - d_cd, kept if < 0
+  - Eq. 26: cost_v = D_v * c_v * p, D_v includes the return leg
+  - Eq. 27: plan cost = sum of route costs
+  - Eq. 28: diff = cost(edited) - cost(optimal)
+  - Eq. 29: diff % = round(diff / cost(optimal) * 100, 1)
+  Search: cheapest insertion in priority order, first trips before second trips; then local search (2-opt within a route, relocate between routes of the same warehouse) in a seeded random order, first improvement, unserved stations retried after each pass. It stops when nothing improves, after 200,000 evaluations, or after 8 s (time_limited = true).
+
+  THE PLAN MUST COVER
+  1. The modules and files: pure engines (no database, clock, environment or Math.random), types, interface and injection token like FORECAST_ENGINE, and the PlanValidator as separate code that never reuses the optimizer's own checks.
+  2. The inputs and outputs of each engine, and how they map to PlanView and the tables.
+  3. The steps from resources to plan: missing resources (ERR-PLAN-01/02), tanker-driver pairs, allocation, insertion, second trips, local search, compartments, times, cost, unserved with its reason, validation.
+  4. The split into 2 builds, small enough for one session each, with what each one proves.
+  5. The tests by STQA technique: every limit as boundary values, TC-AI-03 (100 plans, 0 violations), TC-AI-03b (10 instances of at most 8 stations against an exhaustive search, cost gap <= 5%), determinism (same input and seed, same plan; input order must not matter), and the tests that must fail when a constraint is removed on purpose.
+  6. The expected speed on the seed, and how you will measure it.
+
+  POINTS TO SETTLE. For each: what the documents say, your recommendation, the effect on the plan.
+  a. Two fuels, one tanker. BR-24 allows one tanker per station and each tanker loads only at its home warehouse, but Eq. 19 works per fuel and could send two fuels of one station to two warehouses. My preference: one warehouse per station and per plan. Propose the exact rule.
+  b. Stock given to a station that then fits on no route. My preference: it goes back and the next stations can use it.
+  c. A station that needs more than a tanker can carry, or more than what is left: full quantity, reduced quantity (FR-28, BR-06), or unserved?
+  d. Waiting time. Eq. 20 allows waiting before a window opens, but FR-78 says return = departure + driving + unloading, to the minute. Can the departure be chosen so both hold?
+  e. Must a first trip also be back by 22:00? BR-23 says a trip may last more than one day; Eq. 22 limits only the second trip.
+  f. Which clock time the hours to stockout start from, to compare them with an arrival time.
+  g. What counts as one evaluation, and whether the 200,000 apply to the whole plan or to each warehouse. The 8 s limit must not make normal runs non-deterministic.
+  h. A tanker or driver still on an open trip of an earlier day: available or not?
+  i. Rounding of km, minutes and cost, so the totals shown equal the sum of the routes shown (AC-16; stored with 3 decimals, shown with 2, half-even).
+  j. The code shared with the MVP's planning.ts: what moves to contracts, what stays separate, and why.
+  Add any other contradiction or gap you find in the documents. Do not guess silently.
+
+  OUT OF SCOPE FOR NOW: the endpoints (API-11, API-12, API-P2), saving plans, the worker thread, the reasons of every stop, the "resources changed" flag. Only say what the engine must provide for them.
+
+  LOG
+  Complete Entry 105. Add Entry 106 with this exact prompt. Leave both uncommitted; they go in with the first build.
+  ```
+
+* What Claude Code gave back (1–2 lines): A plan only, no code: the routing and cost engines (modules, inputs and outputs, steps from resources to a validated plan), a split into 2 builds, the tests by technique (BVA, TC-AI-03, TC-AI-03b, determinism, tests that must fail when a constraint is removed), the expected speed, and a recommendation for each of the points a to j plus the other gaps found in the SDD and SRS.
+* What I accepted / rejected / changed: Plan approved with changes (Entry 107): rule a changed to one warehouse per station chosen by its most urgent requested fuel; waits that cannot be removed allowed and reported per stop (deviation from FR-78); SC-03c uses the fallback; the 2-build split kept with CostCalculator in Build 1; additions for preflight (no warehouse with both a pair and stock), the size cap, trip 2 rechecks, construction always complete, stored and shown totals, the ERR-DATA-03 flag, test-only removable checks and an SC-02 report.
+* How I verified it (tests, manual trace, diff): Read SDD 5.9.3 to 5.9.6, 5.10.1 to 5.10.3, 8.1 to 8.3 and the module table, SRS FR-26 to FR-43, FR-78, AIC-03, the business rules register and TC-AI-03/03b (text extracted from the PDFs), and the code: the risk engine, the distance matrix, plans.ts, the plan tables and the MVP planning.ts. Prompt copied from the session transcript.
+
+
+Entry 107 – P6-T1 to P6-T3: Build 1 (allocation, construction, cost, validator)
+
+* Prompt (exact):
+
+  ```text
+  Plan approved with the changes below. Build 1 now (P6-T1 to P6-T3 of your plan). Direct build, no new plan. Do NOT start local search, endpoints, saving or the worker thread. Log this prompt as Entry 107 in docs/prompt_log.md.
+
+  ANSWERS TO YOUR QUESTIONS
+
+  1. Rule a: CHANGED. One warehouse per station per plan, chosen by the station's most urgent fuel:
+     - Deciding fuel = the requested fuel (Eq. 17 > 0) with the fewest hours to stockout (null last); ties: larger request, then fuel ID.
+     - Warehouse = the closest one with at least 100 L of the deciding fuel left when the station's turn comes; distance ties: lower warehouse ID.
+     - If no warehouse has the deciding fuel, that fuel is no_stock and the next most urgent requested fuel decides.
+     - The other fuel is given from the same warehouse, on the same tanker (BR-24); if it has less than 100 L there, it is no_stock.
+     - Why: with "any needed fuel", a station about to run out of Diesel could get only Petrol 95 because its closest warehouse still has some.
+     - FR-34 then holds exactly for the deciding fuel. The other fuel may come from a non-closest warehouse that is not empty at the closest: log this as a deviation (FR-34 / AIC-03 against BR-24).
+     - fallbacks[] lists a fuel only when the closer warehouse really has none of it left, so TPL-FB-01 is never false.
+     - PlanValidator checks BR-17 on the deciding fuel, with its own code.
+
+  2. Point d: as you recommend. Waits that cannot be removed are allowed and reported per stop (waitMin). Log it as a deviation from FR-78.
+
+  3. SC-03c: use the fallback. The SRS already answers it: FR-39 says no stock at a warehouse blocks only its stations and "the plan stops entirely only when no station can be served"; FR-34 and SDD 5.9.3 send them to the next warehouse. (The SC-03 sentence is in AC-09, not AC-12.) So SC-03c gives a plan, SC-03a and SC-03b give ERR-PLAN-01.
+
+  4. Two builds: OK as split. CostCalculator stays in Build 1.
+
+  Points b, c, e, f, g, h, i, j and gaps 1 to 11: approved as you recommend, with these additions.
+
+  ADDITIONS
+
+  - Preflight: also return ERR-PLAN-01 when no single warehouse has both a tanker-driver pair and stock of a needed fuel (example: pairs only at W1, stock only at W2). Name what is missing. Test it.
+  - Point c: the size cap uses the tanker of that warehouse that can carry the most of this station's request. If the two fuels don't both fit, the deciding fuel is filled first. Ties: lower tanker ID.
+  - Trip 2 depends on trip 1: any change to trip 1 (insertion now, moves in Build 2) must recheck the tanker's trip 2: departure, windows, back by 22:00. Add a test where an insertion into trip 1 is refused only because it breaks trip 2.
+  - Point g: construction always runs to the end. The evaluation budget and shouldStop() only stop the local search, so a plan is always complete.
+  - Point i: the stored plan total is the sum of the stored route costs (3 decimals); the shown total is the sum of the shown route costs (2 decimals).
+  - Gap 8: the SDD says the plan is flagged ERR-DATA-03 when the price or a consumption is missing, so the result must carry that flag, not only null costs.
+  - Removable feasibility checks are for tests only: the default is all of them, and the module binding never passes a list.
+  - FR-38 says unserved stations are the lowest-priority ones. Run SC-02 and report every unserved station that ranks above a served one, with its reason. Report only, don't change the algorithm for it.
+
+  RECORD
+  - docs/sdd-deviations.md: one row per real deviation (rule a, waits against FR-78, unloading rounded up, shown totals, objective instead of Eq. 25 alone, and any other you apply).
+  - docs/backlog.md: contract fields for waitMin, unpaired tankers and the ERR-DATA-03 flag; no warning for a driver on an open trip; carry-over source; km totals shown with 1 decimal; route colors repeating above 8 tankers.
+
+  TESTS
+  - Everything your plan lists for Build 1: boundary values, equivalence classes, decision tables, trip states, one broken plan per validator rule, the removed-constraint tests, shuffled-input determinism, and TC-AI-03 on construction alone (100 plans, 0 violations).
+  - Decision table for rule a: deciding fuel at the closest / only at the next / nowhere, crossed with the other fuel there / not there.
+  - If TC-AI-03 finds a violation, fix the planner. Never loosen the validator or change the generated cases to make it pass.
+
+  THEN
+  - Run lint, typecheck, unit tests, test:api, test:cov, knip and gitleaks (gitleaks BEFORE any commit).
+  - STOP before committing and report: files added, test counts, coverage, TC-AI-03 numbers (plans, violations, served, unserved), the SC-02 list, deviations added, and anything you did differently from the plan.
+  ```
+
+* What Claude Code gave back (1–2 lines): Build 1 of Phase 6 with no endpoints: rule a allocation, Eq. 20–24 construction with the trip-2 recheck, the ALG-05 CostCalculator, an independent PlanValidator, TC-AI-03 on construction (100 plans, 0 violations), the SC-02 report, 8 deviation rows and 5 backlog items. Stopped before committing.
+* What I accepted / rejected / changed: Build 1 accepted with one correction: deviation row 8 (objective) was wrong; the objective is SDD Equation 23 key by key, and the only deviation is keeping a 2-opt move when it improves Eq. 23 instead of a negative Eq. 25 gain. Asked for a check of the SC-02 compartments and of the Entry 107 additions before the commit.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, pnpm test (802 API unit tests), test:api (935 + 1 todo), test:cov (routing engine 98.4% statements, 99.4% lines; cost at 100%), knip, gitleaks in Docker on the staged files; SC-01 to SC-04 traced by hand on the seed.
+
+
+Entry 108 – P6 Build 1: objective row fixed, SC-02 compartments and Entry 107 additions checked
+
+* Prompt (exact):
+
+  ```text
+  Build 1 is accepted, with one correction and a short check before the commit. Do not start Build 2. Log this prompt as Entry 108 and fill the "accepted" line of Entry 107.
+
+  1. FIX DEVIATION ROW 8 (docs/sdd-deviations.md). "Served stations first, then Eq. 25 distance" is wrong and was never approved. The objective is SDD Equation 23, compared key by key:
+     - key 1: number of projected stockouts = stops reached strictly after their stockout time + stations with a high-risk fuel that gets 0 L;
+     - key 2: sum of (n + 1 - rank) over the stations with no stop, n = number of ranked stations;
+     - key 3: total route cost (total km when a cost is missing, ERR-DATA-03).
+     The only deviation is this one: Eq. 25 says a 2-opt move is kept if its distance gain is negative; we keep a move when it improves Eq. 23, as the SDD pseudocode says. Rewrite the row that way. Search the code, comments, backlog and prompt log for the wrong version and correct it there too.
+
+  2. CHECK THE COMPARTMENTS IN SC-02. Two stops of the same fuel on one trip must be able to share a compartment (BR-31: one fuel per compartment, and the load of a fuel is at most the total size of its compartments).
+     - Show for both trips of T-02: each compartment with its size, fuel and litres, and the stops with their litres per fuel.
+     - Show why ST013 (Diesel 4,100 L), ST008 (P95 3,000 L) and ST006 (P95 5,900 L) fit in neither trip.
+     - If there is no test where two stops of the same fuel share one compartment, add one.
+
+  3. CHECK MY ADDITIONS FROM ENTRY 107, because the chat was compacted during the build. Read the entry again and give one line per item: done or not, with the file and the test that proves it:
+     - ERR-PLAN-01 when no single warehouse has both a tanker-driver pair and stock of a needed fuel;
+     - size cap from the tanker that can carry the most of the request, deciding fuel filled first;
+     - stored total = sum of stored route costs (3 decimals), shown total = sum of shown route costs (2 decimals);
+     - ERR-DATA-03 flag in the result, not only null costs;
+     - module binding never passes a list of checks;
+     - fallbacks[] only when the closer warehouse really has less than 100 L of that fuel.
+     Also report SC-01 (the normal day): stations served and unserved, trips, total km and cost.
+
+  THEN
+  - If 2 shows a bug, or anything in 3 is missing: STOP, report it, and commit nothing.
+  - If all is fine: run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, then gitleaks on the staged files. Commit in small logical commits without any AI attribution, push to phase-6-routing (PR #24), and run gh pr checks 24 --watch.
+  - Checks green: report the results of 1, 2 and 3. A check fails: show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): Row 8 rewritten to Equation 23 (no other copy of the wrong wording in code, backlog or log); SC-02 traced (no compartment bug) and a shared-compartment test added; the Entry 107 additions checked, with one mismatch: the size cap picks the tanker by the most deciding fuel, not by the most of the whole request. Stopped without committing. **Note (Entry 110):** the size-cap mismatch was not real, and the tanker A / B example was wrong: with the deciding fuel filled first inside each tanker, B carries Diesel 25,000 + P95 0, like A, and choosing by the largest total always picks the same tanker as the original code.
+* What I accepted / rejected / changed: Accepted the report and asked for the size-cap fix: choose the tanker carrying the largest total of the request (ties: lower tanker ID), deciding fuel still filled first inside each tanker, with the tanker A / B test and a tie test, then the checks and the commits.
+* How I verified it (tests, manual trace, diff): SC-02 and SC-01 dumped from the planner on the seed; new planner test (2 P95 stops in one compartment) passes; size-cap code and tests re-read against Entry 107.
+
+
+Entry 109 – P6 Build 1: size cap by the largest total
+
+* Prompt (exact):
+
+  ```text
+  Yes, change it. Log this prompt as Entry 109 and complete Entry 108.
+
+  1. sizeCap (compartments.ts): choose the tanker that carries the largest total of the station's request, ties to the lower tanker ID. Inside each tanker the deciding fuel is still filled first. Why: a station gets one tanker per plan (BR-24), so choosing by the deciding fuel alone can leave its other fuel at 0 L even when that fuel is high risk too.
+  2. Add the test with tankers A and B from your report (Diesel 25,000 + P95 15,000: B is chosen, Diesel 24,000 + P95 12,000), and one test for a tie on the total.
+  3. Run TC-AI-03 and SC-01 to SC-04 again. SC-01 must stay at 19 of 19 served, 7 trips, 198.90 km, $140.651. Report any number that changed.
+  4. Run lint, format:check, typecheck, unit tests, test:api, test:cov, knip. Stage everything, then gitleaks on the staged files.
+  5. If all pass: small logical commits, no AI attribution, push to phase-6-routing (PR #24), then gh pr checks 24 --watch.
+
+  Checks green: report the commits, the test counts, the coverage and any changed number. If anything fails: show the error and STOP without fixing it. Do not start Build 2.
+  ```
+
+* What Claude Code gave back (1–2 lines): Changed sizeCap to the largest total and added the two tests; both fail, because the tanker A / B example in the Entry 108 report was wrong: with the deciding fuel filled first inside each tanker, B carries Diesel 25,000 and P95 0, like A. Stopped without committing and asked which rule applies inside a tanker.
+* What I accepted / rejected / changed: Chose Option 2 (the deciding fuel first inside each tanker, as before); the Entry 109 rule is cancelled because the approved example was wrong. Asked to restore the original sizeCap, add correct tests, check that a fuel cut to 0 L is listed unserved, add a backlog line and correct the Entry 108 explanation.
+* How I verified it (tests, manual trace, diff): compartments.spec.ts: the 2 new tests fail (26 pass); traced by hand.
+
+
+Entry 110 – P6 Build 1: original size cap restored, correct tests, commits
+
+* Prompt (exact):
+
+  ```text
+  Option 2. Log this prompt as Entry 110 and complete Entry 109. My Entry 109 rule is cancelled: the example I approved was wrong.
+
+  1. Restore the original sizeCap (deciding fuel first inside each tanker) and remove the two failing tests.
+  2. Add correct tests for it: one where two tankers both hold all of the deciding fuel and the other fuel decides, one tie won by the lower tanker ID, and one where a small urgent request keeps its full quantity although the other fuel would give a larger total (one 10,000 L compartment, deciding Diesel 4,000, P95 10,000: Diesel 4,000, P95 0).
+  3. Check that a requested fuel cut to 0 L by the size cap appears in unserved with a reason, like any other unserved fuel, and is never dropped silently. Add a test if there is none. If the code does drop it: STOP and report, commit nothing.
+  4. docs/backlog.md: one line. When an order is larger than any tanker, the second fuel can get 0 L; to look at again with real data.
+  5. Correct the wrong A / B explanation in Entry 108 with a short note saying that the mismatch was not real.
+  6. Run TC-AI-03 and SC-01 to SC-04. SC-01 must stay at 19 of 19 served, 7 trips, 198.90 km, $140.651. Report any number that changed.
+  7. Run lint, format:check, typecheck, unit tests, test:api, test:cov, knip. Stage everything, then gitleaks on the staged files.
+  8. If all pass: small logical commits, no AI attribution, push to phase-6-routing (PR #24), then gh pr checks 24 --watch.
+
+  Checks green: report the commits, the test counts, the coverage and any changed number. If anything fails: show the error and STOP without fixing it. Do not start Build 2.
+  ```
+
+* What Claude Code gave back (1–2 lines): Original sizeCap restored and the 2 failing tests removed; 3 correct size-cap tests added; a fuel cut to 0 L by the size cap is already listed unserved with reason capacity (allocation.spec.ts); backlog line added and Entry 108 corrected; checks run, committed and pushed to PR #24.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): compartments.spec.ts (13 pass); TC-AI-03 and SC-01 to SC-04 re-run; lint, format:check, typecheck, unit tests, test:api, test:cov, knip; gitleaks in Docker on the staged files; gh pr checks 24.

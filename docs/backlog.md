@@ -188,6 +188,18 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Open for Phase 6 (P5-T7, FR-27, TC-AI-04c).** Every plan stop gets its reason (`stop.reason`, API-11), medium and low risk included: the TPL-RISK-H family (with H1, H0 and HE), TPL-RISK-M and TPL-RISK-L, with hours rounded down as in API-09, and the FR-27 generic reason (risk level and time to stockout only) when template data is missing. Then turn the todo in `apps/api/test/api/tc-ai-04c-coverage.e2e-spec.ts` ("every medium- and low-risk station has a reason") into a real test that counts stops without a reason (0). The API-09 contract stays as it is: today it gives a reason only for high-risk tanks (16 seeded stations, 5 medium and 11 low, have none).
 
+**Open for Phase 6, endpoints (P6-T2, Entry 107).** The plan contract (API-10 and API-11) has no field yet for three things the routing engine gives: the wait at each stop (`waitMin`, a deviation from FR-78, `docs/sdd-deviations.md`), the tankers left without a driver (FR-35 pairing in ID order) and the ERR-DATA-03 flag (cost not computed because the fuel price or a tanker's consumption is missing). Add them to `packages/contracts/src/plans.ts` and the mock fixtures with the endpoints.
+
+**Open for Phase 6, endpoints (P6-T2, Entry 107).** No warning is given when a driver of the day is still on an open trip of another plan (a planned trip with no return time). Decide with the endpoints whether plan generation warns about it.
+
+**Open for Phase 6, endpoints (P6-T1, Entry 107).** Carry-over: the source of the quantities a station still waits for from an earlier plan is not decided. The engine takes each station's request as given.
+
+**Open for Phase 9 (P6-T1, Entry 110).** When an order is larger than any tanker of its warehouse, the size cap fills the deciding fuel first, so the second fuel can get 0 L (listed unserved, reason `capacity`); look at this again with real data.
+
+**Open for Phase 8 (P6-T3, Entry 107).** Distance totals are stored in hundredths of a km; the screens show them with 1 decimal ("123.4 km").
+
+**Open for Phase 8 (P6-T3, Entry 107).** There are 8 route color tokens; with more than 8 tankers in a plan the colors repeat. Decide how a 9th route is told apart (label or pattern).
+
 **Closed in P6-T0 (P5 review, CQ-P5-02).** Move the ALG-08 sentence filling into an `explanation/` module (MOD-EXPL, SDD Appendix B): the forecast sentences of `apps/api/src/forecast/forecast-explanations.ts` and `highRiskReason` of `apps/api/src/risk/network-view.ts`. Phase 6 needs the TPL-RISK-H family for every plan stop (FR-27), so do it before the plan uses them (`docs/sdd-deviations.md`, P5-T8). **Done:** `apps/api/src/explanation/` holds `forecast-explanations.ts` and `risk-reasons.ts` (`highRiskReason`) with their tests; Forecast and Risk import it, never the opposite. A move only: no sentence, template version or result changed, and TC-AI-04b and TC-AI-04c pass unchanged (`docs/sdd-deviations.md`, P5-T8, P6-T0).
 
 **Open for Phase 8 (P5 review, SEC-P5-02).** API-19 has no minimum group size: if a warehouse ever served a single station with a tank of a fuel, its total would reveal that station's forecast to a dispatcher (D-17). Add a minimum group size, or a warning when a warehouse has only one station for a fuel (master data, API-P2). The seed has at least 6 stations per warehouse, so it cannot happen today (`docs/sdd-deviations.md`, P5-T8).
