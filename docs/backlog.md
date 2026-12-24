@@ -154,10 +154,6 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Watch (P4-T2).** auth-session.e2e-spec.ts failed once as a whole file in a full test:api run (Dec 2026), not reproduced in 5 runs; watch for it.
 
-**Watch (P4-T5).** Flaky e2e on Firefox: forecast-screen test timed out waiting for the station picker search box once (Dec 2026), passed 5/5 on rerun; watch for it. Once on 23 Dec 2026 (P5-T3, pull request #22), E2E (Firefox) took about 17 minutes instead of the usual 3–4, and passed.
-
-**Watch (P4 review).** A test file timed out once during setup waiting on Prisma's migration lock (Dec 2026, coverage run); passed on rerun.
-
 **Closed in P5-T4 (P5-T1).** API-10 and API-19 read only `forecast` rows of the bound engine's model version (`fc-stat-1.0.0`), so the seeded `fc-sim-1.1.0` rows are never returned (`test/api/forecasts.e2e-spec.ts`). API-09 reads forecasts in P5-T5 and must keep the same rule.
 
 **Closed in P5-T4 (P5-T2).** `manual_planning` and ERR-AI-01 are removed (not in the final SRS): the `Forecast` contract's `status` is always `ok`; no usable sales is 422 ERR-DATA-01 "Data unavailable for {station}.", which the forecast screen shows instead.
@@ -178,6 +174,13 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 - `band.growthPerDay: 0.05` alone: S2.
 
 fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or move into the backtest (`apps/api/test/backtest/`).
+
+**Open for Phase 6, first task (P4 review, P5-T7, P5-T8).** The local API tests fail on Prisma's migration lock (P1002, "Timed out trying to acquire a postgres advisory lock", 10 s) when many test files start together: each file creates its own schema and runs `prisma migrate deploy` (`apps/api/test/support/test-app.ts`), and every deploy waits for the same advisory lock. First seen once in Phase 4 (coverage run). In P5-T8 the API tests and the coverage run failed on it four times in a row, each time in a different file before any test ran; every such file passed when run alone, so the local coverage report could not be written. Find a real fix, for example migrate one template schema once and copy or reuse it for each file, not only a longer timeout.
+
+**Open for Phase 8, task: find the cause (P4-T5, P5-T3, P5-T8).** E2E on Firefox is sometimes slow or flaky:
+- the forecast-screen test timed out waiting for the station picker search box once (Dec 2026), and passed 5 of 5 on rerun;
+- about 17 minutes instead of the usual 3–4 on 23 Dec 2026 (P5-T3, pull request #22), and passed;
+- 14 min 40 s on 24 Dec 2026 (P5-T8 review fixes, commit 3a6f636), the third slow run, with the web app unchanged, and passed.
 
 **Open for Phase 6 (P4-T3).** Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).
 

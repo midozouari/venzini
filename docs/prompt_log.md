@@ -3259,7 +3259,7 @@ Entry 103 – P5-T8 step 2: Phase 5 review fixes
   ```
 
 * What Claude Code gave back (1–2 lines): The 12 fixes. QA-P5-01 asserts the reason of each of the 12 series. CQ-P5-01 uses one salesDaysInWindow in the contracts (the third copy in testing/ included). QA-P5-02 adds a test that the API input and the TC-AI-01 input give the same forecast for all 40 series at 02 Nov and 05 Oct 2026. QA-P5-03 checks the literal "12 hours". QA-P5-04 adds three tests (API-10 and API-19 with no sales at all, an engine failure passed on as 500). QA-P5-05 removes the dead line, with a test at the largest number below 24. CQ-P5-04 deletes regionSalesHistory (its test now covers fuelSales). CQ-P5-06 and CQ-P5-07 fix the comments and reuse one function. Docs: deviation rows (sentences outside MOD-EXPL, weekly held-back forecasts, TPL-FC-30, the single-station warehouse, no deliveries in TC-AI-01), one limits line, and backlog items (purge, minimum group size, CQ-P5-03, CQ-P5-05, CQ-P5-08, option C for Phase 9).
-* What I accepted / rejected / changed: Item 4 stopped first: the API's buildInput and the test's inputFor do not give the same input (similar stations only for a short history and in ID order in the API; no deliveries in the test), although the forecast was the same for the 4 sample tanks. Decision: option A. The test checks what the engine reads and the forecast for all 40 series at 02 Nov and 05 Oct 2026, with the field comparison kept for the 4 sample tanks. Deliveries go in a deviation row and in the limits of docs/ai-evaluation.md, and option C (TC-AI-01 with the production buildInput) goes in the backlog for Phase 9, because a trained model may use the deliveries. Items 1, 2, 3, 8 and 9 and the backlog, including the third copy of the 28-day count that was replaced, were accepted as done.
+* What I accepted / rejected / changed: Item 4 stopped first: the API's buildInput and the test's inputFor do not give the same input (similar stations only for a short history and in ID order in the API; no deliveries in the test), although the forecast was the same for the 4 sample tanks. Decision: option A. The test checks what the engine reads and the forecast for all 40 series at 02 Nov and 05 Oct 2026, with the field comparison kept for the 4 sample tanks. Deliveries go in a deviation row and in the limits of docs/ai-evaluation.md, and option C (TC-AI-01 with the production buildInput) goes in the backlog for Phase 9, because a trained model may use the deliveries. Items 1, 2, 3, 8 and 9 and the backlog, including the third copy of the 28-day count that was replaced, were accepted as done. After the report, the review fixes were accepted (Entry 104).
 
   ```text
   Option A for item 4, with these additions:
@@ -3277,4 +3277,40 @@ Entry 103 – P5-T8 step 2: Phase 5 review fixes
   Do not merge.
   ```
 
-* How I verified it (tests, manual trace, diff): QA-P5-01 red then green: with ST012 Diesel's reason changed to "at most 1 missing day" the test failed ("ST012 DIESEL: expected 3 to be less than 2"); restored, 10 of 10 passed. The input comparison passed 12 of 12 (all 40 forecasts equal at both dates). Results unchanged: model fc-stat-1.0.0; TC-AI-01 MAPE 8.86%, bias +2.92%, coverage 84.06% on 1,079 days; seed hash a9f7e50a…9d04, equal to the pinned hash. Local CI checks except e2e (the web app is not changed): audit, knip, lint, format, typecheck, unit tests (API 639, contracts 85, sample-data 58, web 148), build, size, migrate, drift, run summary, API build, duplication and gitleaks passed; check-seed failed on the known login_attempt count. The API tests and the coverage run failed each time on the database migration lock (P1002), in a different file each run; every failed file passed when run alone (9 files, then uc-02-resources.flow), so the local coverage report was not written and the coverage numbers come from CI. Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompts copied from the session transcript.
+* How I verified it (tests, manual trace, diff): QA-P5-01 red then green: with ST012 Diesel's reason changed to "at most 1 missing day" the test failed ("ST012 DIESEL: expected 3 to be less than 2"); restored, 10 of 10 passed. The input comparison passed 12 of 12 (all 40 forecasts equal at both dates). Results unchanged: model fc-stat-1.0.0; TC-AI-01 MAPE 8.86%, bias +2.92%, coverage 84.06% on 1,079 days; seed hash a9f7e50a…9d04, equal to the pinned hash. Local CI checks except e2e (the web app is not changed): audit, knip, lint, format, typecheck, unit tests (API 639, contracts 85, sample-data 58, web 148), build, size, migrate, drift, run summary, API build, duplication and gitleaks passed; check-seed failed on the known login_attempt count. The API tests and the coverage run failed each time on the database migration lock (P1002), in a different file each run; every failed file passed when run alone (9 files, then uc-02-resources.flow), so the local coverage report was not written and the coverage numbers come from CI. Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompts copied from the session transcript. After pushing, CI on pull request #22: 8 of 8 checks green (commit 3a6f636; API 6 min 38 s, E2E Firefox 14 min 40 s); the run summary shows MAPE 8.9%, bias +2.9%, band coverage 84.1%, statements 96.67% and branches 92.88%.
+
+
+Entry 104 – P5-T8 step 3: Phase 5 merge
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T8, step 3: merge. The review fixes are accepted, CI 8 of 8 green on 3a6f636.
+
+  BEFORE THE MERGE
+  1. docs/backlog.md:
+     - Firefox E2E watch item: add 14m40s on 24 Dec 2026 (third slow run, web app unchanged) and move it to Phase 8 as a task: find the cause.
+     - New item, first task of Phase 6: the local API tests fail on Prisma's migration lock (P1002) when many test files start together. Find a real fix (for example, migrate once and reuse it), not only a longer timeout.
+  2. Complete Entry 103 with the CI result. Add Entry 104 with this exact prompt.
+  3. Commit: docs(prompt-log): entries 103-104 and backlog. No AI attribution. Push, and wait for CI 8 of 8 green.
+  4. git fetch, and check that the branch is not behind main. If it is, run gh pr update-branch 22 and wait for CI green again.
+
+  MERGE, exactly like Phase 4 (PR #14)
+  5. Mark PR #22 ready for review, with the title "Phase 5 – Forecast + Risk" and a short description: what was built (ALG-01 to ALG-03, API-09, API-10, API-19), the three gate values, and the review verdict.
+  6. Merge it into main with a regular merge commit, not a squash. Never bypass a protection rule. If the merge is refused, show me the reason and STOP.
+  7. Delete the remote and local phase-5-forecast branches, only after checking that the merge commit is on main.
+  8. Open and merge the merge-log PR, like for Phase 4: complete Entry 104 with the merge commit, its parents and the time.
+  9. Watch CI on main (gh run watch, in the background if it takes long). If anything fails, show me the exact error and STOP without fixing it.
+
+  THEN REPORT
+  - the merge commit, its parents and the time
+  - CI on main, and the open pull requests left
+  - git status: on main, up to date, nothing uncommitted
+  - Phase 5 in numbers: commits, tests before and after, coverage before and after, and the gate values
+
+  STOP there. Do not start Phase 6.
+  ```
+
+* What Claude Code gave back (1–2 lines): docs/backlog.md: the Firefox E2E item is now a Phase 8 task (find the cause), with the 14 min 40 s run of 24 Dec 2026; a new first task of Phase 6 for the P1002 migration lock of the local API tests (a real fix, not a longer timeout). Entry 103 got the CI result.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompt copied from the session transcript.
