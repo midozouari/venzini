@@ -1,7 +1,7 @@
 // TC-AI-03 (SRS 16.3, SDD 8.3; AIC-03, AC-09): 100 generated plans across SC-01 to SC-04 and random seeds,
-// 0 violations of the hard rules found by the independent PlanValidator. P6-T3: the construction alone (the
-// local search comes in Build 2 and runs this test again). If a violation appears, the planner is fixed:
-// the validator and the generated cases are never changed to make it pass.
+// 0 violations of the hard rules found by the independent PlanValidator, for the construction alone (P6-T3) and
+// for the final plan of the local search (P6-T4), which is never worse on Equation 23. If a violation
+// appears, the planner is fixed: the validator and the generated cases are never changed to make it pass.
 //
 // The variants come from sample-data's seeded streams (rngFor('tc-ai-03', scenario, i)); a variant that
 // stops with ERR-PLAN-01 (all drivers or tankers drawn unavailable) is not a plan and is counted apart.
@@ -37,19 +37,31 @@ beforeAll(() => {
   }
 });
 
-describe('TC-AI-03: 0 violations over 100 generated plans (construction, Build 1)', () => {
-  it('finds no violation in 100 plans', () => {
+describe('TC-AI-03: 0 violations over 100 generated plans, construction and local search', () => {
+  it('finds no violation in 100 plans, none worse than its construction (Eq. 23)', () => {
     const summary = runTcAi03(raws);
     expect(summary.plans).toBe(PLANS);
     expect(summary.violations).toEqual([]);
+    expect(summary.worse).toBe(0);
+    expect(summary.better).toBeGreaterThan(0);
     expect(summary.served).toBeGreaterThan(0);
-  });
+  }, 300_000); // 100 full searches: about 8 s, 45 s with coverage, more on CI
 
   it.each(SCENARIOS)('the %s plan itself has no violation', (sc) => {
     const { problem, outcome } = base.get(sc)!;
     expect(outcome.kind).toBe('plan');
     if (outcome.kind === 'plan') expect(validator.check(problem, outcome.result)).toEqual([]);
   });
+
+  it.each(SCENARIOS)(
+    'the %s search ends by itself: under 200,000 evaluations, no time limit',
+    (sc) => {
+      const { outcome } = base.get(sc)!;
+      if (outcome.kind !== 'plan') throw new Error('expected a plan');
+      expect(outcome.result.stats.evaluations).toBeLessThan(200_000);
+      expect(outcome.result.stats.timeLimited).toBe(false);
+    },
+  );
 });
 
 describe('SC-03 (AC-09, FR-39): a missing critical resource', () => {

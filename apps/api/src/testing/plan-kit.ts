@@ -1,0 +1,62 @@
+// A plan state with the trips a test chooses, on a problem of routing-kit.ts, for the local search tests
+// (P6-T4). Every stop gets its full request and its stock is taken; a station on no trip is listed unserved
+// with the reason `window`.
+import { StockLedger } from '../routing/engine/allocation';
+import { Construction, type StopLoad } from '../routing/engine/construction';
+import { Network } from '../routing/engine/network';
+import { PlanObjective } from '../routing/engine/objective';
+import type { PlanState } from '../routing/engine/placement';
+import { pairTankers } from '../routing/engine/preflight';
+import { FEASIBILITY_CHECKS } from '../routing/engine/route-planner';
+import type { RoutingProblem } from '../routing/engine/routing-types';
+
+/** The station IDs of a tanker's first and second trip. */
+export type KitTrips = Record<string, readonly [readonly string[], readonly string[]]>;
+
+export function planState(problem: RoutingProblem, trips: KitTrips): PlanState {
+  const net = new Network(problem);
+  const pairing = pairTankers(net);
+  const construction = new Construction(net, pairing, new Set(FEASIBILITY_CHECKS));
+  const ledger = new StockLedger(net);
+  const rows: PlanState['rows'] = new Map();
+  const stop = (id: string): StopLoad => {
+    const quantities = net.station(id).fuels.map((f) => ({
+      fuelTypeId: f.fuelTypeId,
+      requestedL: f.requestedL,
+      litres: f.requestedL,
+    }));
+    rows.set(id, { unserved: [], fallbacks: [] });
+    return { stationId: id, litres: quantities.reduce((s, q) => s + q.litres, 0), quantities };
+  };
+  for (const t of construction.tankers) {
+    const [first, second] = trips[t.pair.tanker.tankerId] ?? [[], []];
+    t.trips = [first.map(stop), second.map(stop)];
+    for (const s of t.trips.flat()) ledger.take(t.pair.tanker.homeWarehouseId, s.quantities);
+  }
+  for (const s of net.stations)
+    if (!rows.has(s.stationId))
+      rows.set(s.stationId, {
+        unserved: s.fuels.map((f) => ({
+          stationId: s.stationId,
+          fuelTypeId: f.fuelTypeId,
+          reason: { code: 'window', warehouseId: net.warehousesByDistance(s.stationId)[0]! },
+        })),
+        fallbacks: [],
+      });
+  return {
+    ctx: { net, ledger, pairing, rules: { closestWarehouse: true, homeWarehouse: true } },
+    construction,
+    objective: new PlanObjective(
+      net,
+      construction.tankers.map((t) => t.pair.tanker),
+    ),
+    rows,
+  };
+}
+
+/** The trips as "T1: A B | C". */
+export const tripsOf = ({ construction }: PlanState): string[] =>
+  construction.tankers.map(
+    (t) =>
+      `${t.pair.tanker.tankerId}: ${t.trips.map((x) => x.map((s) => s.stationId).join(' ')).join(' | ')}`,
+  );

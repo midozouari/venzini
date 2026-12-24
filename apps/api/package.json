@@ -21,8 +21,10 @@
     "db:check-seed": "tsx prisma/check-seed.ts",
     "backtest:forecast": "tsx test/backtest/run-forecast-backtest.ts",
     "eval:forecast": "tsx test/ai/run-ai-evaluation.ts",
+    "eval:routing": "tsx test/ai/run-routing-evaluation.ts",
     "perf:forecast": "prisma generate && vitest run --mode perf --project perf test/perf/forecast-speed.perf.ts",
-    "perf:network": "prisma generate && vitest run --mode perf --project perf test/perf/network-speed.perf.ts"
+    "perf:network": "prisma generate && vitest run --mode perf --project perf test/perf/network-speed.perf.ts",
+    "perf:routing": "prisma generate && vitest run --mode perf --project perf test/perf/routing-speed.perf.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.2",

@@ -4,11 +4,12 @@ import { type KitProblem, type KitStation, kitProblem } from '../../testing/rout
 import { byUrgency } from './allocation';
 import { InsertionLocalSearchPlanner } from './insertion-local-search-planner';
 import { HardRulePlanValidator } from './plan-validator';
+import type { SolveOptions } from './route-planner';
 import type { FuelRequest, RoutingResult } from './routing-types';
 
-function plan(k: KitProblem): RoutingResult {
+function plan(k: KitProblem, stop: SolveOptions = {}): RoutingResult {
   const problem = kitProblem(k);
-  const outcome = new InsertionLocalSearchPlanner(new Alg05CostCalculator()).solve(problem);
+  const outcome = new InsertionLocalSearchPlanner(new Alg05CostCalculator()).solve(problem, stop);
   if (outcome.kind !== 'plan') throw new Error(`missing ${outcome.missing.join()}`);
   expect(new HardRulePlanValidator().check(problem, outcome.result)).toEqual([]);
   return outcome.result;
@@ -177,12 +178,18 @@ describe('Eq. 19: what is asked or what is left, in whole 100 L, in priority ord
 });
 
 describe('point b: stock given to a station that fits on no trip goes back', () => {
+  // S1 (rank 1) cannot be reached before its window closes; its 5,000 L go to S2.
+  const k = depot(5000, [oneFuel('S1', 50, 5000, { close: 5 * 60 + 10 }), oneFuel('S2', 5, 5000)]);
+
   it('the next station gets it', () => {
-    // S1 (rank 1) cannot be reached before its window closes; its 5,000 L go to S2.
-    const r = plan(
-      depot(5000, [oneFuel('S1', 50, 5000, { close: 5 * 60 + 10 }), oneFuel('S2', 5, 5000)]),
-    );
+    const r = plan(k, { maxEvals: 0 }); // the construction alone
     expect(unserved(r)).toEqual(['S1 P95 window W1']);
+    expect(delivered(r)).toEqual(['S2 P95 5000 W1']);
+  });
+
+  it('S1 is tried again at the end and gets the reason of that last try: S2 took the stock', () => {
+    const r = plan(k);
+    expect(unserved(r)).toEqual(['S1 P95 no_stock']);
     expect(delivered(r)).toEqual(['S2 P95 5000 W1']);
   });
 });

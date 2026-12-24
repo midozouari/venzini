@@ -1,4 +1,4 @@
-// Routing problems from the seeded sample data (SDD 8.2), for TC-AI-03 and the SC-02 report (P6-T3).
+// Routing problems from the seeded sample data (SDD 8.2), for TC-AI-03 and the routing evaluation (P6-T3, P6-T4).
 // Each scenario's tanks are forecast once by fc-stat-1.0.0 at 02 Nov 2026 and scored by ALG-03; the delivery
 // day is 03 Nov 2026 = day 1 of the forecast, so a stockout time is hours × 60 from the day's 00:00
 // (point f). A variant changes levels, stock, availability and windows with its own seeded stream, then
@@ -18,6 +18,7 @@ import { InsertionLocalSearchPlanner } from '../../src/routing/engine/insertion-
 import { HardRulePlanValidator, type Violation } from '../../src/routing/engine/plan-validator';
 import type { RoutingProblem, RoutingStation } from '../../src/routing/engine/routing-types';
 import { inputFor, loadSampleData } from '../backtest/forecast-backtest';
+import { compareKeys, keysOf } from './result-objective';
 
 const DELIVERY_DAY = '2026-11-03';
 const key = (a: string, b: string) => `${a}|${b}`;
@@ -223,39 +224,81 @@ export const PLANS = 100;
 export interface Tc03Summary {
   plans: number;
   stoppedByPreflight: number;
+  /** Of the construction alone and of the final plans together. */
   violations: Violation[];
+  constructionServed: number;
   served: number;
   unservedStations: number;
   unservedFuels: number;
+  constructionStockouts: number;
+  stockouts: number;
+  /** Equation 23 of the final plan against the construction alone: worse must stay 0. */
+  worse: number;
+  better: number;
+  /** The key that decided each better plan. */
+  fewerStockouts: number;
+  lessPriorityLeft: number;
+  cheaper: number;
+  maxEvaluations: number;
 }
 
-/** 100 plans, a quarter per scenario, each from its own seeded variant. */
+/** 100 plans, a quarter per scenario, each from its own seeded variant: construction alone, then with the search. */
 export function runTcAi03(raws: Map<Scenario, RawInstance>): Tc03Summary {
   const s: Tc03Summary = {
     plans: 0,
     stoppedByPreflight: 0,
     violations: [],
+    constructionServed: 0,
     served: 0,
     unservedStations: 0,
     unservedFuels: 0,
+    constructionStockouts: 0,
+    stockouts: 0,
+    worse: 0,
+    better: 0,
+    fewerStockouts: 0,
+    lessPriorityLeft: 0,
+    cheaper: 0,
+    maxEvaluations: 0,
   };
+  const planner = new InsertionLocalSearchPlanner(new Alg05CostCalculator());
+  const validator = new HardRulePlanValidator();
   for (let i = 0; s.plans < PLANS; i++) {
     const scenario = SCENARIOS[i % SCENARIOS.length]!;
     const problem = problemOf(variantOf(raws.get(scenario)!, rngFor('tc-ai-03', scenario, i)));
-    const outcome = new InsertionLocalSearchPlanner(new Alg05CostCalculator()).solve(problem);
-    if (outcome.kind === 'missing') {
+    const outcome = planner.solve(problem);
+    const construction = planner.solve(problem, { maxEvals: 0 });
+    if (outcome.kind === 'missing' || construction.kind === 'missing') {
       s.stoppedByPreflight++;
       continue;
     }
     s.plans++;
     const r = outcome.result;
-    s.violations.push(
-      ...new HardRulePlanValidator()
-        .check(problem, r)
-        .map((v) => ({ ...v, detail: `${scenario} #${i}: ${v.detail}` })),
-    );
+    for (const [label, plan] of [
+      ['search', r],
+      ['construction', construction.result],
+    ] as const)
+      s.violations.push(
+        ...validator
+          .check(problem, plan)
+          .map((v) => ({ ...v, detail: `${scenario} #${i} (${label}): ${v.detail}` })),
+      );
+    const before = keysOf(problem, construction.result);
+    const after = keysOf(problem, r);
+    const change = compareKeys(after, before);
+    if (change > 0) s.worse++;
+    if (change < 0) {
+      s.better++;
+      if (after.stockouts < before.stockouts) s.fewerStockouts++;
+      else if (after.priorityLeft < before.priorityLeft) s.lessPriorityLeft++;
+      else s.cheaper++;
+    }
+    s.constructionStockouts += before.stockouts;
+    s.stockouts += after.stockouts;
+    s.maxEvaluations = Math.max(s.maxEvaluations, r.stats.evaluations);
     const servedIds = new Set(r.routes.flatMap((x) => x.stops.map((st) => st.stationId)));
     s.served += servedIds.size;
+    s.constructionServed += construction.result.routes.reduce((n, x) => n + x.stops.length, 0);
     s.unservedStations += new Set(
       r.unserved.map((u) => u.stationId).filter((id) => !servedIds.has(id)),
     ).size;
