@@ -105,8 +105,10 @@ const between = <T extends { date: string }>(list: readonly T[], from: string, t
   list.filter((x) => x.date >= from && x.date <= to);
 
 /**
- * The ForecastInput ForecastModule will build in P5-T4, from the sample data, for one reference date: only
- * the sales up to `ref`, over the `historyDays` the engine reads (TC-AI-01 passes the bound engine's).
+ * A ForecastInput built from the sample data for one reference date: only the sales up to `ref`, over the
+ * `historyDays` the engine reads (TC-AI-01 passes the bound engine's). The API builds its input with
+ * `buildInput` (src/forecast/forecast-input.ts); the two differ in form only (similar stations always
+ * here, no deliveries) and give the same fc-stat-1.0.0 forecast (test/api/forecast-input-parity.e2e-spec.ts).
  */
 export function inputFor(
   data: SampleData,

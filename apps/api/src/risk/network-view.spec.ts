@@ -1,7 +1,7 @@
 // P5-T6 the API-09 answer builder (pure): the shown hours and the TPL-RISK-H sentences (boundary values),
 // missing data (decision table: level known or not × forecast made or not, per tank), the KPIs of the day,
 // the alert order and as_of. The scorer's tank risks are given directly.
-import { Network, TEMPLATES } from '@venzini/contracts';
+import { Network, riskLevelFromHours, TEMPLATES } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
 import type { Station, TankRecord } from '../data/data.types';
 import type { ResourceVersionRecord } from '../resources/resource.repository';
@@ -104,6 +104,13 @@ describe('shownHours: rounded down to 0.1 h, never above the exact value', () =>
   ])('%s h → %s', (exact, shown) => {
     expect(shownHours(exact)).toBe(shown);
     expect(shownHours(exact)).toBeLessThanOrEqual(exact);
+  });
+  it('the largest number below 24 is high risk and shows 23.9, never 24 (BR-26)', () => {
+    const justBelow24 = 24 - 2 ** -48; // the next double down from 24 (spacing 2^-48 in [16, 32))
+    expect(justBelow24).toBeLessThan(24);
+    expect((justBelow24 + 24) / 2).toBe(24); // nothing lies between it and 24
+    expect(riskLevelFromHours(justBelow24)).toBe('high');
+    expect(shownHours(justBelow24)).toBe(23.9);
   });
 });
 

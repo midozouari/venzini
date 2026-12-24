@@ -1,9 +1,9 @@
 // The sales series ALG-01 forecasts from (SDD 5.9.1, FR-83): the station's own daily sales, or, with a
 // short history, the same-weekday sales of similar stations scaled by tank capacity.
-import { hasShortHistory, SALES_WINDOW_DAYS } from '@venzini/contracts';
+import { hasShortHistory, salesDaysInWindow as countSalesDays } from '@venzini/contracts';
 import type { SalesDay } from '../../../data/data.types';
 import type { ForecastInput, SimilarStationSales } from '../forecast-engine';
-import { daysEndingOn, mean } from './days';
+import { mean } from './days';
 
 /** Litres sold per day; a day without sales data has no entry. */
 export type Series = ReadonlyMap<string, number>;
@@ -12,9 +12,9 @@ export function toSeries(sales: readonly SalesDay[]): Series {
   return new Map(sales.map((s) => [s.date, s.litres]));
 }
 
-/** Days with sales in the 28 days up to the reference date (FR-83). */
+/** Days with sales in the 28 days up to the reference date (FR-83), counted by the shared contracts rule. */
 export function salesDaysInWindow(series: Series, referenceDate: string): number {
-  return daysEndingOn(referenceDate, SALES_WINDOW_DAYS).filter((d) => series.has(d)).length;
+  return countSalesDays(series.keys(), referenceDate);
 }
 
 /** No station with a tank of this fuel has usable sales: no forecast can be made (P5-T4: data unavailable). */

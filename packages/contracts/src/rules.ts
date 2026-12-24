@@ -49,6 +49,21 @@ export function hasShortHistory(daysWithSales: number): boolean {
   return daysWithSales < MIN_SALES_DAYS;
 }
 
+/**
+ * FR-83, FR-19: the number of days with sales in the 28 days up to the reference date. `salesDates` are
+ * the sales record dates ("YYYY-MM-DD"); a date counts once, dates outside the window are ignored.
+ */
+export function salesDaysInWindow(salesDates: Iterable<string>, referenceDate: string): number {
+  const from = new Date(
+    Date.parse(`${referenceDate}T00:00:00Z`) - (SALES_WINDOW_DAYS - 1) * 86_400_000,
+  )
+    .toISOString()
+    .slice(0, 10);
+  const days = new Set<string>();
+  for (const d of salesDates) if (d >= from && d <= referenceDate) days.add(d);
+  return days.size;
+}
+
 /** FR-83: a similar-stations forecast never shows more than 60% confidence (61 → 60, 60 stays 60). */
 export function capSimilarStationsConfidence(confidencePct: number): number {
   return Math.min(confidencePct, SIMILAR_STATIONS_CONFIDENCE_CAP_PCT);

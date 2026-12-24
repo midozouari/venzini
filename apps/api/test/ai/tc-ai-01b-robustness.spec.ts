@@ -6,6 +6,7 @@
 //   missing days are named.
 // - No events: a forecast is still produced with the same confidence. A day without an event row has no
 //   event (P5-T1), so removing events is not missing input (docs/sdd-deviations.md, P5-T3 row on M).
+import { SIMILAR_STATIONS_CONFIDENCE_CAP_PCT } from '@venzini/contracts';
 import type { ForecastEngine, ForecastResult } from '../../src/forecast/engine/forecast-engine';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { inputFor, loadSampleData, type SampleData } from '../backtest/forecast-backtest';
@@ -17,6 +18,27 @@ import {
 } from './forecast-evaluation';
 
 const GAP_DAYS_ABOVE_5_PCT = 2; // 2 of 28 days = 7.1% > 5%; 1 of 28 = 3.6% is not.
+
+/**
+ * The 12 series whose confidence does not drop with 10% of the history removed, and why the 5% rule
+ * leaves them alone (docs/ai-evaluation.md, docs/sdd-deviations.md P5-T3 row): still at most 1 missing
+ * day of 28; already above 5% before (the penalty applies once); or a similar-stations forecast held
+ * at the 60% cap (FR-83).
+ */
+const NOT_LOWER: Record<string, 'at_most_1_gap' | 'already_above_5_pct' | 'similar_cap'> = {
+  'ST001 DIESEL': 'at_most_1_gap',
+  'ST003 DIESEL': 'at_most_1_gap',
+  'ST004 DIESEL': 'at_most_1_gap',
+  'ST007 DIESEL': 'at_most_1_gap',
+  'ST008 P95': 'at_most_1_gap',
+  'ST011 DIESEL': 'at_most_1_gap',
+  'ST016 DIESEL': 'at_most_1_gap',
+  'ST012 DIESEL': 'already_above_5_pct',
+  'ST013 P95': 'already_above_5_pct',
+  'ST015 DIESEL': 'already_above_5_pct',
+  'ST019 P95': 'already_above_5_pct',
+  'ST020 P95': 'similar_cap',
+};
 
 let data: SampleData;
 let engine: ForecastEngine;
@@ -114,16 +136,48 @@ describe('TC-AI-01b: 10% of the sales history removed (fixed seed)', () => {
     }
   });
 
-  it('lowers confidence where the 5% rule newly applies; elsewhere the rule explains why not', () => {
+  it('lowers confidence wherever the 5% rule newly applies', () => {
     for (const s of series) {
-      const before = normal.get(name(s))!.overallConfidence;
-      const after = run.get(name(s))!.overallConfidence;
       const newlyAbove =
         gaps(data, s) < GAP_DAYS_ABOVE_5_PCT && gaps(thinned, s) >= GAP_DAYS_ABOVE_5_PCT;
-      if (newlyAbove) expect(after, name(s)).toBeLessThan(before);
-      // A series whose confidence does not drop had its rule unchanged: still at most 1 missing day of
-      // 28, or already above 5% before (docs/ai-evaluation.md lists them).
-      else if (after >= before) expect(newlyAbove, name(s)).toBe(false);
+      if (newlyAbove)
+        expect(run.get(name(s))!.overallConfidence, name(s)).toBeLessThan(
+          normal.get(name(s))!.overallConfidence,
+        );
+    }
+  });
+
+  it('keeps confidence in exactly the 12 listed series, each for its reason', () => {
+    const notLower = series
+      .filter((s) => run.get(name(s))!.overallConfidence >= normal.get(name(s))!.overallConfidence)
+      .map(name)
+      .sort((a, b) => a.localeCompare(b));
+    expect(notLower).toEqual(Object.keys(NOT_LOWER).sort((a, b) => a.localeCompare(b)));
+    for (const s of series.filter((x) => name(x) in NOT_LOWER)) {
+      const before = normal.get(name(s))!;
+      const after = run.get(name(s))!;
+      switch (NOT_LOWER[name(s)]) {
+        case 'at_most_1_gap':
+          expect(after.baseline, name(s)).toBe('own');
+          expect(gaps(thinned, s), name(s)).toBeLessThan(GAP_DAYS_ABOVE_5_PCT);
+          expect(after.confidenceNotes.reasons, name(s)).not.toContain('missing_sales_days');
+          break;
+        case 'already_above_5_pct':
+          expect(after.baseline, name(s)).toBe('own');
+          expect(gaps(data, s), name(s)).toBeGreaterThanOrEqual(GAP_DAYS_ABOVE_5_PCT);
+          expect(before.confidenceNotes.reasons, name(s)).toContain('missing_sales_days');
+          break;
+        case 'similar_cap':
+          expect([before.baseline, after.baseline], name(s)).toEqual([
+            'similar_stations',
+            'similar_stations',
+          ]);
+          expect([before.overallConfidence, after.overallConfidence], name(s)).toEqual([
+            SIMILAR_STATIONS_CONFIDENCE_CAP_PCT,
+            SIMILAR_STATIONS_CONFIDENCE_CAP_PCT,
+          ]);
+          break;
+      }
     }
   });
 });

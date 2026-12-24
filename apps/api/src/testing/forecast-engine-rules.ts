@@ -5,7 +5,7 @@ import {
   FORECAST_DAYS,
   hasShortHistory,
   isUncertain,
-  SALES_WINDOW_DAYS,
+  salesDaysInWindow as countSalesDays,
   SIMILAR_STATIONS_CONFIDENCE_CAP_PCT,
 } from '@venzini/contracts';
 import { dayRange, fromDbDate, toDbDate } from '../data/dates';
@@ -25,10 +25,10 @@ const isWhole = (n: number) => Number.isInteger(n);
 
 /** Days with a sales record in the 28 days up to the reference date (FR-83). */
 export function salesDaysInWindow(input: ForecastInput): number {
-  const from = addDays(input.referenceDate, -(SALES_WINDOW_DAYS - 1));
-  return new Set(
-    input.sales.filter((s) => s.date >= from && s.date <= input.referenceDate).map((s) => s.date),
-  ).size;
+  return countSalesDays(
+    input.sales.map((s) => s.date),
+    input.referenceDate,
+  );
 }
 
 type Check = (

@@ -12,14 +12,12 @@ import type { ResourceVersionRecord } from '../resources/resource.repository';
 import type { TankRisk } from './engine/risk-scorer';
 
 /**
- * The hours shown (API-09): rounded down to 0.1 h and never above the exact value, so a high-risk tank at
- * 23.98 h shows 23.9, never 24. Checked against the exact value, so binary rounding (2.3 × 10 =
- * 22.999…) never loses a tenth either.
+ * The hours shown (API-09): rounded down to 0.1 h, so a high-risk tank at 23.98 h shows 23.9, never 24;
+ * even the largest number below 24 shows 23.9. A whole number of tenths stays as it is (2.3 × 10 is
+ * exactly 23 in floating point).
  */
 export function shownHours(hours: number): number {
-  let tenths = Math.floor(hours * 10);
-  if ((tenths + 1) / 10 <= hours) tenths += 1;
-  return tenths / 10;
+  return Math.floor(hours * 10) / 10;
 }
 
 /**

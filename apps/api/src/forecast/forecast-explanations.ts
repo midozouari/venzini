@@ -1,6 +1,6 @@
-// The forecast's sentences (ALG-08, D-11, TPL-FC-01 to 29, catalogue tpl-1.2.0): each factor, the
-// uncertain reason and the baseline note, filled from the engine's numbers with fillTemplate. No text is
-// generated; every blank comes from the input or the result (TC-AI-04b). Pure.
+// The forecast's sentences (ALG-08, D-11, TPL-FC-01 to 30, added in catalogue tpl-1.2.0): each factor,
+// the uncertain reason and the baseline note, filled from the engine's numbers with fillTemplate. No text
+// is generated; every blank comes from the input or the result (TC-AI-04b). Pure.
 import {
   displayDay,
   type Factor,

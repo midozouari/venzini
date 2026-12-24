@@ -220,4 +220,19 @@ describe('API-19 stations without a warehouse, and excluded stations', () => {
     });
     expect(JSON.stringify(dispatcher)).not.toMatch(/ST0\d\d/);
   });
+
+  it('no sales at all → 422 ERR-DATA-01 for the network, for the manager and the dispatcher (QA-P5-04)', async () => {
+    await suite.db.query('DELETE FROM sales_history');
+    for (const [query, role] of [
+      [{ level: 'network', fuel: 'P95' }, 'manager'],
+      [{ level: 'warehouse', fuel: 'P95' }, 'dispatcher'],
+    ] as const) {
+      const res = await get(query, role);
+      expect(res.status, role).toBe(422);
+      expect(res.body.error, role).toEqual({
+        code: 'ERR-DATA-01',
+        message: 'Data unavailable for the network.',
+      });
+    }
+  });
 });

@@ -78,6 +78,10 @@ function byStation<T extends { station_id: string }>(rows: readonly T[]): Map<st
   return out;
 }
 
+/** The stored row of a forecast key: the same station and input_version. */
+const rowOf = (rows: readonly StoredForecast[], key: ForecastKey) =>
+  rows.find((s) => s.station_id === key.station_id && s.input_version === key.input_version);
+
 const dataUnavailable = (stationId: string) =>
   new VenziniError('ERR-DATA-01', { station: stationId });
 
@@ -317,13 +321,11 @@ export class ForecastService {
       return { tank, input, key };
     });
     const stored = await this.forecasts.find(items.map((i) => i.key));
-    const storedOf = (key: ForecastKey) =>
-      stored.find((s) => s.station_id === key.station_id && s.input_version === key.input_version);
 
     const fresh: StoredForecast[] = [];
     const unavailable = new Set<string>();
     for (const item of items) {
-      if (storedOf(item.key)) continue;
+      if (rowOf(stored, item.key)) continue;
       let result: ForecastResult;
       try {
         result = await this.engine.forecast(item.input);
@@ -339,9 +341,7 @@ export class ForecastService {
 
     return items.map(({ tank, key, input }) => {
       if (unavailable.has(tank.stationId)) return { tank };
-      const row = all.find(
-        (s) => s.station_id === key.station_id && s.input_version === key.input_version,
-      );
+      const row = rowOf(all, key);
       if (!row) throw new Error(`Forecast of ${tank.stationId} ${key.fuel_type_id} was not stored`);
       return { tank, stored: row, sales: input.sales };
     });

@@ -10,7 +10,9 @@
 //   sales anywhere is 422 ERR-DATA-01.
 // Every success body is parsed with the Forecast contract.
 import { fillTemplate, Forecast, formatMessage } from '@venzini/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { ForecastEngine } from '../../src/forecast/engine/forecast-engine';
+import { FORECAST_ENGINE } from '../../src/forecast/forecast.tokens';
 import { useApiSuite } from '../support/api-suite';
 
 const suite = useApiSuite();
@@ -278,6 +280,29 @@ describe('API-10 refusals (equivalence partitioning)', () => {
 });
 
 // Changes the sales: kept last in the file.
+describe('API-10 unexpected engine failure (P5 review, QA-P5-04)', () => {
+  it('is passed on as 500 ERR-SYS-01 without details, stores nothing, and the next request works', async () => {
+    const engine = suite.app.get<ForecastEngine>(FORECAST_ENGINE, { strict: false });
+    const query = { station: 'ST003', fuel: 'P95', ref_date: '2026-09-14' };
+    const spy = vi
+      .spyOn(engine, 'forecast')
+      .mockRejectedValueOnce(new Error('test-only engine failure'));
+    try {
+      const res = await get(query);
+      expect(res.status).toBe(500);
+      expect(res.body).toEqual({
+        error: { code: 'ERR-SYS-01', message: formatMessage('ERR-SYS-01', {}, 'unexpected') },
+      });
+      expect(res.text).not.toMatch(/test-only engine failure/);
+      expect(await rowsOf('ST003', 'P95', '2026-09-14')).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await forecastOf(query)).reference_date).toBe('2026-09-14');
+    expect(await rowsOf('ST003', 'P95', '2026-09-14')).toBe(1);
+  });
+});
+
 describe('API-10 sales after the reference date, and no usable sales', () => {
   it('a sale added or changed after a past reference date gives the same forecast_id', async () => {
     const query = { station: 'ST006', fuel: 'P95', ref_date: '2026-10-19' };
@@ -305,6 +330,16 @@ describe('API-10 sales after the reference date, and no usable sales', () => {
   it('no station has usable sales of the fuel → 422 ERR-DATA-01', async () => {
     await suite.db.query("DELETE FROM sales_history WHERE fuel_type_id = 'DIESEL'");
     const res = await get({ station: 'ST014', fuel: 'DIESEL' });
+    expect(res.status).toBe(422);
+    expect(res.body.error).toEqual({
+      code: 'ERR-DATA-01',
+      message: 'Data unavailable for ST014.',
+    });
+  });
+
+  it('no sales at all (no reference date) → 422 ERR-DATA-01 for the station (QA-P5-04)', async () => {
+    await suite.db.query('DELETE FROM sales_history');
+    const res = await get({ station: 'ST014', fuel: 'P95' });
     expect(res.status).toBe(422);
     expect(res.body.error).toEqual({
       code: 'ERR-DATA-01',

@@ -222,28 +222,6 @@ export class ReferenceDataRepository {
     });
   }
 
-  /** Daily sales of one fuel at every station of a region: the similar-stations fallback (ALG-01, FR-83). */
-  async regionSalesHistory(
-    region: string,
-    fuelTypeId: string,
-    from: string,
-    to: string,
-  ): Promise<StationSalesDay[]> {
-    const rows = await this.prisma.salesHistory.findMany({
-      where: {
-        fuel_type_id: fuelTypeId,
-        sale_date: { gte: toDbDate(from), lte: toDbDate(to) },
-        tank: { station: { region } },
-      },
-      orderBy: [{ station_id: 'asc' }, { sale_date: 'asc' }],
-    });
-    return rows.map((r) => ({
-      station_id: r.station_id,
-      date: fromDbDate(r.sale_date),
-      litres: r.litres_sold,
-    }));
-  }
-
   /**
    * Calendar days (holidays, Ramadan) from `from` to `to`. They are national, stored once per region, so
    * each date is given once. A row whose value does not have the calendar shape is skipped and logged.

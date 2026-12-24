@@ -107,7 +107,7 @@ describe('TC-AI-06: SC-08 fairness with fc-stat-1.0.0 and ALG-03', () => {
       .find((s) => s.stationId === SC08.station)!
       .tanks.find((k) => k.fuelTypeId === SC08.fuel)!.levelL;
     expect(highRiskReason(SC08.station, 'Petrol 95', level, t.hoursToStockout!)).toBe(
-      `ST018 is high risk: current Petrol 95 stock covers ${Math.floor(t.hoursToStockout!)} hours of forecast demand.`,
+      'ST018 is high risk: current Petrol 95 stock covers 12 hours of forecast demand.',
     );
   });
 });

@@ -3,13 +3,12 @@
 import { createHash } from 'node:crypto';
 import {
   hasShortHistory,
+  salesDaysInWindow,
   type LocalEvent,
-  SALES_WINDOW_DAYS,
   TEMPLATE_CATALOG_VERSION,
   type WeatherDay,
 } from '@venzini/contracts';
 import type { CalendarEntry, SalesDay } from '../data/data.types';
-import { dayRange } from '../data/dates';
 import type { DeliveryDay, ForecastInput, SimilarStationSales } from './engine/forecast-engine';
 import { addDays } from './engine/stat/days';
 
@@ -31,7 +30,10 @@ export interface FuelData {
   historyDays: number;
   /** Every active station with a tank of the fuel, in ID order (the similar stations, FR-83). */
   tanks: readonly FuelTank[];
-  /** Sales up to referenceDate, by station; only the stations loaded (see similarFor). */
+  /**
+   * Sales up to referenceDate, by station: only the stations loaded, which are every tank's station for a
+   * bulk load or a short history, and the tank's own station otherwise (ForecastService.loadOne).
+   */
   sales: ReadonlyMap<string, readonly SalesDay[]>;
   /** Calendar from the first history day to the last target day (national). */
   calendar: readonly CalendarEntry[];
@@ -50,8 +52,12 @@ export function historyStart(referenceDate: string, historyDays: number): string
 
 /** FR-83: fewer than 14 days with sales in the 28 days up to the reference date. */
 export function isShortHistory(sales: readonly SalesDay[], referenceDate: string): boolean {
-  const window = new Set(dayRange(addDays(referenceDate, -(SALES_WINDOW_DAYS - 1)), referenceDate));
-  return hasShortHistory(new Set(sales.filter((s) => window.has(s.date)).map((s) => s.date)).size);
+  return hasShortHistory(
+    salesDaysInWindow(
+      sales.map((s) => s.date),
+      referenceDate,
+    ),
+  );
 }
 
 /**
