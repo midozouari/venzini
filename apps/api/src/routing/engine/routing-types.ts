@@ -35,7 +35,7 @@ export interface RoutingStation {
   hoursToStockout: number | null;
   /**
    * The station's stockout time in minutes from the delivery day's 00:00 (SDD 5.9.6: the start of day 1 plus
-   * the hours to stockout); null when no tank runs dry in the 7 days. Used by the objective (Build 2).
+   * the hours to stockout); null when no tank runs dry in the 7 days. Used by the objective (Eq. 23).
    */
   stockoutMin: number | null;
   /** Delivery window (BR-07, Eq. 20): an arrival must fall between open and close, both included. */
@@ -153,7 +153,7 @@ export interface PlannedRoute {
   cost: Cost | null;
 }
 
-/** The first check that kept a fuel off the plan (FR-38); the sentence comes from MOD-EXPL (TPL-UNS-01). */
+/** Why a fuel is off the plan, from the last try (FR-38, docs/sdd-deviations.md P6-T2); the sentence comes from MOD-EXPL (TPL-UNS-01). */
 export type UnservedReason =
   | { code: 'no_distance' }
   | { code: 'no_stock'; warehouseId: string | null }
@@ -192,7 +192,10 @@ export interface RoutingResult {
   cost: Cost | null;
   /** ERR-DATA-03 when the price or the consumption of a planned tanker is missing (SDD 5.9.5). */
   costFlag: 'ERR-DATA-03' | null;
-  /** Candidates checked (one insertion position = one evaluation) and whether the time limit stopped it. */
+  /**
+   * Candidates checked (one insertion position, move or rebuild of a shake = one evaluation), and whether
+   * shouldStop() stopped the search (false when the evaluation budget did).
+   */
   stats: { evaluations: number; timeLimited: boolean };
 }
 

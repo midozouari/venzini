@@ -4,12 +4,25 @@
 // database transaction (backlog P4-T3) and, later, in a worker thread (SDD 5.10.2).
 import type { PlanOutcome, RoutingProblem } from './routing-types';
 
-export interface RoutePlanner {
-  /** ERR-PLAN-01 with the missing resources (FR-39), or a complete plan (FR-37, FR-38). */
-  solve(problem: RoutingProblem): PlanOutcome;
+/** The stop rules of the local search (SDD 5.9.4, NFR-19). They never stop the construction. */
+export interface SolveOptions {
+  /** Seed of the random order of the moves (default 42, ROUTING_SEED). */
+  seed?: number;
+  /** Most candidates checked, those of the construction included (default 200,000, ROUTING_MAX_EVALS). */
+  maxEvals?: number;
+  /** Asked every 1,000 evaluations of the search: true stops it (default: never). The engine has no clock. */
+  shouldStop?: () => boolean;
 }
 
-/** The feasibility rules the construction applies (SDD 5.9.4). */
+export const DEFAULT_SEED = 42;
+export const DEFAULT_MAX_EVALS = 200_000;
+
+export interface RoutePlanner {
+  /** ERR-PLAN-01 with the missing resources (FR-39), or a complete plan (FR-37, FR-38). */
+  solve(problem: RoutingProblem, options?: SolveOptions): PlanOutcome;
+}
+
+/** The feasibility rules the construction and the local search apply (SDD 5.9.4). */
 export const FEASIBILITY_CHECKS = [
   'capacity', // BR-06: total load ≤ the tanker's capacity
   'compartments', // BR-31: each fuel in compartments of its own, none above its size

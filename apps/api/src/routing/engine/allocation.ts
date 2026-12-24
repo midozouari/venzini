@@ -23,7 +23,8 @@ import type {
 
 /** The stock left per warehouse and fuel. Without the stock check (tests only) it never runs out. */
 export class StockLedger {
-  private readonly left = new Map<string, number>();
+  /** Warehouse ID → fuel ID → litres taken. */
+  private readonly taken = new Map<string, ReadonlyMap<string, number>>();
 
   constructor(
     private readonly net: Network,
@@ -32,15 +33,31 @@ export class StockLedger {
 
   remaining(warehouseId: string, fuelTypeId: string): number {
     if (!this.enforced) return Number.MAX_SAFE_INTEGER;
-    return this.left.get(`${warehouseId}|${fuelTypeId}`) ?? this.net.stock(warehouseId, fuelTypeId);
+    const taken = this.taken.get(warehouseId)?.get(fuelTypeId) ?? 0;
+    return this.net.stock(warehouseId, fuelTypeId) - taken;
   }
 
   take(warehouseId: string, quantities: readonly StopQuantityResult[]): void {
-    for (const q of quantities)
-      this.left.set(
-        `${warehouseId}|${q.fuelTypeId}`,
-        this.remaining(warehouseId, q.fuelTypeId) - q.litres,
-      );
+    const taken = new Map(this.taken.get(warehouseId));
+    for (const q of quantities) taken.set(q.fuelTypeId, (taken.get(q.fuelTypeId) ?? 0) + q.litres);
+    this.taken.set(warehouseId, taken);
+  }
+
+  /** The stock of a stop taken out of the plan. */
+  giveBack(warehouseId: string, quantities: readonly StopQuantityResult[]): void {
+    this.take(
+      warehouseId,
+      quantities.map((q) => ({ ...q, litres: -q.litres })),
+    );
+  }
+
+  /** What one warehouse has given, to come back to it later. */
+  save(warehouseId: string): ReadonlyMap<string, number> {
+    return this.taken.get(warehouseId) ?? new Map<string, number>();
+  }
+
+  restore(warehouseId: string, saved: ReadonlyMap<string, number>): void {
+    this.taken.set(warehouseId, saved);
   }
 }
 
@@ -72,7 +89,7 @@ export interface AllocationRules {
   homeWarehouse: boolean;
 }
 
-interface Context {
+export interface AllocationContext {
   net: Network;
   ledger: StockLedger;
   pairing: Pairing;
@@ -86,13 +103,13 @@ const unservedAs = (
 ): UnservedFuel[] => fuels.map((f) => ({ stationId, fuelTypeId: f.fuelTypeId, reason }));
 
 /** The warehouse order of the deciding fuel: by distance (Eq. 18), or by ID without that rule (tests only). */
-function candidateWarehouses(ctx: Context, stationId: string): string[] {
+function candidateWarehouses(ctx: AllocationContext, stationId: string): string[] {
   const byDistance = ctx.net.warehousesByDistance(stationId);
   return ctx.rules.closestWarehouse ? byDistance : [...byDistance].sort(byText);
 }
 
 /** The tankers that may serve a station of this warehouse (BR-18, BR-19). */
-function tankersFor(ctx: Context, warehouseId: string) {
+function tankersFor(ctx: AllocationContext, warehouseId: string) {
   const pairs = ctx.rules.homeWarehouse
     ? (ctx.pairing.pairs.get(warehouseId) ?? [])
     : [...ctx.pairing.pairs.values()].flat();
@@ -101,7 +118,7 @@ function tankersFor(ctx: Context, warehouseId: string) {
 
 /** The deciding fuel and its warehouse; the more urgent fuels that no warehouse has are no_stock. */
 function decide(
-  ctx: Context,
+  ctx: AllocationContext,
   station: RoutingStation,
   requested: readonly FuelRequest[],
 ): { index: number; warehouseId: string } | null {
@@ -119,7 +136,7 @@ function decide(
  * the nearest warehouse "has none left".
  */
 function fallbacksOf(
-  ctx: Context,
+  ctx: AllocationContext,
   stationId: string,
   warehouseId: string,
   quantities: readonly StopQuantityResult[],
@@ -139,7 +156,7 @@ function fallbacksOf(
 
 /** Eq. 19 at the chosen warehouse, then the size cap (point c): the deciding fuel first. */
 function quantitiesAt(
-  ctx: Context,
+  ctx: AllocationContext,
   station: RoutingStation,
   warehouseId: string,
   fuels: readonly FuelRequest[],
@@ -173,7 +190,7 @@ function quantitiesAt(
 }
 
 /** Rule a, Eq. 19 and the size cap for one station, in its priority turn. */
-export function allocate(ctx: Context, station: RoutingStation): AllocationOutcome {
+export function allocate(ctx: AllocationContext, station: RoutingStation): AllocationOutcome {
   const requested = station.fuels.filter((f) => f.requestedL > 0).sort(byUrgency);
   const decision = decide(ctx, station, requested);
   if (!decision)

@@ -64,6 +64,13 @@ export function divideHalfEven(n: bigint, d: bigint): bigint {
 /** A decimal value as a whole number of 10⁻ᵈ units (inputs carry at most d decimals). */
 const scaled = (value: number, decimals: number) => BigInt(Math.round(value * 10 ** decimals));
 
+/**
+ * The exact cost of a hundredth of a km, before any rounding: 10⁻² km × 10⁻³ L/km × 10⁻⁴ $/L, a whole number
+ * of 10⁻⁹ dollars. Eq. 26 rounds it per route; the routing objective (Eq. 23, key 3) uses it as it is.
+ */
+export const nanoPerHundredthKm = (consumptionLPerKm: number, priceUsdPerL: number): bigint =>
+  scaled(consumptionLPerKm, 3) * scaled(priceUsdPerL, 4);
+
 const fromMilli = (milli: number): Cost => {
   const cents = Number(divideHalfEven(BigInt(milli), 10n));
   return { milli, cents, storedUsd: milli / 1000, shownUsd: cents / 100 };
@@ -76,8 +83,8 @@ export class Alg05CostCalculator implements CostCalculator {
     priceUsdPerL: number | null,
   ): Cost | null {
     if (consumptionLPerKm === null || priceUsdPerL === null) return null;
-    // 10⁻² km × 10⁻³ L/km × 10⁻⁴ $/L = 10⁻⁹ $; ÷ 10⁶ → thousandths of a dollar.
-    const nano = BigInt(kmHundredths) * scaled(consumptionLPerKm, 3) * scaled(priceUsdPerL, 4);
+    // 10⁻⁹ $ ÷ 10⁶ → thousandths of a dollar.
+    const nano = BigInt(kmHundredths) * nanoPerHundredthKm(consumptionLPerKm, priceUsdPerL);
     return fromMilli(Number(divideHalfEven(nano, 1_000_000n)));
   }
 

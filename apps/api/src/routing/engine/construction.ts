@@ -5,27 +5,39 @@
 // only for a tanker whose first trip is not empty. A change to a first trip rechecks the tanker's second
 // trip, which leaves after the first returns (point "trip 2 depends on trip 1").
 import { CompartmentCheck, type Load } from './compartments';
-import { byText, DEPOT_OPEN_MIN, type Network, RELOAD_MIN } from './network';
+import { byText, DEPOT_OPEN_MIN, type Network, RELOAD_MIN, type Tanker } from './network';
 import type { Pair, Pairing } from './preflight';
 import type { FeasibilityCheck } from './route-planner';
 import type { StopQuantityResult, UnservedReason } from './routing-types';
-import { TimeEstimator, type TimeFailure, type TripStop } from './time-estimator';
+import { type Schedule, TimeEstimator, type TripStop } from './time-estimator';
 
 export interface StopLoad extends TripStop {
   quantities: readonly StopQuantityResult[];
 }
 
+/** [first trip, second trip]; a second trip is never kept without a first. Never changed in place. */
+export type Trips = readonly [readonly StopLoad[], readonly StopLoad[]];
+/** Both trips from their earliest departures. */
+export type Schedules = readonly [Schedule, Schedule];
+
 export interface TankerTrips {
-  pair: Pair;
-  /** [first trip, second trip]; a second trip is never kept without a first. */
-  trips: [StopLoad[], StopLoad[]];
+  readonly pair: Pair;
+  trips: Trips;
 }
 
 /** How far a candidate got before failing: the furthest check passed names the reason (FR-38). */
 const STAGES = ['capacity', 'compartments', 'window', 'depot_close'] as const;
 type Stage = (typeof STAGES)[number];
 
-type Candidate = { ok: true; deltaKm: number } | { ok: false; stage: Stage };
+type Candidate = { ok: true; deltaKm: number } | { ok: false; stage: Stage | 'refused' };
+
+/**
+ * The retries of the local search accept a feasible position only when it improves Equation 23; the
+ * construction has no such rule (Eq. 24 alone).
+ */
+export type Accept = (t: TankerTrips, trips: Trips, schedules: Schedules) => boolean;
+
+export type Insertion = { ok: true; tanker: TankerTrips } | { ok: false; reason: UnservedReason };
 
 interface Best {
   tanker: TankerTrips;
@@ -46,11 +58,23 @@ export function loadOf(stops: readonly StopLoad[]): Load {
 const totalOf = (load: Load) => load.reduce((s, [, l]) => s + l, 0);
 
 /** The stops of one trip of a tanker. */
-export const tripOf = (t: TankerTrips, tripNo: 1 | 2): StopLoad[] =>
+export const tripOf = (t: TankerTrips, tripNo: 1 | 2): readonly StopLoad[] =>
   tripNo === 1 ? t.trips[0] : t.trips[1];
+
+/** A trip with one more stop. */
+export const inserted = (stops: readonly StopLoad[], position: number, stop: StopLoad) => [
+  ...stops.slice(0, position),
+  stop,
+  ...stops.slice(position),
+];
+
+/** The tanker's trips with one of them replaced. */
+export const withTrip = (t: TankerTrips, tripNo: 1 | 2, stops: readonly StopLoad[]): Trips =>
+  tripNo === 1 ? [stops, t.trips[1]] : [t.trips[0], stops];
 
 export class Construction {
   readonly tankers: TankerTrips[];
+  /** Candidates checked: insertion positions here, and the moves of the local search. */
   evaluations = 0;
   private readonly compartments = new CompartmentCheck();
   readonly times: TimeEstimator;
@@ -70,34 +94,52 @@ export class Construction {
     });
   }
 
-  /** Earliest departure of a trip (Eq. 22): 05:00, or the first trip's return plus the reload time. */
-  earliestDeparture(t: TankerTrips, tripNo: 1 | 2, first: readonly StopLoad[]): number {
-    if (tripNo === 1) return DEPOT_OPEN_MIN;
-    const home = t.pair.tanker.homeWarehouseId;
-    const ret = this.times.forward(home, first, DEPOT_OPEN_MIN).returnMin;
-    return ret + (this.checks.has('reload') ? RELOAD_MIN : 0);
+  /** Both trips from their earliest departure: 05:00, then the first return plus the reload (Eq. 20–22). */
+  schedules(tanker: Tanker, trips: Trips): Schedules {
+    const home = tanker.homeWarehouseId;
+    const first = this.times.forward(home, trips[0], DEPOT_OPEN_MIN);
+    const reload = this.checks.has('reload') ? RELOAD_MIN : 0;
+    return [first, this.times.forward(home, trips[1], first.returnMin + reload)];
   }
 
-  /** The time rules of one trip (BR-07, BR-23). */
-  private timeFailure(t: TankerTrips, tripNo: 1 | 2, stops: StopLoad[], first: StopLoad[]) {
-    const home = t.pair.tanker.homeWarehouseId;
-    const schedule = this.times.forward(home, stops, this.earliestDeparture(t, tripNo, first));
-    return this.times.failure(schedule, stops, tripNo);
-  }
-
-  /** Capacity, compartments, then times; a new first trip also rechecks the second trip. */
-  private check(t: TankerTrips, tripNo: 1 | 2, stops: StopLoad[]): Stage | null {
+  private loadFailure(tanker: Tanker, stops: readonly StopLoad[]): Stage | null {
     const load = loadOf(stops);
-    if (this.checks.has('capacity') && totalOf(load) > t.pair.tanker.capacityL) return 'capacity';
-    if (this.checks.has('compartments') && !this.compartments.fits(t.pair.tanker, load))
+    if (this.checks.has('capacity') && totalOf(load) > tanker.capacityL) return 'capacity';
+    if (this.checks.has('compartments') && !this.compartments.fits(tanker, load))
       return 'compartments';
-    const first = tripNo === 1 ? stops : t.trips[0];
-    const failure: TimeFailure | null =
-      this.timeFailure(t, tripNo, stops, first) ??
-      (tripNo === 1 && t.trips[1].length > 0 && this.checks.has('trip2_recheck')
-        ? this.timeFailure(t, 2, t.trips[1], stops)
-        : null);
-    return failure;
+    return null;
+  }
+
+  /**
+   * Every rule of a trip on new trips of a tanker: capacity, compartments, then times, for the `changed`
+   * trips. A changed first trip also rechecks the second, which leaves after the first returns. Used by the
+   * insertions and by every move of the local search, so both keep the same rules.
+   */
+  check(
+    tanker: Tanker,
+    trips: Trips,
+    changed: readonly [boolean, boolean],
+  ): { ok: true; schedules: Schedules } | { ok: false; stage: Stage } {
+    for (const [trip, stops] of trips.entries()) {
+      const stage = changed[trip] ? this.loadFailure(tanker, stops) : null;
+      if (stage) return { ok: false, stage };
+    }
+    const schedules = this.schedules(tanker, trips);
+    const stage = this.timeFailure(schedules, trips, changed);
+    return stage ? { ok: false, stage } : { ok: true, schedules };
+  }
+
+  /** Window and depot close of the changed trips; a changed first trip rechecks the second. */
+  private timeFailure(
+    schedules: Schedules,
+    trips: Trips,
+    changed: readonly [boolean, boolean],
+  ): Stage | null {
+    const recheck = trips[1].length > 0 && changed[0] && this.checks.has('trip2_recheck');
+    return (
+      (changed[0] ? this.times.failure(schedules[0], trips[0], 1) : null) ??
+      (changed[1] || recheck ? this.times.failure(schedules[1], trips[1], 2) : null)
+    );
   }
 
   /** Eq. 24: inserting k between i and j adds d(i,k) + d(k,j) − d(i,j). */
@@ -107,15 +149,23 @@ export class Construction {
     return this.net.km(i, stationId) + this.net.km(stationId, j) - this.net.km(i, j);
   }
 
-  private candidate(t: TankerTrips, tripNo: 1 | 2, position: number, stop: StopLoad): Candidate {
+  private candidate(
+    t: TankerTrips,
+    tripNo: 1 | 2,
+    position: number,
+    stop: StopLoad,
+    accept: Accept,
+  ): Candidate {
     this.evaluations++;
     const current = tripOf(t, tripNo);
-    const stops = [...current.slice(0, position), stop, ...current.slice(position)];
-    const stage = this.check(t, tripNo, stops);
-    if (stage) return { ok: false, stage };
+    const trips = withTrip(t, tripNo, inserted(current, position, stop));
+    const tanker = t.pair.tanker;
+    const checked = this.check(tanker, trips, [tripNo === 1, tripNo === 2]);
+    if (!checked.ok) return checked;
+    if (!accept(t, trips, checked.schedules)) return { ok: false, stage: 'refused' };
     return {
       ok: true,
-      deltaKm: this.delta(t.pair.tanker.homeWarehouseId, current, position, stop.stationId),
+      deltaKm: this.delta(tanker.homeWarehouseId, current, position, stop.stationId),
     };
   }
 
@@ -125,39 +175,49 @@ export class Construction {
     return this.tankers.filter((t) => t.pair.tanker.homeWarehouseId === warehouseId);
   }
 
+  /** The positions of every trip: no station's insertion checks more candidates than this. */
+  get positions(): number {
+    return this.tankers.reduce((n, t) => n + t.trips[0].length + t.trips[1].length + 2, 0);
+  }
+
   /** The cheapest feasible position over the trips of one kind; the furthest failure otherwise. */
-  private search(tankers: TankerTrips[], tripNo: 1 | 2, stop: StopLoad) {
+  private search(tankers: TankerTrips[], tripNo: 1 | 2, stop: StopLoad, accept: Accept) {
     let best: Best | null = null;
     let furthest = -1;
+    let refused = false;
     for (const t of tankers) {
       if (tripNo === 2 && t.trips[0].length === 0) continue;
       for (let position = 0; position <= tripOf(t, tripNo).length; position++) {
-        const c = this.candidate(t, tripNo, position, stop);
-        if (!c.ok) furthest = Math.max(furthest, STAGES.indexOf(c.stage));
+        const c = this.candidate(t, tripNo, position, stop, accept);
+        if (!c.ok && c.stage === 'refused') refused = true;
+        else if (!c.ok) furthest = Math.max(furthest, STAGES.indexOf(c.stage as Stage));
         else if (!best || c.deltaKm < best.deltaKm)
           best = { tanker: t, tripNo, position, deltaKm: c.deltaKm };
       }
     }
-    return { best, furthest };
+    return { best, furthest, refused };
   }
 
   /**
    * Places one station with its quantities: first trips, then second trips. Returns the reason when it fits
-   * nowhere: the furthest check any candidate passed (capacity, compartments, window, depot close).
+   * nowhere: the furthest check any candidate passed (capacity, compartments, window, depot close). When it
+   * fits, but `accept` refused every such position because a stop would come after its stockout time, the
+   * reason is `window`.
    */
-  insert(
-    warehouseId: string,
-    stop: StopLoad,
-  ): { ok: true } | { ok: false; reason: UnservedReason } {
+  insert(warehouseId: string, stop: StopLoad, accept: Accept = () => true): Insertion {
     const tankers = this.tankersOf(warehouseId);
-    const first = this.search(tankers, 1, stop);
-    const second = first.best ? null : this.search(tankers, 2, stop);
-    const found = first.best ?? second?.best;
+    const none = { best: null, furthest: -1, refused: false };
+    const first = this.search(tankers, 1, stop, accept);
+    const second = first.best ? none : this.search(tankers, 2, stop, accept);
+    const found = first.best ?? second.best;
     if (found) {
-      tripOf(found.tanker, found.tripNo).splice(found.position, 0, stop);
-      return { ok: true };
+      const { tanker, tripNo, position } = found;
+      tanker.trips = withTrip(tanker, tripNo, inserted(tripOf(tanker, tripNo), position, stop));
+      return { ok: true, tanker };
     }
-    const stage = STAGES[Math.max(first.furthest, second?.furthest ?? -1)] ?? 'capacity';
+    if (first.refused || second.refused)
+      return { ok: false, reason: { code: 'window', warehouseId } };
+    const stage = STAGES[Math.max(first.furthest, second.furthest)] ?? 'capacity';
     return { ok: false, reason: this.reason(stage, warehouseId, tankers, stop) };
   }
 

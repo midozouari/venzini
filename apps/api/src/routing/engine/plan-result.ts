@@ -73,10 +73,11 @@ function routesOf(
 ): PlannedRoute[] {
   const home = t.pair.tanker.homeWarehouseId;
   const routes: PlannedRoute[] = [];
+  const schedules = c.schedules(t.pair.tanker, t.trips);
   for (const tripNo of [1, 2] as const) {
     const stops = tripOf(t, tripNo);
     if (stops.length === 0) continue;
-    const earliest = c.times.forward(home, stops, c.earliestDeparture(t, tripNo, t.trips[0]));
+    const earliest = schedules[tripNo - 1]!;
     routes.push(routeOf(net, cost, t, tripNo, c.times.shifted(home, stops, earliest)));
   }
   return routes;
@@ -90,6 +91,7 @@ export function planResult(
   cost: CostCalculator,
   c: Construction,
   lists: { unserved: UnservedFuel[]; fallbacks: FallbackFuel[]; unpaired: readonly string[] },
+  timeLimited: boolean,
 ): RoutingResult {
   // c.tankers is in tanker ID order and each tanker gives trip 1 before trip 2.
   const routes = c.tankers.flatMap((t) => routesOf(net, cost, c, t));
@@ -110,6 +112,6 @@ export function planResult(
     },
     cost: cost.planCost(routes.map((r) => r.cost)),
     costFlag: missingCost ? 'ERR-DATA-03' : null,
-    stats: { evaluations: c.evaluations, timeLimited: false },
+    stats: { evaluations: c.evaluations, timeLimited },
   };
 }

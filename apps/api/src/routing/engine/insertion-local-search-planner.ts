@@ -1,18 +1,28 @@
-// InsertionLocalSearchPlanner (SDD module table; ALG-04, SDD 5.9.4; AIC-03). Build 1 (P6-T1 to P6-T3): the
-// preflight, the pairs, the allocation and the cheapest-insertion construction, then the completed routes
-// and their cost. The local search (2-opt, relocate, retries of unserved stations, evaluation budget and
-// time limit) comes in Build 2 (P6-T4); it will only ever improve a complete plan, so construction always
-// runs to the end (point g).
+// InsertionLocalSearchPlanner (SDD module table; ALG-04, SDD 5.9.4; AIC-03): the preflight, the pairs, the
+// cheapest-insertion construction, the local search (2-opt, relocate, whole trips, shakes, retries of the
+// stations left without a stop), then the completed routes and their cost. The construction always runs to the end; the evaluation
+// budget and shouldStop() only stop the search, so a plan is always complete (point g).
 //
-// Pure (SDD Appendix B, ADR-02): no NestJS, Prisma, clock, environment or random source.
+// Pure (SDD Appendix B, ADR-02): no NestJS, Prisma, clock or environment. The only randomness is the seeded
+// order of the moves (contracts/random.ts), so the same input and seed give the same plan (NFR-13).
 import type { CostCalculator } from '../../cost/engine/cost-calculator';
-import { allocate, StockLedger } from './allocation';
+import { StockLedger } from './allocation';
 import { Construction } from './construction';
+import { improve } from './local-search';
 import { Network } from './network';
+import { PlanObjective } from './objective';
+import { type PlanState, placeStation } from './placement';
 import { planResult } from './plan-result';
 import { missingResources, pairTankers } from './preflight';
-import { FEASIBILITY_CHECKS, type FeasibilityCheck, type RoutePlanner } from './route-planner';
-import type { FallbackFuel, PlanOutcome, RoutingProblem, UnservedFuel } from './routing-types';
+import {
+  DEFAULT_MAX_EVALS,
+  DEFAULT_SEED,
+  FEASIBILITY_CHECKS,
+  type FeasibilityCheck,
+  type RoutePlanner,
+  type SolveOptions,
+} from './route-planner';
+import type { PlanOutcome, RoutingProblem } from './routing-types';
 
 export interface PlannerOptions {
   /**
@@ -33,69 +43,46 @@ export class InsertionLocalSearchPlanner implements RoutePlanner {
     this.checks = new Set(FEASIBILITY_CHECKS.filter((c) => !off.has(c)));
   }
 
-  solve(problem: RoutingProblem): PlanOutcome {
+  solve(problem: RoutingProblem, options: SolveOptions = {}): PlanOutcome {
     const net = new Network(problem);
     const pairing = pairTankers(net);
     const missing = missingResources(net, pairing);
     if (missing.length > 0) return { kind: 'missing', missing };
 
-    const ledger = new StockLedger(net, this.checks.has('stock'));
     const construction = new Construction(net, pairing, this.checks);
-    const ctx = {
-      net,
-      ledger,
-      pairing,
-      rules: {
-        closestWarehouse: this.checks.has('closest_warehouse'),
-        homeWarehouse: this.checks.has('home_warehouse'),
+    const plan: PlanState = {
+      ctx: {
+        net,
+        ledger: new StockLedger(net, this.checks.has('stock')),
+        pairing,
+        rules: {
+          closestWarehouse: this.checks.has('closest_warehouse'),
+          homeWarehouse: this.checks.has('home_warehouse'),
+        },
       },
+      construction,
+      objective: new PlanObjective(
+        net,
+        construction.tankers.map((t) => t.pair.tanker),
+      ),
+      rows: new Map(),
     };
-    const unserved: UnservedFuel[] = [];
-    const fallbacks: FallbackFuel[] = [];
     // One loop in global priority order: the stock a station takes depends on the stations before it.
-    for (const station of net.stations) {
-      const requested = station.fuels.filter((f) => f.requestedL > 0);
-      if (!net.hasDistances(station.stationId)) {
-        unserved.push(
-          ...requested.map((f) => ({
-            stationId: station.stationId,
-            fuelTypeId: f.fuelTypeId,
-            reason: { code: 'no_distance' as const },
-          })),
-        );
-        continue;
-      }
-      const outcome = allocate(ctx, station);
-      unserved.push(...outcome.unserved);
-      const a = outcome.allocation;
-      if (!a) continue;
-      const litres = a.quantities.reduce((s, q) => s + q.litres, 0);
-      const placed = construction.insert(a.warehouseId, {
-        stationId: station.stationId,
-        litres,
-        quantities: a.quantities,
-      });
-      if (placed.ok) {
-        ledger.take(a.warehouseId, a.quantities);
-        fallbacks.push(...a.fallbacks);
-      } else {
-        // Point b: the stock was never taken, so the next stations can use it.
-        unserved.push(
-          ...a.quantities.map((q) => ({
-            stationId: station.stationId,
-            fuelTypeId: q.fuelTypeId,
-            reason: placed.reason,
-          })),
-        );
-      }
-    }
+    for (const station of net.stations) placeStation(plan, station);
+    const timeLimited = improve(plan, {
+      seed: options.seed ?? DEFAULT_SEED,
+      maxEvals: options.maxEvals ?? DEFAULT_MAX_EVALS,
+      shouldStop: options.shouldStop ?? (() => false),
+    });
+    const rows = [...plan.rows.values()];
+    const lists = {
+      unserved: rows.flatMap((r) => r.unserved),
+      fallbacks: rows.flatMap((r) => r.fallbacks),
+      unpaired: pairing.unpaired,
+    };
     return {
       kind: 'plan',
-      result: planResult(net, this.cost, construction, {
-        unserved,
-        fallbacks,
-        unpaired: pairing.unpaired,
-      }),
+      result: planResult(net, this.cost, construction, lists, timeLimited),
     };
   }
 }
