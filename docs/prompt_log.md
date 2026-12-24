@@ -3560,5 +3560,140 @@ Entry 110 – P6 Build 1: original size cap restored, correct tests, commits
   ```
 
 * What Claude Code gave back (1–2 lines): Original sizeCap restored and the 2 failing tests removed; 3 correct size-cap tests added; a fuel cut to 0 L by the size cap is already listed unserved with reason capacity (allocation.spec.ts); backlog line added and Entry 108 corrected; checks run, committed and pushed to PR #24.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted as it is; asked for Build 2 (the local search, P6-T4).
 * How I verified it (tests, manual trace, diff): compartments.spec.ts (13 pass); TC-AI-03 and SC-01 to SC-04 re-run; lint, format:check, typecheck, unit tests, test:api, test:cov, knip; gitleaks in Docker on the staged files; gh pr checks 24.
+
+
+Entry 111 – P6 Build 2: local search (P6-T4), stopped on TC-AI-03b
+
+* Prompt (exact):
+
+  ```text
+  This is a new chat, continuing Phase 6 on branch phase-6-routing (last commit 509b10c). Read CLAUDE.md and Entries 107 to 110 in docs/prompt_log.md first. Check that the branch is right and the working tree is clean; if not, STOP and tell me.
+
+  Entry 110 is accepted. Phase 6 Build 2: the local search (P6-T4 of the approved Phase 6 plan; everything you need from that plan is in this prompt). Direct build. Do NOT start endpoints, saving, config or the worker thread. Log this prompt as Entry 111 in docs/prompt_log.md.
+
+  READ FIRST: apps/api/src/routing/engine/ (all files), cost/engine/cost-calculator.ts, testing/routing-kit.ts, test/ai/routing-instances.ts, and the P6 rows of docs/sdd-deviations.md. Spec: SDD 5.9.4 (ALG-04, Equations 23 and 25).
+
+  1. OBJECTIVE (Equation 23), a pure file objective.ts, compared key by key, lower is better:
+     - key 1, stockouts: stops whose arrival is strictly after stockoutMin, plus stations with a high-risk fuel that gets 0 L. A station counts at most once. Arrivals are those of the earliest departure (shifted() keeps the stockout status).
+     - key 2: sum of (n + 1 - rank) over the stations with no stop, n = number of ranked stations.
+     - key 3: the exact total cost before any rounding; total km when the price or any consumption is missing.
+     Cost never outweighs key 1 or 2.
+
+  2. LOCAL SEARCH, a pure file local-search.ts, working on a complete plan:
+     - Moves: 2-opt inside a trip (reverse a part), and relocate one station to any position of another trip of the same warehouse. The target may be an empty first trip, or the empty second trip of a tanker whose first trip is not empty.
+     - Every move keeps every rule of construction. A change to a first trip rechecks that tanker's second trip. When a first trip becomes empty, the second becomes the first and its times are computed again from 05:00.
+     - A move is kept only if it is feasible and strictly improves Equation 23. First improvement, then a new pass with a new move list.
+     - Moves are tried in a seeded random order: one generator per warehouse from (seed, warehouse ID), so the result does not depend on the order of the warehouses.
+     - Refused moves leave the plan exactly as it was.
+
+  3. RETRY OF UNSERVED STATIONS, after the warehouses have no improving move left, in global priority order:
+     - Only stations with no stop. Run allocate() again with the stock left now: the warehouse, the quantities, the reasons and the fallbacks are recomputed, never reused from construction.
+     - If a station is placed: take its stock, replace its unserved rows and fallbacks, then search the changed warehouses again. If not, it keeps the reason of its last try.
+     - Stop when no move improves and no retry succeeds.
+
+  4. BUDGET:
+     - solve(problem, options): seed, maxEvals (default 200,000) and shouldStop() (default: never). One evaluation = one candidate checked (insertion position, 2-opt or relocate).
+     - Construction always runs to the end, whatever the budget. The budget and shouldStop() only stop the search. The budget is shared among warehouses by their share of stations, so it does not depend on their order.
+     - shouldStop() is asked every 1,000 evaluations. timeLimited is true only when it stopped the search, not when the budget did. The engine reads no clock.
+     - The result is always complete and valid when stopped early.
+
+  5. RANDOM GENERATOR: move Rng and hashString from sample-data to contracts (the API image has no sample-data) and let sample-data use them from there. The generated data must stay identical: its pinned hash must not change.
+
+  6. VALIDATOR: check that the no_stock reasons are true. With no warehouse named, every warehouse has less than 100 L of that fuel left at the end; with a warehouse named, that one has. Add a broken-plan test for each case.
+
+  7. DOCS TO CORRECT:
+     - sdd-deviations.md, first P6-T1 row: BR-24 is "one tanker per station per plan"; "served from its closest warehouse" is BR-17.
+     - backlog.md: the plan contract is API-11 and API-12, not API-10 and API-11.
+     - backlog.md, carry-over: the open question is which plan of the previous day gives the stations that were left unserved (the carried-over flag of Equation 16), not quantities still waited for.
+     - Add a deviation row only for what really differs from the SDD.
+
+  TESTS
+  - Objective: each key decides alone; cost never beats a stockout; arrival exactly at stockoutMin is not a stockout, one minute later is; missing cost uses km.
+  - A 2-opt that removes a stockout but adds km is kept. A shorter route that creates a stockout is refused.
+  - Relocate: refused by capacity, compartments, window, and by the second trip of the source and of the target tanker. First trip emptied, second trip promoted. Station moved to an empty trip.
+  - Retry: a station refused by construction is placed after a move; its stock was partly taken in between (new litres); its warehouse ran out in between (next warehouse, with its fallback).
+  - Budget: 0, 1, 199,999 and 200,000; a fake shouldStop() that fires; every result valid.
+  - Determinism: same input and seed give the same bytes; shuffled input gives the same plan.
+  - The search never makes Equation 23 worse than construction, on every plan of TC-AI-03.
+  - TC-AI-03 again with the search: 100 plans, 0 violations.
+  - TC-AI-03b: 10 generated instances (1 warehouse, 1 or 2 tankers, at most 8 stations, some with tight windows or needing a second trip) against an exhaustive search that shares only the time and cost arithmetic. Pass: keys 1 and 2 equal the optimum, cost at most 5% above. If one fails, STOP and report it with the numbers. Do not change or replace the instances.
+  - Speed script test/perf/routing-speed.perf.ts (same style as network-speed): the seed, and the NFR-24 profile (100 stations, 10 warehouses, 30 tankers): median and p95 time, evaluations, timeLimited. Reported, not a gate.
+  - On the seed the search ends by itself: evaluations under 200,000 and timeLimited false.
+
+  RECORD the results in docs/ai-evaluation.md (TC-AI-03 and TC-AI-03b), with the limits: generated data, small instances for the optimum.
+
+  THEN
+  - Run lint, format:check, typecheck, unit tests, test:api, test:cov, knip. Stage everything, then gitleaks on the staged files.
+  - STOP before committing and report:
+    - a before/after table (construction against search) for SC-01, SC-02, SC-03c and SC-04: served, trips, km, cost, keys 1 and 2, evaluations;
+    - the 10 gaps of TC-AI-03b, the speed table, test counts and coverage;
+    - anything you did differently from this prompt.
+  - If the chat is compacted during the work, read Entry 111 again and check every point above before reporting.
+  ```
+
+* What Claude Code gave back (1–2 lines): The Eq. 23 objective, the local search with the retries and the budget, and the random generator moved to contracts (pinned hash unchanged); TC-AI-03: 100 plans, 0 violations, none worse than construction. Stopped as asked because TC-AI-03b failed on 6 of 10 instances (1, 3, 4, 5, 6, 7); the validator check, most unit tests, the speed script and the docs are not done, nothing committed.
+* What I accepted / rejected / changed: Accepted the stop. Answer 1: add the whole-trip move and the shake. Answer 2: for instance 4 try the swap, then remove and insert again, else record it as a known limit. Accepted the three choices, with one change: a retry refused only because another stop would become late gives the reason "window" (Entry 112).
+* How I verified it (tests, manual trace, diff): TC-AI-03 and TC-AI-03b run; the 10 optima checked as feasible plans with 0 violations by the validator; the gaps measured again with other seeds and stronger searches in scratch scripts.
+
+
+Entry 112 – P6 Build 2: whole-trip move, shake and swap for the local search (P6-T4)
+
+* Prompt (exact):
+
+  ```text
+  Good stop. Continue Phase 6 Build 2. Log this prompt as Entry 112. Everything in Entry 111 still applies, except what changes below; read it again first, since the chat was compacted.
+
+  ANSWER 1: yes, add the whole-trip move and the shake.
+  - Moves: 2-opt, relocate, and the whole-trip move (move a trip to another tanker of the same warehouse, or swap two trips). Do not add the moves that brought nothing (move within a trip, swap of two served stations).
+  - Shake: from the best plan, 3 random feasible moves, search again, keep the new plan only if Equation 23 is strictly better, otherwise go back to the best plan. Every plan in between keeps all the hard rules.
+  - When to stop, per warehouse: after 5,000 evaluations with no improvement, or when its share of the budget is used. So the search still ends by itself on the seed, under 200,000 evaluations, with timeLimited false.
+  - Same seeded generator per warehouse, no clock, shouldStop() still asked every 1,000 evaluations. Stopping anywhere returns the best plan found, complete and valid.
+
+  ANSWER 2: instance #4, in this order.
+  a. Try the swap: an unserved station takes the place of a served one of the same warehouse, and the removed station is tried again everywhere. Kept only if Equation 23 improves. Stock given back and taken correctly.
+  b. If #4 still fails, replace (a) with this: as part of the shake, remove up to 3 random stations of the warehouse and insert them again together with its unserved stations, the unserved ones first.
+  c. If #4 still fails, keep whichever of the two gave better results (none if neither helps), do not change the instance or the gate for the other 9, and record #4 as a known limit: the test states it by name with its real numbers, and docs/ai-evaluation.md explains it. Then finish the rest of the work.
+
+  NEW CHECK, against tuning on our own test: when the algorithm is final, generate 20 new instances of the same three kinds with a different generator seed, and run them once against the exhaustive search. Report the pass rate and the gaps as they are, not as a gate, and do not change the algorithm after seeing them. Record them in docs/ai-evaluation.md next to the 10.
+
+  YOUR THREE CHOICES
+  - A retried station is placed only where Equation 23 improves: accepted. When the only obstacle is that another stop would become late, give the reason "window", not its earlier reason, which may no longer be true. Add it to the reason row of sdd-deviations.md.
+  - The budget includes the evaluations of construction: accepted.
+  - eval:routing: accepted.
+
+  THE TWO OLD UNIT TESTS: keep what they check about construction by running them without the search (maxEvals 0), and add a test for the new reason after the retry. Do not weaken them.
+
+  DEVIATION ROW: the SDD names two moves and stops when none improves. Say what was added, why (the first TC-AI-03b result: 4 of 10 passed), and the result after.
+
+  THEN finish what is left from Entry 111: the validator's no_stock check, all the listed unit tests, plus tests for the new moves, the shake and its stop rule, the speed script, the docs to correct, the full checks and gitleaks on the staged files.
+
+  STOP before committing and report:
+  - TC-AI-03b before and after for the 10 instances, and with 4 seeds; the result of the 20 new ones; which option was used for #4;
+  - TC-AI-03: violations, plans better, equal and worse than construction, stockouts, stations served;
+  - the before/after table for the 4 scenarios, the speed table, test counts and coverage;
+  - anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): Whole-trip move, shake with the 5,000-evaluation stop, and for instance 4 option (b), remove and insert again (the swap of option (a) did not fix it): TC-AI-03b 10 of 10 with each of 4 seeds, 18 of 20 new instances (gaps 5.50% and 47.62%), TC-AI-03 100 plans with 0 violations and none worse than construction. Validator check FR-38, unit tests, speed script and docs done; stopped before committing.
+* What I accepted / rejected / changed: Accepted: the 2 misses of the 20 new instances are a known limit for now, the exchange move comes next as a separate step judged on new instances; commit and push (Entry 113).
+* How I verified it (tests, manual trace, diff): Unit tests of every rule, move, retry and stop; the 10 instances with 4 seeds; the 20 new instances run once on the frozen engine; the two misses checked as real (their optimum is a valid plan) and explained; full checks and gitleaks.
+
+
+Entry 113 – P6 Build 2: commit and push the local search (P6-T4)
+
+* Prompt (exact):
+
+  ```text
+  Accepted, both questions: yes. Log this as Entry 113.
+
+  1. The 2 misses are a known limit for now. The exchange move comes next as a separate step, judged on new instances; do not start it.
+  2. Before committing, in docs/backlog.md: add the exchange move, and the test kit slip (ranks from 0 instead of 1, kept because the 10 instances use it).
+  3. Commit the staged work in a few logical commits (random generator moved to contracts; search and objective; validator check; tests and evaluation; docs). gitleaks before the first commit. No AI attribution.
+  4. Push to phase-6-routing, then gh pr checks 24 --watch. Report green, or show the failing error and STOP without fixing.
+  ```
+
+* What Claude Code gave back (1–2 lines): The exchange move and the test kit slip added to the backlog; Build 2 committed in 5 logical commits and pushed to phase-6-routing, then the checks of PR #24 watched.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): gitleaks on the staged files before the first commit; the full checks of Entry 112; CI on PR #24.
