@@ -251,6 +251,27 @@ describe('PlanValidator: one broken plan per rule (ERR-SYS-02 when any is found)
         }),
     ],
     [
+      'FR-38 a no_stock reason with no warehouse named, while one still has the fuel',
+      'FR-38',
+      // W1 has no Diesel left, W2 still has 26,000 L.
+      (_, r) =>
+        (r.unserved as unknown[]).push({
+          stationId: 'S1',
+          fuelTypeId: 'DIESEL',
+          reason: { code: 'no_stock', warehouseId: null },
+        }),
+    ],
+    [
+      'FR-38 a no_stock reason naming a warehouse that still has the fuel',
+      'FR-38',
+      (_, r) =>
+        (r.unserved as unknown[]).push({
+          stationId: 'S1',
+          fuelTypeId: 'DIESEL',
+          reason: { code: 'no_stock', warehouseId: 'W2' },
+        }),
+    ],
+    [
       'TPL-FB-01 a fallback while the nearest warehouse still has the fuel',
       'TPL-FB-01',
       (_, r) =>
@@ -267,6 +288,20 @@ describe('PlanValidator: one broken plan per rule (ERR-SYS-02 when any is found)
     expect(broken(mutate)).toContain(rule);
   });
 
+  it('FR-38 accepts a true no_stock reason: W1 has no Diesel left (99 L pass, 100 L do not)', () => {
+    const named = (left: number) =>
+      broken((p, r) => {
+        (p.warehouses[0]!.stock[1] as { stockL: number }).stockL = 5000 + left;
+        (r.unserved as unknown[]).push({
+          stationId: 'S1',
+          fuelTypeId: 'DIESEL',
+          reason: { code: 'no_stock', warehouseId: 'W1' },
+        });
+      });
+    expect(named(99)).not.toContain('FR-38');
+    expect(named(100)).toContain('FR-38');
+  });
+
   it('has a case for every rule it checks', () => {
     const rules: ViolationRule[] = [
       'BR-04',
@@ -281,6 +316,7 @@ describe('PlanValidator: one broken plan per rule (ERR-SYS-02 when any is found)
       'BR-25',
       'BR-31',
       'FR-35',
+      'FR-38',
       'FR-78',
       'AC-16',
       'QTY',

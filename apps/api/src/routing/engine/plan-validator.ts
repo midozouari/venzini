@@ -28,6 +28,7 @@ export type ViolationRule =
   | 'BR-25' // closed route, return leg counted
   | 'BR-31' // compartments
   | 'FR-35' // tanker-driver pairs
+  | 'FR-38' // a "no stock" reason is true
   | 'FR-78' // estimated times
   | 'AC-16' // totals and costs
   | 'QTY' // quantities: requested fuels, whole 100 L, above 0
@@ -350,7 +351,8 @@ const urgency = (a: FuelRequest, b: FuelRequest) => {
 /**
  * BR-17 (rule a): the deciding fuel is the most urgent requested fuel delivered; every more urgent fuel had no
  * stock anywhere, and every warehouse closer than the one used has less than 100 L of the deciding fuel.
- * Stock only goes down during planning, so "less than 100 L at the end" holds at the station's turn too.
+ * Judged on the stock left at the end of the plan: the search gives stock back only when every decision that
+ * needed the warehouse to be empty still holds.
  */
 function checkClosest(v: View, report: Report) {
   for (const [stationId, stops] of v.deliveries()) {
@@ -504,6 +506,21 @@ function checkFallbacks(v: View, report: Report) {
   }
 }
 
+/**
+ * FR-38: a no_stock reason is true at the end of the plan. With a warehouse named, that one has less than 100 L
+ * of the fuel left; with none named, every warehouse has.
+ */
+function checkNoStock(v: View, report: Report) {
+  for (const { stationId, fuelTypeId, reason } of v.result.unserved) {
+    if (reason.code !== 'no_stock') continue;
+    const named = reason.warehouseId;
+    const said = named === null ? v.problem.warehouses.map((w) => w.warehouseId) : [named];
+    for (const w of said)
+      if (v.remainingAtEnd(w, fuelTypeId) >= STEP)
+        report('FR-38', `${stationId} ${fuelTypeId}: no_stock, but ${w} still has it`);
+  }
+}
+
 /** n ÷ d half-even (the validator's own rounding). */
 function halfEven(n: bigint, d: bigint): bigint {
   const q = n / d;
@@ -591,6 +608,7 @@ export class HardRulePlanValidator implements PlanValidator {
     checkSafety(v, report);
     checkComplete(v, report);
     checkFallbacks(v, report);
+    checkNoStock(v, report);
     checkTotals(v, report);
     return violations;
   }
