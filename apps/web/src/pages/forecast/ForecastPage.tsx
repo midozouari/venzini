@@ -5,6 +5,7 @@ import * as Collapsible from '@radix-ui/react-collapsible';
 import { formatMessage, type Forecast } from '@venzini/contracts';
 import { ChevronDown, CircleHelp, CloudOff, LineChart, Users } from 'lucide-react';
 import { useSearchParams } from 'react-router';
+import { ApiError } from '@/api/client';
 import { useForecast, useReference, useStations } from '@/api/hooks';
 import { ContentArea } from '@/app/Shell';
 import { Callout } from '@/components/ui/callout';
@@ -22,6 +23,11 @@ import {
 } from '@/features/forecast/parts';
 import { formatDayLong, formatLitres, formatSignedPct } from '@/lib/format';
 import { ForecastTabs } from './ForecastTabs';
+
+/** 422 ERR-DATA-01: no station has usable sales to forecast from. */
+function noUsableSales(error: Error | null): boolean {
+  return error instanceof ApiError && error.code === 'ERR-DATA-01';
+}
 
 // eslint-disable-next-line complexity -- MVP baseline P2-T8 (22)
 export function ForecastPage() {
@@ -82,20 +88,23 @@ export function ForecastPage() {
             <Skeleton className="h-[460px] rounded-panel" />
             <Skeleton className="h-[460px] rounded-panel" />
           </div>
+        ) : noUsableSales(forecast.error) ? (
+          // 422 ERR-DATA-01: no station has usable sales of this fuel (the final SRS has no manual planning).
+          <Panel className="mx-auto w-[560px] animate-in fade-in-0 duration-200">
+            <EmptyState icon={LineChart} title="No forecast for this station yet">
+              {formatMessage('ERR-DATA-01', { station: stationId ?? '' })}
+            </EmptyState>
+          </Panel>
         ) : forecast.isError ? (
           <Panel className="mx-auto w-[520px]">
             <EmptyState icon={LineChart} title="The forecast could not be loaded">
               {forecast.error.message}
             </EmptyState>
           </Panel>
-        ) : !forecast.data || forecast.data.status === 'manual_planning' ? (
+        ) : !forecast.data ? (
           <Panel className="mx-auto w-[560px] animate-in fade-in-0 duration-200">
             <EmptyState icon={LineChart} title="No forecast for this station yet">
-              {formatMessage('ERR-AI-01', {
-                station: stationId ?? '',
-                fuel: fuelName,
-                reason: 'there is no sales history to forecast from',
-              })}
+              {formatMessage('ERR-API-01')}
             </EmptyState>
           </Panel>
         ) : (
@@ -238,7 +247,10 @@ function FactorList({ factors }: { factors: Forecast['factors'] }) {
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-body font-semibold text-ink">{FACTOR_LABEL[f.factor]}</span>
             {!f.available ? (
-              <span className="text-caption font-medium text-muted">Missing for some days</span>
+              // Only weather can be missing on some days; any other factor is not used at all.
+              <span className="text-caption font-medium text-muted">
+                {f.factor === 'weather' ? 'Missing for some days' : 'Not available'}
+              </span>
             ) : f.impact_pct !== 0 ? (
               <span className="text-body font-semibold tabular-nums text-ink">
                 {formatSignedPct(f.impact_pct)}

@@ -36,7 +36,9 @@ The test and quality plan of the Venzini v1 backend, used by the review agent **
 | Cyclomatic complexity        | ≤ 10 per function                      |
 | Duplication                  | < 3%                                   |
 | Vulnerabilities              | 0 critical / high                      |
-| Forecast accuracy            | MAPE ≤ 15%                             |
+| Forecast accuracy (TC-AI-01) | MAPE ≤ 15%                             |
+| Forecast bias (TC-AI-01)     | \|bias\| ≤ 5%                           |
+| Forecast band (TC-AI-01)     | 80% band coverage ≥ 75%                |
 
 ## Metrics
 
@@ -47,7 +49,7 @@ The test and quality plan of the Venzini v1 backend, used by the review agent **
 - Defect density = defects / KLOC per module (defects tracked as GitHub Issues labelled `defect`).
 - Throughput, p95 latency, error rate, availability (soak test).
 - Vulnerabilities by severity.
-- MAPE (forecast accuracy).
+- MAPE, bias and 80% band coverage of the forecast on the held-back data (TC-AI-01, `docs/ai-evaluation.md`).
 
 ## Placement by phase
 

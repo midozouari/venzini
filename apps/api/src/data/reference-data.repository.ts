@@ -159,6 +159,16 @@ export class ReferenceDataRepository {
     }));
   }
 
+  /**
+   * The default reference date: the latest day with sales anywhere in the network (P5-T1, the one place
+   * that defines it). API-09, API-10 and API-19 use it when no date is given; day 1 is the next day.
+   * Null when there are no sales at all. Replaces the SDD's "today": docs/sdd-deviations.md, P5-T1.
+   */
+  async latestSalesDate(): Promise<string | null> {
+    const { _max } = await this.prisma.salesHistory.aggregate({ _max: { sale_date: true } });
+    return _max.sale_date ? fromDbDate(_max.sale_date) : null;
+  }
+
   /** Daily sales of one tank from `from` to `to`, both included, in date order (ALG-01). */
   async salesHistory(
     stationId: string,
@@ -177,19 +187,24 @@ export class ReferenceDataRepository {
     return rows.map((r) => ({ date: fromDbDate(r.sale_date), litres: r.litres_sold }));
   }
 
-  /** Daily sales of one fuel at every station of a region: the similar-stations fallback (ALG-01, FR-83). */
-  async regionSalesHistory(
-    region: string,
+  /**
+   * Daily sales of one fuel at the given stations from `from` to `to`, both included, by station then date:
+   * one query for a whole fuel (API-19 totals, and the similar stations of FR-83).
+   */
+  async fuelSales(
     fuelTypeId: string,
+    stationIds: readonly string[],
     from: string,
     to: string,
   ): Promise<StationSalesDay[]> {
+    if (stationIds.length === 0) return [];
     const rows = await this.prisma.salesHistory.findMany({
       where: {
         fuel_type_id: fuelTypeId,
+        station_id: { in: [...stationIds] },
         sale_date: { gte: toDbDate(from), lte: toDbDate(to) },
-        tank: { station: { region } },
       },
+      select: { station_id: true, sale_date: true, litres_sold: true },
       orderBy: [{ station_id: 'asc' }, { sale_date: 'asc' }],
     });
     return rows.map((r) => ({
@@ -197,6 +212,14 @@ export class ReferenceDataRepository {
       date: fromDbDate(r.sale_date),
       litres: r.litres_sold,
     }));
+  }
+
+  /** One fuel type with its display name, or null when the ID is unknown. */
+  async fuelType(fuelTypeId: string): Promise<{ fuel_type_id: string; name: string } | null> {
+    return this.prisma.fuelType.findUnique({
+      where: { fuel_type_id: fuelTypeId },
+      select: { fuel_type_id: true, name: true },
+    });
   }
 
   /**

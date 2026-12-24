@@ -18,7 +18,11 @@ import {
   mergeRows,
   openTripWarnings,
 } from './resource-save.rules';
-import { type OpenTripRecord, ResourceRepository } from './resource.repository';
+import {
+  type OpenTripRecord,
+  ResourceRepository,
+  type ResourceVersionRecord,
+} from './resource.repository';
 
 /** One known master record per ID, or a clear error: a version row always points at a master row (FK). */
 function byId<T>(rows: T[], id: (row: T) => string): (key: string) => T {
@@ -121,6 +125,14 @@ export class ResourceService {
       warehouseIds: warehouses.map((w) => w.warehouse_id),
       fuelTypeIds: reference.fuel_types.map((f) => f.fuel_type_id),
     };
+  }
+
+  /**
+   * P5-T6 (API-09 KPIs): the day's latest version (FR-12), read only, or null when none was ever saved.
+   * RiskModule reads resources through this method alone (docs/sdd-deviations.md, P5-T6).
+   */
+  latestVersion(day: string): Promise<ResourceVersionRecord | null> {
+    return this.resources.latest(day);
   }
 
   /**

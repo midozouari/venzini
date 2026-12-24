@@ -2,16 +2,23 @@ import { describe, expect, it } from 'vitest';
 import {
   API_BASE_PATH,
   canCall,
+  capSimilarStationsConfidence,
   CreateStationRequest,
   EditRequest,
   fillTemplate,
   formatMessage,
+  FORECAST_DAYS,
+  hasShortHistory,
   increaseSeverity,
   isUncertain,
   latenessSeverity,
+  MIN_SALES_DAYS,
   riskLevelFromHours,
   roundHalfEven,
+  SALES_WINDOW_DAYS,
+  salesDaysInWindow,
   SaveResourcesRequest,
+  SIMILAR_STATIONS_CONFIDENCE_CAP_PCT,
   STOCK_MAX_L,
   toValidationFailure,
   UpdateTripRequest,
@@ -27,6 +34,41 @@ describe('SRS rules (rules.ts)', () => {
   it('classifies 23/24/72/73 h as high/medium/medium/low (BR-26, AC-06)', () => {
     expect([23, 24, 72, 73].map(riskLevelFromHours)).toEqual(['high', 'medium', 'medium', 'low']);
     expect(riskLevelFromHours(null)).toBe('low');
+  });
+
+  it('classifies fractional hours on the right side of 24 h and 72 h (BR-26, FR-24)', () => {
+    expect([23.99, 24.0, 72.0, 72.01].map(riskLevelFromHours)).toEqual([
+      'high',
+      'medium',
+      'medium',
+      'low',
+    ]);
+  });
+
+  it('forecasts 7 days (FR-18)', () => {
+    expect(FORECAST_DAYS).toBe(7);
+  });
+
+  it('needs 14 days of sales in the last 28, else similar stations capped at 60% (FR-83)', () => {
+    expect([SALES_WINDOW_DAYS, MIN_SALES_DAYS, SIMILAR_STATIONS_CONFIDENCE_CAP_PCT]).toEqual([
+      28, 14, 60,
+    ]);
+    expect([0, 13, 14, 28].map(hasShortHistory)).toEqual([true, true, false, false]);
+    expect([95, 61, 60, 59].map(capSimilarStationsConfidence)).toEqual([60, 60, 60, 59]);
+    // A capped forecast is always uncertain (BR-27): 60% < 70%.
+    expect(isUncertain(capSimilarStationsConfidence(95))).toBe(true);
+  });
+
+  it('counts sales days in the 28 days up to the reference date: each date once, edges included (FR-83)', () => {
+    const ref = '2026-11-02';
+    // 06 Oct is the first day of the window (ref − 27), 05 Oct is outside; 03 Nov is after ref.
+    expect(salesDaysInWindow(['2026-10-06', '2026-11-02'], ref)).toBe(2);
+    expect(salesDaysInWindow(['2026-10-05', '2026-11-03'], ref)).toBe(0);
+    expect(salesDaysInWindow(['2026-10-20', '2026-10-20'], ref)).toBe(1);
+    expect(salesDaysInWindow([], ref)).toBe(0);
+    // Across a month and a year end.
+    expect(salesDaysInWindow(['2026-12-05', '2027-01-01'], '2027-01-01')).toBe(2);
+    expect(salesDaysInWindow(['2026-12-04'], '2027-01-01')).toBe(0);
   });
 
   it('flags 69% as uncertain and 70% as not (BR-27, AC-05)', () => {

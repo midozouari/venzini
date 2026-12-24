@@ -224,7 +224,8 @@ export function toForecast(
       explanation: fillTemplate('TPL-FC-04', {
         event: e.name,
         date: displayDate(eventDay.date),
-        pct: `${e.impact_pct}%`,
+        raises_lowers: e.impact_pct >= 0 ? 'raises' : 'lowers',
+        pct: `${Math.abs(e.impact_pct)}%`,
       }),
     });
   }
@@ -238,7 +239,8 @@ export function toForecast(
       explanation: fillTemplate('TPL-FC-05', {
         holiday: holidayName(holidayDay.date)!,
         date: displayDate(holidayDay.date),
-        pct: '+10%',
+        raises_lowers: 'raises',
+        pct: '10%',
       }),
     });
 

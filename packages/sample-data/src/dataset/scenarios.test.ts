@@ -1,7 +1,6 @@
 // P2-T6: scenario sets SC-01 to SC-08 (SRS 16.1, SDD 8.2) as overlays on the base data set.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildState } from '../fixtures';
-import { hoursToStockout } from '../planning';
 import { buildDataset, datasetHash } from './build';
 import {
   applyScenario,
@@ -25,13 +24,6 @@ const demoDay = <T extends { resource_version_id: string }>(rows: T[]): T[] =>
 beforeAll(() => {
   base = buildDataset().dataset;
 }, 60_000);
-
-function hoursOf(d: Dataset, station: string, fuel: string): number | null {
-  const tank = d.tank.find((t) => t.station_id === station && t.fuel_type_id === fuel)!;
-  const fc = d.forecast.find((f) => f.station_id === station && f.fuel_type_id === fuel)!;
-  const demand = (fc.daily_values as { litres: number }[]).map((v) => v.litres);
-  return hoursToStockout(tank.current_level_l!, demand);
-}
 
 describe('scenario sets', () => {
   it('knows SC-01 to SC-08 and the SC-03 variants', () => {
@@ -133,13 +125,15 @@ describe('scenario sets', () => {
     expect(d.distance_entry.length).toBe(506 - 2 * 22);
   });
 
-  it('SC-07: 23, 24, 72 and 73 hours to stockout, and confidence 69% and 70%', () => {
+  // The hours come from the API's fc-stat-1.0.0 forecasts, not the stored fc-sim rows: they are checked
+  // with the real engine and scorer in apps/api/test/backtest/risk-scenarios.seed.spec.ts (P5-T5).
+  it('SC-07: the pinned levels of the 23, 24, 72 and 73 h tanks; stored confidence 69% and 70%', () => {
     const d = applyScenario(base, 'SC-07');
     for (const h of SC07_HOURS) {
-      const hours = hoursOf(d, h.station, h.fuel)!;
-      expect(Math.round(hours * 10) / 10, `${h.station} ${h.fuel}`).toBe(h.hours);
       const tank = d.tank.find((t) => t.station_id === h.station && t.fuel_type_id === h.fuel)!;
+      expect(tank.current_level_l, `${h.station} ${h.fuel}`).toBe(h.levelL);
       expect(tank.current_level_l).toBeLessThanOrEqual(tank.capacity_l);
+      expect(tank.level_updated_at).not.toBeNull();
     }
     for (const c of SC07_CONFIDENCE) {
       const fc = d.forecast.find((f) => f.station_id === c.station && f.fuel_type_id === c.fuel)!;
@@ -149,10 +143,10 @@ describe('scenario sets', () => {
     }
   });
 
-  it('SC-08: the remote low-volume station is at high risk', () => {
+  it('SC-08: the pinned level of the remote low-volume station (12 h with fc-stat-1.0.0)', () => {
     const d = applyScenario(base, 'SC-08');
-    const hours = hoursOf(d, SC08.station, SC08.fuel)!;
-    expect(Math.round(hours)).toBe(SC08.hours);
+    const tank = d.tank.find((t) => t.station_id === SC08.station && t.fuel_type_id === SC08.fuel)!;
+    expect(tank.current_level_l).toBe(SC08.levelL);
     expect(d.station.find((s) => s.station_id === SC08.station)).toBeDefined();
   });
 });

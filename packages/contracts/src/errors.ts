@@ -1,8 +1,9 @@
 // Error codes and user-facing messages: SRS 14.2, plus ERR-API-03 and ERR-AUTH-06 from SDD 5.6.7.
 // Blanks in braces are filled by formatMessage; numbers are passed already formatted ("34,000").
-// level is the SRS 14.2 log level (Critical is pino's "fatal", SDD 6.3). ERR-AUTH-06, ERR-API-03,
-// ERR-AI-01 and WARN-EDIT-01 have no level in SRS 14.2; theirs follow SRS 14.4 (security refusal: warn,
-// user-fixable: info, data gap: warn).
+// level is the SRS 14.2 log level (Critical is pino's "fatal", SDD 6.3). ERR-AUTH-06, ERR-API-03 and
+// WARN-EDIT-01 have no level in SRS 14.2; theirs follow SRS 14.4 (security refusal: warn, user-fixable:
+// info, data gap: warn). ERR-DATA-01 has no HTTP status in SRS 14.2; API-10 answers it with 422, like
+// the data gap ERR-PLAN-02 (docs/sdd-deviations.md, P5-T4).
 
 /** Log levels used by the error log (OBS-L2). */
 export type ErrorLogLevel = 'info' | 'warn' | 'error' | 'fatal';
@@ -79,7 +80,7 @@ export const ERRORS = {
     message:
       'Tanker {tanker} is overloaded: {load} L on a {capacity} L tanker. Remove {excess} L before approving.',
   },
-  'ERR-DATA-01': { status: null, level: 'warn', message: 'Data unavailable for {station}.' },
+  'ERR-DATA-01': { status: 422, level: 'warn', message: 'Data unavailable for {station}.' },
   'ERR-DATA-02': {
     status: null,
     level: 'warn',
@@ -89,11 +90,6 @@ export const ERRORS = {
     status: null,
     level: 'warn',
     message: 'Route cost not available: missing {missing}.',
-  },
-  'ERR-AI-01': {
-    status: null,
-    level: 'warn',
-    message: 'Manual planning needed for {station} {fuel}: {reason}.',
   },
   'ERR-AI-02': {
     status: null,

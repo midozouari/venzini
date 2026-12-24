@@ -131,3 +131,40 @@ to merge, 0 blockers, 2 should fix).
 - Review result: 0 blockers and 8 findings (1 should fix, CQ-P4-01; 7 nice to have). Firewall: High 0 / Medium 0 / Low 0, secrets found 0. Verdict: ready to merge (`docs/reviews/phase-4/phase-review.md`).
 
 **Feeds:** backend architecture (resources module, transactions, shared day-lock helper, row locking), database design (resource versions, BR-30 trigger mapping, advisory locks), API design and contracts (API-06, 07, 08, P3, paging, error codes, calendar-valid dates), testing and quality (state-transition, decision-table and boundary tests, forced-concurrency red-first tests, UC-02 and UC-10 flow tests, mock/API parity, coverage and duplication gates), SDD deviations and decisions, and the review process (Phase 4 verdict).
+
+## Phase 5 – Forecast and Risk (23 Dec 2026, b5083b9)
+
+**Built:**
+
+- P5-T1: the shared FR-83 rules in `packages/contracts`: 7-day horizon, risk limits of 24 h and 72 h, uncertain below 70%, a 60% cap for similar stations, and at least 14 sales days in the last 28. The pure `ForecastEngine` interface (returns a Promise) and the synchronous `RiskScorer` interface, bound in code through the `FORECAST_ENGINE` and `RISK_SCORER` tokens. `latestSalesDate()` sets the default reference date. A purity test bans the clock, the environment and `Math.random` in engines.
+- P5-T2 and P5-T3: ALG-01 and ALG-02 as the statistical engine `fc-stat-1.0.0` (`apps/api/src/forecast/engine/stat/`). It has one pure function per factor, with the constants pinned to the model version. Similar-stations baseline: same region first, then the whole network, scaled by capacity, else `NoUsableSalesError`. Confidence, the 80% band and ordered uncertain reasons follow Equations 8–12 (8 and 10 corrected). `StatisticalForecastEngine` is bound in `ForecastModule`.
+- P5-T4: `GET /forecasts` (API-10, manager) and `GET /forecasts/totals` (API-19; manager sees both levels, dispatcher sees warehouse level only, D-17). Inputs load in bulk. Each forecast is stored once per `input_version` hash with `ON CONFLICT DO NOTHING`; the app role has SELECT and INSERT only. Template catalogue tpl-1.2.0 adds TPL-FC-10 to 30. The shared `stockout()` lives in `contracts/stockout.ts`. `manual_planning` and ERR-AI-01 are removed from the contract, the mock and the screen (SRS FR-17 to FR-23, FR-83, FR-85).
+- P5-T5: ALG-03 `Alg03RiskScorer` in `RiskModule` (SRS FR-24, FR-25). It uses `stockout()`, sets the risk level from exact hours (BR-26) and computes the refill with Eq. 17. The Eq. 16 ranking puts null hours and null distance last and does not depend on input order. SC-07 and SC-08 tank levels are now pinned from `fc-stat-1.0.0`.
+- P5-T6: `GET /network` (API-09, manager; SRS FR-14 to FR-16), with `NetworkController`, `RiskService` and a pure `network-view.ts`. Forecasts and risks always use the default reference date; `day` selects only that day's resources and plan status. When one tank's data is missing, the other tank's risk is still shown. Hours shown are rounded down to 0.1 h. Catalogue tpl-1.3.0 adds TPL-RISK-H1, H0 and HE.
+- P5-T7: TC-AI-01 accuracy gates in `pnpm test`, run on the engine bound to `FORECAST_ENGINE` (held back 06 Oct – 02 Nov 2026, 4 weekly forecasts, 40 series). Also: TC-AI-01b robustness tests (no weather, 10% of history removed, no events), TC IDs added to the TC-AI-02, 04b and 06 tests, the Phase 5 part of TC-AI-04c, a UC-03 → UC-04 flow test across API-09, 10 and 19, the gate values in the CI run summary, and `docs/ai-evaluation.md`.
+
+**Decisions (final):**
+
+- ALG-01 is a statistical TypeScript engine; real machine learning comes in Phase 9 behind the same interface. There is no random noise term (SDD Equation 6 removed).
+- Equations 1–7 and the 1.10 holiday value come from the author's Word source of the final SDD, because the final SDD PDF has blank equations. The rule "no seasonal effect with less than 365 days" comes from the SDD 1.0 draft only.
+- The orders factor stays neutral (1, "not available", no confidence penalty) for all of Phase 5: the seed has 20 days of deliveries and Equation 5 needs 28.
+- Holidays are left out of the weekday baseline, the 28-day fallback and cv. The fixed 1.10 is replaced by a holiday factor estimated from the station's last 365 days (clamped 0.80–1.25, 1.00 with fewer than 5 holidays). Ramadan has no factor and is a known limitation.
+- Short-history stations are always planned automatically (final SRS FR-83). With no usable peer anywhere, the answer is 422 ERR-DATA-01, never `manual_planning`.
+- Equations 8 and 10 are replaced: one pooled cv per tank, sigma = cv × litres × sqrt(1 + 1/n) with no growth per day, and cv = sqrt(a² + b²) for similar stations. This method (S1) was adopted by a decision rule fixed before the results were seen, and it passed in both test years.
+- Known limitation: confidence barely separates the real error on this data, but the band is well calibrated. The SDD penalties stay for real weather forecasts and are checked again in Phase 9.
+- `ref_date` must fall within the 365 days up to the latest sales date (else 400 ERR-VAL-02). The tank level factor is computed on read, only for the default reference date.
+- A station is ranked only if a tank needs fuel (FR-25) and has a refill above 0 (the MVP rule). Two fuels give one station result: highest risk, shortest hours, total refill.
+- RiskModule reads the plan status with a plain query, so there is no Risk → Routing cycle. A station with only some data missing keeps `data_available` true, so a known danger is never hidden.
+- Each template catalogue version bump identifies the exact sentences used (tpl-1.3.0 is kept, with the updated seed hash).
+- The FR-27 gap (no reason for medium or low risk in API-09) moves to Phase 6, where every plan stop gets its reason. The API-09 contract stays as it is.
+- Without event rows, confidence does not drop (a day with no row means "no event"). After removing 10% of the history, confidence does not drop in 12 of 40 series. Both are recorded in the TC-AI-01b deviation row.
+- The "holidays back in the baseline" fault is caught by a unit test and the SC-07 tests, not by the accuracy gates, because the held-back weeks have too few holidays.
+- Accuracy on generated data proves that the pipeline works, not real-world accuracy. The recorded weather is used as if it had been forecast, which flatters the result.
+
+**Key numbers:**
+
+- TC-AI-01 on 1,079 held-back days: MAPE 8.86% (gate ≤ 15%), bias +2.92% (gate |bias| ≤ 5%), 80% band coverage 84.06% (gate ≥ 75%) (`docs/reviews/phase-5/phase-review.md`, gate table).
+- API coverage: statements 96.44% (1,953/2,025), branches 92.46% (1,043/1,128), engine lines 99.1%; 1,557 API tests passed in 87 files, 1 todo (`docs/reviews/phase-5/phase-review.md`).
+- Review result: 0 blockers and 17 findings (3 should fix: QA-P5-01, CQ-P5-01, CQ-P5-02; 14 nice to have). Firewall: High 0 / Medium 0 / Low 2, secrets found 0. Duplication 0.12%. Verdict: ready to merge (`docs/reviews/phase-5/phase-review.md`).
+
+**Feeds:** forecasting and AI design (ALG-01 and ALG-02 statistical engine, factors, holiday estimate, similar-stations baseline, pooled cv and band, engine interface for Phase 9), risk and prioritisation (ALG-03, time to stockout, ranking, refill), backend architecture (forecast and risk modules, injection tokens, module boundaries, bulk loading), API design and contracts (API-09, API-10, API-19, D-17, `ref_date` rules, error codes, removal of `manual_planning`), explainability (TPL-FC and TPL-RISK-H templates, catalogue versions, TC-AI-04b), database design (forecast storage by input hash, app-role rights), testing and quality (backtest, TC-AI-01 gates, robustness tests, fault-injection proof, flow test, coverage), SDD deviations and decisions, and the review process (Phase 5 verdict).

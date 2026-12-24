@@ -1,8 +1,8 @@
 // Scenario sets SC-01 to SC-08 (SRS 16.1, SDD 5.11.3 and 8.2) as overlays on the base data set (P2-T6).
 // Applied only when seeding an empty database. SC-02 to SC-08 (except SC-05) seed no plan for the demo
 // day: the base plan PL-2211 was computed for the base resources, so the manager generates a new one.
+import { fillTemplate, isUncertain } from '@venzini/contracts';
 import { REFERENCE_DATE } from '../master';
-import { levelForHours } from '../planning';
 import { addDays, dayRange } from '../dates';
 import type { Dataset } from './types';
 
@@ -33,7 +33,8 @@ export const SCENARIO_DESCRIPTIONS: Record<Scenario, string> = {
   'SC-05': 'Edits: the base set with the demo-day plan to edit',
   'SC-06':
     'Data gaps: ST019 Diesel without history, no Tunis South weather in the forecast week, no distances for ST016',
-  'SC-07': 'Risk boundaries: 23, 24, 72 and 73 hours to stockout; confidence 69% and 70%',
+  'SC-07':
+    'Risk boundaries: 23, 24, 72 and 73 hours to stockout (fc-stat-1.0.0); confidence 69% and 70% in the stored fc-sim-1.1.0 forecasts only',
   'SC-08': 'Fairness: remote low-volume ST018 at high risk (12 hours)',
 };
 
@@ -64,19 +65,27 @@ export const SC06 = {
   noWeather: 'Tunis South',
   noDistances: 'ST016',
 };
-/** SC-07: hours to stockout at the start of the delivery day, and forecast confidences. */
+/**
+ * SC-07: hours to stockout at the start of the delivery day, and forecast confidences.
+ *
+ * The levels were worked out once from the API's fc-stat-1.0.0 forecasts at the reference date 02 Nov 2026
+ * (P5-T5), not from the stored fc-sim-1.1.0 rows, which the API no longer reads: 24 h is day 1's forecast
+ * and 72 h the sum of days 1 to 3, so both are exact; 23 h and 73 h are within 0.1 h. The sample data
+ * cannot run the API's engine, so apps/api/test/backtest/risk-scenarios.seed.spec.ts runs the real engine
+ * and scorer on them: a forecast change makes that test fail.
+ */
 export const SC07_HOURS = [
-  { station: 'ST001', fuel: 'P95', hours: 23 },
-  { station: 'ST005', fuel: 'DIESEL', hours: 24 },
-  { station: 'ST009', fuel: 'P95', hours: 72 },
-  { station: 'ST012', fuel: 'DIESEL', hours: 73 },
+  { station: 'ST001', fuel: 'P95', hours: 23, levelL: 632 },
+  { station: 'ST005', fuel: 'DIESEL', hours: 24, levelL: 692 },
+  { station: 'ST009', fuel: 'P95', hours: 72, levelL: 1941 },
+  { station: 'ST012', fuel: 'DIESEL', hours: 73, levelL: 2170 },
 ];
 export const SC07_CONFIDENCE = [
   { station: 'ST004', fuel: 'P95', confidence: 69 },
   { station: 'ST006', fuel: 'DIESEL', confidence: 70 },
 ];
-/** SC-08: the remote low-volume station at high risk. */
-export const SC08 = { station: 'ST018', fuel: 'P95', hours: 12 };
+/** SC-08: the remote low-volume station at high risk; level from fc-stat-1.0.0 as in SC-07 (12.03 h). */
+export const SC08 = { station: 'ST018', fuel: 'P95', hours: 12, levelL: 189 };
 
 interface DailyValue {
   date: string;
@@ -99,12 +108,8 @@ function withoutDemoPlan(d: Dataset): Dataset {
   };
 }
 
-/** Sets a tank's level so it lasts exactly `hours` from the start of the delivery day (ALG-02). */
-function setHours(d: Dataset, station: string, fuel: string, hours: number): Dataset {
-  const fc = d.forecast.find((f) => f.station_id === station && f.fuel_type_id === fuel);
-  if (!fc) throw new Error(`No forecast for ${station} ${fuel}`);
-  const demand = (fc.daily_values as DailyValue[]).map((v) => v.litres);
-  const level = levelForHours(hours, demand);
+/** Sets a tank's level (one of the pinned levels of SC-07 and SC-08). */
+function setLevel(d: Dataset, station: string, fuel: string, level: number): Dataset {
   return {
     ...d,
     tank: d.tank.map((t) =>
@@ -204,10 +209,22 @@ function sc06(d: Dataset): Dataset {
   };
 }
 
+/**
+ * SC-07's uncertain sentence (the forecast table requires one below 70%, P5-T4): TPL-FC-11 with the
+ * spread read back from day 1's 80% band, cv = (high − litres) ÷ (1.28 × litres × sqrt(1 + 1/4)).
+ */
+function sc07Reason(confidence: number, day: DailyValue): string {
+  const cv = (day.band_high - day.litres) / (1.28 * day.litres * Math.sqrt(1.25));
+  return fillTemplate('TPL-FC-11', {
+    pct: `${confidence}%`,
+    spread: `${Math.round(cv * 100)}%`,
+  });
+}
+
 /** SC-07: several urgent tanks and low-confidence forecasts. */
 function sc07(base: Dataset): Dataset {
   let d = base;
-  for (const h of SC07_HOURS) d = setHours(d, h.station, h.fuel, h.hours);
+  for (const h of SC07_HOURS) d = setLevel(d, h.station, h.fuel, h.levelL);
   return {
     ...d,
     forecast: d.forecast.map((f) => {
@@ -220,14 +237,19 @@ function sc07(base: Dataset): Dataset {
         ...v,
         confidence: i === 0 ? c.confidence : Math.max(v.confidence, c.confidence),
       }));
-      return { ...f, daily_values: days, overall_confidence: c.confidence };
+      return {
+        ...f,
+        daily_values: days,
+        overall_confidence: c.confidence,
+        uncertain_reason: isUncertain(c.confidence) ? sc07Reason(c.confidence, days[0]!) : null,
+      };
     }),
   };
 }
 
 /** SC-08: one tank that runs out within the delivery day. */
 function sc08(d: Dataset): Dataset {
-  return setHours(d, SC08.station, SC08.fuel, SC08.hours);
+  return setLevel(d, SC08.station, SC08.fuel, SC08.levelL);
 }
 
 /** The change each scenario makes after the demo plan is removed; SC-01 and SC-05 use the base set. */

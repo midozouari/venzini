@@ -69,6 +69,7 @@ export const ROUTE_CASES: Record<string, (ctx: CaseContext) => RouteCase> = {
     params: { id: 'ST001' },
     body: { name: `Matrix Station ${pad(c.next())}` },
   }),
+  'NetworkController.get': () => ({ query: { day: '2026-11-03' } }),
   'ResourcesController.get': () => ({ params: { day: '2026-11-03' } }),
   // A day of its own, so the matrix's saves never change the seeded 03 Nov versions.
   'ResourcesController.save': (c) => ({
@@ -88,6 +89,9 @@ export const ROUTE_CASES: Record<string, (ctx: CaseContext) => RouteCase> = {
       actual_departure: new Date(Date.UTC(2026, 10, 1, 4, 0, c.next() % 3600)).toISOString(),
     },
   }),
+  'ForecastController.forecast': () => ({ query: { station: 'ST014', fuel: 'P95' } }),
+  // Warehouse level, which both the manager and the dispatcher may read (D-17).
+  'ForecastController.totals': () => ({ query: { level: 'warehouse', fuel: 'DIESEL' } }),
 };
 
 /** The route's path with its `:params` filled in. */

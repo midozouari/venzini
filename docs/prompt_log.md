@@ -2428,5 +2428,889 @@ Entry 84 – Security fixes in one PR, then the major updates
   ```
 
 * What Claude Code gave back (1–2 lines): Branch chore/security-fixes: packageManager pnpm 12.4.2 → 12.30.1 (latest 12.x; CI reads it from package.json, apps/api/Dockerfile pinned it too), jsdom ^31.0.1 (locks 31.3.0, parse5 8.1.1), the minimatch override and the Sonar backlog line from #20, and the semver moderate advisories logged in docs/backlog.md. Local pnpm audit: 2 moderate, no high or critical.
-* What I accepted / rejected / changed: 
+* What I accepted / rejected / changed: Accepted as reported, with no change asked: #21 merged (merge commit), #10 and #20 closed with "Superseded by #21", then #9, #18 and #11 merged one at a time after green CI; no open Dependabot alert left.
 * How I verified it (tests, manual trace, diff): pnpm audit (2 moderate), format:check, lint, typecheck, web tests (145 of 145) locally; CI on the security-fixes PR, then on #9, #18 and #11; Dependabot alert states through gh api. Prompt copied from the session transcript.
+
+
+Entry 85 – P5-T1 plan: rules and interfaces
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5 (Forecast + Risk), task P5-T1: Rules + interfaces.
+  PLAN ONLY in this prompt. Do not write any application code yet.
+
+  SETUP
+  1. Check that the working tree is clean. If it isn't, show me and STOP.
+  2. git checkout main, git pull, pnpm install.
+  3. Create the Phase 5 branch, following the naming of the previous phase branches.
+  4. Read CLAUDE.md, docs/sdd-deviations.md, docs/backlog.md, and the SDD parts on ALG-01, ALG-02, ALG-03, the forecast table, API-09, API-10 and API-19.
+
+  DECISIONS ALREADY MADE FOR PHASE 5
+  - ALG-01 is a statistical forecast in TypeScript. Real machine learning comes in Phase 9: trained in Python notebooks, then plugged in behind the same interface.
+  - No random noise in the forecast (removes SDD Equation 6). Sales history already has natural variation.
+  - The orders factor stays neutral until past deliveries exist: factor 1, shown as "not available", no confidence penalty.
+  - Explanations are fixed templates, no generated text. Phase 5 builds only the forecast and risk sentences.
+  - ALG-03 in Phase 5 covers time to stockout, risk level, priority and refill quantity. Warehouse stock allocation and carry-over of unserved stations go to Phase 6.
+
+  INVESTIGATE (read-only, report real values)
+  A. In the seeded dev database: first and last sales_history date, last tank level_updated_at, and the date range of weather, event and calendar rows. Do weather, events and calendar cover the 7 days after the last sales date?
+  B. What "today" means now: how do the seed, the scenarios, the frontend mocks and the existing endpoints choose their dates? My preference is that the default reference date = the last date with sales data, defined in one shared place. Tell me if this breaks anything.
+  C. What already exists: shared rules, provider interfaces, forecast/network contracts, the forecast table, FORECAST_SEED. Reuse it, do not duplicate it.
+
+  PLAN TO PROPOSE
+  1. Shared rules, each with a comment naming its SRS ID: 7-day horizon, risk limits 24 h and 72 h, uncertain below 70%, similar-stations cap 60%, minimum 14 days of sales in the last 28.
+  2. ForecastEngine interface:
+     - Pure: no NestJS, Prisma, clock or environment access. All data comes in through the input.
+     - Output: 7 days of litres, confidence and band, plus factors, overall confidence, uncertain flag, baseline type and model version.
+     - Returns a Promise, so a trained model can be loaded later without changing the interface.
+     - The confidence and band belong to the engine's result, so a later model can supply its own.
+  3. RiskScorer interface: time to stockout, risk level, priority ranking, refill quantity.
+  4. How engines are injected, so one can be swapped without touching other modules.
+  5. A model version name for the engine without noise (the SDD uses fc-sim-1.1.0), and what happens to FORECAST_SEED.
+  6. Tests for this task, including the exact limits 23/24/72/73 h and 69/70% where they apply.
+  7. The entries to add to docs/sdd-deviations.md.
+
+  LOG
+  - Add Entry 85 to docs/prompt_log.md with this exact prompt, and fill in what came back. Complete accepted/rejected/changed and how verified once I have answered.
+  - Entry 84 still has a blank "accepted" line. Fill it from what the git history and merged PRs show. Do not guess: if it isn't clear, ask me.
+
+  Then show me, briefly: the findings for A, B and C, the plan, the files you would create or change, and your questions. STOP and wait for my approval. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): Plan only, on the new branch phase-5-forecast: findings on the seeded dates (sales 03 Nov 2023 to 02 Nov 2026, tank levels 02 Nov 07:00 UTC, weather to 09 Nov with Tunis Centre missing 2 days, events and calendar stored only on the days they happen), today's date handling and the existing rules and repositories; proposed shared rules, the ForecastEngine and RiskScorer interfaces, injection tokens, model version fc-stat-1.0.0, tests and deviation entries, with open questions. No code, no commit.
+* What I accepted / rejected / changed: Plan accepted (Entry 86). Answers: orders factor neutral for all of Phase 5, with the real reason (20 days of deliveries, Equation 5 needs 28); `fc-stat-1.0.0`; RiskScorer synchronous; code-only binding, an environment setting in Phase 9. Additions: own tank capacity and explicit missing weather in the engine input (no event or holiday = nothing that day); the two-fuel station rank defined; time to stockout as one shared pure function (P5-T5); the 08:00 reading recorded as a known simplification; Math.random also forbidden; the engine check kept out of build and coverage; backlog line for P5-T4 (current model version only).
+* How I verified it (tests, manual trace, diff): Read-only psql queries on the dev database, reading the code and the SDD/SRS text; Entry 84's outcome checked with gh pr list and gh pr view (#10, #20 comments) and the Dependabot alerts through gh api; prompt copied from the session transcript.
+
+
+Entry 86 – P5-T1 rules and interfaces
+
+* Prompt (exact):
+
+  ```text
+  Plan approved for P5-T1, with the answers and additions below. Build it on phase-5-forecast.
+
+  ANSWERS
+  1. Orders factor: neutral for all of Phase 5. In the deviation entry, give the real reason: the seed has only 20 days of deliveries and Equation 5 needs 28, so the ratio would be biased low. Keep past deliveries in the input.
+  2. fc-stat-1.0.0 is OK.
+  3. RiskScorer is synchronous.
+  4. Code-only binding now. An environment setting comes in Phase 9.
+
+  ADDITIONS
+  a. ForecastEngine input: include the station's own tank capacity, needed to scale the similar-stations baseline.
+  b. ForecastEngine input: missing weather must be explicit per day. A day with no event or holiday row means "nothing that day", never "missing".
+  c. RiskScorer: define in comments and types how two fuels become one station rank: highest risk level, shortest hours to stockout, total refill quantity of both fuels. If the SRS, the SDD or the MVP ranking says otherwise, tell me before coding this part. Only stations that need fuel get a rank (FR-25).
+  d. Time to stockout must be a pure function that the forecast and risk modules can both use, because TPL-FC-07 needs the run-out date and ForecastModule must not depend on RiskModule. Put it where the module boundaries allow it, and tell me where. Implement it in P5-T5 unless the interface needs it now.
+  e. Tank levels are read on 02 Nov at 08:00, but the SDD counts hours from the start of day 1 (03 Nov 00:00). Keep the SDD rule and record this as a known simplification in docs/sdd-deviations.md.
+  f. Purity test: also forbid Math.random.
+  g. The reusable engine check is test code: keep it out of the production build and out of the coverage figures.
+  h. Add to docs/backlog.md for P5-T4: the forecast API must read only rows of the current model version, so the seeded fc-sim-1.1.0 rows are never returned.
+
+  SCOPE
+  Only rules, interfaces, tokens, latestSalesDate(), tests and docs. No forecast formula, no risk calculation, no endpoint.
+
+  LOG
+  - Complete Entry 85: plan accepted, with the answers and additions above, and how it was verified.
+  - Add Entry 86 with this exact prompt and what came back. Complete the remaining fields once I have answered.
+
+  CHECKS
+  Run everything CI runs that can run locally: lint, type-check, module boundaries and circular dependencies, unit and API tests, coverage gate, build. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the two interfaces in full, the check results with test counts, and anything that differs from the plan. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): On phase-5-forecast: FR-83 rules in contracts (28-day window, 14 days, 60% cap, hasShortHistory, capSimilarStationsConfidence); the ForecastEngine (Promise, fc-stat-1.0.0 later) and synchronous RiskScorer interfaces with their tokens; latestSalesDate(); the engine rule check in src/testing, the engine purity test, five deviation entries and the P5-T4 backlog line. No formula, no endpoint, no commit.
+* What I accepted / rejected / changed: P5-T1 accepted (Entry 87), with the ranking rule settled: the MVP's rule, so a station is ranked only when a tank needs fuel (FR-25) and has a refill above 0; needsFuel stays as FR-25 defines it and tank risk levels are still returned (alerts unchanged). Asked for the deviation entry, the two circular dependencies in the backlog (not fixed), then commit, push and the Phase 5 pull request, not merged (the merge is P5-T8).
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; unit tests pass (contracts 77, sample-data 58, web 145, api 389, config 2, guard 82); pnpm test:api 823/823; pnpm test:cov passes (API 95.26% statements, 91.79% branches, engine lines gate met); knip and jscpd unchanged from main (49 clones, none in new files); madge --circular found 2 cycles from earlier phases, none in new files; no dist/testing in the build and no coverage entry for src/testing. Prompt copied from the session transcript.
+
+
+Entry 87 – P5-T1 ranking rule, commit, push and Phase 5 pull request
+
+* Prompt (exact):
+
+  ```text
+  P5-T1 approved. One rule to settle, then commit and push.
+
+  1. RANKING RULE: use the MVP's rule. A station is ranked only if at least one of its tanks needs fuel (FR-25) AND has a refill above 0. Reason: a station with nothing to deliver must not become a 0-litre stop in Phase 6.
+     - Keep needsFuel exactly as FR-25 defines it.
+     - The tank's risk level is still returned, so alerts are not affected.
+     - Update the comments in risk-scorer.ts and add this to docs/sdd-deviations.md.
+  2. docs/backlog.md: add the 2 circular dependencies you found (auth.service / session.service, and resource.repository / resource-save.rules), if they are not already there. Do not fix them now.
+  3. docs/prompt_log.md: complete Entry 86 (accepted, with the ranking rule above, and how it was verified). Add Entry 87 with this exact prompt and fill it in the same way as earlier commit-and-push entries.
+  4. Re-run lint, format:check, typecheck and the unit tests. If anything fails, show me and STOP.
+  5. Commit on phase-5-forecast with a conventional commit message. No AI attribution anywhere.
+  6. Push. If this branch has no open pull request, open one into main the same way as in previous phases. Do NOT merge it: the merge is P5-T8.
+  7. Watch CI with gh pr checks <n> --watch, in the background if it is long. If everything is green, tell me, with the PR number. If something fails, show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): Ranking rule settled in risk-scorer.ts comments and a new P5-T1 row in docs/sdd-deviations.md (ranked only with a tank that needs fuel and a refill above 0, the MVP rule); the two madge cycles added to docs/backlog.md for Phase 8. Committed feat(forecast): P5-T1 rules and interfaces and docs(prompt-log): entries 85-87 on phase-5-forecast, pushed, and opened the draft pull request "Phase 5 – Forecast and Risk" into main (not merged; the merge is P5-T8).
+* What I accepted / rejected / changed: Accepted. Draft pull request #22 "Phase 5 – Forecast and Risk" stays open (not merged; the merge is P5-T8). Next: the P5-T2 plan (Entry 88).
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; unit tests pass (contracts 77, sample-data 58, web 145, api 389, config 2, guard 82); CI on pull request #22 watched with gh pr checks --watch: all 8 checks green (Security, Web, API, E2E Chrome, E2E Edge, E2E Firefox, SonarCloud Code Analysis, ZAP API scan). Prompt copied from the session transcript.
+
+
+Entry 88 – P5-T2 plan: ALG-01 statistical forecast
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T2: ALG-01, the statistical forecast (fc-stat-1.0.0). Branch phase-5-forecast, draft PR #22.
+  PLAN ONLY. Do not write any application code yet.
+
+  READ FIRST
+  - CLAUDE.md, the P5-T1 rows of docs/sdd-deviations.md, forecast-engine.ts, rules.ts.
+  - SDD 5.9.1. The equations are images, so text extraction loses them: open the PDF pages and read them by eye. Write out Equations 1 to 5 and 7 in your answer, with every limit and constant. If you cannot read a value with certainty, ask me. Do not guess.
+
+  SCOPE
+  - In: weekday baseline, 28-day fallback (degraded), similar-stations baseline, season, weather, events, calendar, neutral orders factor, whole litres, factor impacts.
+  - Out: confidence, band and uncertain flag (P5-T3), endpoints and sentences (P5-T4).
+  - The ForecastEngine interface needs confidence and band, so propose how to split T2 and T3 cleanly. No placeholder confidence values.
+
+  INVESTIGATE (read-only)
+  A. Constants: list every weather, holiday and Ramadan value in the SDD, and compare each with what the sample-data generator uses. Tell me clearly where they are the same: our accuracy on sample data is then flattering, and the report must say so.
+  B. Past holidays in the baseline: 15 Oct 2026 is a Thursday with a calendar row, so it enters the average used for Thursday 05 Nov. Check how much this distorts that forecast. Propose the simplest correction. My preference: leave single-day holidays out of the weekday average. Ramadan lasts weeks, so it needs its own answer.
+  C. Edge cases in the real data: missing days, stations with short history, no similar station with usable sales, less than a year of history for the monthly index, zero sales.
+
+  PLAN TO PROPOSE
+  1. Small pure functions, one per factor, and where the constants live. They are part of the model version: changing one means a new version.
+  2. The similar-stations baseline: which stations count, how capacity scaling works, what happens when none is usable.
+  3. How each factor's impact is computed (Equation 7), and how missing weather is treated.
+  4. Tests: the SDD worked example without the noise term and with a neutral orders factor (calculate the new expected value and show it), each factor alone, the 1/2 values and 13/14 days limits, all edge cases from C, never negative, same input gives the same output.
+  5. A small backtest for the build step: hide the last 28 days, forecast in 7-day blocks using only earlier sales, and report MAPE and bias. Compare three versions: "same weekday last week", the plain SDD formula, and the formula with the holiday correction. The recorded weather is used as if it had been forecast, so say that this also flatters the result. The full evaluation with gates stays in P5-T7.
+  6. Files to create or change, and new entries for docs/sdd-deviations.md.
+
+  LOG
+  - Complete Entry 87: accepted, PR #22, all 8 checks green.
+  - Add Entry 88 with this exact prompt and what came back. Complete the other fields once I have answered.
+
+  Then show me, briefly: the equations as you read them, the findings for A, B and C, the plan and your questions. STOP and wait for my approval. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): Found that the SDD PDF does not contain Equations 1–7 at all (pages 70–71 rendered: blank gaps, no images or objects), so it gave only what the prose, pseudocode and worked example fix, and asked for the missing values (season clamp, holiday multiplier, the exact form of Eqs. 3–5 and 7). Findings: events are modelled exactly as the generator makes them (flattering), weather and holidays differ; 15 Oct lowers the 05 Nov baseline by 2.1% on average (up to 7.0%); only ST020 Petrol 95 is short (10 days), no zero sales, no other edge case in the data. Proposed the T2/T3 split (T2 = demand function, T3 = confidence and the engine class), the holiday exclusion, the similar-stations rule, tests and a rolling 4-block backtest.
+* What I accepted / rejected / changed: Plan accepted (Entry 89), with changes. The equations came from the author's SDD 1.0 draft (no noise; season clamp 0.80–1.25 and 1.0 with less than 365 days; weather ≥ 30 °C → 1.04, rain → 0.95, multiplied, as the whole table; events 1 + Σ impact/100; orders clamp 0.95–1.05, neutral; Eq. 7 = 100 × mean(m − 1)). Holidays, Eids included, left out of the baseline and the fallback, eves unmodelled; the draft's fixed 1.10 replaced by a holiday factor estimated from the station's last 365 days (clamp 0.80–1.25, 1.00 with fewer than 5 holidays), never the generator's values. Ramadan: no factor, measured. No usable similar station: same region, then the network, then a typed error (data unavailable), never manual_planning, which goes to the backlog. Season answer agreed. Backtest: 52 rolling weeks plus the last 4, versions A–D, by holiday, eve, Ramadan and fuel, D measured only, no tuning.
+* How I verified it (tests, manual trace, diff): SDD pages 70–73 rendered to images and inspected; PDF page objects checked (no XObject drawn on page 71); dev database read-only queries (sales, calendar, stations, tanks); 4,175 × 0.95 × 1.08 = 4,283.55 → 4,284 L checked by hand. Prompt copied from the session transcript.
+
+Entry 89 – P5-T2 ALG-01 statistical forecast (fc-stat-1.0.0)
+
+* Prompt (exact):
+
+  ```text
+  Plan approved for P5-T2, with the answers and changes below. Build it on phase-5-forecast.
+
+  1. EQUATIONS (recovered from the author's SDD 1.0 draft; they match the readable parts of the final SDD and the MVP)
+  - Eq. 1: litres = max(0, round(base × season × weather × event × calendar × orders)). No noise.
+  - Eq. 2: as you read it.
+  - Eq. 3: season = clamp(I(month of t) / I(month of r), 0.80, 1.25); 1.0 with less than 365 days of history.
+  - Weather: temperature ≥ 30 °C → 1.04, rain → 0.95, otherwise 1. If both apply, multiply them. The SDD gives these as examples; we adopt them as the full table.
+  - Eq. 4: event = 1 + Σ impact_pct / 100.
+  - Calendar: the draft has a fixed 1.10 on holidays. See point 2.
+  - Eq. 5: orders = clamp(delivered_28d / sold_28d, 0.95, 1.05). Neutral in Phase 5.
+  - Eq. 7: impact_pct = 100 × mean over the 7 days of (m − 1).
+
+  2. HOLIDAYS
+  - Leave every holiday: true day, Eids included, out of the weekday average and the 28-day fallback. Eves stay unmodelled.
+  - Replace the fixed 1.10 with an estimate from the station's own last 365 days: total sales on holidays ÷ total of the weekday baselines for those days. Clamp to 0.80–1.25. Use 1.00, marked not available, with fewer than 5 usable holidays. For a short-history station, use the scaled peer series.
+  - Never copy the generator's holiday, eve or Ramadan values.
+
+  3. RAMADAN: no factor, no exclusion, known limitation. Measure it in the backtest.
+
+  4. NO USABLE SIMILAR STATION: do not use manual_planning. The final SRS FR-83 and the SDD say a short-history station is still planned automatically.
+  - Use same-region peers first, then usable peers of the same fuel in the whole network, scaled by capacity. Add what the input needs for this (for example a sameRegion flag).
+  - Only if no station has usable sales: a typed error, which P5-T4 will show as data unavailable.
+  - status "manual_planning" in the contracts looks like a leftover. Check, report where it is used, and add it to docs/backlog.md for P5-T4. Do not remove it now.
+
+  5. SEASON: agreed, factor 1 and not available when a month has no sales.
+
+  6. BACKTEST: rolling weekly blocks over the last 52 weeks, each using only earlier sales. Also report the last 4 weeks alone.
+  - Versions: (A) same weekday last week; (B) plain SDD formula with 1.10 and holidays kept; (C) our version, points 1 and 2; (D) version C, with the season denominator taken from the months of the baseline days instead of the month of r. On 02 Nov the baseline days are almost all in October, so Eq. 3 misses the October to November change.
+  - Report MAPE and bias for: all days, holidays, holiday eves, Ramadan, and per fuel.
+  - Build C as fc-stat-1.0.0. D is measured only. Do not tune any constant to improve the results.
+  - Write docs/forecast-backtest.md, including the points that flatter the result.
+
+  DOCS
+  - docs/sdd-deviations.md: your list, plus the estimated holiday factor, the network fallback, the source of the equations, and the fact that the final SDD PDF has blank equations.
+
+  LOG
+  - Complete Entry 88: accepted with the changes above. Add Entry 89 with this exact prompt and what came back.
+
+  CHECKS
+  Run everything CI runs that can run locally. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the backtest table, the forecast for ST014 Petrol 95 and ST020 Petrol 95 with their factors, the check results, and anything that differs from the plan. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): On phase-5-forecast, the demand part of fc-stat-1.0.0 in apps/api/src/forecast/engine/stat/ (pure functions per factor, constants pinned to the version, estimated holiday factor, holidays out of the baseline, similar stations by region then network, NoUsableSalesError, Equation 7 impacts; confidence left for P5-T3), 51 new unit tests, the backtest (52 weeks: MAPE A 11.2%, B 9.5%, C 8.5%, D 8.4%; holidays B 31.7% vs C 9.7%), docs/forecast-backtest.md, 8 deviation rows and the manual_planning backlog note. No commit.
+* What I accepted / rejected / changed: P5-T2 accepted (Entry 90), including the differences from the plan: version C ships as fc-stat-1.0.0, D stays measured only. Asked to correct the origin of Equations 1–7 in docs/sdd-deviations.md (the author's Word source of the final SDD, which confirms them exactly, including the 1.10 holiday value; only the "no seasonal effect with less than 365 days" rule comes from the SDD 1.0 draft), to state how many series hit the 0.80 holiday floor, to add the B/D parameter switches to the backlog for the P8-T9 Ponytail pass, then commit, push to draft PR #22 (not merged) and watch CI.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and build pass; unit tests pass (contracts 77, sample-data 58, web 145, api 448 with 51 new in forecast/engine/stat); pnpm test:cov passes with the API suite against the database (1,271 API tests; API 95.61% statements, 91.97% branches; forecast/engine/stat 99.2% lines); knip passes (the old @prisma/client hint only); jscpd 49 clones, as on main; madge finds only the 2 known cycles; dist has no testing folder. pnpm e2e: 87 passed on Edge, 174 failed on Chrome and Firefox because their Playwright browser builds are not installed on this machine (not caused by this task, not fixed). SDD worked example checked: 4,175 × 0.95 × 1.08 = 4,283.55 → 4,284 L (unit test). Backtest run with pnpm --filter @venzini/api backtest:forecast. Prompt copied from the session transcript.
+
+Entry 90 – P5-T2 corrections, commit and push
+
+* Prompt (exact):
+
+  ```text
+  P5-T2 approved, including the differences from the plan. Version C ships as fc-stat-1.0.0; D stays measured only. Commit and push.
+
+  1. docs/sdd-deviations.md: the origin of Equations 1 to 7 must be the author's Word source of the final SDD, which confirms them exactly, including the 1.10 holiday value. The rule "no seasonal effect with less than 365 days of history" comes from the SDD 1.0 draft only. Correct this if it is not already done.
+  2. docs/forecast-backtest.md: state how many of the 40 series have their holiday factor limited by the 0.80 floor. Do not change the limit.
+  3. docs/backlog.md: add for the P8-T9 Ponytail pass: the parameter switches for versions B and D exist only for the backtest; decide then whether they stay in the engine.
+  4. docs/prompt_log.md: complete Entry 89 (accepted, and how it was verified). Add Entry 90 with this exact prompt, filled in like earlier commit-and-push entries.
+  5. Re-run lint, format:check, typecheck and the unit tests. If anything fails, show me and STOP.
+  6. Commit on phase-5-forecast with a conventional commit message, no AI attribution, and push to draft PR #22. Do not merge.
+  7. Watch CI with gh pr checks 22 --watch, in the background if it is long. If everything is green, tell me, and confirm that e2e passed on Chrome, Firefox and Edge. If something fails, show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): docs/sdd-deviations.md (and the fc-stat.params.ts comment) now give the author's Word source of the final SDD as the origin of Equations 1–7 and the 1.10 holiday value, with the 365-day season rule marked as from the SDD 1.0 draft only; docs/forecast-backtest.md states that 2 of the 40 series are limited by the 0.80 holiday floor (ST006 Diesel 0.789, ST020 Diesel 0.797; limit unchanged); docs/backlog.md has the P8-T9 Ponytail item for the B/D parameter switches. Committed feat(forecast): P5-T2 statistical demand forecast fc-stat-1.0.0 and docs(prompt-log): entries 88-90 on phase-5-forecast and pushed to draft PR #22 (not merged).
+* What I accepted / rejected / changed: Accepted. CI on draft pull request #22 was green, 8 of 8 checks (API, Web, Security, SonarCloud, ZAP API scan and E2E), with e2e passing on all 3 browsers (Chrome, Firefox and Edge). Next: P5-T3 (Entry 91).
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check and typecheck pass; unit tests pass (contracts 77, sample-data 58, web 145, api 448, config 2, guard 82); the floor count computed from the backtest data with the clamp removed; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
+
+Entry 91 – P5-T3 ALG-02 confidence, band and the ForecastEngine
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T3: ALG-02 (confidence, 80% band, uncertain flag), then the complete ForecastEngine. Branch phase-5-forecast, draft PR #22.
+  Read CLAUDE.md, the P5-T1 and P5-T2 rows of docs/sdd-deviations.md, forecast-engine.ts, the stat/ folder and SDD 5.9.2. If anything below conflicts with the code or the SRS, STOP and ask before building.
+
+  1. EQUATIONS (confirmed from the author's Word source; d = 1..7)
+  - Eq. 8: cv = s / mean, over the same weekday of the last 8 weeks. s is the population standard deviation (divide by n, not n − 1).
+  - Eq. 9: conf = clamp(round(95 − 100·cv − 2(d − 1) − 12·M − 10·[g > 5%]), 0, 100). M = missing inputs that day (only weather can be missing). g = share of missing days in the last 28.
+  - Eq. 10: sigma = cv × litres × (1 + 0.05(d − 1)).
+  - Eq. 11: band = [max(0, litres − 1.28·sigma), litres + 1.28·sigma].
+  - Eq. 12: overall = lowest day; uncertain when overall < 70.
+  - Similar-stations baseline: every day capped at 60.
+
+  2. RULES TO APPLY
+  - Leave holidays out of cv, as in the P5-T2 baseline. Otherwise one holiday lowers the confidence for 8 weeks. Add a deviation row.
+  - Similar-stations forecast: compute cv from the scaled peer series, and g from the station's own days.
+  - Fewer than 2 usable values for cv: use the variation of the last 28 days, holidays left out. If that is impossible too, propose a rule and tell me.
+  - The neutral orders factor never lowers confidence.
+  - Band in whole litres, always with 0 ≤ low ≤ litres ≤ high.
+  - Constants go in the fc-stat-1.0.0 parameters, pinned by the existing test.
+
+  3. COMPLETE ENGINE
+  - StatisticalForecastEngine implements ForecastEngine, using the P5-T2 demand function.
+  - Create ForecastModule and bind FORECAST_ENGINE. No endpoint, no sentences, no database writes: that is P5-T4.
+  - Run the reusable engine check on it, on unit cases and on all 40 seeded series at 02 Nov 2026.
+
+  4. TESTS
+  - The SDD example: cv 0.08 gives 87% on day 1 and 75% on day 7; with weather missing on day 5, 67% and uncertain. Day 3 with 4,021 L gives a band of 3,568 to 4,474 L: check the exact rounding and tell me if it differs.
+  - Limits: 69 and 70; exactly 1 and 2 missing days out of 28; 13 and 14 days of sales; the cap at 60; clamp at 0; cv = 0; zero litres.
+  - Same input gives the same output.
+
+  5. MEASURE, on the same 52 weeks as the P5-T2 backtest
+  - Band coverage: share of real sales inside the band, overall and per horizon day 1 to 7. The SRS target is at least 75% (TC-AI-01).
+  - Share of forecasts flagged uncertain, with the reasons: variation, missing weather, missing sales days, short history.
+  - Is the confidence meaningful? MAPE per confidence group: below 70, 70 to 79, 80 and above.
+  - For the demo week: which of the 40 forecasts are uncertain, and why.
+  - Add the results to docs/forecast-backtest.md. Do not tune any constant. If coverage is below 75%, or if confidence does not follow the real error, show me and propose options, but change nothing.
+
+  LOG
+  - Complete Entry 90: accepted, CI 8 of 8 green, e2e on all 3 browsers. Add Entry 91 with this exact prompt and what came back.
+
+  CHECKS
+  Run everything CI runs that can run locally, except e2e, which CI covers. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the measurements from point 5, the full result for ST014 Petrol 95 and ST020 Petrol 95, the check results, and anything that differs from this prompt. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): On phase-5-forecast, ALG-02 in apps/api/src/forecast/engine/stat/confidence.ts (Equations 8–12, holidays out of cv, 28-day fallback and a proposed cv = 1 rule, constants pinned in fc-stat-1.0.0), StatisticalForecastEngine, ForecastModule binding FORECAST_ENGINE, the engine rule check on unit cases and on all 40 seeded series, and the ALG-02 backtest in docs/forecast-backtest.md (band coverage 75.6% over 52 weeks, 77.5% over the last 4, days 1–4 below 75%; 29.5% of forecasts uncertain; confidence follows the error only below 70%; demo week 22 of 40 uncertain), with options proposed and nothing tuned. 6 deviation rows. No commit.
+* What I accepted / rejected / changed: The code was accepted, including the cv = 1 rule. The method was corrected before committing, because the measurements showed Equations 8 and 10 to be weak: a pooled cv per tank, sigma = cv × litres × sqrt(1 + 1/n) without growth per day, and for similar stations cv = sqrt(a² + b²). S0/S1/S2 were to be compared on two years with a decision rule fixed in advance, plus a new-station experiment; the litres must not change (Entry 92).
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, test (contracts 77, sample-data 58, web 145, api 486, config 2, guard 82), build, size, knip, audit, jscpd, madge, db:migrate, db:drift, test:cov with the API tests (API 1,309 tests, 95.83% statements, 92.17% branches) and gitleaks on the changed paths pass; db:check-seed fails on the local database only (login_attempt 22 rows, expected 10, from earlier local sign-ins), not fixed. The SDD band example (3,568 to 4,474 L) checked by hand and by a unit test. Prompt copied from the session transcript.
+
+Entry 92 – P5-T3 corrected Equations 8 and 10
+
+* Prompt (exact):
+
+  ```text
+  P5-T3: the code is approved, including the cv = 1 rule. The measurements show that Equations 8 and 10 are weak, so we correct them before committing. The litres must not change.
+
+  1. CORRECTED METHOD
+  - cv, pooled over all weekdays: take the last 8 weeks without holidays. For each weekday with at least 2 values, r = y / (mean of that weekday) − 1. Then cv = sqrt(Σ r² / (N − W)), with N = values used and W = weekdays used. One cv per tank and reference date.
+  - Band: sigma = cv × litres × sqrt(1 + 1/n), with n = values in that day's baseline. No growth per day, because all 7 days use the same baseline and the measured error hardly grows. Keep ±1.28.
+  - Confidence: Eq. 9 unchanged, with the new cv.
+  - Similar-stations baseline: cv = sqrt(a² + b²), with a = mean of the usable peers' own pooled cv, and b = spread (standard deviation ÷ mean) of the peers' capacity-scaled baselines. With one peer only, b = 0: say so in the deviation row. The cap at 60 stays.
+  - Keep the existing fallbacks. Check that they still make sense with the pooled cv and tell me.
+  - Keep the version name fc-stat-1.0.0: nothing has been stored or released with it. Update the pinning test.
+
+  2. TEST IT FAIRLY
+  - Compare: S0 = SDD Equations 8 and 10; S1 = the corrected method; S2 = S1 with the 5% growth per day.
+  - First on the earlier 52 weeks (the year before the current backtest), then confirm on the latest 52 weeks. If the earlier year lacks history for some inputs, say which.
+  - Report: coverage overall and per day 1 to 7, share of uncertain forecasts with reasons, MAPE and coverage per confidence group, and the demo-week list.
+  - New-station experiment: for each normal series, hide all but its last 10 sales days and forecast it as a short-history station. Report MAPE, bias and coverage. This tests the similar-stations method on far more than ST020.
+
+  3. DECISION RULE, fixed before you look at the results
+  - Adopt S1 if, in both years, overall coverage is between 75% and 85% and every day 1 to 7 is at least 75%.
+  - If it fails, show me the numbers and STOP. Do not adjust any constant to pass.
+
+  4. TESTS
+  - The SDD confidence example still gives 87%, 75% and 67%. The day-3 band, with cv 0.08, 4,021 L and n = 4, is now 3,561 to 4,481 L.
+  - Pooled cv by hand on a small example, holidays left out, weekdays with 1 value ignored, one peer, several peers, zero litres.
+
+  5. DOCS AND LOG
+  - docs/sdd-deviations.md: the corrected Equations 8 and 10, with the reason and the evidence.
+  - docs/forecast-backtest.md: S0, S1 and S2 side by side for both years, and the new-station experiment. Say that our generated data has similar noise for every tank, so confidence can only separate stations a little, if you confirm that from the results.
+  - docs/prompt_log.md: complete Entry 91 (code accepted, method corrected). Add Entry 92 with this exact prompt and what came back.
+
+  CHECKS: the same as last time. The db:check-seed failure comes from my local sign-ins: leave it.
+
+  Then show me the comparison tables, the demo-week uncertain list, ST014 and ST020 Petrol 95, the check results, and any difference from this prompt. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): The pooled cv per tank, sigma × sqrt(1 + 1/n) without growth, and sqrt(a² + b²) for similar stations, all in fc-stat-1.0.0 (litres unchanged; S0 and S2 kept as backtest-only switches). S0/S1/S2 compared on the earlier and the latest 52 weeks: S1 passes the fixed rule in both (83.3% and 82.9% in band, lowest day 81.1% and 81.5%); S0 fails on day 1 and S2 goes above 85%. New-station experiment: S1 81.6% and 81.7% in band (S0 50–52%). Demo week: 19 of 40 uncertain. The noise per tank differs moderately and cv follows it (correlation 0.95), so the "similar noise" statement was not written as given. 2 new and 3 updated deviation rows. No commit.
+* What I accepted / rejected / changed: Accepted, including the differences listed (the peer level as the mean of the 7 weekday baselines, the fallbacks, the backtest-only reason definitions, the √(7/8) test series). S1 was adopted by the decision rule fixed in advance: 83.3% and 82.9% in band overall, lowest day 81.1% and 81.5%, in both years; S0 and S2 failed it. The limitation that confidence barely separates the real error, while the band is well calibrated, was to be recorded, keeping the SDD penalties for real weather forecasts and checking again in Phase 9 (Entry 93).
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, test (contracts 77, sample-data 58, web 145, api 491, config 2, guard 82), build, size, knip, audit, jscpd (49 clones), madge (the 2 known cycles), db:migrate, db:drift, test:cov with the API tests (API 1,314 tests, 95.79% statements, 91.68% branches) and gitleaks on the changed paths pass; db:check-seed fails on the local database only (login_attempt 22 rows, expected 10, from local sign-ins), left as asked. The pooled cv, the a/b parts and the band 3,561 to 4,481 L checked by hand in unit tests; the litres of the backtest and of ST014 and ST020 compared with P5-T2. Prompt copied from the session transcript.
+
+Entry 93 – P5-T3 commit and push
+
+* Prompt (exact):
+
+  ```text
+  P5-T3 approved with S1, including the differences you listed. Commit and push.
+
+  1. docs/sdd-deviations.md or docs/forecast-backtest.md, wherever it fits: record as a known limitation that the confidence percentage barely separates the real error on this data, while the band is well calibrated. Reason to keep the SDD penalties: with real weather forecasts, later days and missing weather should affect the error. To be checked again in Phase 9 on real data.
+  2. docs/prompt_log.md: complete Entry 92 (accepted, S1 adopted by the rule fixed in advance, and how it was verified). Add Entry 93 with this exact prompt, filled in like earlier commit-and-push entries.
+  3. Re-run lint, format:check, typecheck and the unit tests. If anything fails, show me and STOP.
+  4. Commit on phase-5-forecast with a conventional commit message, no AI attribution, and push to draft PR #22. Do not merge.
+  5. Watch CI with gh pr checks 22 --watch, in the background if it is long. If everything is green, tell me. If something fails, show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): docs/forecast-backtest.md records the known limitation (the band is well calibrated, but confidence barely separates the real error on this data; the SDD penalties are kept for real weather forecasts and checked again in Phase 9 on real data). Committed feat(forecast): P5-T3 confidence, 80% band and statistical ForecastEngine and docs(prompt-log): entries 91-93 on phase-5-forecast and pushed to draft PR #22 (not merged).
+* What I accepted / rejected / changed: Accepted. CI on draft pull request #22 was green, 8 of 8 checks (API, Web, Security, SonarCloud, ZAP API scan and E2E on Chrome, Firefox and Edge); E2E (Firefox) took about 17 minutes once and passed (noted in docs/backlog.md). Next: P5-T4 (Entry 94).
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck and the unit tests re-run before committing; the commits checked for AI attribution; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
+
+Entry 94 – P5-T4 forecast API plan
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T4: the forecast API (API-10 and API-19) with template sentences. Branch phase-5-forecast, draft PR #22.
+  PLAN ONLY. Do not write any application code yet.
+
+  READ FIRST
+  CLAUDE.md, the P5 rows of docs/sdd-deviations.md, the "Open for P5-T4" items in docs/backlog.md, contracts/forecasts.ts, templates.ts, the forecast mock handlers and fixtures, ForecastPage.tsx, SDD 5.6.4, 5.9.8 and TBL-17, SRS FR-17 to FR-23, FR-83 and FR-85.
+
+  SCOPE
+  - GET /forecasts (manager) and GET /forecasts/totals (manager: both levels; dispatcher: warehouse level only, D-17).
+  - Loading the inputs, saving forecasts, filling the sentences.
+  - Not in scope: risk, network endpoint, switching the frontend from the mocks to the API (Phase 8).
+
+  SETTLE THESE IN THE PLAN
+  1. Uncertain reasons: TPL-FC-08 only covers missing weather, and TPL-FC-09 short history. Forecasts are also uncertain because sales vary a lot, or because sales days are missing. Propose new short templates (under 25 words, plain language), the engine output needed to choose the reason, and the order when several apply. My preference: short history, missing weather, missing sales days, variation.
+  2. Sentences that may not fit: a factor that is not available (orders, holiday estimate), missing weather, seasonality with an impact of 0% but an index of −11%, an event that lowers demand while TPL-FC-04 says "raises", and a tank that does not run out within 7 days (TPL-FC-07). For each, say what the manager will read. Never a wrong or misleading sentence.
+  3. Tank level factor (TPL-FC-07): it needs the time-to-stockout function, so build it now as the pure function planned in packages/contracts/src/stockout.ts (Eq. 13 and 14), with its limit tests. The level is only known now, so show this factor only for the default reference date. ST017 has no level: not available. My preference: calculate this factor on read and do not store it.
+  4. Saving: what goes into input_version (every input that can change the result), reuse of an existing row, and two identical requests at the same time creating one row without an error. Only rows of the bound engine's model version. Check that the runtime database role has the rights it needs, and no more.
+  5. ref_date: default is latestSalesDate(). Propose the rule and the error code for a date after it, or too far back to have history. A past reference date must only use sales up to that date.
+  6. Errors: unknown or inactive station, a fuel the station does not have, and NoUsableSalesError shown as data unavailable (ERR-DATA-01). Propose the HTTP status.
+  7. manual_planning: the final SRS removed it, so I want it gone from the contract, the screen and the ERR-AI-01 wording, changed in the contract, the mock and the screen together. List every file affected first.
+  8. Totals (FR-85): total and band = sums over the stations, uncertain share per day, excluded stations with a reason. Warehouse totals must add up to the network total: say what happens to a station without a serving warehouse. The dispatcher response must contain no station-level values, including in "excluded".
+  9. Speed: totals need up to 20 forecasts per fuel. Load the data in bulk, not station by station, and measure against the SDD budgets (API-10 ≤ 200 ms for a saved forecast, pages ≤ 3 s).
+  10. Tests: success, validation, 401, 403 and 404 for both endpoints; the role matrix; response against the Zod schema; repeated and simultaneous requests; totals equal the sum of the station forecasts; every number, name and date in each sentence exists in the data (TC-AI-04b), on all 40 series; the ZAP scan covers the new endpoints.
+
+  LOG
+  - Complete Entry 93: accepted, CI 8 of 8 green. Add Entry 94 with this exact prompt and what came back.
+  - docs/backlog.md: add to the existing Firefox watch item that e2e on Firefox took about 17 minutes once on 23 Dec 2026, and passed.
+
+  Then show me, briefly: your answers to points 1 to 10, the exact text of every new or changed sentence, one full example response for ST014 Petrol 95, the files to create or change, and your questions. STOP and wait for my approval. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): A plan only, no application code. Points 1–10 settled with proposals: the engine outputs its ordered uncertain reasons (short history, missing weather, missing sales days, variation) with 2 new reason sentences; 15 new factor sentences and a changed TPL-FC-04 (raises or lowers) so no sentence is wrong; time to stockout in contracts/stockout.ts, with the tank level factor on read for the default date only; input_version = a hash of exactly what the engine receives plus the names and template version, INSERT … ON CONFLICT DO NOTHING, and the app role limited to SELECT and INSERT on forecast; ref_date within the 365 days up to the latest sales date (else 400 ERR-VAL-02); 404 ERR-API-01 for an unknown station or pair and 422 ERR-DATA-01 for no usable sales; manual_planning and ERR-AI-01 removed (absent from the final SRS); totals in bulk with a null-warehouse group and excluded_count; the test list. Questions asked; the Firefox note added to docs/backlog.md. No commit.
+* What I accepted / rejected / changed: Accepted with changes, in a final version of the task: TPL-FC-15 no longer says that recent sales include the season, TPL-FC-24 shortened, every sentence checked for any station, date and week; the stockout rule "meets or exceeds" is the SDD rule (Word source of Eq. 13), so no deviation row; the migration must work on the seeded fc-sim rows and the seed fills uncertain_reason; ForecastPage shows "Not available" for unavailable factors other than weather; excluded_count and the null group for managers approved; a signed-in manager ZAP scan and a delete path for the daily purge go to the backlog.
+* How I verified it (tests, manual trace, diff): Read CLAUDE.md, the P5 deviation rows, the P5-T4 backlog items, the contracts, templates, mock handlers, sample-data sentence code, ForecastPage.tsx, SDD 5.6.4, 5.9.3, 5.9.8, TBL-17 and NFR-02, and SRS FR-17 to FR-23, FR-83, FR-85 and 14.2; checked the seed (serving warehouses, event signs, ST014 Petrol 95 tank and sales) and the database grants. Prompt copied from the session transcript.
+
+
+Entry 95 – P5-T4 forecast API
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T4: build the forecast API (API-10 and API-19) with template sentences. Branch phase-5-forecast, draft PR #22. Your plan is approved with some changes. This message is the final version: where it differs from your earlier plan, follow this message.
+
+  SCOPE
+  GET /forecasts (manager) and GET /forecasts/totals (manager: both levels; dispatcher: warehouse level only, D-17). Not in scope: risk, the network endpoint, switching the frontend from the mocks to the API (Phase 8).
+
+  1. UNCERTAIN REASONS
+  - The engine result gets confidenceNotes: the ordered reasons, the variation in %, missing sales days, missing weather days.
+  - Order: short history, missing weather, missing sales days, variation. uncertain_reason shows the first reason only.
+  - Every uncertain forecast has at least one reason. Add this rule to the reusable engine check: reasons are present exactly when the forecast is uncertain.
+
+  2. SENTENCES (catalogue tpl-1.1.0 becomes tpl-1.2.0; TPL-FC-02, 06 and 07 stay)
+  - TPL-FC-04 (changed): "{event} on {date} {raises_lowers} expected demand by {pct}."
+  - TPL-FC-10: "Confidence is {pct}: sales data is missing for {days} of the last 28 days."
+  - TPL-FC-11: "Confidence is {pct}: sales here usually move about {spread} around their average."
+  - TPL-FC-12: "{fuel} sales at similar stations average {litres} per day on {weekday}s, scaled to this tank."
+  - TPL-FC-13: "Recent {fuel} sales average {litres} per day over the last 4 weeks." (degraded baseline)
+  - TPL-FC-14: "{fuel} sales at similar stations average {litres} per day over the last 4 weeks, scaled to this tank."
+  - TPL-FC-15: "{month} demand is usually {pct} {higher_lower} than average; no extra change is applied this week." (seasonality with 0% impact. Do not say that recent sales include it: on 02 Nov they are almost all from October.)
+  - TPL-FC-16: "{month} demand is usually {pct} {higher_lower} than in {ref_month}."
+  - TPL-FC-17: "{month} demand is usually close to the yearly average."
+  - TPL-FC-18: "Seasonality is not used: not enough sales history to compare months."
+  - TPL-FC-19: "No hot or rainy days are expected this week, so weather does not change demand."
+  - TPL-FC-20: "Weather is missing for {days} of 7 days; those days assume no weather effect."
+  - TPL-FC-21: "No local events are expected this week."
+  - TPL-FC-22: "{holiday} on {date}: too few past holidays to estimate its effect, so none is applied."
+  - TPL-FC-23: "No public holidays this week."
+  - TPL-FC-24: "Previous orders are not used in this forecast yet."
+  - TPL-FC-25: "Current stock ({litres}) lasts beyond {date} at the forecast demand."
+  - TPL-FC-26: "Current stock is unknown: this station has no tank level."
+  - TPL-FC-27: "{condition} weather ({temp} °C) on {date} {raises_lowers} demand by {pct}; weather is missing for {days} of 7 days."
+  - Weather conditions read "Hot", "Rainy" or "Hot and rainy". Every sentence stays under 25 words.
+  - Before building, check every sentence, old and new: it must be true for any station, any reference date and any week, not only the demo week. Change what fails and tell me which ones.
+
+  3. TANK LEVEL FACTOR
+  - New pure function packages/contracts/src/stockout.ts: hours to stockout and run-out day (Eq. 13 and 14).
+  - Rule: a day's demand that meets or exceeds what is left empties the tank. This is the SDD rule (Word source of Eq. 13: d* = min{d : L(d−1) ≤ ŷ(d)}), so no deviation row. A level of 0 or less gives 0 hours.
+  - Limit tests: exactly equal, 1 L more, 1 L less, days with no demand, level 0, lasts 7 days (null).
+  - Calculated on read, never stored, only when the reference date is the default one; otherwise the factor is left out. ST017 (no level) gets TPL-FC-26.
+
+  4. SAVING
+  - input_version = SHA-256, first 40 hex characters, of: exactly what the engine receives (sales, similar stations when the series is short, capacity, weather, events, calendar, past deliveries), the station and fuel names, and the template catalogue version.
+  - Read only rows of the bound engine's modelVersion.
+  - Write with INSERT … ON CONFLICT DO NOTHING, then read by the unique key.
+  - forecast_id: FC-{yyyymmdd}-{station}-{8 hex}.
+  - Migration: add uncertain_reason varchar(200), required exactly when confidence is below 70%, and revoke UPDATE, DELETE and TRUNCATE on forecast from venzini_app. Prove the rights in database-roles.e2e-spec.
+  - The 40 seeded fc-sim rows have no uncertain_reason and some are uncertain. The migration must work on a database that already contains them, and the seed must fill the column. Test the migration on an empty and on an already seeded database.
+
+  5. REF_DATE
+  - Default: latestSalesDate(). Allowed: latest − 364 to latest. Outside: 400 ERR-VAL-02, "Reference date: can't be after {date}" or "can't be before {date}".
+  - A past reference date only uses sales up to that date, own and similar stations. Test: a sale added after it gives the same forecast_id.
+
+  6. ERRORS
+  - 404 ERR-API-01: unknown or inactive station, or a fuel the station has no tank for.
+  - 422 ERR-DATA-01 "Data unavailable for {station}.": NoUsableSalesError.
+  - 400 for a bad query, 401 without a session, 403 ERR-AUTH-04 for the dispatcher and the admin.
+
+  7. REMOVE manual_planning
+  - contracts/forecasts.ts: status becomes z.literal('ok'). contracts/errors.ts: remove ERR-AI-01 and its mention; ERR-DATA-01 gets status 422. ForecastPage.tsx: that branch becomes an ERR-DATA-01 branch, with a new web test.
+  - ForecastPage.tsx also shows "Missing for some days" for every factor that is not available. Keep it for weather only; show "Not available" for the others. Add a web test.
+
+  8. TOTALS (FR-85)
+  - Sum of litres; band = sum of lows and sum of highs; uncertain share = uncertain litres ÷ total × 100, 1 decimal.
+  - Excluded: only stations with no usable sales, reason "Data unavailable for {station}." Add excluded_count to the contract and the mock data.
+  - A station without a serving warehouse goes in a warehouse_id: null group, for managers only, so warehouse totals add up to the network total.
+  - Dispatcher: no null group, excluded: [] plus excluded_count, never a station-level value; network level is 403.
+  - Unknown warehouse: 404. warehouse= with level=network: 400, with the mock aligned.
+
+  9. SPEED
+  - Totals load in bulk per fuel: one sales query, one query each for tanks and stations, calendar, deliveries and existing rows, weather and events once per region, one batched insert.
+  - A single forecast loads the other stations only when its own history is short.
+  - Measure with a local script (median and 95th percentile over 20 requests) against API-10 ≤ 200 ms for a stored forecast and pages ≤ 3 s. One API test checks totals < 3 s. The 200 ms figure is reported, not asserted.
+
+  10. TESTS
+  - Both endpoints: success, 400, 401, 403, 404, plus 422 for API-10; the role matrix in security-matrix.e2e-spec; every response parsed with Zod.
+  - 2 and 5 simultaneous requests give one row.
+  - Totals equal the sum of the 40 station forecasts.
+  - TC-AI-04b on all 40 series: every number, name and date in each sentence exists in the inputs or the result.
+
+  DOCS
+  - docs/sdd-deviations.md: ref_date window, 422, uncertain_reason column, forecast ID format, new templates, excluded_count and the null group.
+  - docs/backlog.md: close the two P5-T4 items. Add: signed-in manager ZAP scan for P8-T6; the future daily purge of unused forecasts (SDD 5.5.5) will need a way to delete, since DELETE is now revoked.
+  - If not already recorded: the season factor misses the change of month (version D in the backtest).
+
+  LOG
+  - Complete Entry 94: plan accepted with changes. Add Entry 95 with this exact prompt and what came back.
+
+  CHECKS
+  Run everything CI runs that can run locally, except the full e2e. This task changes the web app, so run the forecast e2e tests on Edge only. The db:check-seed failure on login_attempt is known: leave it, but tell me if any other table differs. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the real responses for ST014 Petrol 95, ST020 Petrol 95 and the Diesel warehouse totals (as manager and as dispatcher), the final text of every sentence, the measured speed, the check results, and anything that differs from this message. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): API-10 and API-19 built: ForecastService loads the inputs in bulk, hashes them (input_version), reuses the stored row of fc-stat-1.0.0 or inserts it (ON CONFLICT DO NOTHING); sentences from catalogue tpl-1.2.0 (TPL-FC-04/05 raises or lowers, new TPL-FC-10 to 29), uncertain reasons from the engine (confidenceNotes), stockout in contracts, tank level factor on read; migration with uncertain_reason (CHECK NOT VALID) and the REVOKE; manual_planning and ERR-AI-01 removed; excluded_count and the manager-only null group; tests (API-10 22, API-19 18, migration, TC-AI-04b on 40 series and 52 weeks); docs; query IDs checked by a pattern (400 for injected or lowercase IDs). No commit.
+* What I accepted / rejected / changed: Accepted, including the differences listed. One fix asked for (Entry 96): an empty tank (level 0) no longer says the stock "runs out" on day 1; new TPL-FC-30 "This tank is empty: no fuel is left at {station}.", hours to stockout kept at 0.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, pnpm test (contracts 84, sample-data 58, web 148, API 550), build, size, knip; pnpm test:api 885/885 after giving the planning-schema and BVA forecast rows their sentence (plus 4 BVA cases for the new check); test:cov; migrate on the seeded dev DB, no drift; check-seed differs only on login_attempt (known); gitleaks on the 60 changed files clean; pnpm audit no high; forecast e2e on Edge 5/5; perf: API-10 median 21-40 ms, API-19 32-33 ms (p95 under 50 ms). Empty-tank fix: unit test for levels 0 and −5 (TPL-FC-30, stockout 0 hours) and level 1 (still TPL-FC-07); lint, format:check, typecheck, unit tests (contracts 84, sample-data 58, web 148, API 551) and the forecast API tests (forecasts, totals, migration, database roles, TC-AI-04b: 73) re-run. Prompt copied from the session transcript.
+
+
+Entry 96 – P5-T4 commit and push
+
+* Prompt (exact):
+
+  ```text
+  P5-T4 approved, including the differences you listed. One fix, then commit and push.
+
+  1. A tank level of 0 must not say that the stock "runs out" on day 1. Add TPL-FC-30: "This tank is empty: no fuel is left at {station}." Use it when the level is 0, with a unit test. Keep the hours to stockout at 0.
+  2. docs/prompt_log.md: complete Entry 95 (accepted, with the empty-tank fix, and how it was verified). Add Entry 96 with this exact prompt, filled in like earlier commit-and-push entries.
+  3. Re-run lint, format:check, typecheck, the unit tests and the forecast API tests. If anything fails, show me and STOP.
+  4. Commit on phase-5-forecast with conventional commit messages, no AI attribution. Check with git status that no scratch file such as answers.json is included. Push to draft PR #22. Do not merge.
+  5. Watch CI with gh pr checks 22 --watch, in the background if it is long. If everything is green, tell me. If something fails, show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): TPL-FC-30 added (catalogue tpl-1.2.0) and used by the tank level factor when the level is 0 or less, with a unit test; hours to stockout stay 0. Committed feat(forecast): P5-T4 forecast API (API-10, API-19) and docs(prompt-log): entries 94-96 on phase-5-forecast and pushed to draft PR #22 (not merged).
+* What I accepted / rejected / changed: Accepted. Pushed to draft PR #22; CI failed on the SonarCloud quality gate only (reliability rating D: rule typescript:S2871, bare .sort() in forecast-totals.ts:64 and forecast.service.ts:215; the API job failed at its SonarCloud step, its tests passed); the other 6 checks passed. Fixed in Entry 97.
+* How I verified it (tests, manual trace, diff): pnpm lint, format:check, typecheck, the unit tests and the forecast API tests re-run before committing; git status checked for scratch files (none); the commits checked for AI attribution; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
+
+
+Entry 97 – Fix SonarCloud S2871 on PR #22
+
+* Prompt (exact):
+
+  ```text
+  Fix the SonarCloud failure on PR #22 (rule typescript:S2871), then push.
+
+  1. forecast-totals.ts:64 and forecast.service.ts:215: replace the bare .sort() with .sort((a, b) => a.localeCompare(b)), as the rest of the API does. Check that the rest of this branch's new code has no other bare .sort(). Do not touch older code.
+  2. CLAUDE.md: add one short coding rule: always give .sort() a compare function, because SonarCloud refuses it otherwise.
+  3. docs/prompt_log.md: complete Entry 96 (pushed; CI failed on SonarCloud only, rule S2871, fixed in Entry 97). Add Entry 97 with this exact prompt, filled in like earlier entries.
+  4. Re-run lint, format:check, typecheck, the unit tests and the forecast API tests. If anything fails, show me and STOP.
+  5. Commit with a conventional commit message, no AI attribution, and push to draft PR #22. Do not merge.
+  6. Watch CI with gh pr checks 22 --watch, in the background if it is long. If everything is green, tell me. If something fails, show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): The 2 bare .sort() calls SonarCloud flagged and the 5 others this branch adds (forecast API test and backtest code) now sort with (a, b) => a.localeCompare(b); older code untouched. CLAUDE.md gains the rule; committed fix(forecast): sort with a compare function (SonarCloud S2871) on phase-5-forecast and pushed to draft PR #22 (not merged).
+* What I accepted / rejected / changed: Accepted: CI on pull request #22 green, 8 of 8 checks (API, Web, Security, SonarCloud, ZAP API scan, E2E Chrome, Edge and Firefox). Next task given in Entry 98.
+* How I verified it (tests, manual trace, diff): git diff main...HEAD searched for added bare .sort() calls (none left); pnpm lint, format:check, typecheck, the unit tests and the forecast API tests re-run before committing; the commit checked for AI attribution; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
+
+
+Entry 98 – P5-T5 ALG-03 risk scorer
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T5: ALG-03, the risk scorer. Branch phase-5-forecast, draft PR #22.
+  Read CLAUDE.md, risk/engine/risk-scorer.ts, contracts/stockout.ts, rules.ts, the P5-T1 rows of docs/sdd-deviations.md, SDD 5.9.3, SRS FR-24 and FR-25, and the MVP logic in sample-data/src/planning.ts (for comparison only: do not import or copy it). If anything below conflicts with them, STOP and ask before building.
+
+  SCOPE
+  The pure scorer and its module binding. No endpoint, no sentences, no database: that is P5-T6. No warehouse allocation or carry-over: Phase 6.
+
+  1. PER TANK
+  - hoursToStockout: the shared stockout() function. Do not write a second one.
+  - riskLevel: riskLevelFromHours on the exact hours, never on rounded hours.
+  - needsFuel (FR-25): the projected level falls below the safety stock on at least one of the 7 days. Exactly equal is not below.
+  - refillL (Eq. 17): 100 × floor(min(S + Σ forecast − L, K − L) / 100), never negative; 0 when the tank does not need fuel.
+
+  2. PER STATION
+  - riskLevel = highest of its tanks; hoursToStockout = shortest, null only when no tank runs dry; refillL = total.
+  - Ranked only if at least one tank needs fuel and has refillL > 0.
+  - Order (Eq. 16): risk (high first), carried over first, hours (shortest first, null last), refill (largest first), distance (shortest first), station ID. Use the exact hours.
+  - Missing distance (ERR-DATA-02, as in scenario SC-06): make distanceKm nullable. The tank risks are still returned, and null sorts last on the distance key. Phase 6 decides whether the station can be delivered.
+  - The result never depends on the order of the input.
+
+  3. MODULE
+  - A class implementing RiskScorer in risk/engine/, and a RiskModule that binds RISK_SCORER. The purity test must cover it.
+  - Update the comments in risk-scorer.ts that still describe stockout() as future work.
+
+  4. TESTS
+  - SDD example: L = 9,500, K = 20,000, S = 4,000, forecasts 4,047, 3,915, 4,021 for days 1 to 3 and a week total of 29,154: 57 h, medium, refill 10,500 L.
+  - Limits: just under 24 h, 24, 72, just over 72 h; level equal to the safety stock and 1 L below; refill of 99, 100 and 199 L of free space; full tank; empty tank; zero demand.
+  - A decision table for the ranking: one case per key, where only that key decides. Include AI-16: a remote, low-volume, high-risk station stays ahead of every medium-risk one.
+  - Two fuels with different risks; a station with one fuel; shuffled input gives the same output.
+
+  5. MEASURE, read-only, on the seeded data at 02 Nov 2026 with the real fc-stat-1.0.0 forecasts
+  - Number of tanks and stations at high, medium and low risk, compared with the MVP fixtures (3 high, 5 medium, 11 low, 1 without data).
+  - The first 10 ranked stations with their risk, hours, refill and distance.
+  - Tell me which stations changed level compared with the MVP, and why. The seeded tank levels were chosen for the old fc-sim forecasts, so differences are expected.
+  - Same reason for SC-07: say whether its tanks still give 23, 24, 72 and 73 hours with the real forecasts. Do not change the seed or the scenarios: propose options if something no longer works.
+
+  LOG
+  - Complete Entry 97: accepted, CI 8 of 8 green. Add Entry 98 with this exact prompt and what came back.
+
+  CHECKS
+  Run what CI runs locally, except e2e. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the ranking table, the comparison with the MVP, the check results, and anything that differs from this prompt. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): Alg03RiskScorer (risk/engine/alg03-risk-scorer.ts) with the shared stockout(), BR-26 on exact hours, FR-25 needs fuel, Eq. 17 refill and the Eq. 16 ranking (null hours and null distance last, input-order independent); RiskModule binds RISK_SCORER; 30 new unit tests (29 for the scorer, 1 for the module). Measured on the seed with fc-stat-1.0.0: 3 high, 5 medium, 11 low stations plus ST017 without data, the same as the MVP; 19 ranked, only ST004/ST011, ST001/ST010 and ST018 move. SC-07's 73 h tank now gives 70.6 h (medium), so options were proposed. Not committed.
+* What I accepted / rejected / changed: Accepted, with the listed differences (tanks sorted by station and fuel, a station given twice refused, no station result for unranked stations, RiskModule not yet in AppModule). SC-07: option A, pinned levels from fc-stat-1.0.0 with an API-side test (Entry 99).
+* How I verified it (tests, manual trace, diff): the SDD 5.9.3 example, boundary values and a decision table in alg03-risk-scorer.spec.ts; a read-only measurement on the seeded data compared with the MVP fixtures (network.json, plans/optimal.json); the local CI checks except e2e (all passed except check-seed, the known login_attempt count of the local database). Prompt copied from the session transcript.
+
+
+Entry 99 – P5-T5 SC-07 and SC-08 levels, commit and push
+
+* Prompt (exact):
+
+  ```text
+  P5-T5 approved, including the differences you listed. SC-07: option A. Then commit and push.
+
+  1. SC-07 HOURS
+  - Set new levels for the 4 tanks, worked out once from the real fc-stat-1.0.0 forecasts. 24 h and 72 h must be exact and medium. 23 h must be high and 73 h low, each within 0.1 h of its target.
+  - Add an API-side test that loads SC-07, runs the real engine and scorer, and checks the hours and risk levels, so a forecast change shows up as a failing test.
+  - The existing sample-data test checks these hours against the stored fc-sim rows: adapt it so nothing contradicts the new levels.
+
+  2. CHECK THE OTHER PROMISES (real engine, real scorer)
+  - SC-07 confidence of 69% and 70%: it was set in the stored fc-sim rows, which the API no longer reads. Tell me what the real engine gives. Do not edit the sales history to force it: the 69/70 limit is already covered by unit tests. Record it in docs/sdd-deviations.md and correct the scenario description if it is no longer true.
+  - SC-06 (ST019 Diesel without history, no Tunis South weather, no distances for ST016) and SC-08 (ST018 at high risk, 12 h): check that they still show what their descriptions promise. If SC-08 needs a new level, do it the same way as SC-07. If anything else is broken, show me and STOP.
+
+  3. DOCS AND LOG
+  - docs/sdd-deviations.md: the scenario levels are now based on fc-stat-1.0.0.
+  - docs/prompt_log.md: complete Entry 98 (accepted, option A, and how it was verified). Add Entry 99 with this exact prompt, filled in like earlier commit-and-push entries.
+
+  4. Re-run lint, format:check, typecheck, all unit tests and the API tests. The base seed (SC-01) must not change. If anything fails, show me and STOP.
+  5. Commit on phase-5-forecast with conventional commit messages, no AI attribution, and push to draft PR #22. Do not merge.
+  6. Watch CI with gh pr checks 22 --watch, in the background if it is long. If everything is green, tell me, with the results of points 1 and 2. If something fails, show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): SC-07 and SC-08 levels pinned from fc-stat-1.0.0 (ST001 P95 632 L = 23.02 h high, ST005 Diesel 692 L = 24 h, ST009 P95 1,941 L = 72 h, both medium, ST012 Diesel 2,170 L = 73.01 h low; ST018 P95 189 L = 12.03 h high), checked with the real engine and scorer by test/backtest/risk-scenarios.seed.spec.ts, which also checks SC-06. The real engine gives 76% and 63% where SC-07 promised 69% and 70%: recorded in docs/sdd-deviations.md and the scenario description corrected. Committed on phase-5-forecast and pushed to draft PR #22 (not merged).
+* What I accepted / rejected / changed: Accepted. CI on pull request #22: 8 of 8 checks green (commit 6229f97).
+* How I verified it (tests, manual trace, diff): the new API-side scenario test (7 tests); the sample-data scenario tests adapted to the pinned levels; the pinned base-set hash unchanged (SC-01); pnpm lint, format:check, typecheck, all unit tests and the API tests re-run before committing; git status checked for scratch files; the commits checked for AI attribution; CI on pull request #22 watched with gh pr checks 22 --watch. Prompt copied from the session transcript.
+
+
+Entry 100 – P5-T6 API-09 network overview
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T6: API-09 GET /network (manager only). Branch phase-5-forecast, draft PR #22.
+  Read CLAUDE.md, contracts/network.ts, the /network mock handler, NetworkPage.tsx, StationDetails.tsx and RiskPanel.tsx, forecast.service.ts, the risk/ folder, SDD 5.4 and 5.6.4 (API-09), SRS FR-14 to FR-16, FR-24 and FR-27. If anything below conflicts with them, STOP and ask before building.
+
+  1. DATA
+  - Every active station with its tanks, the active warehouses, the KPIs, alerts and data_unavailable, in the existing Network contract.
+  - Forecasts of both fuels come from ForecastService in bulk (add an exported method and reuse the existing code), always at the default reference date. Risk comes from RISK_SCORER. Add RiskModule to AppModule.
+  - The answer needs no ranking and no distances: that is Phase 6. Do not load what is not used.
+
+  2. THE day PARAMETER
+  - Default: reference date + 1 (03 Nov on the seed). It only selects the resources and the plan status of that day. Levels, risks and alerts always describe the present, because the tank level is only known now. Document this in the OpenAPI description.
+  - No resources for the day: tankers_available 0, warehouse_stock empty, tankers_total = active tankers. No plan: plan_status null.
+  - Use the latest resource version and the current plan of the day.
+
+  3. MISSING DATA: never hide a danger
+  - A station with no known tank level: data_available false, risk null, reason "No tank level".
+  - A station with one known and one unknown level: keep the known tank's risk as the station's risk, still raise its alert, and also list the station in data_unavailable with a reason naming the fuel. Check that the screen shows this correctly, and tell me if it needs a change.
+  - A tank whose forecast cannot be made: same rule, with a reason about the forecast.
+  - high_risk_stations and alerts use exact risk levels.
+
+  4. HOURS SHOWN
+  - The risk level uses exact hours. The shown hours are rounded down to 1 decimal, so a high-risk tank at 23.98 h never shows 24. In sentences, whole hours rounded down.
+  - TPL-RISK-H must read well in every case: 1 hour (singular), less than 1 hour, and an empty tank. Show me the final sentences. Each stays under 25 words and must always be true.
+
+  5. as_of
+  - Use the oldest reading among the tank levels shown, so "Levels as of" is never more optimistic than the data. If no level is known, propose what to return within the contract.
+
+  6. MODULE BOUNDARIES
+  - SDD 5.4 lets RiskModule use Forecast, Explanation, Data and Core only, but the KPIs need resources and the plan status. Propose the cleanest way without a dependency cycle, build it, and add the deviation row.
+
+  7. TESTS
+  - Success, 400 for a bad day, 401, 403 for dispatcher and admin, the role matrix, the response against the Zod schema.
+  - On the seed: 3 high, 5 medium, 11 low, 1 without data; alerts only for high-risk tanks, shortest time first; levels equal the database.
+  - Every case of points 2, 3 and 4. An inactive station never appears.
+  - Every number and name in the sentences exists in the data (TC-AI-04b).
+  - The mock and the real API agree on the shape and the meaning. Hours and litres may differ, because the fixtures use the old fc-sim forecasts: list the differences for Phase 8 in docs/backlog.md.
+  - Speed: first call and repeated calls against the SDD budget of 400 ms (NFR-20). Report it, do not assert it.
+
+  LOG
+  - Complete Entry 99: accepted, CI 8 of 8 green. Add Entry 100 with this exact prompt and what came back.
+
+  CHECKS
+  Run what CI runs locally. Skip e2e, unless you change the web app: then run the network e2e tests on Edge only. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the real KPIs, alerts and data_unavailable, the ST014 and ST017 entries, the final sentences, the measured speed, the check results, and anything that differs from this prompt. STOP before committing. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): GET /network (manager) in RiskModule: NetworkController, RiskService and a pure builder (network-view.ts). It uses the forecasts of every tank in bulk at the default reference date (new ForecastService.latestForecasts), the ALG-03 risks, the day's latest resources (ResourceService.latestVersion, a new module edge) and the current plan's status (a plain query). A missing level or forecast never hides the other tank's risk. Hours are rounded down to 0.1 h, and catalogue tpl-1.3.0 adds TPL-RISK-H1, H0 and HE. On the seed: 3 high, 5 medium, 11 low, 1 without data, 3 alerts. Deviations and mock differences recorded; not committed.
+* What I accepted / rejected / changed: Accepted, with the five listed differences. Kept the tpl-1.3.0 bump and the updated seed hash, because the catalogue version must identify the exact sentences used. Accepted the plain query for the plan status (no Risk → Routing cycle), and data_available true for a partly missing station, so a known danger is never hidden. The two screen changes (formatHours must round down like the API; show the data_unavailable reason for a partly missing station) stay in docs/backlog.md for Phase 8. My answer (exact):
+
+  ```text
+  P5-T6 accepted. Keep the tpl-1.3.0 bump and the updated seed hash. The five differences are accepted, and the two screen changes stay in docs/backlog.md for Phase 8.
+
+  1. In docs/backlog.md, make sure the formatHours item says the screen must round hours down like the API, so a high-risk tank never shows 24 h.
+  2. Complete Entry 100: what I accepted (the bump, because the version must identify the exact sentences used; the plan status query; data_available true for a partly missing station) and how it was verified. Include this prompt.
+  3. Run format:check, lint and typecheck once more, and gitleaks on the staged files. Do not re-run the other tests, unless you change code.
+  4. Commit in two commits, no AI attribution:
+     - feat(risk): P5-T6 network API (API-09)
+     - docs(prompt-log): entry 100
+  5. Push to phase-5-forecast, then watch CI on draft PR #22 with gh pr checks 22 --watch (in the background if it takes long).
+  6. If CI is green, report the 8 checks and the Firefox E2E time. If anything fails, show me the exact error and STOP without fixing it.
+
+  Do not merge and do not start P5-T7.
+  ```
+
+* How I verified it (tests, manual trace, diff): new unit tests of the builder (shown hours, the sentences, missing data, KPIs, alert order, as_of) and 22 API tests (access, bad days, the seed, the day parameter, missing data, an inactive station, the sentences, TC-AI-04b, agreement with the mock fixture); the role matrix with the new route; speed measured with pnpm perf:network; the local CI checks except e2e (the web app is not changed): all passed (unit tests API 620, contracts 84, sample-data 58, web 148; API tests 912 of 912) except check-seed, the known login_attempt count of the local database. Measured speed: first call 244 ms, repeated calls 88 ms median and 99 ms p95 (budget 400 ms). The data-set diff proved the version string is the only change to the base seed. Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompts copied from the session transcript. After pushing, CI on pull request #22: 8 of 8 checks green (commit d3520cf; E2E Firefox 4 min 5 s).
+
+
+Entry 101 – P5-T7 tests and CI for the forecast and risk
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T7: tests + CI for the forecast and risk. Branch phase-5-forecast, draft PR #22. Direct build, STOP before committing.
+  Read CLAUDE.md, SRS 16.3 (TC-AI rows) and FR-27, SDD 8.1 and 8.2, docs/forecast-backtest.md, docs/stqa-plan.md, docs/sample-data-rules.md and apps/api/test/backtest/. Reuse the backtest code. Do not change the forecast engine, its parameters, the sample data or any threshold to make a test pass. If a gate fails, STOP and show me.
+
+  1. TC-AI-01, ACCURACY (runs in pnpm test, so CI fails if it breaks)
+  - Evaluate the engine class that forecast.module.ts binds to FORECAST_ENGINE, so a new model in Phase 9 is judged by the same test.
+  - Held-back period: 06 Oct to 02 Nov 2026, all 40 series, as 4 weekly forecasts, each using only sales up to its own reference date. Prove it with a test: changing any sale after the reference date does not change the forecast.
+  - Gates: MAPE <= 15%, |bias| <= 5%, 80% band coverage >= 75%. Use the metric definitions of docs/forecast-backtest.md. Expected: about 8.9%, +2.9% and 84.0%. If you get something else, explain why.
+  - Check that the number of evaluated days is the expected one, so the test can never pass on missing data.
+  - Report without a gate: per fuel, per region, the worst 5 series, and the same evaluation with no weather, because the normal one uses the recorded weather and flatters the result.
+
+  2. TC-AI-01b, ROBUSTNESS (all series, reference date 02 Nov)
+  - No weather: a forecast is still produced, confidence is lower, and weather is named as missing.
+  - 10% of the sales history removed (fixed seed): a forecast is still produced. Check where confidence drops and whether the missing days are named, following the engine's 5% rule. Report any series where confidence does not drop, and why.
+  - No events: a forecast is still produced. The SRS expects lower confidence, but we decided in P5-T3 that a day without an event row means "no event". Test the real behavior and add this TC to the existing deviation row.
+
+  3. OTHER AI TESTS
+  - TC-AI-02, TC-AI-04b and TC-AI-06 already have tests: check that they meet the SRS row, put the TC ID in their names, and add only what is missing.
+  - TC-AI-04c, Phase 5 part: 0 forecasts and 0 risk levels without an explanation. The network API only gives a reason for high risk. Check what FR-27 requires for medium and low, and report the gap with a proposal. Do not build it.
+
+  4. FLOW TEST
+  - One API test like the Phase 4 flows: the manager logs in, opens the network, takes the most urgent alert, opens its forecast, then the totals. Levels, hours, risk and litres must agree between API-09, API-10 and API-19.
+
+  5. PROVE THE GATES WORK
+  - Temporarily break the engine in three ways: litres +10%, band half as wide, holidays put back in the baseline. Show which test fails for each one. If none fails, tell me. Then restore everything and show git diff is clean for src.
+
+  6. CI AND DOCS
+  - CI run summary: add MAPE, bias, band coverage and their gates next to the coverage rows.
+  - Coverage gates stay as they are. Show the coverage of the forecast and risk folders, and add tests only for uncovered branches that matter.
+  - New docs/ai-evaluation.md, short: method, results, gates, limits. State clearly that the data is generated, so this proves that the pipeline works, not real-world accuracy. Update docs/stqa-plan.md with the bias and coverage gates.
+
+  LOG
+  - Complete Entry 100: CI 8 of 8 green. Add Entry 101 with this exact prompt and what came back.
+
+  CHECKS
+  Run what CI runs locally, skip e2e unless the web app changed. Report how much time the new tests add. Fix failures caused by this task. If a failure has another cause, show it and do not fix it.
+
+  Then show me: the files changed, the results against each gate, the worst series, the no-weather results, the three break tests, the FR-27 gap, the check results, and anything that differs from this prompt. No commit, no push.
+  ```
+
+* What Claude Code gave back (1–2 lines): The TC-AI-01 evaluation of the engine bound to FORECAST_ENGINE on 06 Oct – 02 Nov 2026 (1,079 days, 4 weekly forecasts, a test that a later sale changes nothing) runs in pnpm test: MAPE 8.9%, bias +2.9%, coverage 84.1%, all gates pass; TC-AI-01b (no weather, 10% of history removed, no events), TC-AI-04c (Phase 5 part), TC IDs in the TC-AI-02, 04b and 06 tests, a UC-03 → UC-04 flow test, the accuracy rows in the CI summary, docs/ai-evaluation.md. Two of the three engine breaks fail a gate; holidays back in the baseline fail only a unit test and the SC-07 pins. FR-27 gap (no medium or low reason in API-09) reported with a proposal; not committed.
+* What I accepted / rejected / changed: Accepted. The holidays-back-in-the-baseline break stays covered by its unit test and the SC-07 tests, and the gates are not changed: the held-back weeks have too few holidays for any gate to see it, which docs/ai-evaluation.md now says under its limits. The FR-27 gap is accepted as proposed, for Phase 6: every plan stop gets its reason, medium and low included, and the TC-AI-04c todo becomes a real test then (docs/backlog.md); the API-09 contract stays as it is. Accepted the 1,079 scored days (every held-back sale), the apps/api/test/ai folder (SDD 8.1) and the separate removals of weather, events and 10% of history. The TC-AI-01b deviation row now also covers the 10% removal (12 of 40 series without a drop, and the three reasons). My answer (exact):
+
+  ```text
+  P5-T7 accepted. Decisions:
+  - The "holidays back in the baseline" break stays covered by its unit test and the SC-07 tests. Say in docs/ai-evaluation.md (limits) that the gates cannot see it, because the held-back weeks have too few holidays. Do not change the gates.
+  - FR-27: accepted as proposed, for Phase 6. Every plan stop gets its reason, medium and low included. Add it to docs/backlog.md under Phase 6, with the TC-AI-04c todo to turn into a real test. The API-09 contract stays as it is.
+  - The 1,079 scored days, the test folder and the separate removals (weather, events, 10% of history) are accepted.
+
+  1. docs/sdd-deviations.md: the TC-AI-01b row must also cover the 10% removal. The SRS expects lower confidence, but in 12 of 40 series it does not drop. Give the three reasons you found.
+  2. Complete Entry 101: what I accepted and why, how it was verified, and this prompt.
+  3. Run format:check, lint and typecheck, and gitleaks on the staged files. Re-run other tests only if you change code.
+  4. Commit in two commits, no AI attribution:
+     - test(ai): P5-T7 forecast evaluation gates and flow test
+     - docs: P5-T7 AI evaluation and prompt log entry 101
+  5. Push to phase-5-forecast, then watch CI on draft PR #22 with gh pr checks 22 --watch (in the background if it takes long).
+  6. If CI is green, report the 8 checks, the API job time compared with 7m59s before, and the three gate values shown in the CI run summary. If anything fails, show me the exact error and STOP without fixing it.
+
+  Do not merge and do not start P5-T8.
+  ```
+
+* How I verified it (tests, manual trace, diff): the gated tests run in pnpm test; TC-AI-01 matched the expected values (8.9%, +2.9%, 84.1% on 1,079 days; the 7 extra days against the backtest's 1,072 are ST020 Petrol 95's first week). Each of the three engine breaks was run against the 637 unit tests and then removed (git diff of src/forecast/engine clean). The backtest printout is unchanged after reusing its code. Local CI checks except e2e (the web app is not changed): audit, knip, lint, format, typecheck, unit tests (API 637, contracts 84, sample-data 58, web 148), build, size, migrate, drift, API tests 919 of 919 (1 todo), coverage, run summary, API build, duplication and gitleaks all passed; check-seed failed on the known login_attempt count of the local database. The first run of the API tests timed out on the database (P1002) while another job loaded the machine; they passed when re-run alone. One added test covers API-09 with no sales at all. Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompts copied from the session transcript. After pushing, CI on pull request #22: 8 of 8 checks green (commit b5083b9; API job 5 min 23 s against 7 min 59 s before); the CI run summary shows MAPE 8.9% (gate 15%), bias +2.9% (gate 5%) and band coverage 84.1% (gate 75%).
+
+
+Entry 102 – P5-T8 step 1: Phase 5 review
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T8, step 1: phase review. P5-T7 is accepted, CI 8 of 8 green on b5083b9 (API job 5m23s).
+
+  BEFORE THE REVIEW
+  1. git fetch origin. Tell me if phase-5-forecast is behind main, and what is missing. Do not update the branch yet.
+  2. The review agents cannot read the SDD and SRS PDFs. Extract their text to a temporary folder outside the repo (or a git-ignored one) and give the agents the paths. Tell them that the equations are blank in the SDD PDF: for ALG-01 to ALG-03, docs/sdd-deviations.md and the code comments are the reference. If the agents cannot read that folder, tell me and continue without it.
+
+  REVIEW
+  Run /phase-review 5 on phase-5-forecast against origin/main: firewall, nitpick and tidy in parallel, then captain-drop, then scribble. Besides their normal rules, ask them to check:
+  - firewall: the new endpoints (API-09, API-10, API-19) for roles, input validation and leaked data, what the dispatcher receives from API-19, the database rights on the forecast table, and whether many different ref_date values could fill the forecast table or overload the API.
+  - nitpick: the three evaluation gates, tests that can never fail, boundary values of ALG-02 and ALG-03, and every Phase 5 row of docs/sdd-deviations.md against the code.
+  - tidy: duplicated logic between API-09, API-10 and API-19, unused code, and functions close to the complexity limit. The engine switches used only by the backtest are already planned for P8-T9: do not report them again.
+
+  WHEN THE VERDICT IS IN, STOP AND GIVE ME
+  - the verdict: ready to merge or not
+  - every finding: ID, severity, agent, file, one-line summary, and whether it is real or a false alarm after you check it in the code
+  - your proposal for each one: fix before the merge, or backlog, with the reason
+  - the numbers of each agent next to the Phase 4 ones
+
+  LOG
+  Complete Entry 101 with the CI result. Add Entry 102 with this exact prompt. Leave everything uncommitted: it goes in with the fixes.
+
+  Do not fix anything, do not commit, do not merge.
+  ```
+
+* What Claude Code gave back (1–2 lines): phase-5-forecast was not behind main (0 behind, 16 ahead). The SDD, SRS and elicitation text was extracted to the git-ignored build/pdf-text/ for the agents. /phase-review 5 on b5083b9: firewall High 0 / Medium 0 / Low 2 and no secrets; nitpick statements 96.44%, branches 92.46%, 7 defects; tidy highest complexity 10 (test code, 8 in production), duplication 0.12%, 9 findings; captain-drop ready to merge, 0 blockers, 17 findings (18 reported, 1 duplicate). All 17 were checked in the code and are real; the proposal was to fix 13 before the merge and put the rest in the backlog. Entry 101 got the CI result. Claude Code had described API-19 to the agents as a risk endpoint; it is the forecast totals (FR-85), which firewall and tidy corrected.
+* What I accepted / rejected / changed: The review is accepted. Corrected: the proposal has 12 findings to fix, not 13. Fixed before the merge, because each is small and changes no result: QA-P5-01, CQ-P5-01, CQ-P5-02 (deviation row now, the code move to Phase 6), QA-P5-02 with CQ-P5-09, QA-P5-03, QA-P5-04, QA-P5-05, QA-P5-06, QA-P5-07, CQ-P5-04, CQ-P5-06 and CQ-P5-07. Backlog: SEC-P5-01 goes into the existing purge item (the growth is bounded); SEC-P5-02 is accepted with a deviation row and a backlog item (minimum group size or a warning), because the seed has at least 6 stations per warehouse; CQ-P5-03, CQ-P5-05 and CQ-P5-08 with their reasons (no change in behaviour; CQ-P5-05 goes with the P8-T9 engine clean-up). The fixes must keep fc-stat-1.0.0, the three gate values and the seed hash.
+* How I verified it (tests, manual trace, diff): each of the 17 findings was read again at its file and line. The shownHours finding was checked by running the function on 10 million values (the correction never applied). Nitpick's first pnpm test:cov run hit the known database timeout (P1002); its second run passed. The review files, metrics rows and report notes were checked with Prettier. Prompt copied from the session transcript.
+
+
+Entry 103 – P5-T8 step 2: Phase 5 review fixes
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T8, step 2: review fixes. Review accepted. Your table has 12 findings to fix, not 13. The findings are in docs/reviews/phase-5/.
+
+  FIX NOW
+  1. QA-P5-01: assert the reason of each of the 12 series whose confidence does not drop. Prove the test can fail: break one reason, show it red, restore.
+  2. CQ-P5-01: one shared helper in contracts for the 28-day count, used by both places.
+  3. CQ-P5-02: deviation row now. The code move goes to the backlog for Phase 6.
+  4. QA-P5-02 / CQ-P5-09: a test that buildInput and inputFor give the same input for a sample of tanks. Include ST020 Petrol 95 (short history) and one tank with missing sales days. If they differ, STOP and show me.
+  5. QA-P5-03: check the literal sentence with "12 hours".
+  6. QA-P5-04: the three missing tests.
+  7. QA-P5-05: remove the dead line and correct the comment. Add a test with the largest number below 24: it must be high risk and show 23.9.
+  8. QA-P5-06: deviation row.
+  9. QA-P5-07: correct the P5-T4 row.
+  10. CQ-P5-04: delete regionSalesHistory and anything only it used.
+  11. CQ-P5-06: the three stale comments.
+  12. CQ-P5-07: reuse the one function.
+
+  BACKLOG
+  - SEC-P5-01: add it to the existing purge item.
+  - SEC-P5-02: accepted. Add a deviation row (a warehouse with a single station for a fuel would reveal its forecast to a dispatcher; the seed has at least 6 stations per warehouse), and a backlog item: minimum group size, or a warning when a warehouse has only one station.
+  - CQ-P5-03, CQ-P5-05 and CQ-P5-08, with their reasons.
+
+  THE FIXES MUST NOT CHANGE ANY RESULT
+  The model version stays fc-stat-1.0.0. The three gate values must stay 8.86%, +2.92% and 84.06%, and the seed hash must stay the same. If any of them changes, STOP and show me.
+
+  CHECKS, LOG, COMMITS
+  - Run what CI runs locally. Skip e2e unless the web app changed. The login_attempt difference in check-seed is known. If the database times out (P1002), run that suite again alone.
+  - Complete Entry 102: what I accepted and why. Add Entry 103 with this exact prompt.
+  - If everything passes, make three commits, no AI attribution:
+    - docs: P5 phase review
+    - fix(forecast): P5 review fixes
+    - docs(prompt-log): entries 102-103
+  - Run gitleaks on the staged files, push to phase-5-forecast, run graphify update . and watch CI with gh pr checks 22 --watch (in the background if it takes long).
+  - Report each fix in one line, the red-then-green proof, the three gate values, and the 8 checks. If anything fails for a cause outside these fixes, show me the error and STOP without fixing it.
+
+  Do not merge.
+  ```
+
+* What Claude Code gave back (1–2 lines): The 12 fixes. QA-P5-01 asserts the reason of each of the 12 series. CQ-P5-01 uses one salesDaysInWindow in the contracts (the third copy in testing/ included). QA-P5-02 adds a test that the API input and the TC-AI-01 input give the same forecast for all 40 series at 02 Nov and 05 Oct 2026. QA-P5-03 checks the literal "12 hours". QA-P5-04 adds three tests (API-10 and API-19 with no sales at all, an engine failure passed on as 500). QA-P5-05 removes the dead line, with a test at the largest number below 24. CQ-P5-04 deletes regionSalesHistory (its test now covers fuelSales). CQ-P5-06 and CQ-P5-07 fix the comments and reuse one function. Docs: deviation rows (sentences outside MOD-EXPL, weekly held-back forecasts, TPL-FC-30, the single-station warehouse, no deliveries in TC-AI-01), one limits line, and backlog items (purge, minimum group size, CQ-P5-03, CQ-P5-05, CQ-P5-08, option C for Phase 9).
+* What I accepted / rejected / changed: Item 4 stopped first: the API's buildInput and the test's inputFor do not give the same input (similar stations only for a short history and in ID order in the API; no deliveries in the test), although the forecast was the same for the 4 sample tanks. Decision: option A. The test checks what the engine reads and the forecast for all 40 series at 02 Nov and 05 Oct 2026, with the field comparison kept for the 4 sample tanks. Deliveries go in a deviation row and in the limits of docs/ai-evaluation.md, and option C (TC-AI-01 with the production buildInput) goes in the backlog for Phase 9, because a trained model may use the deliveries. Items 1, 2, 3, 8 and 9 and the backlog, including the third copy of the 28-day count that was replaced, were accepted as done. After the report, the review fixes were accepted (Entry 104).
+
+  ```text
+  Option A for item 4, with these additions:
+
+  1. Compare the forecast for all 40 series, not only the 4 sample tanks: the result from the API input must equal the result from the test input (litres, band, confidence, uncertain reasons). Do it for two reference dates: 02 Nov 2026 and 05 Oct 2026, the first one used by TC-AI-01. If it makes the test slow, load the data once and reuse it.
+  2. Keep the detailed field comparison for the 4 sample tanks, as you proposed.
+  3. If any series gives a different forecast, STOP and show me.
+  4. Add the row about the deliveries in docs/sdd-deviations.md, and one line in the limits of docs/ai-evaluation.md.
+  5. Backlog, Phase 9 (before the new engine is switched on): option C. TC-AI-01 must build its inputs with the production buildInput, deliveries included, because a trained model may use them. Same if the orders factor is activated earlier.
+
+  What you already did for items 1, 2, 3, 8 and 9 and the backlog is accepted, including the third copy you replaced.
+
+  Then continue the previous prompt from item 5 to the end, with the same rules: no result may change, the three commits, push, CI watch, and the final report. Put this decision and this prompt in Entry 103.
+
+  Do not merge.
+  ```
+
+* How I verified it (tests, manual trace, diff): QA-P5-01 red then green: with ST012 Diesel's reason changed to "at most 1 missing day" the test failed ("ST012 DIESEL: expected 3 to be less than 2"); restored, 10 of 10 passed. The input comparison passed 12 of 12 (all 40 forecasts equal at both dates). Results unchanged: model fc-stat-1.0.0; TC-AI-01 MAPE 8.86%, bias +2.92%, coverage 84.06% on 1,079 days; seed hash a9f7e50a…9d04, equal to the pinned hash. Local CI checks except e2e (the web app is not changed): audit, knip, lint, format, typecheck, unit tests (API 639, contracts 85, sample-data 58, web 148), build, size, migrate, drift, run summary, API build, duplication and gitleaks passed; check-seed failed on the known login_attempt count. The API tests and the coverage run failed each time on the database migration lock (P1002), in a different file each run; every failed file passed when run alone (9 files, then uc-02-resources.flow), so the local coverage report was not written and the coverage numbers come from CI. Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompts copied from the session transcript. After pushing, CI on pull request #22: 8 of 8 checks green (commit 3a6f636; API 6 min 38 s, E2E Firefox 14 min 40 s); the run summary shows MAPE 8.9%, bias +2.9%, band coverage 84.1%, statements 96.67% and branches 92.88%.
+
+
+Entry 104 – P5-T8 step 3: Phase 5 merge
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, Phase 5, task P5-T8, step 3: merge. The review fixes are accepted, CI 8 of 8 green on 3a6f636.
+
+  BEFORE THE MERGE
+  1. docs/backlog.md:
+     - Firefox E2E watch item: add 14m40s on 24 Dec 2026 (third slow run, web app unchanged) and move it to Phase 8 as a task: find the cause.
+     - New item, first task of Phase 6: the local API tests fail on Prisma's migration lock (P1002) when many test files start together. Find a real fix (for example, migrate once and reuse it), not only a longer timeout.
+  2. Complete Entry 103 with the CI result. Add Entry 104 with this exact prompt.
+  3. Commit: docs(prompt-log): entries 103-104 and backlog. No AI attribution. Push, and wait for CI 8 of 8 green.
+  4. git fetch, and check that the branch is not behind main. If it is, run gh pr update-branch 22 and wait for CI green again.
+
+  MERGE, exactly like Phase 4 (PR #14)
+  5. Mark PR #22 ready for review, with the title "Phase 5 – Forecast + Risk" and a short description: what was built (ALG-01 to ALG-03, API-09, API-10, API-19), the three gate values, and the review verdict.
+  6. Merge it into main with a regular merge commit, not a squash. Never bypass a protection rule. If the merge is refused, show me the reason and STOP.
+  7. Delete the remote and local phase-5-forecast branches, only after checking that the merge commit is on main.
+  8. Open and merge the merge-log PR, like for Phase 4: complete Entry 104 with the merge commit, its parents and the time.
+  9. Watch CI on main (gh run watch, in the background if it takes long). If anything fails, show me the exact error and STOP without fixing it.
+
+  THEN REPORT
+  - the merge commit, its parents and the time
+  - CI on main, and the open pull requests left
+  - git status: on main, up to date, nothing uncommitted
+  - Phase 5 in numbers: commits, tests before and after, coverage before and after, and the gate values
+
+  STOP there. Do not start Phase 6.
+  ```
+
+* What Claude Code gave back (1–2 lines): docs/backlog.md: the Firefox E2E item is now a Phase 8 task (find the cause), with the 14 min 40 s run of 24 Dec 2026; a new first task of Phase 6 for the P1002 migration lock of the local API tests (a real fix, not a longer timeout). Entry 103 got the CI result.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): Before committing: format:check, lint, typecheck and gitleaks on the staged files. Prompt copied from the session transcript.

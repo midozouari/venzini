@@ -3,6 +3,8 @@
 //   of vitest.config.mts: statements >= 80%, branches >= 70% (and 80% lines on src/**/engine/**).
 // - The number of passed Boundary Value Analysis tests (names starting with "BVA:"), from the JSON test
 //   report coverage/test-results.json written by pnpm test:cov.
+// - TC-AI-01 forecast accuracy on the held-back sample data (P5-T7): MAPE, bias and 80% band coverage with
+//   their gates, from coverage/ai-evaluation.json written by test/ai/tc-ai-01-accuracy.spec.ts.
 // - The highest cyclomatic complexity of a function in apps/api (src, prisma, test, scripts), measured
 //   with the ESLint API (rule "complexity", limit 10 in the shared config).
 // Writes to $GITHUB_STEP_SUMMARY when it is set, otherwise prints the table. Never fails the job: the gates
@@ -15,6 +17,7 @@ import { ESLint } from 'eslint';
 const apiRoot = resolve(import.meta.dirname, '..');
 const coverageFile = resolve(apiRoot, 'coverage/coverage-summary.json');
 const testsFile = resolve(apiRoot, 'coverage/test-results.json');
+const aiFile = resolve(apiRoot, 'coverage/ai-evaluation.json');
 
 function readJson(file) {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
@@ -27,6 +30,19 @@ function coverageRows() {
   return [
     `| Statements | ${statements.pct}% (${statements.covered} / ${statements.total}) | ≥ 80% |`,
     `| Branches | ${branches.pct}% (${branches.covered} / ${branches.total}) | ≥ 70% |`,
+  ];
+}
+
+/** TC-AI-01 (SRS 16.3): the gates themselves fail the test step; this only reports the values. */
+function accuracyRows() {
+  const ai = readJson(aiFile);
+  if (!ai) return ['| Forecast accuracy (TC-AI-01) | not produced | |'];
+  const signed = (n) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}`;
+  const days = `${ai.modelVersion}, ${ai.n} held-back days`;
+  return [
+    `| Forecast MAPE (TC-AI-01, ${days}) | ${ai.mape.toFixed(1)}% | ≤ ${ai.gates.mapeMax}% |`,
+    `| Forecast bias (TC-AI-01) | ${signed(ai.bias)}% | abs(bias) ≤ ${ai.gates.absBiasMax}% |`,
+    `| Forecast 80% band coverage (TC-AI-01) | ${ai.coverage.toFixed(1)}% | ≥ ${ai.gates.coverageMin}% |`,
   ];
 }
 
@@ -67,11 +83,12 @@ try {
 }
 
 const markdown = [
-  '### API: coverage, BVA tests and complexity',
+  '### API: coverage, forecast accuracy, BVA tests and complexity',
   '',
   '| Measure | Value | Gate |',
   '| --- | ---: | ---: |',
   ...coverageRows(),
+  ...accuracyRows(),
   bvaRow(),
   complexity,
   '',

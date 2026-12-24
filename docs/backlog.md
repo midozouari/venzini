@@ -148,17 +148,55 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Open for Phase 8 (P3 review, QA-P3-02).** A few defensive branches are never taken by the tests: the absent-method and absent-IP fallbacks in `apps/api/src/core/security/csrf.guard.ts` and `apps/api/src/auth/session.guard.ts`, and the no-transaction default of `revokeAllForUser` in `apps/api/src/auth/session.repository.ts`. Add one unit case each (a request with no `ip`, a repository call without a transaction).
 
+**Open for Phase 8 (P5-T1).** Two circular imports in the API, found by a one-off `madge --circular` run (no cycle check runs in CI yet): `apps/api/src/auth/auth.service.ts` ↔ `apps/api/src/auth/session.service.ts`, and `apps/api/src/resources/resource.repository.ts` ↔ `apps/api/src/resources/resource-save.rules.ts`. Break them (for example, move the shared type or function into its own file), and add the cycle check to CI with the module-boundary rules below.
+
 **Open for Phase 8 (P4-T1).** Module-boundary lint rules (SDD) not set up: no eslint-plugin-boundaries/madge. Add them, Phase 8.
 
 **Watch (P4-T2).** auth-session.e2e-spec.ts failed once as a whole file in a full test:api run (Dec 2026), not reproduced in 5 runs; watch for it.
 
-**Watch (P4-T5).** Flaky e2e on Firefox: forecast-screen test timed out waiting for the station picker search box once (Dec 2026), passed 5/5 on rerun; watch for it.
+**Closed in P5-T4 (P5-T1).** API-10 and API-19 read only `forecast` rows of the bound engine's model version (`fc-stat-1.0.0`), so the seeded `fc-sim-1.1.0` rows are never returned (`test/api/forecasts.e2e-spec.ts`). API-09 reads forecasts in P5-T5 and must keep the same rule.
 
-**Watch (P4 review).** A test file timed out once during setup waiting on Prisma's migration lock (Dec 2026, coverage run); passed on rerun.
+**Closed in P5-T4 (P5-T2).** `manual_planning` and ERR-AI-01 are removed (not in the final SRS): the `Forecast` contract's `status` is always `ok`; no usable sales is 422 ERR-DATA-01 "Data unavailable for {station}.", which the forecast screen shows instead.
+
+**Open for P8-T6 (P5-T4).** The ZAP scan runs without a session on pull requests (every forecast request is 401) and as the admin on schedule (403). Add a scan signed in as the manager (`sara.m`), so API-10 and API-19 are scanned past the login. It writes forecast rows into the CI database.
+
+**Open for later (P5-T4, SDD 5.5.5).** The daily purge of forecasts that no plan uses is not built. The runtime role `venzini_app` can no longer delete `forecast` rows (migration `20261223090000_forecast_api`), so the purge needs its own way to delete: a job running as the owner role, or a narrow `SECURITY DEFINER` function, decided when the purge is built. Phase 5 review (SEC-P5-01, Low): until the purge exists, the table only grows. API-09, API-10 and API-19 are GET requests, yet each stores a new forecast row when no stored row matches its inputs (`apps/api/src/forecast/forecast.service.ts`, `ForecastService.make`), for example for each new `ref_date`. The growth is bounded (`ref_date` at most 364 days back, few tanks, manager only for station forecasts, 120 requests a minute per user), but the purge must cover these rows too.
+
+**Open for Phase 9, before the new engine is switched on (P5 review, QA-P5-02, CQ-P5-09).** TC-AI-01 must build its inputs with the production `buildInput` (`apps/api/src/forecast/forecast-input.ts`), deliveries included, instead of the backtest's `inputFor`, because a trained model may use the deliveries. Do the same earlier if the orders factor is switched on before Phase 9. Until then `apps/api/test/api/forecast-input-parity.e2e-spec.ts` proves both inputs give the same fc-stat-1.0.0 forecast (`docs/sdd-deviations.md`, P5-T8).
+
+**Open for Phase 9 (P5-T2, P5-T4).** The season factor misses the change of month: fc-stat-1.0.0 divides by the reference month's index (Eq. 3), while the weekday baseline comes from the last 4 weeks. On 02 Nov 2026 the baseline is almost all October sales but the week is forecast with no seasonal change, so a −11% November is not applied. Version D of the backtest (denominator from the months of the baseline days, `docs/forecast-backtest.md`) measured this: MAPE 8.4% against 8.5%, yearly bias −1.5% against −0.7%. Not shipped; recheck with the trained model.
+
+**Open for P8-T9, Ponytail pass (P5-T2, P5-T3).** The forecast parameters (`StatParams` in `apps/api/src/forecast/engine/stat/fc-stat.params.ts`) have switches that only the backtest uses:
+
+- `holiday.mode: 'fixed'` with `holiday.excludeFromBaseline: false`: version B, the plain SDD formula.
+- `season.denominator: 'baseline_days'`: version D, measured only.
+- `confidence.cvMethod: 'same_weekday'` with `band.baselineError: false` and `band.growthPerDay: 0.05`: S0, the SDD's Equations 8 and 10.
+- `band.growthPerDay: 0.05` alone: S2.
+
+fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or move into the backtest (`apps/api/test/backtest/`).
+
+**Open for Phase 6, first task (P4 review, P5-T7, P5-T8).** The local API tests fail on Prisma's migration lock (P1002, "Timed out trying to acquire a postgres advisory lock", 10 s) when many test files start together: each file creates its own schema and runs `prisma migrate deploy` (`apps/api/test/support/test-app.ts`), and every deploy waits for the same advisory lock. First seen once in Phase 4 (coverage run). In P5-T8 the API tests and the coverage run failed on it four times in a row, each time in a different file before any test ran; every such file passed when run alone, so the local coverage report could not be written. Find a real fix, for example migrate one template schema once and copy or reuse it for each file, not only a longer timeout.
+
+**Open for Phase 8, task: find the cause (P4-T5, P5-T3, P5-T8).** E2E on Firefox is sometimes slow or flaky:
+- the forecast-screen test timed out waiting for the station picker search box once (Dec 2026), and passed 5 of 5 on rerun;
+- about 17 minutes instead of the usual 3–4 on 23 Dec 2026 (P5-T3, pull request #22), and passed;
+- 14 min 40 s on 24 Dec 2026 (P5-T8 review fixes, commit 3a6f636), the third slow run, with the web app unchanged, and passed.
 
 **Open for Phase 6 (P4-T3).** Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).
 
 **Open for Phase 6 (P4-T6).** SRS FR-11 and FR-12 alternative flow (SDD API-07 side effect): after a resources save, a current draft plan built on an older version must show `resources_changed: true` and a "Regenerate" action. The flag lives on the plan read (API-10), so it is tested with the plans in Phase 6.
+
+**Open for Phase 6 (P5-T7, FR-27, TC-AI-04c).** Every plan stop gets its reason (`stop.reason`, API-11), medium and low risk included: the TPL-RISK-H family (with H1, H0 and HE), TPL-RISK-M and TPL-RISK-L, with hours rounded down as in API-09, and the FR-27 generic reason (risk level and time to stockout only) when template data is missing. Then turn the todo in `apps/api/test/api/tc-ai-04c-coverage.e2e-spec.ts` ("every medium- and low-risk station has a reason") into a real test that counts stops without a reason (0). The API-09 contract stays as it is: today it gives a reason only for high-risk tanks (16 seeded stations, 5 medium and 11 low, have none).
+
+**Open for Phase 6 (P5 review, CQ-P5-02).** Move the ALG-08 sentence filling into an `explanation/` module (MOD-EXPL, SDD Appendix B): the forecast sentences of `apps/api/src/forecast/forecast-explanations.ts` and `highRiskReason` of `apps/api/src/risk/network-view.ts`. Phase 6 needs the TPL-RISK-H family for every plan stop (FR-27), so do it before the plan uses them (`docs/sdd-deviations.md`, P5-T8).
+
+**Open for Phase 8 (P5 review, SEC-P5-02).** API-19 has no minimum group size: if a warehouse ever served a single station with a tank of a fuel, its total would reveal that station's forecast to a dispatcher (D-17). Add a minimum group size, or a warning when a warehouse has only one station for a fuel (master data, API-P2). The seed has at least 6 stations per warehouse, so it cannot happen today (`docs/sdd-deviations.md`, P5-T8).
+
+**Open for Phase 8 (P5 review, CQ-P5-03).** Three helpers add days to a local date: `nextDay` in `apps/api/src/risk/risk.service.ts`, `addDays` in `apps/api/src/forecast/engine/stat/days.ts` and `addDays` in `apps/api/src/testing/forecast-engine-rules.ts`. Keep one, in `apps/api/src/data/dates.ts`. Not fixed in Phase 5: they give the same answer, and the change crosses the engine, the risk service and the test rules for no change in behaviour.
+
+**Open for P8-T9, Ponytail pass (P5 review, CQ-P5-05).** `gapShare` (`apps/api/src/forecast/engine/stat/confidence.ts`) is exported but used only by its test; `statistical-engine.ts` computes the same share inline. Use it there or stop exporting it. Not fixed in Phase 5: it is engine code with no change in behaviour, and it belongs with the P8-T9 engine clean-up above.
+
+**Watch (P5 review, CQ-P5-08).** `evaluate` in `apps/api/test/ai/forecast-evaluation.ts` is at complexity 10, the lint limit, with four nested loops. Split it (for example one function per held-back week) if it ever needs another condition. Not changed in Phase 5: it is test code and lint passes.
 
 **Open for Phase 8 (P4 review, CQ-P4-02).** Comments out of date: `apps/api/src/resources/resources.module.ts:15` lists P4-T1 to P4-T4 but not P4-T5 (API-P3 trips list); the JSDoc blocks at `apps/api/src/resources/resource.service.ts:40` and `:54` run past 100 columns. Add P4-T5 and re-wrap.
 
@@ -175,6 +213,23 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 **Open for Phase 8 (P4 review).** Review agents can't read the SDD PDF (no PDF tool); give them a text copy or a PDF tool.
 
 **Open for Phase 8.** SonarCloud: nested template literals in apps/api/src/core/prisma/day-lock.ts:13 (readability).
+
+**Open for Phase 8 (P5-T6).** API-09: the mock (`apps/web/src/mocks/handlers/network.ts`, fixture `packages/sample-data/fixtures/network.json`) and the real API agree on the shape and the meaning: same stations, tanks, levels, %, safety stocks, station and tank risk levels, alert pairs and order, `data_unavailable`, warehouses, tankers and stock (`network.e2e-spec.ts` checks this). Differences to align when the web app is connected to the API:
+
+- Hours: the fixture uses the old fc-sim-1.1.0 forecasts, rounded to whole hours; the API uses fc-stat-1.0.0, rounded down to 0.1 h. 27 of the 38 tanks with a level differ, by up to 14.4 h, but none changes risk level. The alerts are ST014 Diesel 14 → 14.4 h, ST005 Petrol 95 18 → 17.3 h and ST019 Diesel 20 → 17.4 h (sentences 18 → 17 and 20 → 17 hours). ST015 Diesel: 150 h in the fixture, null (lasts the 7 days) in the API.
+- `plan_status` on 03 Nov: null in the fixture, `draft` in the API (the seed's PL-2211).
+- Station order: the fixture lists stations by region (ST007 before ST006, ST019 before ST009); the API lists them by ID.
+- `as_of`: `2026-11-02T07:00:00Z` in the fixture, `2026-11-02T07:00:00.000Z` in the API (the same time).
+- Missing data: the mock marks a station "data unavailable" as soon as one tank has no level, and calls a new station's reason "No forecast yet"; the API keeps the known tank's risk and names the fuel ("No Diesel tank level", "No Diesel forecast").
+- Alert sentences: the mock rounds hours to the nearest whole hour and has no 1 hour, less than 1 hour or empty-tank sentence (TPL-RISK-H1, H0, HE in the API).
+- `tankers_total`: the mock counts the day's resource rows, the API the active tankers.
+
+**Open for Phase 8 (P5-T6).** Two screen changes for API-09 (not made in P5-T6):
+
+1. `formatHours` (`apps/web/src/lib/format.ts`) rounds to the nearest hour, so a high-risk tank at 23.9 h shows "24 h". The screen must round hours down, like the API (to 0.1 h in hours_to_stockout), so a high-risk tank never shows 24 h.
+2. A station with one tank without a level or forecast (`data_available: true` and a `data_unavailable` item) shows its risk and "Tank level unknown." on that tank, but never the reason. `RiskList` and `StationDetails` only show the reason when `data_available` is false. Show the `data_unavailable` reason for any station listed there.
+
+**Open for Phase 8 (P5-T6).** SDD 5.4 dependency table: add RiskModule → ResourcesModule (ResourceService.latestVersion) and the plain read of the day's current plan status, with the module-boundary rules (docs/sdd-deviations.md, P5-T6).
 
 **Dependency updates after Phase 4** (repo check, Dec 2026):
 

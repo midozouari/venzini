@@ -143,20 +143,31 @@ describe('ReferenceDataRepository: history, calendar and parameters', () => {
     expect(await repo.salesHistory('ST999', 'DIESEL', '2026-01-01', '2026-06-30')).toEqual([]);
   });
 
-  it('reads the sales of a whole region for the similar-stations fallback (FR-83)', async () => {
-    const region = data.station.find((s) => s.station_id === 'ST001')!.region;
-    const ids = new Set(data.station.filter((s) => s.region === region).map((s) => s.station_id));
-    const got = await repo.regionSalesHistory(region, 'P95', '2026-10-06', '2026-11-02');
-    expect(got).toHaveLength(
-      data.sales_history.filter(
+  it('gives the latest sales date as the default reference date (P5-T1)', async () => {
+    const latest = data.sales_history.reduce(
+      (max, r) => (r.sale_date > max ? r.sale_date : max),
+      '',
+    );
+    expect(latest).toBe('2026-11-02');
+    expect(await repo.latestSalesDate()).toBe(latest);
+  });
+
+  it('reads the sales of one fuel at the given stations in one query, by station then date (FR-83, API-19)', async () => {
+    const ids = ['ST001', 'ST020', 'ST999'];
+    const got = await repo.fuelSales('P95', ids, '2026-10-06', '2026-11-02');
+    const expected = data.sales_history
+      .filter(
         (r) =>
-          ids.has(r.station_id) &&
+          ids.includes(r.station_id) &&
           r.fuel_type_id === 'P95' &&
           r.sale_date >= '2026-10-06' &&
           r.sale_date <= '2026-11-02',
-      ).length,
-    );
-    expect(new Set(got.map((r) => r.station_id))).toEqual(ids);
+      )
+      .map((r) => ({ station_id: r.station_id, date: r.sale_date, litres: r.litres_sold }))
+      .sort((x, y) => x.station_id.localeCompare(y.station_id) || x.date.localeCompare(y.date));
+    expect(got).toEqual(expected);
+    expect(new Set(got.map((r) => r.station_id))).toEqual(new Set(['ST001', 'ST020']));
+    expect(await repo.fuelSales('P95', [], '2026-10-06', '2026-11-02')).toEqual([]);
   });
 
   it('gives each calendar day once, although it is stored once per region', async () => {
