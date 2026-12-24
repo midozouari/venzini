@@ -3312,5 +3312,50 @@ Entry 104 – P5-T8 step 3: Phase 5 merge
   ```
 
 * What Claude Code gave back (1–2 lines): docs/backlog.md: the Firefox E2E item is now a Phase 8 task (find the cause), with the 14 min 40 s run of 24 Dec 2026; a new first task of Phase 6 for the P1002 migration lock of the local API tests (a real fix, not a longer timeout). Entry 103 got the CI result. CI green on 0f14d6e (8 of 8) and the branch was not behind main. Pull request #22 was marked ready as "Phase 5 – Forecast + Risk" and merged with a regular merge commit: 4f8f04d, parents 97d7008 (main) and 0f14d6e (phase-5-forecast), 24 Dec 2026 at 01:53 Tunis time (00:53 UTC). The remote and local phase-5-forecast branches were deleted after checking the merge commit is on main.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted: Phase 5 merged (pull request #22, merge commit 4f8f04d; merge log pull request #23, 9ffc67e). Next prompt: start of Phase 6 (Entry 105).
 * How I verified it (tests, manual trace, diff): Before committing: format:check, lint, typecheck and gitleaks on the staged files. gh pr checks 22 (all 8 pass on 0f14d6e), git rev-list (0 commits behind origin/main), gh pr view 22 (state MERGED, merge commit 4f8f04d, merged at 2026-12-24T00:53:11Z), git log (parents 97d7008 and 0f14d6e), git merge-base --is-ancestor (on origin/main), git ls-remote (no phase-5-forecast on origin). Prompt copied from the session transcript.
+
+
+Entry 105 – P6-T0: Phase 6 start (migration lock, explanation module)
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, start of Phase 6 (Routing + Cost). Phase 5 is merged (9ffc67e), main is green.
+
+  NOTE: I started this same prompt in another chat and cancelled it midway. Before START, check git status, the current branch, and whether phase-6-routing already exists. If there is unfinished work from that run, review it, keep what is correct and continue from there. Do not create the branch twice, and do not stop just because git status is not clean.
+
+  START
+  1. If phase-6-routing does not exist yet: git checkout main, git pull, pnpm install, then create the branch phase-6-routing. If it exists, stay on it and run pnpm install.
+  2. Read CLAUDE.md, docs/backlog.md (all "Open for Phase 6" items) and docs/sdd-deviations.md (Phase 5 rows).
+  3. In CLAUDE.md and AGENTS.md, check the status line. If it still says only Phase 1 is merged, correct it: Phases 1 to 5 merged, Phase 6 in progress.
+
+  P6-T0a: THE DATABASE LOCK (P1002) IN THE API TESTS
+  Every test file creates its own schema and runs prisma migrate deploy, and they all wait for the same advisory lock.
+  - First option to check: PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1, set only for the deploys of the test schemas (test-app.ts). Each file has its own schema, so they do not need to wait for each other. Confirm it in the Prisma documentation for our version, and check that no migration changes something shared by the whole database (roles, default privileges, extensions) that could conflict when several run together.
+  - If that is not safe, use one migrated template that each file copies. Tell me why before building it.
+  - Never disable the lock for the dev database, the seed, Docker or CI deployments.
+  - Proof: pnpm test:api three times in a row, then pnpm test:cov once, all green, with the time of each run, compared with the time before the fix if you have it.
+
+  P6-T0b: THE EXPLANATION MODULE (CQ-P5-02)
+  - Move the sentence filling of forecast-explanations.ts and highRiskReason of network-view.ts into apps/api/src/explanation/ (MOD-EXPL, SDD Appendix B), with their tests.
+  - Pure code, no database. No dependency cycle: Forecast and Risk use Explanation, never the opposite.
+  - Move only: no sentence, no template version and no result may change. The TC-AI-04b and TC-AI-04c tests must pass without changing what they check.
+  - Update the deviation row and close the two backlog items.
+
+  CHECKS, LOG, PUSH
+  - Run what CI runs locally. Skip e2e unless the web app changed. The login_attempt difference in check-seed is known.
+  - Complete Entry 104 (accepted: Phase 5 merged). Add Entry 105 with this exact prompt. If the cancelled run already wrote an Entry 105, replace it, do not add a second one.
+  - If everything passes, commit, no AI attribution:
+    - test(api): P6-T0 no migration lock between test schemas
+    - refactor(explanation): P6-T0 explanation module
+    - docs: Phase 6 start, prompt log entries 104-105
+  - gitleaks on the staged files, push, and open a draft PR "Phase 6 – Routing + Cost" into main.
+  - Watch CI with gh pr checks --watch (in the background if it takes long). Report the 8 checks. If anything fails, show me the exact error and STOP without fixing it.
+
+  Do not start P6-T1.
+  ```
+
+* What Claude Code gave back (1–2 lines): The cancelled run had only created phase-6-routing from main (9ffc67e, not pushed) and corrected the status line of CLAUDE.md and AGENTS.md (Phases 1 to 5 merged, Phase 6 in progress); both kept. P6-T0a: `PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1` only for the deploys of the per-file test schemas (`test/support/test-app.ts`); no migration touches roles, default privileges or extensions; checked on Prisma 7.10.1 (lock held by another session: deploy with the variable 6.3 s, without it P1002). test:api 119 s, 116 s, 124 s (124 s before the fix, which passed that time) and test:cov, all green, no P1002. P6-T0b: `apps/api/src/explanation/` (MOD-EXPL) with `forecast-explanations.ts` and `risk-reasons.ts` (`highRiskReason`) and their tests; explanation imports nothing from forecast/ or risk/ (it declares the facts its sentences read, `ForecastFacts`, checked against the engine's `ForecastResult` by the compiler); deviation row updated, both backlog items closed.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): Prisma docs (advisory locking, environment variables, v7) and a lock probe on a throwaway schema in venzini_test. Locally, as CI: audit, knip, lint, format:check, typecheck, test, build, size, db:migrate, db:drift, db:check-seed (only the known login_attempt difference: 22 rows, expected 10), test:api, test:cov (89 files) and the coverage summary (statements 96.67% and branches 92.88%, unchanged with the same 2015 statements; MAPE 8.9%, bias +2.9%, band 84.1%, BVA 79/79, complexity ≤ 10). TC-AI-04b and TC-AI-04c pass; only the import path of forecast-sentences.seed.spec.ts changed. E2E skipped (web app unchanged). Prompt copied from the session transcript.
