@@ -29,7 +29,16 @@ function withSchema(url: string, schema: string): string {
   return parsed.toString();
 }
 
-/** Runs the API's migrations into one schema, as the owner role (SDD 8.2: created from migrations). */
+/**
+ * Runs the API's migrations into one schema, as the owner role (SDD 8.2: created from migrations).
+ *
+ * Prisma Migrate takes one advisory lock with a fixed key for every deploy, whatever the schema, so test
+ * files starting together used to queue on it and fail after its 10 s timeout (P1002, P6-T0). Each test
+ * file deploys into its own new schema, and no migration touches anything shared by the whole database
+ * (no roles, default privileges or extensions; only `CREATE SCHEMA IF NOT EXISTS "public"`, a no-op), so
+ * these deploys need no lock between them: PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK (Prisma >= 5.3.0) is set
+ * here only. The dev database, the seed, Docker and CI deployments keep the lock.
+ */
 function migrate(ownerUrl: string, schema: string): void {
   const prismaCli = createRequire(resolve(apiRoot, 'package.json')).resolve(
     'prisma/build/index.js',
@@ -38,7 +47,11 @@ function migrate(ownerUrl: string, schema: string): void {
   url.searchParams.set('schema', schema);
   execFileSync(process.execPath, [prismaCli, 'migrate', 'deploy'], {
     cwd: apiRoot,
-    env: { ...process.env, MIGRATE_DATABASE_URL: url.toString() },
+    env: {
+      ...process.env,
+      MIGRATE_DATABASE_URL: url.toString(),
+      PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK: '1',
+    },
     stdio: 'pipe',
   });
 }
