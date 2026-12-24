@@ -3695,5 +3695,18 @@ Entry 113 – P6 Build 2: commit and push the local search (P6-T4)
   ```
 
 * What Claude Code gave back (1–2 lines): The exchange move and the test kit slip added to the backlog; Build 2 committed in 5 logical commits and pushed to phase-6-routing, then the checks of PR #24 watched.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: CI was not green (SonarCloud quality gate, 3 findings of rule S7727). Accepted the suggested fix in the three places; the 11 style remarks wait for the phase review (Entry 114).
 * How I verified it (tests, manual trace, diff): gitleaks on the staged files before the first commit; the full checks of Entry 112; CI on PR #24.
+
+
+Entry 114 – P6 Build 2: SonarCloud quality gate fix (P6-T4)
+
+* Prompt (exact):
+
+  ```text
+  Yes. Make the fix in the three places only, rerun the routing tests, lint, typecheck and gitleaks, commit and push. Log this as Entry 114. Leave the 11 style remarks for the phase review and note them in docs/backlog.md. Then gh pr checks 24 --watch: report green, or show the error and STOP.
+  ```
+
+* What Claude Code gave back (1–2 lines): `addObjective` is now called inside an arrow function in the three `.reduce()` calls (rule S7727), with the same results; the 11 style remarks are noted in the backlog.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): Routing tests with TC-AI-03 and TC-AI-03b, lint, typecheck, gitleaks, then CI on PR #24.

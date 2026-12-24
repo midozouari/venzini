@@ -187,7 +187,7 @@ const valueOf = ({ construction, objective }: Plan, tankers: readonly TankerTrip
     .map(({ pair: { tanker }, trips }) =>
       objective.ofTrips(tanker, trips, construction.schedules(tanker, trips)),
     )
-    .reduce(addObjective, ZERO);
+    .reduce((a, b) => addObjective(a, b), ZERO);
 
 /**
  * One evaluation: applies the move if it is feasible and, unless it is a shake, strictly improves Equation 23;
@@ -309,7 +309,7 @@ class WarehouseSearch {
   private value(): Objective {
     return this.waiting()
       .map((s) => this.plan.objective.ofUnserved(s))
-      .reduce(addObjective, valueOf(this.plan, this.tankers));
+      .reduce((a, b) => addObjective(a, b), valueOf(this.plan, this.tankers));
   }
 
   private keep(value: Objective): void {

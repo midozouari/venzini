@@ -109,6 +109,6 @@ export class PlanObjective {
       ),
       ...this.net.stations.filter((s) => !served.has(s.stationId)).map((s) => this.ofUnserved(s)),
     ];
-    return parts.reduce(addObjective, ZERO);
+    return parts.reduce((a, b) => addObjective(a, b), ZERO);
   }
 }

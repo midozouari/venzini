@@ -198,6 +198,16 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Open for later (P6-T4, Entry 113).** The test kit `apps/api/src/testing/routing-kit.ts` gives the ranks 0, 1, 2… instead of 1, 2, 3… (`kitProblem`). The order of the stations is right, but each unserved station weighs 1 too much in key 2 of Equation 23. Kept on purpose: the 10 instances of TC-AI-03b use the kit and must not change. Real plans are not affected: their ranks come from ALG-03. `objective.spec.ts` sets its own ranks.
 
+**Open for the Phase 6 review (P6-T4, Entry 114).** SonarCloud lists 11 style remarks on PR #24. They do not block the quality gate:
+
+- `toSorted` or a separate statement for a sort (S4043): `apps/api/src/routing/engine/allocation.ts`, `plan-validator.ts` and `preflight.ts`.
+- Nested template literals (S4624): `apps/api/src/routing/engine/compartments.ts`.
+- Cognitive complexity 17, limit 15 (S3776): `checkClosest` in `apps/api/src/routing/engine/plan-validator.ts`.
+- Optional chain (S6582): `apps/api/src/routing/engine/plan-validator.ts`.
+- `.includes()` instead of `.some()` (S7765): `apps/api/src/routing/engine/plan-validator.ts` and `apps/api/src/cost/engine/cost-calculator.ts`.
+- `toHaveLength` (S5906): `apps/api/src/routing/routing.module.spec.ts`.
+- `codePointAt` (S7758) and `Number.parseInt` (S7773): `packages/contracts/src/random.ts`. The sample data depends on this file, so its pinned hash must not change.
+
 **Open for Phase 9 (P6-T1, Entry 110).** When an order is larger than any tanker of its warehouse, the size cap fills the deciding fuel first, so the second fuel can get 0 L (listed unserved, reason `capacity`); look at this again with real data.
 
 **Open for Phase 8 (P6-T3, Entry 107).** Distance totals are stored in hundredths of a km; the screens show them with 1 decimal ("123.4 km").
