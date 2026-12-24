@@ -21,3 +21,4 @@ export * from './decisions';
 export * from './providers';
 export * from './road-distance';
 export * from './stockout';
+export * from './random';
