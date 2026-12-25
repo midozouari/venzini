@@ -35,4 +35,28 @@ describe('PlanQueue (SDD 5.10.3)', () => {
     await expect(thrown).rejects.toThrow('broken at once');
     await expect(next).resolves.toBe('ok');
   });
+
+  it('shutdown: the waiting jobs are refused, and it waits for the running one', async () => {
+    const queue = new PlanQueue();
+    const started: string[] = [];
+    let end!: () => void;
+    const running = queue.run(async () => {
+      started.push('running');
+      await new Promise<void>((r) => (end = r));
+      return 'saved';
+    });
+    const waiting = queue.run(async () => started.push('waiting'));
+    const refused = expect(waiting).rejects.toThrow('The API is stopping');
+    await tick();
+    let closed = false;
+    const closing = queue.onModuleDestroy().then(() => (closed = true));
+    await tick();
+    expect(closed).toBe(false);
+    end();
+    await expect(running).resolves.toBe('saved');
+    await refused;
+    await closing;
+    await expect(queue.run(async () => started.push('late'))).rejects.toThrow('stopping');
+    expect(started).toEqual(['running']);
+  });
 });

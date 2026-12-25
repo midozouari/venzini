@@ -13,6 +13,8 @@ import { APP_CONFIG } from '../../src/core/config/config.module';
 import type { AppConfig } from '../../src/core/config/config.schema';
 import { Clock } from '../../src/core/clock/clock';
 import { pinoOptions } from '../../src/core/logging/logging.module';
+import { TsPlanWorkerStarter } from '../../src/testing/ts-plan-worker-starter';
+import { PlanWorkerStarter } from '../../src/routing/plan-worker-starter';
 import { ResettableThrottlerStorage } from './resettable-throttler-storage';
 import { TestRoutesModule } from './test-routes.module';
 import { testDatabaseUrls } from './test-env';
@@ -124,6 +126,8 @@ export interface TestAppOptions {
    * they never exist in production.
    */
   testRoutes?: boolean;
+  /** Replaces the default stop rules of the routing search. */
+  routing?: AppConfig['routing'];
   /** Replaces more providers (for example the PlanSolver) before the app is built. */
   configure?: (builder: TestingModuleBuilder) => void;
 }
@@ -136,6 +140,10 @@ export function resetRateLimits(app: NestExpressApplication): void {
   app.get<ResettableThrottlerStorage>(ThrottlerStorage).reset();
 }
 
+/** The app's routing workers, as started by the tests. */
+export const workersOf = (app: NestExpressApplication) =>
+  app.get<TsPlanWorkerStarter>(PlanWorkerStarter);
+
 /**
  * The real API (AppModule, set up by the same setupApp as main.ts) plus the test-only routes, with a
  * test configuration: the test schema, silent logs, no log files.
@@ -146,6 +154,7 @@ export async function createTestApp({
   clock,
   logLines,
   testRoutes = true,
+  routing = { seed: 42, maxEvals: 200_000, timeLimitMs: 8_000 },
   configure,
 }: TestAppOptions): Promise<NestExpressApplication> {
   const config: AppConfig = {
@@ -157,13 +166,16 @@ export async function createTestApp({
     providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
     jwtSecret: TEST_JWT_SECRET,
     sessionIdleMin: 30,
+    routing,
   };
   const imports = testRoutes ? [AppModule, TestRoutesModule] : [AppModule];
   const builder = Test.createTestingModule({ imports })
     .overrideProvider(APP_CONFIG)
     .useValue(config)
     .overrideProvider(ThrottlerStorage)
-    .useValue(new ResettableThrottlerStorage());
+    .useValue(new ResettableThrottlerStorage())
+    .overrideProvider(PlanWorkerStarter)
+    .useValue(new TsPlanWorkerStarter());
   if (clock) builder.overrideProvider(Clock).useValue(clock);
   if (logLines) {
     const options = pinoOptions({ ...config, logLevel: 'trace' });

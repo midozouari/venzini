@@ -1,4 +1,5 @@
-// P6-T5: what the plan API tests share. The real engine runs behind a PlanSolver a test can watch: do
+// P6-T5: what the plan API tests share. The real engine runs, on the main thread,
+// behind a PlanSolver a test can watch (the worker thread has its own file, plans-worker.e2e-spec.ts): do
 // something while the calculation is running, change its result, and see the problem and result it had.
 import { CSRF_HEADER, CSRF_VALUE, PlanView } from '@venzini/contracts';
 import { expect } from 'vitest';
@@ -8,8 +9,8 @@ import type {
   RoutingProblem,
   RoutingResult,
 } from '../../src/routing/engine/routing-types';
+import { plannerFactory } from '../../src/routing/plan-engine';
 import { PlanSolver } from '../../src/routing/plan-solver';
-import { plannerFactory } from '../../src/routing/routing.module';
 import { FixedClock } from '../../src/testing/fixed-clock';
 import { type ApiSuite, type Role, useApiSuite } from './api-suite';
 
@@ -48,7 +49,8 @@ export function usePlanSuite(options: { logLines?: string[] } = {}) {
   return { suite, solver, ...planCalls(suite) };
 }
 
-function planCalls(suite: ApiSuite) {
+/** The calls alone, for a suite whose plans run in the real worker thread. */
+export function planCalls(suite: ApiSuite) {
   const post = async (day: string, as: Role = 'manager') =>
     suite
       .http()

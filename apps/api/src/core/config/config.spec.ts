@@ -39,6 +39,7 @@ describe('parseConfig (SDD 6.4)', () => {
       providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
       jwtSecret: JWT_SECRET,
       sessionIdleMin: 30,
+      routing: { seed: 42, maxEvals: 200_000, timeLimitMs: 8_000 },
     });
     expect(Object.isFrozen(config)).toBe(true);
   });
@@ -53,7 +54,22 @@ describe('parseConfig (SDD 6.4)', () => {
       providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
       jwtSecret: JWT_SECRET,
       sessionIdleMin: 30,
+      routing: { seed: 42, maxEvals: 200_000, timeLimitMs: 8_000 },
     });
+  });
+
+  it.each([
+    ['ROUTING_SEED', '0', '2147483647', ['-1', '2147483648', '1.5', 'abc']],
+    ['ROUTING_MAX_EVALS', '1000', '10000000', ['999', '10000001', '1000.5', 'many']],
+    ['ROUTING_TIME_LIMIT_MS', '100', '25000', ['99', '25001', '100.5', '8s']],
+  ])('%s: a whole number between %s and %s (P6-T6)', (name, min, max, refused) => {
+    for (const value of [min, max])
+      expect(() => parseConfig({ ...REQUIRED, [name]: value })).not.toThrow();
+    for (const value of refused) {
+      const { message } = configError({ ...REQUIRED, [name]: value });
+      expect(message).toContain(name);
+      expect(message).toContain(`must be a whole number between ${min} and ${max}`);
+    }
   });
 
   it('treats an empty value as unset (PORT= keeps the default)', () => {

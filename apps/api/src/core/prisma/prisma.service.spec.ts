@@ -13,6 +13,7 @@ const config: AppConfig = {
   providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
   jwtSecret: 'test-only-jwt-secret-32-chars-xx',
   sessionIdleMin: 30,
+  routing: { seed: 42, maxEvals: 200_000, timeLimitMs: 8_000 },
 };
 
 /** A PrismaService whose $queryRaw is replaced by the given fake. */

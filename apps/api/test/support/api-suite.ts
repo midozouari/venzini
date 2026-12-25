@@ -5,10 +5,16 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CSRF_HEADER, CSRF_VALUE } from '@venzini/contracts';
 import { Client } from 'pg';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import { seed } from '../../prisma/seed-core';
 import { ACCOUNTS, DEMO_PASSWORD } from './route-cases';
-import { createTestApp, resetRateLimits, type TestAppOptions, TestSchema } from './test-app';
+import {
+  createTestApp,
+  workersOf,
+  resetRateLimits,
+  type TestAppOptions,
+  TestSchema,
+} from './test-app';
 
 export type Role = keyof typeof ACCOUNTS;
 
@@ -24,7 +30,7 @@ export interface ApiSuite {
 }
 
 export function useApiSuite(
-  options: Pick<TestAppOptions, 'clock' | 'logLines' | 'configure'> = {},
+  options: Pick<TestAppOptions, 'clock' | 'logLines' | 'configure' | 'routing'> = {},
 ): ApiSuite {
   const schema = new TestSchema();
   const cookies = new Map<Role, string>();
@@ -46,6 +52,9 @@ export function useApiSuite(
   });
 
   beforeEach(() => resetRateLimits(suite.app));
+
+  // P6-T6: whatever a test did, no routing worker is left running.
+  afterEach(() => expect(workersOf(suite.app).running.size).toBe(0));
 
   const suite: ApiSuite = {
     schema,

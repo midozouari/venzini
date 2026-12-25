@@ -4,7 +4,8 @@ import { Alg05CostCalculator } from '../cost/engine/cost-calculator';
 import { kitProblem, oneDepot } from '../testing/routing-kit';
 import { InsertionLocalSearchPlanner } from './engine/insertion-local-search-planner';
 import { HardRulePlanValidator } from './engine/plan-validator';
-import { plannerFactory, RoutingModule } from './routing.module';
+import { plannerFactory } from './plan-engine';
+import { RoutingModule } from './routing.module';
 import { PLAN_VALIDATOR, ROUTE_PLANNER } from './routing.tokens';
 
 describe('RoutingModule', () => {

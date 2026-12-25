@@ -81,6 +81,10 @@ services:
       # SDD 6.1.2: signs the session tokens (at least 32 characters); NFR-22 idle limit in minutes.
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       SESSION_IDLE_MIN: ${SESSION_IDLE_MIN:-30}
+      # SDD 5.11.2, ALG-04: seed and stop rules of the routing search (NFR-13, NFR-19).
+      ROUTING_SEED: ${ROUTING_SEED:-42}
+      ROUTING_MAX_EVALS: ${ROUTING_MAX_EVALS:-200000}
+      ROUTING_TIME_LIMIT_MS: ${ROUTING_TIME_LIMIT_MS:-8000}
     volumes:
       - venzini-api-logs:/app/logs
     # SDD 5.11.1: container port 3000, internal only; host port 3000 only in the dev profile.
