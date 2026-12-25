@@ -3708,5 +3708,73 @@ Entry 114 – P6 Build 2: SonarCloud quality gate fix (P6-T4)
   ```
 
 * What Claude Code gave back (1–2 lines): `addObjective` is now called inside an arrow function in the three `.reduce()` calls (rule S7727), with the same results; the 11 style remarks are noted in the backlog.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted; the exchange move is next (Entry 115).
 * How I verified it (tests, manual trace, diff): Routing tests with TC-AI-03 and TC-AI-03b, lint, typecheck, gitleaks, then CI on PR #24.
+
+
+Entry 115 – P6 Build 2b: the exchange move (P6-T4), stopped by the decision rule
+
+* Prompt (exact):
+
+  ```text
+  This is a new chat, continuing Phase 6 on branch phase-6-routing (last commit c2eb408). Read CLAUDE.md and Entries 111 to 114 in docs/prompt_log.md first. Check that the branch is right and the working tree is clean; if not, STOP and tell me.
+
+  Entry 114 is accepted. Phase 6 Build 2b, a small direct build: the exchange move. Log this as Entry 115. Read routing/engine/local-search.ts, test/ai/small-instances.ts and the TC-AI-03b part of docs/ai-evaluation.md. Do NOT start endpoints.
+
+  1. Add one move to local-search.ts: exchange. Two served stations of two different trips of the same warehouse change places; each takes the other's position. The two trips can be of the same tanker or of two tankers. Same rules as the other moves: feasible (second trips rechecked), kept only if Equation 23 strictly improves, also used by the shake, one evaluation each. Change nothing else in the search: same 3 shake moves, same 5,000 evaluations stop rule, same budget.
+
+  2. Measure, before and after the exchange:
+     - the 10 instances of TC-AI-03b with 4 seeds: all must still pass (gate);
+     - the 20 instances of last time, with #14 and #17 shown: they are now known cases, so say so;
+     - 20 NEW instances of the same three kinds, another generator seed, run once when the code is final. Reported as they are, not a gate. Do not change the algorithm after seeing them;
+     - TC-AI-03: 100 plans, 0 violations, none worse than construction, stockouts and stations served;
+     - SC-01, SC-02, SC-03c, SC-04, and the speed script.
+
+  3. Decision rule: keep the move if the 10 still pass, #17 improves, and TC-AI-03 does not get worse on stockouts or stations served. If one of these fails, STOP and report the numbers, without tuning anything.
+
+  4. Tests: exchange between two tankers, exchange between the two trips of one tanker, refused by capacity, compartments, window and by a second trip; a case where both trips are full and only an exchange helps; determinism.
+
+  5. Docs: ai-evaluation.md (the new results next to the old ones, nothing deleted), the deviation row, the backlog item closed. Write reduce calls with an explicit arrow function (SonarCloud rule S7727).
+
+  THEN lint, format:check, typecheck, unit tests, test:api, test:cov, knip, gitleaks on the staged files. STOP before committing and report the tables of point 2, test counts, coverage, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): The exchange move and its tests, then stopped by the decision rule: #14 and #17 are now optimal, but instance 3 of TC-AI-03b fails with seed 2 (6.98%) and TC-AI-03 serves 1,281 stations instead of 1,282 (stockouts the same, 309). The 20 new instances were not run, the docs are not done, nothing committed.
+* What I accepted / rejected / changed: Accepted the stop, then kept the exchange move as it is, with both failures recorded as known limits; asked for the comparisons to stay repeatable and for the 20 new instances to be run once (Entry 116).
+* How I verified it (tests, manual trace, diff): The evaluation before and after the move; the search before and after compared on the 10 instances with 24 seeds and on TC-AI-03 with 4 seeds, in a scratch script; local-search.spec.ts.
+
+
+Entry 116 – P6 Build 2b: the exchange move kept, new instances, docs and commit (P6-T4)
+
+* Prompt (exact):
+
+  ```text
+  Decision: keep the exchange move as it is, no tuning. Log this as Entry 116.
+
+  1. Docs, written honestly in ai-evaluation.md: the decision rule was fixed before the run, two of its four conditions failed (instance 3 with seed 2; 1,281 stations instead of 1,282), and the move was kept after looking at more seeds. Give the reasons with the numbers: 24 seeds (236 to 239 of 240), 4 seeds of TC-AI-03 with Equation 23 (140 better, 217 equal, 43 worse of 400), and the fact that stations served is not part of Equation 23. Record both as known limits. The automated gate stays as it is (seed 42, all 10 pass); state the 4-seed result as 39 of 40.
+  2. Keep the 24-seed and 4-seed comparisons repeatable: add them to eval:routing as an option, small, not run by default.
+  3. Now run the 20 NEW instances, once. Report them as they are and write them in the docs. Change nothing in the algorithm after seeing them, whatever the result.
+  4. Finish point 5 of Entry 115 (deviation row, backlog item closed).
+  5. routing.module.spec.ts hit its 5-second limit under load: check why it is slow. If it is only the module loading, give this one test a longer limit; if it is something else, STOP and tell me.
+  6. Full checks: lint, format:check, typecheck, unit tests, test:api, test:cov, knip, gitleaks on the staged files.
+  7. If everything passes, commit in logical commits (no AI attribution), push to phase-6-routing, then gh pr checks 24 --watch. If anything fails, STOP before committing.
+
+  Report: the 20 new instances (pass rate, gaps, worst case), test counts, coverage, the commits, the CI result, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): The exchange move kept without tuning; 20 of 20 new instances within the gate (worst 1.35%; 18 of 20 without the move, worst 19.21%); the failed decision rule, the reasons and the two known limits written in the docs; the seed comparisons added to eval:routing; a longer limit for the module test, slow only because Nest loads at its first use. Stopped before committing: the seed step of forecast-migration.e2e-spec.ts passed its 30-second limit in the full test:api and test:cov runs (3 to 7 s when run alone).
+* What I accepted / rejected / changed: Accepted; a 120-second limit for that one seed step, then both suites again, commit and push if they pass (Entry 117).
+* How I verified it (tests, manual trace, diff): The seed comparisons repeat the numbers of Entry 115 exactly; the 20 new instances run once on the final search; lint, format:check, typecheck, unit tests, knip and gitleaks passed; test:api and test:cov failed on that one file.
+
+
+Entry 117 – P6 Build 2b: longer limit for one seed test, commit and push (P6-T4)
+
+* Prompt (exact):
+
+  ```text
+  Yes. Raise that one limit to 120 seconds, only for that seed step, and change nothing in what it checks. Log this as Entry 117. Rerun test:api, then test:cov, one after the other and with nothing else running. If both pass, give me the API coverage, run gitleaks on the staged files, commit in logical commits (no AI attribution), push to phase-6-routing, then gh pr checks 24 --watch. If the same test times out again, or anything else fails, STOP and show me.
+  ```
+
+* What Claude Code gave back (1–2 lines): The limit of that one seed step raised from 30 to 120 seconds, its checks unchanged; the exchange move committed in logical commits and pushed to phase-6-routing, then the checks of PR #24 watched.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): test:api, then test:cov, run alone one after the other; gitleaks on the staged files; CI on PR #24.
