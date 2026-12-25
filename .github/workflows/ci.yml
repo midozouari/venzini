@@ -291,6 +291,10 @@ jobs:
       - name: Build
         run: pnpm --filter @venzini/api build
 
+      # The tests run the routing worker from its TypeScript source; this runs the compiled one (QA-P6-01).
+      - name: Compiled routing worker makes a plan
+        run: pnpm --filter @venzini/api check:worker
+
       # SonarQube Cloud (P3-T9, sonar-project.properties): bugs, vulnerabilities, code smells, duplication
       # and the lcov coverage of pnpm test:cov, then the quality gate.
       - name: SonarQube Cloud skipped (no SONAR_TOKEN secret)
