@@ -2,9 +2,12 @@
 // "YYYY-MM-DD", date-times ISO 8601 UTC strings, times "HH:MM", decimals numbers. Columns with database
 // defaults (created_at, updated_at, generated columns, login_attempt.id) are left out unless the sample
 // data needs a specific value. app_user has no password_hash: the seed (P2-T6) hashes DEMO_PASSWORD.
+import type { PlanNotes, Segment as SegmentSchema } from '@venzini/contracts';
+import type { z } from 'zod';
 import type { ExternalFactorRow, SalesHistoryRow } from './history';
 
 type Json = unknown;
+type Segment = z.infer<typeof SegmentSchema>;
 
 export interface FuelTypeRow {
   fuel_type_id: string;
@@ -151,6 +154,8 @@ export interface PlanRow {
   version: number;
   time_limited: boolean;
   unserved: Json;
+  /** P6-T5: PlanNotes, codes and values (contracts/plans.ts). */
+  notes: PlanNotes;
   total_km: number;
   total_minutes: number;
   total_litres: number;
@@ -166,6 +171,8 @@ export interface RouteRow {
   driver_id: string;
   color: string;
   compartment_plan: Json;
+  /** P6-T5: km and minutes of each leg, the return included (BR-25). */
+  segments: Segment[];
   est_departure: string;
   est_return: string;
   km: number;
@@ -187,6 +194,7 @@ export interface StopRow {
   station_id: string;
   stop_order: number;
   est_arrival: string;
+  wait_min: number;
   priority_rank: number;
   risk_level: 'low' | 'medium' | 'high';
   hours_to_stockout: number | null;

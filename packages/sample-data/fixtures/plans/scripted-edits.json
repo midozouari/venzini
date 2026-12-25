@@ -88,6 +88,7 @@
                   "station_name": "Harbor Road",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:09:00Z",
+                  "wait_min": 0,
                   "priority_rank": 1,
                   "risk_level": "high",
                   "hours_to_stockout": 14,
@@ -196,11 +197,12 @@
                   "station_name": "Westside Terminal",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T07:00:00Z",
+                  "wait_min": 174,
                   "priority_rank": 5,
                   "risk_level": "medium",
-                  "hours_to_stockout": 40.5,
+                  "hours_to_stockout": 40.4,
                   "uncertain": false,
-                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 41 hours of forecast demand.",
+                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 40 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -221,6 +223,7 @@
                   "station_name": "Lac 1 Gateway",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T07:58:00Z",
+                  "wait_min": 0,
                   "priority_rank": 14,
                   "risk_level": "low",
                   "hours_to_stockout": 100,
@@ -241,9 +244,10 @@
                   "station_name": "Rades Port",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T08:31:00Z",
+                  "wait_min": 0,
                   "priority_rank": 9,
                   "risk_level": "low",
-                  "hours_to_stockout": 85,
+                  "hours_to_stockout": 84.9,
                   "uncertain": false,
                   "reason": "ST013 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -261,6 +265,7 @@
                   "station_name": "Megrine Industrial",
                   "stop_order": 4,
                   "est_arrival": "2026-11-03T09:04:00Z",
+                  "wait_min": 0,
                   "priority_rank": 8,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -363,6 +368,7 @@
                   "station_name": "La Marsa Corniche",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:15:00Z",
+                  "wait_min": 0,
                   "priority_rank": 17,
                   "risk_level": "low",
                   "hours_to_stockout": 110,
@@ -388,6 +394,7 @@
                   "station_name": "Ariana Centre",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:07:00Z",
+                  "wait_min": 0,
                   "priority_rank": 13,
                   "risk_level": "low",
                   "hours_to_stockout": 96,
@@ -408,6 +415,7 @@
                   "station_name": "Borj Louzir",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 2,
                   "risk_level": "high",
                   "hours_to_stockout": 18,
@@ -504,9 +512,10 @@
                   "station_name": "Mnihla Junction",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 46,
                   "priority_rank": 19,
                   "risk_level": "low",
-                  "hours_to_stockout": 140,
+                  "hours_to_stockout": 139.9,
                   "uncertain": false,
                   "reason": "ST007 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -524,6 +533,7 @@
                   "station_name": "Ennasr Avenue",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:35:00Z",
+                  "wait_min": 0,
                   "priority_rank": 7,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -549,11 +559,12 @@
                   "station_name": "Raoued Coast",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 6,
                   "risk_level": "medium",
-                  "hours_to_stockout": 50,
+                  "hours_to_stockout": 49.9,
                   "uncertain": false,
-                  "reason": "ST002 is medium risk: current Diesel stock covers 50 hours of forecast demand.",
+                  "reason": "ST002 is medium risk: current Diesel stock covers 49 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "DIESEL",
@@ -646,9 +657,10 @@
                   "station_name": "Hammam Lif Coast",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 50,
                   "priority_rank": 12,
                   "risk_level": "low",
-                  "hours_to_stockout": 95,
+                  "hours_to_stockout": 94.9,
                   "uncertain": false,
                   "reason": "ST010 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -666,6 +678,7 @@
                   "station_name": "Fouchana Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 10,
                   "risk_level": "low",
                   "hours_to_stockout": 88,
@@ -686,11 +699,12 @@
                   "station_name": "Ben Arous Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:40:00Z",
+                  "wait_min": 0,
                   "priority_rank": 4,
                   "risk_level": "medium",
-                  "hours_to_stockout": 30,
+                  "hours_to_stockout": 29.9,
                   "uncertain": false,
-                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 30 hours of forecast demand.",
+                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 29 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -788,6 +802,7 @@
                   "station_name": "Borj Cedria",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T08:18:00Z",
+                  "wait_min": 0,
                   "priority_rank": 15,
                   "risk_level": "low",
                   "hours_to_stockout": 105,
@@ -808,6 +823,7 @@
                   "station_name": "Mornag Plain",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T08:54:00Z",
+                  "wait_min": 0,
                   "priority_rank": 18,
                   "risk_level": "low",
                   "hours_to_stockout": 125,
@@ -833,6 +849,7 @@
                   "station_name": "Khelidia",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T09:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 11,
                   "risk_level": "low",
                   "hours_to_stockout": 92,
@@ -856,14 +873,14 @@
               "fuel_type_id": "DIESEL",
               "risk_level": "high",
               "hours_to_stockout": 20,
-              "reason": "Diesel needs 11,700 L, but the tankers of WH-RIV have at most 22,500 L left"
+              "reason": "the delivery needs 11,700 L, but the tankers of WH-RIV have at most 22,500 L left"
             },
             {
               "station_id": "ST006",
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 110,
-              "reason": "Petrol 95 needs 6,000 L, but the tankers of WH-RIV have at most 22,500 L left"
+              "reason": "the delivery needs 6,000 L, but the tankers of WH-RIV have at most 22,500 L left"
             }
           ],
           "fallback_forecast": [
@@ -873,6 +890,17 @@
               "confidence": 60
             }
           ],
+          "data_unavailable": [
+            {
+              "station_id": "ST017",
+              "code": "ERR-DATA-01",
+              "reason": "No tank level"
+            }
+          ],
+          "warehouse_fallbacks": [],
+          "partly_served": [],
+          "unpaired_tankers": [],
+          "cost_note": null,
           "comparison": {
             "cost_optimal": 130.39,
             "cost_new": 135.93,
@@ -1594,6 +1622,7 @@
                   "station_name": "Harbor Road",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:09:00Z",
+                  "wait_min": 0,
                   "priority_rank": 1,
                   "risk_level": "high",
                   "hours_to_stockout": 14,
@@ -1702,6 +1731,7 @@
                   "station_name": "Lac 1 Gateway",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:06:00Z",
+                  "wait_min": 0,
                   "priority_rank": 14,
                   "risk_level": "low",
                   "hours_to_stockout": 100,
@@ -1722,11 +1752,12 @@
                   "station_name": "Westside Terminal",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T07:00:00Z",
+                  "wait_min": 140,
                   "priority_rank": 5,
                   "risk_level": "medium",
-                  "hours_to_stockout": 40.5,
+                  "hours_to_stockout": 40.4,
                   "uncertain": false,
-                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 41 hours of forecast demand.",
+                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 40 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -1747,9 +1778,10 @@
                   "station_name": "Rades Port",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T07:59:00Z",
+                  "wait_min": 0,
                   "priority_rank": 9,
                   "risk_level": "low",
-                  "hours_to_stockout": 85,
+                  "hours_to_stockout": 84.9,
                   "uncertain": false,
                   "reason": "ST013 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -1767,6 +1799,7 @@
                   "station_name": "Megrine Industrial",
                   "stop_order": 4,
                   "est_arrival": "2026-11-03T08:32:00Z",
+                  "wait_min": 0,
                   "priority_rank": 8,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -1869,6 +1902,7 @@
                   "station_name": "La Marsa Corniche",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:15:00Z",
+                  "wait_min": 0,
                   "priority_rank": 17,
                   "risk_level": "low",
                   "hours_to_stockout": 110,
@@ -1894,6 +1928,7 @@
                   "station_name": "Ariana Centre",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:07:00Z",
+                  "wait_min": 0,
                   "priority_rank": 13,
                   "risk_level": "low",
                   "hours_to_stockout": 96,
@@ -1914,6 +1949,7 @@
                   "station_name": "Borj Louzir",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 2,
                   "risk_level": "high",
                   "hours_to_stockout": 18,
@@ -2010,9 +2046,10 @@
                   "station_name": "Mnihla Junction",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 46,
                   "priority_rank": 19,
                   "risk_level": "low",
-                  "hours_to_stockout": 140,
+                  "hours_to_stockout": 139.9,
                   "uncertain": false,
                   "reason": "ST007 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -2030,6 +2067,7 @@
                   "station_name": "Ennasr Avenue",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:35:00Z",
+                  "wait_min": 0,
                   "priority_rank": 7,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -2055,11 +2093,12 @@
                   "station_name": "Raoued Coast",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 6,
                   "risk_level": "medium",
-                  "hours_to_stockout": 50,
+                  "hours_to_stockout": 49.9,
                   "uncertain": false,
-                  "reason": "ST002 is medium risk: current Diesel stock covers 50 hours of forecast demand.",
+                  "reason": "ST002 is medium risk: current Diesel stock covers 49 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "DIESEL",
@@ -2152,9 +2191,10 @@
                   "station_name": "Hammam Lif Coast",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 50,
                   "priority_rank": 12,
                   "risk_level": "low",
-                  "hours_to_stockout": 95,
+                  "hours_to_stockout": 94.9,
                   "uncertain": false,
                   "reason": "ST010 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -2172,6 +2212,7 @@
                   "station_name": "Fouchana Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 10,
                   "risk_level": "low",
                   "hours_to_stockout": 88,
@@ -2192,11 +2233,12 @@
                   "station_name": "Ben Arous Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:40:00Z",
+                  "wait_min": 0,
                   "priority_rank": 4,
                   "risk_level": "medium",
-                  "hours_to_stockout": 30,
+                  "hours_to_stockout": 29.9,
                   "uncertain": false,
-                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 30 hours of forecast demand.",
+                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 29 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -2294,6 +2336,7 @@
                   "station_name": "Borj Cedria",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T08:18:00Z",
+                  "wait_min": 0,
                   "priority_rank": 15,
                   "risk_level": "low",
                   "hours_to_stockout": 105,
@@ -2314,6 +2357,7 @@
                   "station_name": "Mornag Plain",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T08:54:00Z",
+                  "wait_min": 0,
                   "priority_rank": 18,
                   "risk_level": "low",
                   "hours_to_stockout": 125,
@@ -2339,6 +2383,7 @@
                   "station_name": "Khelidia",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T09:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 11,
                   "risk_level": "low",
                   "hours_to_stockout": 92,
@@ -2362,14 +2407,14 @@
               "fuel_type_id": "DIESEL",
               "risk_level": "high",
               "hours_to_stockout": 20,
-              "reason": "Diesel needs 11,700 L, but the tankers of WH-RIV have at most 22,500 L left"
+              "reason": "the delivery needs 11,700 L, but the tankers of WH-RIV have at most 22,500 L left"
             },
             {
               "station_id": "ST006",
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 110,
-              "reason": "Petrol 95 needs 6,000 L, but the tankers of WH-RIV have at most 22,500 L left"
+              "reason": "the delivery needs 6,000 L, but the tankers of WH-RIV have at most 22,500 L left"
             }
           ],
           "fallback_forecast": [
@@ -2379,6 +2424,17 @@
               "confidence": 60
             }
           ],
+          "data_unavailable": [
+            {
+              "station_id": "ST017",
+              "code": "ERR-DATA-01",
+              "reason": "No tank level"
+            }
+          ],
+          "warehouse_fallbacks": [],
+          "partly_served": [],
+          "unpaired_tankers": [],
+          "cost_note": null,
           "comparison": {
             "cost_optimal": 130.39,
             "cost_new": 136.75,
@@ -3067,6 +3123,7 @@
                   "station_name": "Harbor Road",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:09:00Z",
+                  "wait_min": 0,
                   "priority_rank": 1,
                   "risk_level": "high",
                   "hours_to_stockout": 14,
@@ -3175,6 +3232,7 @@
                   "station_name": "Lac 1 Gateway",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:06:00Z",
+                  "wait_min": 0,
                   "priority_rank": 14,
                   "risk_level": "low",
                   "hours_to_stockout": 100,
@@ -3195,9 +3253,10 @@
                   "station_name": "Rades Port",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 9,
                   "risk_level": "low",
-                  "hours_to_stockout": 85,
+                  "hours_to_stockout": 84.9,
                   "uncertain": false,
                   "reason": "ST013 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -3215,11 +3274,12 @@
                   "station_name": "Westside Terminal",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T07:00:00Z",
+                  "wait_min": 103,
                   "priority_rank": 5,
                   "risk_level": "medium",
-                  "hours_to_stockout": 40.5,
+                  "hours_to_stockout": 40.4,
                   "uncertain": false,
-                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 41 hours of forecast demand.",
+                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 40 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -3240,6 +3300,7 @@
                   "station_name": "Megrine Industrial",
                   "stop_order": 4,
                   "est_arrival": "2026-11-03T07:55:00Z",
+                  "wait_min": 0,
                   "priority_rank": 8,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -3342,6 +3403,7 @@
                   "station_name": "La Marsa Corniche",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:15:00Z",
+                  "wait_min": 0,
                   "priority_rank": 17,
                   "risk_level": "low",
                   "hours_to_stockout": 110,
@@ -3367,6 +3429,7 @@
                   "station_name": "Ariana Centre",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:07:00Z",
+                  "wait_min": 0,
                   "priority_rank": 13,
                   "risk_level": "low",
                   "hours_to_stockout": 96,
@@ -3387,6 +3450,7 @@
                   "station_name": "Borj Louzir",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 2,
                   "risk_level": "high",
                   "hours_to_stockout": 18,
@@ -3483,9 +3547,10 @@
                   "station_name": "Mnihla Junction",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 46,
                   "priority_rank": 19,
                   "risk_level": "low",
-                  "hours_to_stockout": 140,
+                  "hours_to_stockout": 139.9,
                   "uncertain": false,
                   "reason": "ST007 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -3503,6 +3568,7 @@
                   "station_name": "Ennasr Avenue",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:35:00Z",
+                  "wait_min": 0,
                   "priority_rank": 7,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -3528,11 +3594,12 @@
                   "station_name": "Raoued Coast",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 6,
                   "risk_level": "medium",
-                  "hours_to_stockout": 50,
+                  "hours_to_stockout": 49.9,
                   "uncertain": false,
-                  "reason": "ST002 is medium risk: current Diesel stock covers 50 hours of forecast demand.",
+                  "reason": "ST002 is medium risk: current Diesel stock covers 49 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "DIESEL",
@@ -3625,9 +3692,10 @@
                   "station_name": "Hammam Lif Coast",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 50,
                   "priority_rank": 12,
                   "risk_level": "low",
-                  "hours_to_stockout": 95,
+                  "hours_to_stockout": 94.9,
                   "uncertain": false,
                   "reason": "ST010 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -3645,6 +3713,7 @@
                   "station_name": "Fouchana Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 10,
                   "risk_level": "low",
                   "hours_to_stockout": 88,
@@ -3665,11 +3734,12 @@
                   "station_name": "Ben Arous Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:40:00Z",
+                  "wait_min": 0,
                   "priority_rank": 4,
                   "risk_level": "medium",
-                  "hours_to_stockout": 30,
+                  "hours_to_stockout": 29.9,
                   "uncertain": false,
-                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 30 hours of forecast demand.",
+                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 29 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -3767,6 +3837,7 @@
                   "station_name": "Borj Cedria",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T08:18:00Z",
+                  "wait_min": 0,
                   "priority_rank": 15,
                   "risk_level": "low",
                   "hours_to_stockout": 105,
@@ -3787,6 +3858,7 @@
                   "station_name": "Mornag Plain",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T08:54:00Z",
+                  "wait_min": 0,
                   "priority_rank": 18,
                   "risk_level": "low",
                   "hours_to_stockout": 125,
@@ -3812,6 +3884,7 @@
                   "station_name": "Khelidia",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T09:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 11,
                   "risk_level": "low",
                   "hours_to_stockout": 92,
@@ -3835,14 +3908,14 @@
               "fuel_type_id": "DIESEL",
               "risk_level": "high",
               "hours_to_stockout": 20,
-              "reason": "Diesel needs 11,700 L, but the tankers of WH-RIV have at most 22,500 L left"
+              "reason": "the delivery needs 11,700 L, but the tankers of WH-RIV have at most 22,500 L left"
             },
             {
               "station_id": "ST006",
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 110,
-              "reason": "Petrol 95 needs 6,000 L, but the tankers of WH-RIV have at most 22,500 L left"
+              "reason": "the delivery needs 6,000 L, but the tankers of WH-RIV have at most 22,500 L left"
             }
           ],
           "fallback_forecast": [
@@ -3852,6 +3925,17 @@
               "confidence": 60
             }
           ],
+          "data_unavailable": [
+            {
+              "station_id": "ST017",
+              "code": "ERR-DATA-01",
+              "reason": "No tank level"
+            }
+          ],
+          "warehouse_fallbacks": [],
+          "partly_served": [],
+          "unpaired_tankers": [],
+          "cost_note": null,
           "comparison": {
             "cost_optimal": 130.39,
             "cost_new": 136.95,
@@ -4522,6 +4606,7 @@
                   "station_name": "Harbor Road",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:09:00Z",
+                  "wait_min": 0,
                   "priority_rank": 1,
                   "risk_level": "high",
                   "hours_to_stockout": 14,
@@ -4630,6 +4715,7 @@
                   "station_name": "Lac 1 Gateway",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:06:00Z",
+                  "wait_min": 0,
                   "priority_rank": 14,
                   "risk_level": "low",
                   "hours_to_stockout": 100,
@@ -4650,9 +4736,10 @@
                   "station_name": "Rades Port",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 9,
                   "risk_level": "low",
-                  "hours_to_stockout": 85,
+                  "hours_to_stockout": 84.9,
                   "uncertain": false,
                   "reason": "ST013 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -4670,6 +4757,7 @@
                   "station_name": "Megrine Industrial",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:12:00Z",
+                  "wait_min": 0,
                   "priority_rank": 8,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -4695,11 +4783,12 @@
                   "station_name": "Westside Terminal",
                   "stop_order": 4,
                   "est_arrival": "2026-11-03T07:00:00Z",
+                  "wait_min": 38,
                   "priority_rank": 5,
                   "risk_level": "medium",
-                  "hours_to_stockout": 40.5,
+                  "hours_to_stockout": 40.4,
                   "uncertain": false,
-                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 41 hours of forecast demand.",
+                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 40 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -4797,6 +4886,7 @@
                   "station_name": "La Marsa Corniche",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:15:00Z",
+                  "wait_min": 0,
                   "priority_rank": 17,
                   "risk_level": "low",
                   "hours_to_stockout": 110,
@@ -4822,6 +4912,7 @@
                   "station_name": "Ariana Centre",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:07:00Z",
+                  "wait_min": 0,
                   "priority_rank": 13,
                   "risk_level": "low",
                   "hours_to_stockout": 96,
@@ -4842,6 +4933,7 @@
                   "station_name": "Borj Louzir",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 2,
                   "risk_level": "high",
                   "hours_to_stockout": 18,
@@ -4938,9 +5030,10 @@
                   "station_name": "Mnihla Junction",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 46,
                   "priority_rank": 19,
                   "risk_level": "low",
-                  "hours_to_stockout": 140,
+                  "hours_to_stockout": 139.9,
                   "uncertain": false,
                   "reason": "ST007 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -4958,6 +5051,7 @@
                   "station_name": "Ennasr Avenue",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:35:00Z",
+                  "wait_min": 0,
                   "priority_rank": 7,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -4983,11 +5077,12 @@
                   "station_name": "Raoued Coast",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 6,
                   "risk_level": "medium",
-                  "hours_to_stockout": 50,
+                  "hours_to_stockout": 49.9,
                   "uncertain": false,
-                  "reason": "ST002 is medium risk: current Diesel stock covers 50 hours of forecast demand.",
+                  "reason": "ST002 is medium risk: current Diesel stock covers 49 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "DIESEL",
@@ -5080,9 +5175,10 @@
                   "station_name": "Hammam Lif Coast",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 50,
                   "priority_rank": 12,
                   "risk_level": "low",
-                  "hours_to_stockout": 95,
+                  "hours_to_stockout": 94.9,
                   "uncertain": false,
                   "reason": "ST010 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -5100,6 +5196,7 @@
                   "station_name": "Fouchana Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 10,
                   "risk_level": "low",
                   "hours_to_stockout": 88,
@@ -5120,11 +5217,12 @@
                   "station_name": "Ben Arous Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:40:00Z",
+                  "wait_min": 0,
                   "priority_rank": 4,
                   "risk_level": "medium",
-                  "hours_to_stockout": 30,
+                  "hours_to_stockout": 29.9,
                   "uncertain": false,
-                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 30 hours of forecast demand.",
+                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 29 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -5222,6 +5320,7 @@
                   "station_name": "Borj Cedria",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T08:18:00Z",
+                  "wait_min": 0,
                   "priority_rank": 15,
                   "risk_level": "low",
                   "hours_to_stockout": 105,
@@ -5242,6 +5341,7 @@
                   "station_name": "Mornag Plain",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T08:54:00Z",
+                  "wait_min": 0,
                   "priority_rank": 18,
                   "risk_level": "low",
                   "hours_to_stockout": 125,
@@ -5267,6 +5367,7 @@
                   "station_name": "Khelidia",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T09:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 11,
                   "risk_level": "low",
                   "hours_to_stockout": 92,
@@ -5290,14 +5391,14 @@
               "fuel_type_id": "DIESEL",
               "risk_level": "high",
               "hours_to_stockout": 20,
-              "reason": "Diesel needs 11,700 L, but the tankers of WH-RIV have at most 22,500 L left"
+              "reason": "the delivery needs 11,700 L, but the tankers of WH-RIV have at most 22,500 L left"
             },
             {
               "station_id": "ST006",
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 110,
-              "reason": "Petrol 95 needs 6,000 L, but the tankers of WH-RIV have at most 22,500 L left"
+              "reason": "the delivery needs 6,000 L, but the tankers of WH-RIV have at most 22,500 L left"
             }
           ],
           "fallback_forecast": [
@@ -5307,6 +5408,17 @@
               "confidence": 60
             }
           ],
+          "data_unavailable": [
+            {
+              "station_id": "ST017",
+              "code": "ERR-DATA-01",
+              "reason": "No tank level"
+            }
+          ],
+          "warehouse_fallbacks": [],
+          "partly_served": [],
+          "unpaired_tankers": [],
+          "cost_note": null,
           "comparison": {
             "cost_optimal": 130.39,
             "cost_new": 135.04,
@@ -5967,6 +6079,7 @@
                   "station_name": "Harbor Road",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:09:00Z",
+                  "wait_min": 0,
                   "priority_rank": 1,
                   "risk_level": "high",
                   "hours_to_stockout": 14,
@@ -5992,11 +6105,12 @@
                   "station_name": "Westside Terminal",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T07:00:00Z",
+                  "wait_min": 112,
                   "priority_rank": 5,
                   "risk_level": "medium",
-                  "hours_to_stockout": 40.5,
+                  "hours_to_stockout": 40.4,
                   "uncertain": false,
-                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 41 hours of forecast demand.",
+                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 40 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -6094,6 +6208,7 @@
                   "station_name": "Lac 1 Gateway",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:06:00Z",
+                  "wait_min": 0,
                   "priority_rank": 14,
                   "risk_level": "low",
                   "hours_to_stockout": 100,
@@ -6114,9 +6229,10 @@
                   "station_name": "Rades Port",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 9,
                   "risk_level": "low",
-                  "hours_to_stockout": 85,
+                  "hours_to_stockout": 84.9,
                   "uncertain": false,
                   "reason": "ST013 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -6134,6 +6250,7 @@
                   "station_name": "Megrine Industrial",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:12:00Z",
+                  "wait_min": 0,
                   "priority_rank": 8,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -6236,6 +6353,7 @@
                   "station_name": "La Marsa Corniche",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:15:00Z",
+                  "wait_min": 0,
                   "priority_rank": 17,
                   "risk_level": "low",
                   "hours_to_stockout": 110,
@@ -6261,6 +6379,7 @@
                   "station_name": "Ariana Centre",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:07:00Z",
+                  "wait_min": 0,
                   "priority_rank": 13,
                   "risk_level": "low",
                   "hours_to_stockout": 96,
@@ -6281,6 +6400,7 @@
                   "station_name": "Borj Louzir",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 2,
                   "risk_level": "high",
                   "hours_to_stockout": 18,
@@ -6377,9 +6497,10 @@
                   "station_name": "Mnihla Junction",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 46,
                   "priority_rank": 19,
                   "risk_level": "low",
-                  "hours_to_stockout": 140,
+                  "hours_to_stockout": 139.9,
                   "uncertain": false,
                   "reason": "ST007 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -6397,6 +6518,7 @@
                   "station_name": "Ennasr Avenue",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:35:00Z",
+                  "wait_min": 0,
                   "priority_rank": 7,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -6422,11 +6544,12 @@
                   "station_name": "Raoued Coast",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 6,
                   "risk_level": "medium",
-                  "hours_to_stockout": 50,
+                  "hours_to_stockout": 49.9,
                   "uncertain": false,
-                  "reason": "ST002 is medium risk: current Diesel stock covers 50 hours of forecast demand.",
+                  "reason": "ST002 is medium risk: current Diesel stock covers 49 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "DIESEL",
@@ -6519,9 +6642,10 @@
                   "station_name": "Hammam Lif Coast",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 50,
                   "priority_rank": 12,
                   "risk_level": "low",
-                  "hours_to_stockout": 95,
+                  "hours_to_stockout": 94.9,
                   "uncertain": false,
                   "reason": "ST010 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -6539,6 +6663,7 @@
                   "station_name": "Fouchana Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 10,
                   "risk_level": "low",
                   "hours_to_stockout": 88,
@@ -6559,11 +6684,12 @@
                   "station_name": "Ben Arous Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:40:00Z",
+                  "wait_min": 0,
                   "priority_rank": 4,
                   "risk_level": "medium",
-                  "hours_to_stockout": 30,
+                  "hours_to_stockout": 29.9,
                   "uncertain": false,
-                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 30 hours of forecast demand.",
+                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 29 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -6661,6 +6787,7 @@
                   "station_name": "Borj Cedria",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T08:18:00Z",
+                  "wait_min": 0,
                   "priority_rank": 15,
                   "risk_level": "low",
                   "hours_to_stockout": 105,
@@ -6681,6 +6808,7 @@
                   "station_name": "Mornag Plain",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T08:54:00Z",
+                  "wait_min": 0,
                   "priority_rank": 18,
                   "risk_level": "low",
                   "hours_to_stockout": 125,
@@ -6706,6 +6834,7 @@
                   "station_name": "Khelidia",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T09:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 11,
                   "risk_level": "low",
                   "hours_to_stockout": 92,
@@ -6729,14 +6858,14 @@
               "fuel_type_id": "DIESEL",
               "risk_level": "high",
               "hours_to_stockout": 20,
-              "reason": "Diesel needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
+              "reason": "the delivery needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
             },
             {
               "station_id": "ST006",
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 110,
-              "reason": "Petrol 95 does not fit the remaining tanker compartments at WH-RIV"
+              "reason": "the delivery does not fit the tanker compartments left at WH-RIV"
             }
           ],
           "fallback_forecast": [
@@ -6746,6 +6875,17 @@
               "confidence": 60
             }
           ],
+          "data_unavailable": [
+            {
+              "station_id": "ST017",
+              "code": "ERR-DATA-01",
+              "reason": "No tank level"
+            }
+          ],
+          "warehouse_fallbacks": [],
+          "partly_served": [],
+          "unpaired_tankers": [],
+          "cost_note": null,
           "comparison": {
             "cost_optimal": 130.39,
             "cost_new": 130.39,
@@ -7354,6 +7494,7 @@
                   "station_name": "Harbor Road",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:09:00Z",
+                  "wait_min": 0,
                   "priority_rank": 1,
                   "risk_level": "high",
                   "hours_to_stockout": 14,
@@ -7379,11 +7520,12 @@
                   "station_name": "Westside Terminal",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T07:00:00Z",
+                  "wait_min": 112,
                   "priority_rank": 5,
                   "risk_level": "medium",
-                  "hours_to_stockout": 40.5,
+                  "hours_to_stockout": 40.4,
                   "uncertain": false,
-                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 41 hours of forecast demand.",
+                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 40 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -7481,6 +7623,7 @@
                   "station_name": "Lac 1 Gateway",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:06:00Z",
+                  "wait_min": 0,
                   "priority_rank": 14,
                   "risk_level": "low",
                   "hours_to_stockout": 100,
@@ -7501,9 +7644,10 @@
                   "station_name": "Rades Port",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 9,
                   "risk_level": "low",
-                  "hours_to_stockout": 85,
+                  "hours_to_stockout": 84.9,
                   "uncertain": false,
                   "reason": "ST013 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -7521,6 +7665,7 @@
                   "station_name": "Megrine Industrial",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:12:00Z",
+                  "wait_min": 0,
                   "priority_rank": 8,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -7623,6 +7768,7 @@
                   "station_name": "La Marsa Corniche",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:15:00Z",
+                  "wait_min": 0,
                   "priority_rank": 17,
                   "risk_level": "low",
                   "hours_to_stockout": 110,
@@ -7648,6 +7794,7 @@
                   "station_name": "Ariana Centre",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:07:00Z",
+                  "wait_min": 0,
                   "priority_rank": 13,
                   "risk_level": "low",
                   "hours_to_stockout": 96,
@@ -7668,6 +7815,7 @@
                   "station_name": "Borj Louzir",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 2,
                   "risk_level": "high",
                   "hours_to_stockout": 18,
@@ -7764,9 +7912,10 @@
                   "station_name": "Mnihla Junction",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 46,
                   "priority_rank": 19,
                   "risk_level": "low",
-                  "hours_to_stockout": 140,
+                  "hours_to_stockout": 139.9,
                   "uncertain": false,
                   "reason": "ST007 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -7784,6 +7933,7 @@
                   "station_name": "Ennasr Avenue",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:35:00Z",
+                  "wait_min": 0,
                   "priority_rank": 7,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -7809,11 +7959,12 @@
                   "station_name": "Raoued Coast",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 6,
                   "risk_level": "medium",
-                  "hours_to_stockout": 50,
+                  "hours_to_stockout": 49.9,
                   "uncertain": false,
-                  "reason": "ST002 is medium risk: current Diesel stock covers 50 hours of forecast demand.",
+                  "reason": "ST002 is medium risk: current Diesel stock covers 49 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "DIESEL",
@@ -7906,9 +8057,10 @@
                   "station_name": "Hammam Lif Coast",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 50,
                   "priority_rank": 12,
                   "risk_level": "low",
-                  "hours_to_stockout": 95,
+                  "hours_to_stockout": 94.9,
                   "uncertain": false,
                   "reason": "ST010 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -7926,6 +8078,7 @@
                   "station_name": "Fouchana Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 10,
                   "risk_level": "low",
                   "hours_to_stockout": 88,
@@ -7946,11 +8099,12 @@
                   "station_name": "Ben Arous Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:40:00Z",
+                  "wait_min": 0,
                   "priority_rank": 4,
                   "risk_level": "medium",
-                  "hours_to_stockout": 30,
+                  "hours_to_stockout": 29.9,
                   "uncertain": false,
-                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 30 hours of forecast demand.",
+                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 29 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -8048,6 +8202,7 @@
                   "station_name": "Borj Cedria",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T08:18:00Z",
+                  "wait_min": 0,
                   "priority_rank": 15,
                   "risk_level": "low",
                   "hours_to_stockout": 105,
@@ -8068,6 +8223,7 @@
                   "station_name": "Mornag Plain",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T08:54:00Z",
+                  "wait_min": 0,
                   "priority_rank": 18,
                   "risk_level": "low",
                   "hours_to_stockout": 125,
@@ -8093,6 +8249,7 @@
                   "station_name": "Khelidia",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T09:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 11,
                   "risk_level": "low",
                   "hours_to_stockout": 92,
@@ -8116,14 +8273,14 @@
               "fuel_type_id": "DIESEL",
               "risk_level": "high",
               "hours_to_stockout": 20,
-              "reason": "Diesel needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
+              "reason": "the delivery needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
             },
             {
               "station_id": "ST006",
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 110,
-              "reason": "Petrol 95 does not fit the remaining tanker compartments at WH-RIV"
+              "reason": "the delivery does not fit the tanker compartments left at WH-RIV"
             }
           ],
           "fallback_forecast": [
@@ -8133,6 +8290,17 @@
               "confidence": 60
             }
           ],
+          "data_unavailable": [
+            {
+              "station_id": "ST017",
+              "code": "ERR-DATA-01",
+              "reason": "No tank level"
+            }
+          ],
+          "warehouse_fallbacks": [],
+          "partly_served": [],
+          "unpaired_tankers": [],
+          "cost_note": null,
           "comparison": {
             "cost_optimal": 130.39,
             "cost_new": 130.39,
@@ -8741,11 +8909,12 @@
                   "station_name": "Westside Terminal",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T07:00:00Z",
+                  "wait_min": 174,
                   "priority_rank": 5,
                   "risk_level": "medium",
-                  "hours_to_stockout": 40.5,
+                  "hours_to_stockout": 40.4,
                   "uncertain": false,
-                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 41 hours of forecast demand.",
+                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 40 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -8766,6 +8935,7 @@
                   "station_name": "Harbor Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T07:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 1,
                   "risk_level": "high",
                   "hours_to_stockout": 14,
@@ -8868,6 +9038,7 @@
                   "station_name": "Lac 1 Gateway",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:06:00Z",
+                  "wait_min": 0,
                   "priority_rank": 14,
                   "risk_level": "low",
                   "hours_to_stockout": 100,
@@ -8888,9 +9059,10 @@
                   "station_name": "Rades Port",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 9,
                   "risk_level": "low",
-                  "hours_to_stockout": 85,
+                  "hours_to_stockout": 84.9,
                   "uncertain": false,
                   "reason": "ST013 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -8908,6 +9080,7 @@
                   "station_name": "Megrine Industrial",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:12:00Z",
+                  "wait_min": 0,
                   "priority_rank": 8,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -9010,6 +9183,7 @@
                   "station_name": "Ariana Centre",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:04:00Z",
+                  "wait_min": 0,
                   "priority_rank": 13,
                   "risk_level": "low",
                   "hours_to_stockout": 96,
@@ -9030,6 +9204,7 @@
                   "station_name": "La Marsa Corniche",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 17,
                   "risk_level": "low",
                   "hours_to_stockout": 110,
@@ -9055,6 +9230,7 @@
                   "station_name": "Borj Louzir",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:42:00Z",
+                  "wait_min": 0,
                   "priority_rank": 2,
                   "risk_level": "high",
                   "hours_to_stockout": 18,
@@ -9151,9 +9327,10 @@
                   "station_name": "Mnihla Junction",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 46,
                   "priority_rank": 19,
                   "risk_level": "low",
-                  "hours_to_stockout": 140,
+                  "hours_to_stockout": 139.9,
                   "uncertain": false,
                   "reason": "ST007 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -9171,6 +9348,7 @@
                   "station_name": "Ennasr Avenue",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:35:00Z",
+                  "wait_min": 0,
                   "priority_rank": 7,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -9196,11 +9374,12 @@
                   "station_name": "Raoued Coast",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 6,
                   "risk_level": "medium",
-                  "hours_to_stockout": 50,
+                  "hours_to_stockout": 49.9,
                   "uncertain": false,
-                  "reason": "ST002 is medium risk: current Diesel stock covers 50 hours of forecast demand.",
+                  "reason": "ST002 is medium risk: current Diesel stock covers 49 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "DIESEL",
@@ -9293,9 +9472,10 @@
                   "station_name": "Hammam Lif Coast",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 50,
                   "priority_rank": 12,
                   "risk_level": "low",
-                  "hours_to_stockout": 95,
+                  "hours_to_stockout": 94.9,
                   "uncertain": false,
                   "reason": "ST010 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -9313,6 +9493,7 @@
                   "station_name": "Fouchana Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 10,
                   "risk_level": "low",
                   "hours_to_stockout": 88,
@@ -9333,11 +9514,12 @@
                   "station_name": "Ben Arous Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:40:00Z",
+                  "wait_min": 0,
                   "priority_rank": 4,
                   "risk_level": "medium",
-                  "hours_to_stockout": 30,
+                  "hours_to_stockout": 29.9,
                   "uncertain": false,
-                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 30 hours of forecast demand.",
+                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 29 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -9435,6 +9617,7 @@
                   "station_name": "Borj Cedria",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T08:18:00Z",
+                  "wait_min": 0,
                   "priority_rank": 15,
                   "risk_level": "low",
                   "hours_to_stockout": 105,
@@ -9455,6 +9638,7 @@
                   "station_name": "Mornag Plain",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T08:54:00Z",
+                  "wait_min": 0,
                   "priority_rank": 18,
                   "risk_level": "low",
                   "hours_to_stockout": 125,
@@ -9480,6 +9664,7 @@
                   "station_name": "Khelidia",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T09:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 11,
                   "risk_level": "low",
                   "hours_to_stockout": 92,
@@ -9503,14 +9688,14 @@
               "fuel_type_id": "DIESEL",
               "risk_level": "high",
               "hours_to_stockout": 20,
-              "reason": "Diesel needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
+              "reason": "the delivery needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
             },
             {
               "station_id": "ST006",
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 110,
-              "reason": "Petrol 95 does not fit the remaining tanker compartments at WH-RIV"
+              "reason": "the delivery does not fit the tanker compartments left at WH-RIV"
             }
           ],
           "fallback_forecast": [
@@ -9520,6 +9705,17 @@
               "confidence": 60
             }
           ],
+          "data_unavailable": [
+            {
+              "station_id": "ST017",
+              "code": "ERR-DATA-01",
+              "reason": "No tank level"
+            }
+          ],
+          "warehouse_fallbacks": [],
+          "partly_served": [],
+          "unpaired_tankers": [],
+          "cost_note": null,
           "comparison": {
             "cost_optimal": 130.39,
             "cost_new": 131.9,
@@ -10207,11 +10403,12 @@
                   "station_name": "Westside Terminal",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T07:00:00Z",
+                  "wait_min": 174,
                   "priority_rank": 5,
                   "risk_level": "medium",
-                  "hours_to_stockout": 40.5,
+                  "hours_to_stockout": 40.4,
                   "uncertain": false,
-                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 41 hours of forecast demand.",
+                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 40 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -10232,6 +10429,7 @@
                   "station_name": "Harbor Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T07:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 1,
                   "risk_level": "high",
                   "hours_to_stockout": 14,
@@ -10334,6 +10532,7 @@
                   "station_name": "Lac 1 Gateway",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:06:00Z",
+                  "wait_min": 0,
                   "priority_rank": 14,
                   "risk_level": "low",
                   "hours_to_stockout": 100,
@@ -10354,9 +10553,10 @@
                   "station_name": "Rades Port",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 9,
                   "risk_level": "low",
-                  "hours_to_stockout": 85,
+                  "hours_to_stockout": 84.9,
                   "uncertain": false,
                   "reason": "ST013 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -10374,6 +10574,7 @@
                   "station_name": "Megrine Industrial",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:12:00Z",
+                  "wait_min": 0,
                   "priority_rank": 8,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -10476,6 +10677,7 @@
                   "station_name": "Ariana Centre",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:04:00Z",
+                  "wait_min": 0,
                   "priority_rank": 13,
                   "risk_level": "low",
                   "hours_to_stockout": 96,
@@ -10496,6 +10698,7 @@
                   "station_name": "Borj Louzir",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:36:00Z",
+                  "wait_min": 0,
                   "priority_rank": 2,
                   "risk_level": "high",
                   "hours_to_stockout": 18,
@@ -10521,6 +10724,7 @@
                   "station_name": "La Marsa Corniche",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:45:00Z",
+                  "wait_min": 0,
                   "priority_rank": 17,
                   "risk_level": "low",
                   "hours_to_stockout": 110,
@@ -10617,9 +10821,10 @@
                   "station_name": "Mnihla Junction",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 46,
                   "priority_rank": 19,
                   "risk_level": "low",
-                  "hours_to_stockout": 140,
+                  "hours_to_stockout": 139.9,
                   "uncertain": false,
                   "reason": "ST007 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -10637,6 +10842,7 @@
                   "station_name": "Ennasr Avenue",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:35:00Z",
+                  "wait_min": 0,
                   "priority_rank": 7,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -10662,11 +10868,12 @@
                   "station_name": "Raoued Coast",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 6,
                   "risk_level": "medium",
-                  "hours_to_stockout": 50,
+                  "hours_to_stockout": 49.9,
                   "uncertain": false,
-                  "reason": "ST002 is medium risk: current Diesel stock covers 50 hours of forecast demand.",
+                  "reason": "ST002 is medium risk: current Diesel stock covers 49 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "DIESEL",
@@ -10759,9 +10966,10 @@
                   "station_name": "Hammam Lif Coast",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 50,
                   "priority_rank": 12,
                   "risk_level": "low",
-                  "hours_to_stockout": 95,
+                  "hours_to_stockout": 94.9,
                   "uncertain": false,
                   "reason": "ST010 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -10779,6 +10987,7 @@
                   "station_name": "Fouchana Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 10,
                   "risk_level": "low",
                   "hours_to_stockout": 88,
@@ -10799,11 +11008,12 @@
                   "station_name": "Ben Arous Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:40:00Z",
+                  "wait_min": 0,
                   "priority_rank": 4,
                   "risk_level": "medium",
-                  "hours_to_stockout": 30,
+                  "hours_to_stockout": 29.9,
                   "uncertain": false,
-                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 30 hours of forecast demand.",
+                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 29 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -10901,6 +11111,7 @@
                   "station_name": "Borj Cedria",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T08:18:00Z",
+                  "wait_min": 0,
                   "priority_rank": 15,
                   "risk_level": "low",
                   "hours_to_stockout": 105,
@@ -10921,6 +11132,7 @@
                   "station_name": "Mornag Plain",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T08:54:00Z",
+                  "wait_min": 0,
                   "priority_rank": 18,
                   "risk_level": "low",
                   "hours_to_stockout": 125,
@@ -10946,6 +11158,7 @@
                   "station_name": "Khelidia",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T09:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 11,
                   "risk_level": "low",
                   "hours_to_stockout": 92,
@@ -10969,14 +11182,14 @@
               "fuel_type_id": "DIESEL",
               "risk_level": "high",
               "hours_to_stockout": 20,
-              "reason": "Diesel needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
+              "reason": "the delivery needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
             },
             {
               "station_id": "ST006",
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 110,
-              "reason": "Petrol 95 does not fit the remaining tanker compartments at WH-RIV"
+              "reason": "the delivery does not fit the tanker compartments left at WH-RIV"
             }
           ],
           "fallback_forecast": [
@@ -10986,6 +11199,17 @@
               "confidence": 60
             }
           ],
+          "data_unavailable": [
+            {
+              "station_id": "ST017",
+              "code": "ERR-DATA-01",
+              "reason": "No tank level"
+            }
+          ],
+          "warehouse_fallbacks": [],
+          "partly_served": [],
+          "unpaired_tankers": [],
+          "cost_note": null,
           "comparison": {
             "cost_optimal": 130.39,
             "cost_new": 130.31,
@@ -11613,11 +11837,12 @@
                   "station_name": "Westside Terminal",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T07:00:00Z",
+                  "wait_min": 174,
                   "priority_rank": 5,
                   "risk_level": "medium",
-                  "hours_to_stockout": 40.5,
+                  "hours_to_stockout": 40.4,
                   "uncertain": false,
-                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 41 hours of forecast demand.",
+                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 40 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -11638,6 +11863,7 @@
                   "station_name": "Harbor Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T07:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 1,
                   "risk_level": "high",
                   "hours_to_stockout": 14,
@@ -11740,6 +11966,7 @@
                   "station_name": "Lac 1 Gateway",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:06:00Z",
+                  "wait_min": 0,
                   "priority_rank": 14,
                   "risk_level": "low",
                   "hours_to_stockout": 100,
@@ -11760,9 +11987,10 @@
                   "station_name": "Rades Port",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 9,
                   "risk_level": "low",
-                  "hours_to_stockout": 85,
+                  "hours_to_stockout": 84.9,
                   "uncertain": false,
                   "reason": "ST013 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -11780,6 +12008,7 @@
                   "station_name": "Megrine Industrial",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:12:00Z",
+                  "wait_min": 0,
                   "priority_rank": 8,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -11882,6 +12111,7 @@
                   "station_name": "Ariana Centre",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:04:00Z",
+                  "wait_min": 0,
                   "priority_rank": 13,
                   "risk_level": "low",
                   "hours_to_stockout": 96,
@@ -11902,6 +12132,7 @@
                   "station_name": "La Marsa Corniche",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 17,
                   "risk_level": "low",
                   "hours_to_stockout": 110,
@@ -11927,6 +12158,7 @@
                   "station_name": "Borj Louzir",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:42:00Z",
+                  "wait_min": 0,
                   "priority_rank": 2,
                   "risk_level": "high",
                   "hours_to_stockout": 18,
@@ -12023,9 +12255,10 @@
                   "station_name": "Mnihla Junction",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 46,
                   "priority_rank": 19,
                   "risk_level": "low",
-                  "hours_to_stockout": 140,
+                  "hours_to_stockout": 139.9,
                   "uncertain": false,
                   "reason": "ST007 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -12043,6 +12276,7 @@
                   "station_name": "Ennasr Avenue",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:35:00Z",
+                  "wait_min": 0,
                   "priority_rank": 7,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -12068,11 +12302,12 @@
                   "station_name": "Raoued Coast",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 6,
                   "risk_level": "medium",
-                  "hours_to_stockout": 50,
+                  "hours_to_stockout": 49.9,
                   "uncertain": false,
-                  "reason": "ST002 is medium risk: current Diesel stock covers 50 hours of forecast demand.",
+                  "reason": "ST002 is medium risk: current Diesel stock covers 49 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "DIESEL",
@@ -12165,9 +12400,10 @@
                   "station_name": "Hammam Lif Coast",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 50,
                   "priority_rank": 12,
                   "risk_level": "low",
-                  "hours_to_stockout": 95,
+                  "hours_to_stockout": 94.9,
                   "uncertain": false,
                   "reason": "ST010 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -12185,6 +12421,7 @@
                   "station_name": "Fouchana Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 10,
                   "risk_level": "low",
                   "hours_to_stockout": 88,
@@ -12205,11 +12442,12 @@
                   "station_name": "Ben Arous Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:40:00Z",
+                  "wait_min": 0,
                   "priority_rank": 4,
                   "risk_level": "medium",
-                  "hours_to_stockout": 30,
+                  "hours_to_stockout": 29.9,
                   "uncertain": false,
-                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 30 hours of forecast demand.",
+                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 29 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -12307,6 +12545,7 @@
                   "station_name": "Borj Cedria",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T08:18:00Z",
+                  "wait_min": 0,
                   "priority_rank": 15,
                   "risk_level": "low",
                   "hours_to_stockout": 105,
@@ -12327,6 +12566,7 @@
                   "station_name": "Mornag Plain",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T08:54:00Z",
+                  "wait_min": 0,
                   "priority_rank": 18,
                   "risk_level": "low",
                   "hours_to_stockout": 125,
@@ -12352,6 +12592,7 @@
                   "station_name": "Khelidia",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T09:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 11,
                   "risk_level": "low",
                   "hours_to_stockout": 92,
@@ -12375,14 +12616,14 @@
               "fuel_type_id": "DIESEL",
               "risk_level": "high",
               "hours_to_stockout": 20,
-              "reason": "Diesel needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
+              "reason": "the delivery needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
             },
             {
               "station_id": "ST006",
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 110,
-              "reason": "Petrol 95 does not fit the remaining tanker compartments at WH-RIV"
+              "reason": "the delivery does not fit the tanker compartments left at WH-RIV"
             }
           ],
           "fallback_forecast": [
@@ -12392,6 +12633,17 @@
               "confidence": 60
             }
           ],
+          "data_unavailable": [
+            {
+              "station_id": "ST017",
+              "code": "ERR-DATA-01",
+              "reason": "No tank level"
+            }
+          ],
+          "warehouse_fallbacks": [],
+          "partly_served": [],
+          "unpaired_tankers": [],
+          "cost_note": null,
           "comparison": {
             "cost_optimal": 130.39,
             "cost_new": 131.9,
@@ -13079,11 +13331,12 @@
                   "station_name": "Westside Terminal",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T07:00:00Z",
+                  "wait_min": 174,
                   "priority_rank": 5,
                   "risk_level": "medium",
-                  "hours_to_stockout": 40.5,
+                  "hours_to_stockout": 40.4,
                   "uncertain": false,
-                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 41 hours of forecast demand.",
+                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 40 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -13104,6 +13357,7 @@
                   "station_name": "Harbor Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T07:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 1,
                   "risk_level": "high",
                   "hours_to_stockout": 14,
@@ -13206,6 +13460,7 @@
                   "station_name": "Lac 1 Gateway",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:06:00Z",
+                  "wait_min": 0,
                   "priority_rank": 14,
                   "risk_level": "low",
                   "hours_to_stockout": 100,
@@ -13226,9 +13481,10 @@
                   "station_name": "Rades Port",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 9,
                   "risk_level": "low",
-                  "hours_to_stockout": 85,
+                  "hours_to_stockout": 84.9,
                   "uncertain": false,
                   "reason": "ST013 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -13246,6 +13502,7 @@
                   "station_name": "Megrine Industrial",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:12:00Z",
+                  "wait_min": 0,
                   "priority_rank": 8,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -13348,6 +13605,7 @@
                   "station_name": "La Marsa Corniche",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:15:00Z",
+                  "wait_min": 0,
                   "priority_rank": 17,
                   "risk_level": "low",
                   "hours_to_stockout": 110,
@@ -13373,6 +13631,7 @@
                   "station_name": "Borj Louzir",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:05:00Z",
+                  "wait_min": 0,
                   "priority_rank": 2,
                   "risk_level": "high",
                   "hours_to_stockout": 18,
@@ -13398,6 +13657,7 @@
                   "station_name": "Ariana Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:00:00Z",
+                  "wait_min": 0,
                   "priority_rank": 13,
                   "risk_level": "low",
                   "hours_to_stockout": 96,
@@ -13489,9 +13749,10 @@
                   "station_name": "Mnihla Junction",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 46,
                   "priority_rank": 19,
                   "risk_level": "low",
-                  "hours_to_stockout": 140,
+                  "hours_to_stockout": 139.9,
                   "uncertain": false,
                   "reason": "ST007 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -13509,6 +13770,7 @@
                   "station_name": "Ennasr Avenue",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:35:00Z",
+                  "wait_min": 0,
                   "priority_rank": 7,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -13534,11 +13796,12 @@
                   "station_name": "Raoued Coast",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 6,
                   "risk_level": "medium",
-                  "hours_to_stockout": 50,
+                  "hours_to_stockout": 49.9,
                   "uncertain": false,
-                  "reason": "ST002 is medium risk: current Diesel stock covers 50 hours of forecast demand.",
+                  "reason": "ST002 is medium risk: current Diesel stock covers 49 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "DIESEL",
@@ -13631,9 +13894,10 @@
                   "station_name": "Hammam Lif Coast",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 50,
                   "priority_rank": 12,
                   "risk_level": "low",
-                  "hours_to_stockout": 95,
+                  "hours_to_stockout": 94.9,
                   "uncertain": false,
                   "reason": "ST010 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -13651,6 +13915,7 @@
                   "station_name": "Fouchana Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 10,
                   "risk_level": "low",
                   "hours_to_stockout": 88,
@@ -13671,11 +13936,12 @@
                   "station_name": "Ben Arous Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:40:00Z",
+                  "wait_min": 0,
                   "priority_rank": 4,
                   "risk_level": "medium",
-                  "hours_to_stockout": 30,
+                  "hours_to_stockout": 29.9,
                   "uncertain": false,
-                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 30 hours of forecast demand.",
+                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 29 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -13773,6 +14039,7 @@
                   "station_name": "Borj Cedria",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T08:18:00Z",
+                  "wait_min": 0,
                   "priority_rank": 15,
                   "risk_level": "low",
                   "hours_to_stockout": 105,
@@ -13793,6 +14060,7 @@
                   "station_name": "Mornag Plain",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T08:54:00Z",
+                  "wait_min": 0,
                   "priority_rank": 18,
                   "risk_level": "low",
                   "hours_to_stockout": 125,
@@ -13818,6 +14086,7 @@
                   "station_name": "Khelidia",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T09:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 11,
                   "risk_level": "low",
                   "hours_to_stockout": 92,
@@ -13841,14 +14110,14 @@
               "fuel_type_id": "DIESEL",
               "risk_level": "high",
               "hours_to_stockout": 20,
-              "reason": "Diesel needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
+              "reason": "the delivery needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
             },
             {
               "station_id": "ST006",
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 110,
-              "reason": "Petrol 95 does not fit the remaining tanker compartments at WH-RIV"
+              "reason": "the delivery does not fit the tanker compartments left at WH-RIV"
             }
           ],
           "fallback_forecast": [
@@ -13858,6 +14127,17 @@
               "confidence": 60
             }
           ],
+          "data_unavailable": [
+            {
+              "station_id": "ST017",
+              "code": "ERR-DATA-01",
+              "reason": "No tank level"
+            }
+          ],
+          "warehouse_fallbacks": [],
+          "partly_served": [],
+          "unpaired_tankers": [],
+          "cost_note": null,
           "comparison": {
             "cost_optimal": 130.39,
             "cost_new": 130.31,
@@ -14485,11 +14765,12 @@
                   "station_name": "Westside Terminal",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T07:00:00Z",
+                  "wait_min": 174,
                   "priority_rank": 5,
                   "risk_level": "medium",
-                  "hours_to_stockout": 40.5,
+                  "hours_to_stockout": 40.4,
                   "uncertain": false,
-                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 41 hours of forecast demand.",
+                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 40 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -14510,6 +14791,7 @@
                   "station_name": "Harbor Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T07:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 1,
                   "risk_level": "high",
                   "hours_to_stockout": 14,
@@ -14612,6 +14894,7 @@
                   "station_name": "Lac 1 Gateway",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:06:00Z",
+                  "wait_min": 0,
                   "priority_rank": 14,
                   "risk_level": "low",
                   "hours_to_stockout": 100,
@@ -14632,9 +14915,10 @@
                   "station_name": "Rades Port",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 9,
                   "risk_level": "low",
-                  "hours_to_stockout": 85,
+                  "hours_to_stockout": 84.9,
                   "uncertain": false,
                   "reason": "ST013 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -14652,6 +14936,7 @@
                   "station_name": "Megrine Industrial",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:12:00Z",
+                  "wait_min": 0,
                   "priority_rank": 8,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -14754,6 +15039,7 @@
                   "station_name": "Borj Louzir",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:02:00Z",
+                  "wait_min": 0,
                   "priority_rank": 2,
                   "risk_level": "high",
                   "hours_to_stockout": 18,
@@ -14779,6 +15065,7 @@
                   "station_name": "La Marsa Corniche",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:11:00Z",
+                  "wait_min": 0,
                   "priority_rank": 17,
                   "risk_level": "low",
                   "hours_to_stockout": 110,
@@ -14804,6 +15091,7 @@
                   "station_name": "Ariana Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:03:00Z",
+                  "wait_min": 0,
                   "priority_rank": 13,
                   "risk_level": "low",
                   "hours_to_stockout": 96,
@@ -14895,9 +15183,10 @@
                   "station_name": "Mnihla Junction",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 46,
                   "priority_rank": 19,
                   "risk_level": "low",
-                  "hours_to_stockout": 140,
+                  "hours_to_stockout": 139.9,
                   "uncertain": false,
                   "reason": "ST007 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -14915,6 +15204,7 @@
                   "station_name": "Ennasr Avenue",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:35:00Z",
+                  "wait_min": 0,
                   "priority_rank": 7,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -14940,11 +15230,12 @@
                   "station_name": "Raoued Coast",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 6,
                   "risk_level": "medium",
-                  "hours_to_stockout": 50,
+                  "hours_to_stockout": 49.9,
                   "uncertain": false,
-                  "reason": "ST002 is medium risk: current Diesel stock covers 50 hours of forecast demand.",
+                  "reason": "ST002 is medium risk: current Diesel stock covers 49 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "DIESEL",
@@ -15037,9 +15328,10 @@
                   "station_name": "Hammam Lif Coast",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 50,
                   "priority_rank": 12,
                   "risk_level": "low",
-                  "hours_to_stockout": 95,
+                  "hours_to_stockout": 94.9,
                   "uncertain": false,
                   "reason": "ST010 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -15057,6 +15349,7 @@
                   "station_name": "Fouchana Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 10,
                   "risk_level": "low",
                   "hours_to_stockout": 88,
@@ -15077,11 +15370,12 @@
                   "station_name": "Ben Arous Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:40:00Z",
+                  "wait_min": 0,
                   "priority_rank": 4,
                   "risk_level": "medium",
-                  "hours_to_stockout": 30,
+                  "hours_to_stockout": 29.9,
                   "uncertain": false,
-                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 30 hours of forecast demand.",
+                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 29 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -15179,6 +15473,7 @@
                   "station_name": "Borj Cedria",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T08:18:00Z",
+                  "wait_min": 0,
                   "priority_rank": 15,
                   "risk_level": "low",
                   "hours_to_stockout": 105,
@@ -15199,6 +15494,7 @@
                   "station_name": "Mornag Plain",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T08:54:00Z",
+                  "wait_min": 0,
                   "priority_rank": 18,
                   "risk_level": "low",
                   "hours_to_stockout": 125,
@@ -15224,6 +15520,7 @@
                   "station_name": "Khelidia",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T09:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 11,
                   "risk_level": "low",
                   "hours_to_stockout": 92,
@@ -15247,14 +15544,14 @@
               "fuel_type_id": "DIESEL",
               "risk_level": "high",
               "hours_to_stockout": 20,
-              "reason": "Diesel needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
+              "reason": "the delivery needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
             },
             {
               "station_id": "ST006",
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 110,
-              "reason": "Petrol 95 does not fit the remaining tanker compartments at WH-RIV"
+              "reason": "the delivery does not fit the tanker compartments left at WH-RIV"
             }
           ],
           "fallback_forecast": [
@@ -15264,6 +15561,17 @@
               "confidence": 60
             }
           ],
+          "data_unavailable": [
+            {
+              "station_id": "ST017",
+              "code": "ERR-DATA-01",
+              "reason": "No tank level"
+            }
+          ],
+          "warehouse_fallbacks": [],
+          "partly_served": [],
+          "unpaired_tankers": [],
+          "cost_note": null,
           "comparison": {
             "cost_optimal": 130.39,
             "cost_new": 131.9,
@@ -15951,11 +16259,12 @@
                   "station_name": "Westside Terminal",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T07:00:00Z",
+                  "wait_min": 174,
                   "priority_rank": 5,
                   "risk_level": "medium",
-                  "hours_to_stockout": 40.5,
+                  "hours_to_stockout": 40.4,
                   "uncertain": false,
-                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 41 hours of forecast demand.",
+                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 40 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -15976,6 +16285,7 @@
                   "station_name": "Harbor Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T07:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 1,
                   "risk_level": "high",
                   "hours_to_stockout": 14,
@@ -16078,6 +16388,7 @@
                   "station_name": "Lac 1 Gateway",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:06:00Z",
+                  "wait_min": 0,
                   "priority_rank": 14,
                   "risk_level": "low",
                   "hours_to_stockout": 100,
@@ -16098,9 +16409,10 @@
                   "station_name": "Rades Port",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 9,
                   "risk_level": "low",
-                  "hours_to_stockout": 85,
+                  "hours_to_stockout": 84.9,
                   "uncertain": false,
                   "reason": "ST013 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -16118,6 +16430,7 @@
                   "station_name": "Megrine Industrial",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:12:00Z",
+                  "wait_min": 0,
                   "priority_rank": 8,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -16220,6 +16533,7 @@
                   "station_name": "La Marsa Corniche",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:15:00Z",
+                  "wait_min": 0,
                   "priority_rank": 17,
                   "risk_level": "low",
                   "hours_to_stockout": 110,
@@ -16245,6 +16559,7 @@
                   "station_name": "Borj Louzir",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:05:00Z",
+                  "wait_min": 0,
                   "priority_rank": 2,
                   "risk_level": "high",
                   "hours_to_stockout": 18,
@@ -16270,6 +16585,7 @@
                   "station_name": "Ariana Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:00:00Z",
+                  "wait_min": 0,
                   "priority_rank": 13,
                   "risk_level": "low",
                   "hours_to_stockout": 96,
@@ -16361,9 +16677,10 @@
                   "station_name": "Mnihla Junction",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 46,
                   "priority_rank": 19,
                   "risk_level": "low",
-                  "hours_to_stockout": 140,
+                  "hours_to_stockout": 139.9,
                   "uncertain": false,
                   "reason": "ST007 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -16381,6 +16698,7 @@
                   "station_name": "Ennasr Avenue",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:35:00Z",
+                  "wait_min": 0,
                   "priority_rank": 7,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -16406,11 +16724,12 @@
                   "station_name": "Raoued Coast",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 6,
                   "risk_level": "medium",
-                  "hours_to_stockout": 50,
+                  "hours_to_stockout": 49.9,
                   "uncertain": false,
-                  "reason": "ST002 is medium risk: current Diesel stock covers 50 hours of forecast demand.",
+                  "reason": "ST002 is medium risk: current Diesel stock covers 49 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "DIESEL",
@@ -16503,9 +16822,10 @@
                   "station_name": "Hammam Lif Coast",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 50,
                   "priority_rank": 12,
                   "risk_level": "low",
-                  "hours_to_stockout": 95,
+                  "hours_to_stockout": 94.9,
                   "uncertain": false,
                   "reason": "ST010 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -16523,6 +16843,7 @@
                   "station_name": "Fouchana Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 10,
                   "risk_level": "low",
                   "hours_to_stockout": 88,
@@ -16543,11 +16864,12 @@
                   "station_name": "Ben Arous Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:40:00Z",
+                  "wait_min": 0,
                   "priority_rank": 4,
                   "risk_level": "medium",
-                  "hours_to_stockout": 30,
+                  "hours_to_stockout": 29.9,
                   "uncertain": false,
-                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 30 hours of forecast demand.",
+                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 29 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -16645,6 +16967,7 @@
                   "station_name": "Borj Cedria",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T08:18:00Z",
+                  "wait_min": 0,
                   "priority_rank": 15,
                   "risk_level": "low",
                   "hours_to_stockout": 105,
@@ -16665,6 +16988,7 @@
                   "station_name": "Mornag Plain",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T08:54:00Z",
+                  "wait_min": 0,
                   "priority_rank": 18,
                   "risk_level": "low",
                   "hours_to_stockout": 125,
@@ -16690,6 +17014,7 @@
                   "station_name": "Khelidia",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T09:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 11,
                   "risk_level": "low",
                   "hours_to_stockout": 92,
@@ -16713,14 +17038,14 @@
               "fuel_type_id": "DIESEL",
               "risk_level": "high",
               "hours_to_stockout": 20,
-              "reason": "Diesel needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
+              "reason": "the delivery needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left"
             },
             {
               "station_id": "ST006",
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 110,
-              "reason": "Petrol 95 does not fit the remaining tanker compartments at WH-RIV"
+              "reason": "the delivery does not fit the tanker compartments left at WH-RIV"
             }
           ],
           "fallback_forecast": [
@@ -16730,6 +17055,17 @@
               "confidence": 60
             }
           ],
+          "data_unavailable": [
+            {
+              "station_id": "ST017",
+              "code": "ERR-DATA-01",
+              "reason": "No tank level"
+            }
+          ],
+          "warehouse_fallbacks": [],
+          "partly_served": [],
+          "unpaired_tankers": [],
+          "cost_note": null,
           "comparison": {
             "cost_optimal": 130.39,
             "cost_new": 130.31,
@@ -17357,11 +17693,12 @@
                   "station_name": "Westside Terminal",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T07:00:00Z",
+                  "wait_min": 174,
                   "priority_rank": 5,
                   "risk_level": "medium",
-                  "hours_to_stockout": 40.5,
+                  "hours_to_stockout": 40.4,
                   "uncertain": false,
-                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 41 hours of forecast demand.",
+                  "reason": "ST012 is medium risk: current Petrol 95 stock covers 40 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -17382,6 +17719,7 @@
                   "station_name": "Bardo Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T07:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 3,
                   "risk_level": "high",
                   "hours_to_stockout": 20,
@@ -17479,6 +17817,7 @@
                   "station_name": "Lac 1 Gateway",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:06:00Z",
+                  "wait_min": 0,
                   "priority_rank": 14,
                   "risk_level": "low",
                   "hours_to_stockout": 100,
@@ -17499,9 +17838,10 @@
                   "station_name": "Rades Port",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T04:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 9,
                   "risk_level": "low",
-                  "hours_to_stockout": 85,
+                  "hours_to_stockout": 84.9,
                   "uncertain": false,
                   "reason": "ST013 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -17519,6 +17859,7 @@
                   "station_name": "Megrine Industrial",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:12:00Z",
+                  "wait_min": 0,
                   "priority_rank": 8,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -17621,6 +17962,7 @@
                   "station_name": "La Marsa Corniche",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T04:15:00Z",
+                  "wait_min": 0,
                   "priority_rank": 17,
                   "risk_level": "low",
                   "hours_to_stockout": 110,
@@ -17646,6 +17988,7 @@
                   "station_name": "Ariana Centre",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:07:00Z",
+                  "wait_min": 0,
                   "priority_rank": 13,
                   "risk_level": "low",
                   "hours_to_stockout": 96,
@@ -17666,6 +18009,7 @@
                   "station_name": "Borj Louzir",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T05:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 2,
                   "risk_level": "high",
                   "hours_to_stockout": 18,
@@ -17762,9 +18106,10 @@
                   "station_name": "Mnihla Junction",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 46,
                   "priority_rank": 19,
                   "risk_level": "low",
-                  "hours_to_stockout": 140,
+                  "hours_to_stockout": 139.9,
                   "uncertain": false,
                   "reason": "ST007 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -17782,6 +18127,7 @@
                   "station_name": "Ennasr Avenue",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:35:00Z",
+                  "wait_min": 0,
                   "priority_rank": 7,
                   "risk_level": "medium",
                   "hours_to_stockout": 60,
@@ -17807,11 +18153,12 @@
                   "station_name": "Raoued Coast",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:52:00Z",
+                  "wait_min": 0,
                   "priority_rank": 6,
                   "risk_level": "medium",
-                  "hours_to_stockout": 50,
+                  "hours_to_stockout": 49.9,
                   "uncertain": false,
-                  "reason": "ST002 is medium risk: current Diesel stock covers 50 hours of forecast demand.",
+                  "reason": "ST002 is medium risk: current Diesel stock covers 49 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "DIESEL",
@@ -17904,9 +18251,10 @@
                   "station_name": "Hammam Lif Coast",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T05:00:00Z",
+                  "wait_min": 50,
                   "priority_rank": 12,
                   "risk_level": "low",
-                  "hours_to_stockout": 95,
+                  "hours_to_stockout": 94.9,
                   "uncertain": false,
                   "reason": "ST010 is low risk: current Diesel stock lasts more than 3 days.",
                   "quantities": [
@@ -17924,6 +18272,7 @@
                   "station_name": "Fouchana Road",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T05:51:00Z",
+                  "wait_min": 0,
                   "priority_rank": 10,
                   "risk_level": "low",
                   "hours_to_stockout": 88,
@@ -17944,11 +18293,12 @@
                   "station_name": "Ben Arous Centre",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T06:40:00Z",
+                  "wait_min": 0,
                   "priority_rank": 4,
                   "risk_level": "medium",
-                  "hours_to_stockout": 30,
+                  "hours_to_stockout": 29.9,
                   "uncertain": false,
-                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 30 hours of forecast demand.",
+                  "reason": "ST009 is medium risk: current Petrol 95 stock covers 29 hours of forecast demand.",
                   "quantities": [
                     {
                       "fuel_type_id": "P95",
@@ -18046,6 +18396,7 @@
                   "station_name": "Borj Cedria",
                   "stop_order": 1,
                   "est_arrival": "2026-11-03T08:18:00Z",
+                  "wait_min": 0,
                   "priority_rank": 15,
                   "risk_level": "low",
                   "hours_to_stockout": 105,
@@ -18066,6 +18417,7 @@
                   "station_name": "Mornag Plain",
                   "stop_order": 2,
                   "est_arrival": "2026-11-03T08:54:00Z",
+                  "wait_min": 0,
                   "priority_rank": 18,
                   "risk_level": "low",
                   "hours_to_stockout": 125,
@@ -18091,6 +18443,7 @@
                   "station_name": "Khelidia",
                   "stop_order": 3,
                   "est_arrival": "2026-11-03T09:39:00Z",
+                  "wait_min": 0,
                   "priority_rank": 11,
                   "risk_level": "low",
                   "hours_to_stockout": 92,
@@ -18128,7 +18481,7 @@
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 110,
-              "reason": "Petrol 95 does not fit the remaining tanker compartments at WH-RIV"
+              "reason": "the delivery does not fit the tanker compartments left at WH-RIV"
             }
           ],
           "fallback_forecast": [
@@ -18138,6 +18491,17 @@
               "confidence": 60
             }
           ],
+          "data_unavailable": [
+            {
+              "station_id": "ST017",
+              "code": "ERR-DATA-01",
+              "reason": "No tank level"
+            }
+          ],
+          "warehouse_fallbacks": [],
+          "partly_served": [],
+          "unpaired_tankers": [],
+          "cost_note": null,
           "comparison": null,
           "risks": [],
           "approval_blocked": false

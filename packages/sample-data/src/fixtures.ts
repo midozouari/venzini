@@ -41,6 +41,7 @@ import {
   buildRoutes,
   comparePlans,
   computeTanks,
+  dataUnavailable,
   neededFuels,
   priorityRanks,
   quantityLimits,
@@ -381,7 +382,7 @@ function networkFixture(state: GeneratorState): Network {
         reason: fillTemplate('TPL-RISK-H', {
           station: s.id,
           fuel: FUEL_TYPES.find((x) => x.fuel_type_id === t.fuel)!.name,
-          hours: Math.round(t.hours!),
+          hours: Math.floor(t.hours!),
         }),
       })),
   ).sort((a, b) => a.hours_to_stockout - b.hours_to_stockout); // FR-15
@@ -402,13 +403,7 @@ function networkFixture(state: GeneratorState): Network {
     stations,
     warehouses: WAREHOUSES.map((w) => ({ ...w })),
     alerts,
-    data_unavailable: stations
-      .filter((s) => !s.data_available)
-      .map((s) => ({
-        station_id: s.station_id,
-        code: 'ERR-DATA-01' as const,
-        reason: 'No tank level',
-      })),
+    data_unavailable: dataUnavailable(ctx),
   };
 }
 

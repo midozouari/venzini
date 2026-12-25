@@ -71,6 +71,7 @@ export interface TankState {
   capacity: number;
   safety: number;
   level: number | null;
+  /** Rounded down to 0.1 h, as API-09 shows it, so a value never looks safer than the data. */
   hours: number | null;
   risk: RiskLevel | null;
   needs: boolean;
@@ -124,7 +125,7 @@ export function computeTanks(forecasts: Map<string, ForecastResult>): Map<string
         capacity,
         safety,
         level,
-        hours: hours === null ? null : round1(hours),
+        hours: hours === null ? null : Math.floor(hours * 10) / 10,
         risk: riskLevelFromHours(hours),
         needs,
         quantity,
@@ -203,14 +204,14 @@ export function priorityRanks(ctx: PlanContext): Map<string, number> {
   return new Map(candidates.map((c, i) => [c.id, i + 1]));
 }
 
-/** FR-27: the template reason for a station's risk level. */
+/** FR-27: the template reason for a station's risk level, in whole hours rounded down (2 or more here). */
 export function riskReason(ctx: PlanContext, stationId: string): string {
   const r = stationRisk(ctx, stationId);
   const id = { high: 'TPL-RISK-H', medium: 'TPL-RISK-M', low: 'TPL-RISK-L' } as const;
   return fillTemplate(id[r.level], {
     station: stationId,
     fuel: fuelName(r.fuel),
-    hours: Math.round(r.hours ?? 0),
+    hours: Math.floor(r.hours ?? 0),
   });
 }
 
@@ -256,6 +257,8 @@ export interface RouteSpec {
 export interface StopCalc {
   station: string;
   arrival: number;
+  /** Minutes before the delivery window opens (Eq. 20). */
+  wait: number;
   quantities: { fuel: FuelId; litres: number }[];
 }
 
@@ -294,13 +297,14 @@ export function buildRoutes(ctx: PlanContext, specs: RouteSpec[], routeIds: stri
       const leg = distanceBetween(ctx.matrix, prev, sid);
       segments.push({ from: prev, to: sid, km: round1(leg.km), minutes: leg.minutes });
       const s = station(sid);
-      const arrival = Math.max(hhmmToMinutes(s.open), clock + leg.minutes); // Eq. (20)
+      const reached = clock + leg.minutes;
+      const arrival = Math.max(hhmmToMinutes(s.open), reached); // Eq. (20)
       const quantities = neededFuels(ctx, sid);
       const unload = Math.round(
         UNLOADING_BASE_MIN +
           (UNLOADING_MIN_PER_1000L * sum(quantities.map((q) => q.litres))) / 1000,
       ); // Eq. (21)
-      stops.push({ station: sid, arrival, quantities });
+      stops.push({ station: sid, arrival, wait: arrival - reached, quantities });
       clock = arrival + unload;
       prev = sid;
     }
@@ -380,7 +384,6 @@ export function validatePlan(ctx: PlanContext, plan: PlanCalc): void {
 export function unservedReason(ctx: PlanContext, plan: PlanCalc, stationId: string): string {
   const wh = ctx.serving.get(stationId)!;
   const needs = neededFuels(ctx, stationId);
-  const fuels = needs.map((n) => fuelName(n.fuel)).join(' and ');
   const litres = sum(needs.map((n) => n.litres));
   const specs = plan.routes.map((r) => r.spec);
   const failures = new Set<'capacity' | 'compartments' | 'window'>();
@@ -400,17 +403,20 @@ export function unservedReason(ctx: PlanContext, plan: PlanCalc, stationId: stri
       else failures.add('window');
     }
   });
-  if (failures.has('compartments'))
-    return `${fuels} does not fit the remaining tanker compartments at ${wh}`;
+  if (failures.has('compartments')) return fillTemplate('TPL-UNS-COMPARTMENTS', { warehouse: wh });
   if (failures.has('capacity')) {
     const free = Math.max(
       ...plan.routes
         .filter((r) => tanker(r.spec.tanker).warehouse === wh)
         .map((r) => sum(tanker(r.spec.tanker).compartments) - r.litres),
     );
-    return `${fuels} needs ${formatLitres(litres)}, but the tankers of ${wh} have at most ${formatLitres(free)} left`;
+    return fillTemplate('TPL-UNS-CAPACITY', {
+      need: formatLitres(litres),
+      warehouse: wh,
+      free: formatLitres(free),
+    });
   }
-  return `no tanker of ${wh} can reach it inside its delivery window`;
+  return fillTemplate('TPL-UNS-WINDOW', { warehouse: wh });
 }
 
 export function fitsAnywhere(ctx: PlanContext, plan: PlanCalc, stationId: string): boolean {
@@ -442,6 +448,13 @@ export function fitsAnywhere(ctx: PlanContext, plan: PlanCalc, stationId: string
 
 // ---------- PlanView ----------
 
+/** Stations without a tank level (FR-14), in the words of API-09. In the sample both tanks miss it. */
+export function dataUnavailable(ctx: PlanContext): PlanView['data_unavailable'] {
+  return STATIONS.filter((s) =>
+    FUEL_IDS.every((f) => ctx.tanks.get(tankKey(s.id, f))!.level === null),
+  ).map((s) => ({ station_id: s.id, code: 'ERR-DATA-01', reason: 'No tank level' }));
+}
+
 export interface ViewMeta {
   plan_id: string;
   kind: 'optimal' | 'edited';
@@ -466,6 +479,7 @@ export function toPlanView(ctx: PlanContext, plan: PlanCalc, meta: ViewMeta): Pl
         station_name: station(s.station).name,
         stop_order: i + 1,
         est_arrival: localMinutesToIso(DELIVERY_DAY, s.arrival),
+        wait_min: s.wait,
         priority_rank: ctx.rank.get(s.station)!,
         risk_level: risk.level,
         hours_to_stockout: risk.hours,
@@ -535,6 +549,13 @@ export function toPlanView(ctx: PlanContext, plan: PlanCalc, meta: ViewMeta): Pl
     routes,
     unserved: meta.unserved,
     fallback_forecast: fallback,
+    data_unavailable: dataUnavailable(ctx),
+    // The scripted plans serve every station from its closest warehouse, in full, at a known cost, and
+    // every available tanker has a driver.
+    warehouse_fallbacks: [],
+    partly_served: [],
+    unpaired_tankers: [],
+    cost_note: null,
     comparison: meta.comparison,
     risks: meta.risks,
     approval_blocked: meta.risks.some((r) => r.blocks_approval),

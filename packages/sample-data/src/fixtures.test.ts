@@ -4,11 +4,19 @@ import { fileURLToPath } from 'node:url';
 import { roundHalfEven } from '@venzini/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildState, generateFixtures, ROAD_NETWORK_FILE, roadNetworkFile } from './fixtures';
-import { FUEL_PRICE_USD_PER_L, STATIONS, TANKERS } from './master';
+import {
+  FUEL_PRICE_USD_PER_L,
+  STATIONS,
+  TANKERS,
+  UNLOADING_BASE_MIN,
+  UNLOADING_MIN_PER_1000L,
+} from './master';
 import { fitsAnywhere, validatePlan } from './planning';
 import { Fixtures } from './schemas';
 
 const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures');
+const unloading = (litres: number) =>
+  Math.round(UNLOADING_BASE_MIN + (UNLOADING_MIN_PER_1000L * litres) / 1000);
 const readJson = (file: string): unknown =>
   JSON.parse(readFileSync(join(fixturesDir, file), 'utf8'));
 
@@ -129,8 +137,8 @@ describe('optimal plan for 03 Nov 2026 (UI-05, SDD 7.2)', () => {
       f.optimal.view.unserved.map((u) => [u.station_id, u.reason]),
     );
     expect(reasons).toEqual({
-      ST019: 'Diesel needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left',
-      ST006: 'Petrol 95 does not fit the remaining tanker compartments at WH-RIV',
+      ST019: 'the delivery needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left',
+      ST006: 'the delivery does not fit the tanker compartments left at WH-RIV',
     });
   });
 
@@ -163,6 +171,31 @@ describe('optimal plan for 03 Nov 2026 (UI-05, SDD 7.2)', () => {
     expect(f.optimal.view.fallback_forecast).toEqual([
       { station_id: 'ST020', fuel_type_id: 'P95', confidence: 60 },
     ]);
+  });
+
+  it('shows the waits, the hours rounded down as API-09, and the P6-T5 lists', () => {
+    const view = f.optimal.view;
+    for (const r of view.routes) {
+      let clock = Date.parse(r.est_departure);
+      r.stops.forEach((s, i) => {
+        const reached = clock + r.segments[i]!.minutes * 60_000;
+        // Waiting is exactly the time from reaching the station to the opening of its window (Eq. 20).
+        expect(s.wait_min).toBe(Math.max(0, (Date.parse(s.est_arrival) - reached) / 60_000));
+        const litres = s.quantities.reduce((a, q) => a + q.final_l, 0);
+        clock = Date.parse(s.est_arrival) + unloading(litres) * 60_000;
+      });
+    }
+    const hours = view.routes.flatMap((r) =>
+      r.stops.map((s) => [s.station_id, s.hours_to_stockout]),
+    );
+    expect(Object.fromEntries(hours)).toMatchObject({ ST002: 49.9, ST012: 40.4 });
+    expect(view.data_unavailable).toEqual(f.network.data_unavailable);
+    expect([
+      view.warehouse_fallbacks,
+      view.partly_served,
+      view.unpaired_tankers,
+      view.cost_note,
+    ]).toEqual([[], [], [], null]);
   });
 
   it('has a quantity limit for every stop, with each kind of binding limit (BR-28)', () => {

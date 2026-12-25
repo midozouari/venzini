@@ -3,7 +3,12 @@
 // plus the three-year history of dataset/history.ts. Built in memory, never written to the repo;
 // a pinned hash in the tests proves it never changes unnoticed. Fake data only.
 import { createHash } from 'node:crypto';
-import { distanceBetween, type DistanceMatrixResult, toDistanceEntries } from '@venzini/contracts';
+import {
+  distanceBetween,
+  type DistanceMatrixResult,
+  PlanNotes,
+  toDistanceEntries,
+} from '@venzini/contracts';
 import { addDays, displayDate, localMinutesToIso } from '../dates';
 import { buildState, generateFixtures, OPTIMAL_PLAN_ID, PAST_PLAN_ID } from '../fixtures';
 import {
@@ -447,6 +452,7 @@ function addOptimalPlan(t: PlanTables, ctx: BuildContext): void {
     version: view.plan.version,
     time_limited: view.plan.time_limited,
     unserved: view.unserved,
+    notes: optimalNotes(ctx.fx),
     total_km: view.plan.totals.km,
     total_minutes: view.plan.totals.minutes,
     total_litres: view.plan.totals.litres,
@@ -467,6 +473,33 @@ function addOptimalPlan(t: PlanTables, ctx: BuildContext): void {
     });
 }
 
+/** The notes of PL-2211: the values behind the lists of its PlanView. */
+function optimalNotes(fx: Fixtures): PlanNotes {
+  return PlanNotes.parse({
+    fallback_forecast: fx.optimal.view.fallback_forecast,
+    data_unavailable: fx.optimal.view.data_unavailable.map(({ station_id }) => {
+      const tanks = fx.stations.find((s) => s.station_id === station_id)!.tanks;
+      return {
+        station_id,
+        tank_count: tanks.length,
+        missing: tanks
+          .filter((t) => t.current_level_l === null)
+          .map((t) => ({ fuel_type_id: t.fuel_type_id, what: 'tank_level' })),
+      };
+    }),
+  });
+}
+
+/** Nothing was noted for the decided plans of the history. */
+const NO_NOTES = PlanNotes.parse({});
+
+/** The legs along a path of points: km as stored (2 decimals), whole minutes. */
+const segmentsAlong = (matrix: DistanceMatrixResult, path: string[]): RouteRow['segments'] =>
+  path.slice(1).map((to, i) => {
+    const leg = distanceBetween(matrix, path[i]!, to);
+    return { from: path[i]!, to, km: round2(leg.km), minutes: Math.round(leg.minutes) };
+  });
+
 function addOptimalRoute(t: PlanTables, r: Fixtures['optimal']['view']['routes'][number]): void {
   t.route.push({
     route_id: r.route_id,
@@ -480,6 +513,7 @@ function addOptimalRoute(t: PlanTables, r: Fixtures['optimal']['view']['routes']
       fuel_type_id: c.fuel_type_id,
       litres: c.litres,
     })),
+    segments: r.segments,
     est_departure: r.est_departure,
     est_return: r.est_return,
     km: r.totals.km,
@@ -502,6 +536,7 @@ function addOptimalRoute(t: PlanTables, r: Fixtures['optimal']['view']['routes']
       station_id: s.station_id,
       stop_order: s.stop_order,
       est_arrival: s.est_arrival,
+      wait_min: s.wait_min,
       priority_rank: s.priority_rank,
       risk_level: s.risk_level,
       hours_to_stockout: s.hours_to_stockout,
@@ -566,6 +601,7 @@ function addPastPlan(t: PlanTables, ctx: BuildContext): void {
     version: 1,
     time_limited: false,
     unserved: [],
+    notes: NO_NOTES,
     total_km: round2(pastRoutes.reduce((a, r) => a + r.km, 0)),
     total_minutes: pastRoutes.reduce((a, r) => a + r.minutes, 0),
     total_litres: pastRoutes.reduce((a, r) => a + r.litres, 0),
@@ -610,6 +646,7 @@ function addPastTrip(
     driver_id: trip.driver.driver_id,
     color: `route-${ctx.fx.trips.indexOf(trip) + 1}`,
     compartment_plan: fillCompartments(spec.compartments, perFuel),
+    segments: segmentsAlong(ctx.matrix, path),
     est_departure: trip.est_departure,
     est_return: trip.est_return,
     km: round2(km),
@@ -643,6 +680,7 @@ function addPastStop(
     station_id: stationId,
     stop_order: order,
     est_arrival: arrival,
+    wait_min: 0,
     priority_rank: rank,
     risk_level: 'low',
     hours_to_stockout: null,
@@ -703,6 +741,7 @@ function decidedPlanBase(ctx: BuildContext, e: DecisionEntry, isCurrent: boolean
     version: 1,
     time_limited: false,
     unserved: [],
+    notes: NO_NOTES,
     total_cost_usd: e.cost_final,
     created_by: e.manager.id,
     created_at: plusMinutes(e.decided_at, -180),
@@ -740,6 +779,7 @@ function addDecidedStop(
     station_id: fin.station_id,
     stop_order: 1,
     est_arrival: fin.est_arrival,
+    wait_min: 0,
     priority_rank: 1,
     risk_level: 'medium',
     hours_to_stockout: null,
@@ -774,6 +814,7 @@ function decidedRoute(
   trip: { routeId: string; departure: string; back: string; km: number; litres: number },
 ): RouteRow {
   const approved = e.decision === 'approved';
+  const home = tankerSpec(fin.tanker_id).warehouse;
   return {
     route_id: trip.routeId,
     plan_id: e.plan_id,
@@ -785,6 +826,7 @@ function decidedRoute(
       tankerSpec(fin.tanker_id).compartments,
       new Map(fin.quantities.map((q) => [q.fuel_type_id, q.litres])),
     ),
+    segments: segmentsAlong(ctx.matrix, [home, fin.station_id, home]),
     est_departure: trip.departure,
     est_return: trip.back,
     km: round2(2 * trip.km),
