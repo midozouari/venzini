@@ -30,9 +30,11 @@ COPY apps/api apps/api
 RUN pnpm --filter @venzini/api build
 
 # ---- deploy-migrate: the API package with all its dependencies, including the Prisma CLI ----
+# Of src, only the password hash settings stay: the seed imports them (prisma/seed-core.ts).
 FROM build AS deploy-migrate
 RUN pnpm --filter @venzini/api deploy --legacy /out \
-  && rm -rf /out/src /out/dist /out/tsconfig*.json /out/nest-cli.json /out/Dockerfile /out/scripts
+  && find /out/src -type f ! -path /out/src/auth/password-hash-options.ts -delete \
+  && rm -rf /out/dist /out/tsconfig*.json /out/nest-cli.json /out/Dockerfile /out/scripts
 
 # ---- deploy-api: production dependencies only, Prisma's non-PostgreSQL engines removed ----
 FROM build AS deploy-api
