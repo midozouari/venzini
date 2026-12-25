@@ -172,7 +172,7 @@ The same checks run automatically on GitHub on every pull request into `main` an
 
 ## 7. Backend (v1 API, in progress)
 
-`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phase 1 is the foundation: configuration, logging, error handling, a health check, the API documentation (Swagger), Docker and tests. The web app still uses the mock API; it is connected to the server in a later phase.
+`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phases 1 to 6 are done: the foundation (configuration, logging, error handling, health check, Swagger, Docker, tests), the database, login and security, the data endpoints, the forecasts and risks, and the delivery plans with their routes and costs. Editing and approving plans come next (Phase 7). The web app still uses the mock API; it is connected to the server in a later phase.
 
 ### What you need first
 
@@ -204,6 +204,8 @@ Changing it later logs everyone out. `SESSION_IDLE_MIN` (default 30) is how many
 **Rules for every request.** Every `POST`, `PUT`, `PATCH` and `DELETE` (login included) must carry the header `X-Requested-With: venzini`, or the API answers `403` (ERR-AUTH-06); this blocks requests forged by other websites. Swagger adds this header for you. A JSON body may be at most 256 KB; a larger one gets `413` (ERR-VAL-02). Each user may send 120 requests per minute (120 per address before logging in); the next one gets `429`. Each endpoint is open only to the roles of the permission matrix; any other role gets `403` (ERR-AUTH-04).
 
 **Managing users (admin only).** Logged in as `nadia.a`, `GET /api/v1/users` lists the accounts (`page` and `page_size`, 50 by default, 200 at most), `POST /api/v1/users` creates one and `PATCH /api/v1/users/{id}` changes its name, role, status or password. Accounts are never deleted, only deactivated. An admin cannot deactivate their own account, and the last active admin cannot be deactivated or given another role (`400`, ERR-VAL-07). Deactivating an account, changing its role or resetting its password logs that person out at once.
+
+**Delivery plans (manager only).** `POST /api/v1/plans` with `{"delivery_day": "2026-11-03"}` calculates the plan of a day: routes, quantities, times, costs, a reason for every stop, and a reason for every station left out. The day must be one of the 7 forecast days and its resources must be saved. `GET /api/v1/plans?day=2026-11-03` reads the current plan of a day and `GET /api/v1/plans/{id}` any stored plan.
 
 ### Commands
 

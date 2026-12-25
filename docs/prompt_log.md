@@ -3948,5 +3948,73 @@ Entry 122 – P6 Build 4: worker thread, time limit, shutdown, Docker and speed 
   ```
 
 * What Claude Code gave back (1–2 lines): Plans are calculated in a new worker thread each, with a time limit, clean errors for a crash, no answer and a shutdown, and three checked settings. The same plan as the engine called directly on SC-01 to SC-04; the real Docker image makes the SC-01 plan. Found and fixed: the migrate image could not seed an empty database.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted, with both deviations.
 * How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, the full e2e and gitleaks; perf:plans; the real Docker stack started, a plan generated and read back, and the container stopped while one plan was calculated and one waited (exit code 0).
+
+
+Entry 123 – P6: Build 4 accepted, Phase 6 review run
+
+* Prompt (exact):
+
+  ```text
+  This is a new chat, on branch phase-6-routing (last commit bee7777). Follow rule 6 of CLAUDE.md. Check that the working tree is clean; if not, STOP and tell me.
+
+  Build 4 is accepted and its two deviations are approved: mark them in docs/sdd-deviations.md (find the lines with grep). Log this as Entry 123 (append only). Do not commit yet.
+
+  If graphify-out/graph.json exists, update the graph first (code only), so the agents navigate with the current code.
+
+  Then run /phase-review 6. Tell each agent, in addition to the command's text:
+  - Save context: search first, read only the lines needed, never open the prompt log, the backlog or the fixtures in full.
+  - firewall: look above all at the plan endpoints (roles, CSRF, rate limit, IDs in the path, what the errors and logs reveal), the worker thread, the queue (can one user block the others?), and the new settings.
+  - nitpick: check that the tests prove what they claim: the races, the worker failures, TC-AI-03, TC-AI-03b and the known limits written in docs/ai-evaluation.md.
+  - tidy: routing/ is the largest module so far. Files over 300 lines, duplicated logic between the planner, the validator and the view, names, dead code, and comments that no longer match the code.
+  - The two items marked "Open for the Phase 6 review" in the backlog are known: the 11 SonarCloud remarks and the NUL character in path IDs. Judge them, don't rediscover them.
+
+  Fix nothing and commit nothing. When it is finished, STOP and give me:
+  1. captain-drop's verdict and the blockers, if any;
+  2. every finding in one table: severity, agent, file and line, the problem in one simple sentence, the suggested fix, and "fix now" or "later" with the reason;
+  3. the metrics of each agent;
+  4. anything an agent could not check.
+  ```
+
+* What Claude Code gave back (1–2 lines): Both Build 4 deviations marked as approved, and the Phase 6 review: ready to merge, 0 blockers, 26 findings (4 should fix, 22 nice to have). Nothing fixed, nothing committed.
+* What I accepted / rejected / changed: Accepted. I asked to fix the 16 "fix now" findings without the parts marked later, to put the later ones in the backlog, and to test the login field and `%FF` too.
+* How I verified it (tests, manual trace, diff): nitpick ran test:cov (2,016 tests passed, 97.58% statements, 93.96% branches); firewall and tidy ran lint and typecheck; the reports are in docs/reviews/phase-6/.
+
+
+Entry 124 – P6: review findings fixed, end of Phase 6
+
+* Prompt (exact):
+
+  ```text
+  Yes: fix the 16 "fix now" findings on phase-6-routing, without the parts marked later, and add the later items to the backlog with their IDs. Log this as Entry 124. Follow rule 6; work from docs/reviews/phase-6/phase-review.md and open the other review files only for a finding you are fixing.
+
+  ALSO
+  - The possible NUL fault in the login field (packages/contracts/src/auth.ts:6): write the test first. If it answers 500, fix it so that it gives the same answer as any wrong login. Check the %FF case the same way, test first.
+  - docs/ai-evaluation.md: add the limit that in all 10 TC-AI-03b instances the best plan serves every station, so choosing which station to leave out is not compared with the optimum. Name what covers it partly (SC-02, TC-AI-03).
+
+  RULES
+  - One finding at a time. For the test findings, prove that the new test really fails without the thing it protects: for example, QA-P6-02 must fail when the exchange move is switched off with withoutMoves.
+  - The refactors change no result: SC-01, SC-02, SC-03c, SC-04, the 10 instances and TC-AI-03 give exactly the same numbers as before. If one number changes, STOP.
+  - If a fix turns out bigger than described, leave it, move it to the backlog and tell me.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the full e2e, with nothing else running, and gitleaks on the staged files.
+
+  IF EVERYTHING PASSES
+  1. Update the phase status in CLAUDE.md and README (Phase 6 done).
+  2. Commit in logical commits (no AI attribution), push, and watch the 8 checks of PR 24.
+  3. Only if all 8 are green: give PR 24 its final description (what was built, results, known limits), mark it ready, merge it into main with a regular merge commit, delete the remote branch, and check that CI on main is green.
+  If anything is red or unclear: STOP before the merge and tell me.
+
+  Report: the findings fixed and the ones moved to later, the proof for each new test, the unchanged results, test counts, coverage, the merge commit, the CI of main, and anything done differently. Do not start Phase 7.
+  ```
+
+  Sent while the work was running:
+
+  ```text
+  Keep a "Progress" list at the end of docs/reviews/phase-6/phase-review.md: each finding with done, left or moved to later. Update it after each one. If the chat is compacted, read Entry 124 (find it with grep) and that list, check git status, then continue without redoing finished work. Remove the list before the commit.
+  ```
+
+* What Claude Code gave back (1–2 lines): The 16 findings fixed without the parts marked later, the login and `%FF` faults confirmed by a test and fixed, the later items in the backlog. New item for later: a NUL character in a free-text body field answers 500 (SEC-P6-05).
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): each new test was seen failing without what it protects; every plan of the 4 scenarios, the 10 and the 20 known instances and TC-AI-03 is identical before and after; the old and new validator agree on 5,100 broken plans; lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, the full e2e and gitleaks.

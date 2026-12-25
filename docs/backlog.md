@@ -198,15 +198,7 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Open for later (P6-T4, Entry 113).** The test kit `apps/api/src/testing/routing-kit.ts` gives the ranks 0, 1, 2… instead of 1, 2, 3… (`kitProblem`). The order of the stations is right, but each unserved station weighs 1 too much in key 2 of Equation 23. Kept on purpose: the 10 instances of TC-AI-03b use the kit and must not change. Real plans are not affected: their ranks come from ALG-03. `objective.spec.ts` sets its own ranks.
 
-**Open for the Phase 6 review (P6-T4, Entry 114).** SonarCloud lists 11 style remarks on PR #24. They do not block the quality gate:
-
-- `toSorted` or a separate statement for a sort (S4043): `apps/api/src/routing/engine/allocation.ts`, `plan-validator.ts` and `preflight.ts`.
-- Nested template literals (S4624): `apps/api/src/routing/engine/compartments.ts`.
-- Cognitive complexity 17, limit 15 (S3776): `checkClosest` in `apps/api/src/routing/engine/plan-validator.ts`.
-- Optional chain (S6582): `apps/api/src/routing/engine/plan-validator.ts`.
-- `.includes()` instead of `.some()` (S7765): `apps/api/src/routing/engine/plan-validator.ts` and `apps/api/src/cost/engine/cost-calculator.ts`.
-- `toHaveLength` (S5906): `apps/api/src/routing/routing.module.spec.ts`.
-- `codePointAt` (S7758) and `Number.parseInt` (S7773): `packages/contracts/src/random.ts`. The sample data depends on this file, so its pinned hash must not change.
+**Closed in the Phase 6 review (CQ-P6-13, Entry 124).** SonarCloud listed 11 style remarks on PR #24. 8 are fixed, and S5906 is gone with the code it was about. Two stay, both in `packages/contracts/src/random.ts`: `codePointAt` (S7758) would change the pinned sample data, and `Number.parseInt` (S7773) brings nothing in a file that must not change. To do by hand: mark these two as accepted in SonarCloud.
 
 **Open for Phase 9 (P6-T1, Entry 110).** When an order is larger than any tanker of its warehouse, the size cap fills the deciding fuel first, so the second fuel can get 0 L (listed unserved, reason `capacity`); look at this again with real data.
 
@@ -285,8 +277,27 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 
 **Open for later (P6-T5, Entry 120).** A partly served fuel does not say why (stock or tanker size): the engine does not give the cause.
 
-**Open for the Phase 6 review (P6-T5, Entry 120).** `PATCH /trips/%00` and `PATCH /stations/%00` (a NUL character as the ID) answer 500 ERR-SYS-01 instead of 404, because PostgreSQL text cannot hold it. No data is touched. `GET /plans/:id` had the same fault and is fixed; best fixed once for every ID in the path.
+**Closed in the Phase 6 review (SEC-P6-01, SEC-P6-02, Entry 124).** A NUL character (`%00`) or a badly encoded ID (`%FF`) in the path answered 500 instead of 404. One `@IdParam` for every free-text ID, and the exception filter for `%FF`. The same fault in the login field now answers 401 like any wrong login.
 
 **Open for Phase 8 (P6-T5, Entry 122).** On a plan of a later day, the page says from which day the hours to stockout are counted: the plan ranks by the hours left on the delivery day, but shows the hours of API-09, counted from the first forecast day.
 
 **Open for later (P6-T6, Entry 122).** CI never builds the Docker images. The `migrate` image could not seed an empty database from P3-T2 until P6-T6 (the seed imports a file of `src` that the image deleted), and no check saw it. Add a CI job that builds the stack, waits for it and logs in.
+
+**Open after the Phase 6 review (Entry 124).** Findings left for later; details in `docs/reviews/phase-6/`.
+
+- **Phase 7 (start), CQ-P6-02 (rest):** split `plan-validator.ts` by subject (loads, times, stock, costs). The new files keep the rule: only `routing-types` is imported.
+- **Phase 7, QA-P6-05:** race tests with a second plan of version 1 made current during the calculation, and with only the resources locked.
+- **Phase 7, CQ-P6-05 and CQ-P6-08 (rest):** one `costFromStored` in the cost module for the shown costs of `plan-view.ts`; use `costFlag` in `notesOf`, or say that it exists for the validator.
+- **Phase 7, CQ-P6-06:** split `planningProblem` and `planRows`; the replans need parts of both.
+- **Phase 7, CQ-P6-16:** `VenziniError` takes `{ field, details, variant }` instead of five arguments in a row, at the first task that needs a second variant.
+- **Phase 7, check again: SEC-P6-03**, when the replans use the queue.
+- **Phase 8, SEC-P6-03:** a limit on the plan queue (one generation per user, a small total) and a time limit on database queries. Needs a decision: no error code of the SRS or SDD fits a refused request.
+- **Phase 8, SEC-P6-04:** a memory limit for the routing worker (`resourceLimits`), from a measurement on 100 stations, with the final container sizes.
+- **Phase 8, SEC-P6-05 (found while fixing SEC-P6-01):** a NUL character in a free-text body field (user name and new login, station name and region) answers 500 instead of 400. Admins and managers only; nothing is stored. Best fixed once in the contracts, for every text field.
+- **Phase 8, CQ-P6-04 with CQ-P5-03:** one `firstForecastDay`, with `addDays` and `localDate`, in `apps/api/src/data/dates.ts`, for `PlanService` and `RiskService`.
+- **Phase 8, CQ-P6-11 (rest):** move the refusals of the mock's API-11 handler into one function, so its complexity exception shrinks.
+- **Phase 8, CQ-P6-17 (rest):** a compare function for the `.sort()` calls of older files, `apps/api/src/data/engine/select-matrix.ts` included.
+- **P8-T9, CQ-P6-03:** move the moves of `local-search.ts` to `moves.ts` and name the states of `shakes`. The order of the random draws must not change; run the evaluation again.
+- **P8-T9, CQ-P6-10:** filter "requested litres above 0" once, in the `Network` constructor.
+- **With the file splits, CQ-P6-12:** clearer names for `Trip`, `pair()`, `View`, `Network` and the three test kits.
+- **Later, QA-P6-06 (rest):** a test for missing unloading times (`planning-input.repository.ts`): the seed always has them, and the result is a safe 500.
