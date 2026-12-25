@@ -1,7 +1,8 @@
 // ALG-04 local search (SDD 5.9.4, FR-41), on a complete plan. Each warehouse is searched alone:
 // - 2-opt: reverses a part of one trip; relocate: moves one station to any position of another trip of the
 //   warehouse; whole trip: moves a trip to another tanker of the warehouse, or swaps two trips. The target may
-//   be an empty first trip, or the empty second trip of a tanker whose first is not empty;
+//   be an empty first trip, or the empty second trip of a tanker whose first is not empty. Exchange: two
+//   served stations of two trips of the warehouse change places, each at the other's position;
 // - a move is kept only if every rule of the construction still holds and Equation 23 strictly improves.
 //   First improvement: the next pass starts at once with a new list of moves;
 // - when no move improves, a shake: from the best plan, 3 random feasible moves, then the search again. When
@@ -16,7 +17,13 @@
 // gives shouldStop().
 import { hashString, Rng } from '@venzini/contracts';
 import { allocate } from './allocation';
-import { type Construction, inserted, type TankerTrips, type Trips } from './construction';
+import {
+  type Construction,
+  inserted,
+  type StopLoad,
+  type TankerTrips,
+  type Trips,
+} from './construction';
 import { addObjective, compareObjective, type Objective, ZERO } from './objective';
 import {
   emptyFuels,
@@ -49,11 +56,14 @@ interface Ends {
   targetTrip: Trip;
 }
 
+export type MoveKind = Move['kind'];
 export type Move =
   | { kind: 'two_opt'; tanker: TankerTrips; trip: Trip; from: number; to: number }
   | ({ kind: 'relocate'; index: number; position: number } & Ends)
   /** The two trips change places; one of them may be empty (the trip then moves to the other tanker). */
-  | ({ kind: 'whole_trip' } & Ends);
+  | ({ kind: 'whole_trip' } & Ends)
+  /** Station `index` of the trip and station `targetIndex` of the target trip change places. */
+  | ({ kind: 'exchange'; index: number; targetIndex: number } & Ends);
 
 interface Change {
   tanker: TankerTrips;
@@ -97,9 +107,32 @@ function relocations(
   return moves;
 }
 
+/** Every trip of the tankers, the empty ones included. */
+const slotsOf = (tankers: readonly TankerTrips[]) =>
+  tankers.flatMap((tanker) => TRIPS.map((trip) => ({ tanker, trip })));
+
+/** Every pair of stations of two different trips, each pair once. */
+function exchanges(tankers: readonly TankerTrips[]): Move[] {
+  const slots = slotsOf(tankers);
+  return slots.flatMap((a, i) =>
+    slots.slice(i + 1).flatMap((b) =>
+      a.tanker.trips[a.trip].flatMap((_, index) =>
+        b.tanker.trips[b.trip].map((_stop, targetIndex): Move => ({
+          kind: 'exchange',
+          ...a,
+          index,
+          target: b.tanker,
+          targetTrip: b.trip,
+          targetIndex,
+        })),
+      ),
+    ),
+  );
+}
+
 /** Every pair of trips that may change places, each pair once; an empty trip only of another tanker. */
 function wholeTrips(tankers: readonly TankerTrips[]): Move[] {
-  const slots = tankers.flatMap((tanker) => TRIPS.map((trip) => ({ tanker, trip })));
+  const slots = slotsOf(tankers);
   const filled = (s: { tanker: TankerTrips; trip: Trip }) => s.tanker.trips[s.trip].length > 0;
   return slots.flatMap((a, i) =>
     slots.slice(i + 1).flatMap((b): Move[] => {
@@ -125,6 +158,7 @@ export function movesOf(tankers: readonly TankerTrips[]): Move[] {
       ),
     ]),
     ...wholeTrips(tankers),
+    ...exchanges(tankers),
   ];
 }
 
@@ -134,6 +168,19 @@ const promoted = (c: Change): Change =>
 
 const pair = <T>(trip: Trip, at: T, other: T): [T, T] => (trip === 0 ? [at, other] : [other, at]);
 const otherTrip = (t: TankerTrips, trip: Trip) => t.trips[trip === 0 ? 1 : 0];
+
+/** What the trip and the target trip hold after a move between two trips. */
+function afterMove(
+  m: Exclude<Move, { kind: 'two_opt' }>,
+): [readonly StopLoad[], readonly StopLoad[]] {
+  const stops = m.tanker.trips[m.trip];
+  const targets = m.target.trips[m.targetTrip];
+  if (m.kind === 'whole_trip') return [targets, stops];
+  const stop = stops[m.index]!;
+  if (m.kind === 'exchange')
+    return [stops.with(m.index, targets[m.targetIndex]!), targets.with(m.targetIndex, stop)];
+  return [stops.filter((_, i) => i !== m.index), inserted(targets, m.position, stop)];
+}
 
 /** The new trips of the tankers a move touches. The plan itself is not changed. */
 function changesOf(m: Move): Change[] {
@@ -151,14 +198,7 @@ function changesOf(m: Move): Change[] {
     ];
   }
   const { target, targetTrip } = m;
-  // What each of the two trips holds after the move.
-  const [mine, theirs] =
-    m.kind === 'whole_trip'
-      ? [target.trips[targetTrip], stops]
-      : [
-          stops.filter((_, i) => i !== m.index),
-          inserted(target.trips[targetTrip], m.position, stops[m.index]!),
-        ];
+  const [mine, theirs] = afterMove(m);
   if (target === tanker)
     return [promoted({ tanker, trips: pair(trip, mine, theirs), changed: [true, true] })];
   return [
@@ -280,6 +320,7 @@ class WarehouseSearch {
     warehouseId: string,
     private readonly tankers: readonly TankerTrips[],
     seed: number,
+    private readonly without: ReadonlySet<MoveKind>,
   ) {
     this.home = warehouseId;
     this.rng = new Rng(hashString(`${seed}|${warehouseId}`));
@@ -339,12 +380,17 @@ class WarehouseSearch {
     for (const [id, rows] of this.best.rows) this.plan.rows.set(id, rows);
   }
 
+  private movesNow(): Move[] {
+    const moves = movesOf(this.tankers);
+    return this.without.size === 0 ? moves : moves.filter((m) => !this.without.has(m.kind));
+  }
+
   /** A new pass with a new list of moves; with no move at all, only the rebuild of a shake can help. */
   private pass(): void {
-    this.moves = movesOf(this.tankers);
+    this.moves = this.movesNow();
     if (this.moves.length === 0) {
       this.toBest();
-      this.moves = movesOf(this.tankers);
+      this.moves = this.movesNow();
       if (this.moves.length === 0) this.shakes = 0;
     }
     this.next = 0;
@@ -463,13 +509,20 @@ function retryUnserved(plan: PlanState, budget: Budget): Set<string> | null {
   return changed;
 }
 
-/** Improves a complete plan in place; whether shouldStop() stopped it. */
-export function improve(plan: PlanState, options: Required<SolveOptions>): boolean {
+/**
+ * Improves a complete plan in place; whether shouldStop() stopped it. `without`: moves left out, only for the
+ * comparisons of test/ai (PlannerOptions.withoutMoves).
+ */
+export function improve(
+  plan: PlanState,
+  options: Required<SolveOptions>,
+  without: ReadonlySet<MoveKind> = new Set(),
+): boolean {
   const budget = new Budget(plan.construction, options.maxEvals, options.shouldStop);
   const searches = new Map(
     [...plan.ctx.pairing.pairs.keys()].map((id) => {
       const tankers = plan.construction.tankers.filter((t) => t.pair.tanker.homeWarehouseId === id);
-      return [id, new WarehouseSearch(plan, id, tankers, options.seed)];
+      return [id, new WarehouseSearch(plan, id, tankers, options.seed, without)];
     }),
   );
   while (searchAll([...searches.values()], budget)) {

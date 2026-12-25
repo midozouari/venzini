@@ -3,7 +3,7 @@ import { Alg05CostCalculator } from '../../cost/engine/cost-calculator';
 import { type KitTrips, planState, tripsOf } from '../../testing/plan-kit';
 import { type KitProblem, type KitStation, kitProblem, oneDepot } from '../../testing/routing-kit';
 import { InsertionLocalSearchPlanner } from './insertion-local-search-planner';
-import { IDLE_EVALS, improve, type Move, movesOf, tryMove } from './local-search';
+import { IDLE_EVALS, improve, type Move, type MoveKind, movesOf, tryMove } from './local-search';
 import type { PlanState } from './placement';
 import { HardRulePlanValidator } from './plan-validator';
 import type { SolveOptions } from './route-planner';
@@ -62,6 +62,21 @@ const whole = (plan: PlanState, a: [string, 0 | 1], b: [string, 0 | 1]): Move =>
   trip: a[1],
   target: tanker(plan, b[0]),
   targetTrip: b[1],
+});
+
+/** Two stations of two trips change places. */
+const exchange = (
+  plan: PlanState,
+  [a, trip, index]: [string, 0 | 1, number],
+  [b, targetTrip, targetIndex]: [string, 0 | 1, number],
+): Move => ({
+  kind: 'exchange',
+  tanker: tanker(plan, a),
+  trip,
+  index,
+  target: tanker(plan, b),
+  targetTrip,
+  targetIndex,
 });
 
 /** The move is refused and changes nothing; `relaxed`, the same plan without the rule, allows it. */
@@ -261,6 +276,155 @@ describe('whole trip: a trip to another tanker, or two trips swapped', () => {
 });
 
 const never = { seed: 42, maxEvals: 200_000, shouldStop: () => false };
+
+describe('exchange: two stations of two trips change places', () => {
+  it('each takes the position of the other', () => {
+    const k = two([st('A', 5, 0), st('B', 6, 0), st('C', 7, 0), st('D', 8, 0), st('E', 9, 0)]);
+    const plan = planState(kitProblem(k), { T1: [['A', 'B', 'C'], []], T2: [['D', 'E'], []] });
+    expect(tryMove(plan, exchange(plan, ['T1', 0, 1], ['T2', 0, 0]), true)).toBe(true);
+    expect(tripsOf(plan)).toEqual(['T1: A D C | ', 'T2: B E | ']);
+    expect(plan.construction.evaluations).toBe(1);
+  });
+
+  // Four orders of 5,000 L and trips of 10,000 L: A and B lie 20 km east, C and D 20 km west.
+  const full = [
+    st('A', 20, 5, 5000),
+    st('B', 20, 6, 5000),
+    st('C', -20, 5, 5000),
+    st('D', -20, 6, 5000),
+  ];
+  const one: Partial<KitProblem> = { tankers: [{ id: 'T1', home: 'W1', sizes: [10_000] }] };
+  const cases: [string, KitProblem, KitTrips, ['T1' | 'T2', 0 | 1], string[]][] = [
+    [
+      'of two tankers',
+      two(full),
+      { T1: [['A', 'C'], []], T2: [['B', 'D'], []] },
+      ['T2', 0],
+      ['T1: A B | ', 'T2: C D | '],
+    ],
+    [
+      'of one tanker',
+      oneDepot(full, one),
+      {
+        T1: [
+          ['A', 'C'],
+          ['B', 'D'],
+        ],
+      },
+      ['T1', 1],
+      ['T1: A B | C D'],
+    ],
+  ];
+
+  it.each(cases)('two full trips %s: only an exchange helps', (_name, k, trips, to, after) => {
+    const plan = planState(kitProblem(k), trips);
+    const start = tripsOf(plan);
+    const others = movesOf(plan.construction.tankers).filter((m) => m.kind !== 'exchange');
+    expect(others.length).toBeGreaterThan(0);
+    for (const move of others) expect(tryMove(plan, move)).toBe(false);
+    expect(tripsOf(plan)).toEqual(start);
+    const move = () => exchange(plan, ['T1', 0, 1], [...to, 0]);
+    expect(tryMove(plan, move())).toBe(true);
+    expect(tripsOf(plan)).toEqual(after);
+    // Back again costs more: refused by the search, allowed in a shake.
+    expect(tryMove(plan, move())).toBe(false);
+    expect(tripsOf(plan)).toEqual(after);
+    expect(tryMove(plan, move(), true)).toBe(true);
+    expect(tripsOf(plan)).toEqual(start);
+  });
+
+  it.each(cases)(
+    'full trips %s: the same seed gives the same plan, whatever the order of the input',
+    (_name, k, trips) => {
+      const problem = kitProblem(k);
+      const shuffled: RoutingProblem = {
+        ...problem,
+        stations: [...problem.stations].reverse(),
+        tankers: [...problem.tankers].reverse(),
+        drivers: [...problem.drivers].reverse(),
+      };
+      for (const seed of [1, 2, 3]) {
+        const [a, b, c] = [problem, problem, shuffled].map((p) => {
+          const plan = planState(p, trips);
+          improve(plan, { ...never, seed });
+          return { trips: tripsOf(plan), km: km(plan), evaluations: plan.construction.evaluations };
+        });
+        expect(b).toEqual(a);
+        expect(c).toEqual(a);
+        // East and west apart: 2 × (√425 + 1 + √436) km, each distance rounded to 0.01.
+        expect(a!.km).toBe(2 * (2062 + 100 + 2088));
+      }
+    },
+  );
+
+  it('refused by the capacity of one of the trips', () => {
+    const trips: KitTrips = { T1: [['A'], []], T2: [['B', 'C'], []] };
+    const k = (litres: number) => two([st('A', 5, 0, 6000), st('B', 6, 0), st('C', 7, 0, litres)]);
+    refused(k(4100), k(4000), trips, (p) => exchange(p, ['T1', 0, 0], ['T2', 0, 0]));
+  });
+
+  it('refused by the compartments, although the litres fit', () => {
+    const trips: KitTrips = { T1: [['A'], []], T2: [['B', 'C'], []] };
+    const k = (f: string) => two([fuel('A', 5, 'P95'), fuel('B', 6, f), fuel('C', 7, f)]);
+    refused(k('DIESEL'), k('P95'), trips, (p) => exchange(p, ['T1', 0, 0], ['T2', 0, 0]));
+  });
+
+  it('refused by a window at the new position', () => {
+    // After C (05:05, 18 minutes there, 15 km back past W1), A is reached at 05:38 instead of 05:10.
+    const trips: KitTrips = { T1: [['A'], []], T2: [['C', 'B'], []] };
+    const k = (close: number) =>
+      two([st('A', -10, 0, 1000, { close }), st('B', 10, 0), st('C', 5, 0)]);
+    refused(k(337), k(338), trips, (p) => exchange(p, ['T1', 0, 0], ['T2', 0, 1]));
+  });
+
+  // With A (20 km) instead of B (5 km) on the first trip: back at 05:58, reload, C (10 km) at 06:38.
+  it.each<[string, KitTrips, (p: PlanState) => Move]>([
+    [
+      'of the target tanker',
+      { T1: [['A'], []], T2: [['B'], ['C']] },
+      (p) => exchange(p, ['T1', 0, 0], ['T2', 0, 0]),
+    ],
+    [
+      'of the first tanker',
+      { T1: [['B'], ['C']], T2: [['A'], []] },
+      (p) => exchange(p, ['T1', 0, 0], ['T2', 0, 0]),
+    ],
+    [
+      'of the same tanker',
+      { T1: [['B'], ['C', 'A']], T2: [[], []] },
+      (p) => exchange(p, ['T1', 0, 0], ['T1', 1, 1]),
+    ],
+  ])('refused by the second trip %s, which would leave too late', (_name, trips, move) => {
+    const k = (close: number) =>
+      two([st('A', 20, 0), st('B', 5, 0), st('C', 0, 10, 1000, { close })]);
+    refused(k(397), k(398), trips, move);
+  });
+
+  it('left out for a comparison, the search cannot leave two full trips of one tanker', () => {
+    const [, k, trips] = cases[1]!;
+    const searched = (without: MoveKind[]) => {
+      const plan = planState(kitProblem(k), trips);
+      improve(plan, never, new Set(without));
+      return tripsOf(plan);
+    };
+    expect(searched(['exchange'])).toEqual(['T1: A C | B D']);
+    expect(searched([])).not.toEqual(['T1: A C | B D']);
+  });
+
+  it('lists each pair of stations of two trips once', () => {
+    const k = two([st('A', 5, 0), st('B', 6, 0), st('C', 7, 0), st('D', 8, 0)]);
+    const plan = planState(kitProblem(k), { T1: [['A', 'B'], ['C']], T2: [['D'], []] });
+    const pairs = movesOf(plan.construction.tankers).flatMap((m) =>
+      m.kind === 'exchange'
+        ? [
+            m.tanker.trips[m.trip][m.index]!.stationId +
+              m.target.trips[m.targetTrip][m.targetIndex]!.stationId,
+          ]
+        : [],
+    );
+    expect(pairs).toEqual(['AC', 'BC', 'AD', 'BD', 'CD']);
+  });
+});
 
 describe('the shake takes stations out and inserts the unserved ones first', () => {
   // One 10,000 L compartment and windows that close at 05:30: only one of the two orders can be delivered.

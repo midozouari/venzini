@@ -1,5 +1,5 @@
 // InsertionLocalSearchPlanner (SDD module table; ALG-04, SDD 5.9.4; AIC-03): the preflight, the pairs, the
-// cheapest-insertion construction, the local search (2-opt, relocate, whole trips, shakes, retries of the
+// cheapest-insertion construction, the local search (2-opt, relocate, whole trips, exchanges, shakes, retries of the
 // stations left without a stop), then the completed routes and their cost. The construction always runs to the end; the evaluation
 // budget and shouldStop() only stop the search, so a plan is always complete (point g).
 //
@@ -8,7 +8,7 @@
 import type { CostCalculator } from '../../cost/engine/cost-calculator';
 import { StockLedger } from './allocation';
 import { Construction } from './construction';
-import { improve } from './local-search';
+import { improve, type MoveKind } from './local-search';
 import { Network } from './network';
 import { PlanObjective } from './objective';
 import { type PlanState, placeStation } from './placement';
@@ -30,10 +30,13 @@ export interface PlannerOptions {
    * every rule, and RoutingModule never passes this option.
    */
   withoutChecks?: readonly FeasibilityCheck[];
+  /** TESTS ONLY: moves of the local search left out, to measure what one brings (eval:routing). */
+  withoutMoves?: readonly MoveKind[];
 }
 
 export class InsertionLocalSearchPlanner implements RoutePlanner {
   private readonly checks: ReadonlySet<FeasibilityCheck>;
+  private readonly withoutMoves: ReadonlySet<MoveKind>;
 
   constructor(
     private readonly cost: CostCalculator,
@@ -41,6 +44,7 @@ export class InsertionLocalSearchPlanner implements RoutePlanner {
   ) {
     const off = new Set(options.withoutChecks ?? []);
     this.checks = new Set(FEASIBILITY_CHECKS.filter((c) => !off.has(c)));
+    this.withoutMoves = new Set(options.withoutMoves ?? []);
   }
 
   solve(problem: RoutingProblem, options: SolveOptions = {}): PlanOutcome {
@@ -69,11 +73,15 @@ export class InsertionLocalSearchPlanner implements RoutePlanner {
     };
     // One loop in global priority order: the stock a station takes depends on the stations before it.
     for (const station of net.stations) placeStation(plan, station);
-    const timeLimited = improve(plan, {
-      seed: options.seed ?? DEFAULT_SEED,
-      maxEvals: options.maxEvals ?? DEFAULT_MAX_EVALS,
-      shouldStop: options.shouldStop ?? (() => false),
-    });
+    const timeLimited = improve(
+      plan,
+      {
+        seed: options.seed ?? DEFAULT_SEED,
+        maxEvals: options.maxEvals ?? DEFAULT_MAX_EVALS,
+        shouldStop: options.shouldStop ?? (() => false),
+      },
+      this.withoutMoves,
+    );
     const rows = [...plan.rows.values()];
     const lists = {
       unserved: rows.flatMap((r) => r.unserved),
