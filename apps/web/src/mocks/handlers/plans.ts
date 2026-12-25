@@ -294,13 +294,19 @@ export const planHandlers = [
       const existing = store.state.plans.get(day);
       if (res?.locked || existing?.current.view.plan.status === 'decided')
         return fail('ERR-VAL-04', { day: displayDay(day) });
+      // SM-01: refused, so the decisions already made are never lost.
+      if (existing?.current.view.plan.status === 'partly_decided')
+        return fail('ERR-VAL-04', { day: displayDay(day) }, { variant: 'partly_decided' });
       if (!res) return fail('ERR-PLAN-02', { day: displayDay(day) });
       if (!res.tankers.some((t) => t.available))
         return fail('ERR-PLAN-01', { missing: 'no tankers', day: displayDay(day) });
       if (!res.drivers.some((d) => d.available))
         return fail('ERR-PLAN-01', { missing: 'no drivers', day: displayDay(day) });
       if (res.stock.every((s) => s.stock_l === 0))
-        return fail('ERR-PLAN-01', { missing: 'no fuel stock', day: displayDay(day) });
+        return fail('ERR-PLAN-01', {
+          missing: 'no fuel stock at any warehouse',
+          day: displayDay(day),
+        });
 
       const record = day === DEMO_DAY ? clone(fixtures.optimal) : planForDay(day);
       const first = day === DEMO_DAY && !store.state.planArchive.has(FIXTURE_PLAN_ID);
@@ -310,7 +316,7 @@ export const planHandlers = [
         current: record,
         baseline: record,
         scriptBase: first,
-        usedReplans: existing?.usedReplans ?? new Set(),
+        usedReplans: new Set(),
         rejected: new Set(),
         edits: [],
       };
