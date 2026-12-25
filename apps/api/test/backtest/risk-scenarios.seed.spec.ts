@@ -14,7 +14,7 @@ import type { ForecastResult } from '../../src/forecast/engine/forecast-engine';
 import { statisticalForecast } from '../../src/forecast/engine/stat/statistical-engine';
 import { Alg03RiskScorer } from '../../src/risk/engine/alg03-risk-scorer';
 import type { RiskResult, StationRiskInput } from '../../src/risk/engine/risk-scorer';
-import { highRiskReason } from '../../src/risk/network-view';
+import { highRiskReason } from '../../src/explanation/risk-reasons';
 import { inputFor, loadSampleData } from './forecast-backtest';
 
 const key = (a: string, b: string) => `${a}|${b}`;

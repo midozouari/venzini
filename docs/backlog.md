@@ -175,20 +175,40 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or move into the backtest (`apps/api/test/backtest/`).
 
-**Open for Phase 6, first task (P4 review, P5-T7, P5-T8).** The local API tests fail on Prisma's migration lock (P1002, "Timed out trying to acquire a postgres advisory lock", 10 s) when many test files start together: each file creates its own schema and runs `prisma migrate deploy` (`apps/api/test/support/test-app.ts`), and every deploy waits for the same advisory lock. First seen once in Phase 4 (coverage run). In P5-T8 the API tests and the coverage run failed on it four times in a row, each time in a different file before any test ran; every such file passed when run alone, so the local coverage report could not be written. Find a real fix, for example migrate one template schema once and copy or reuse it for each file, not only a longer timeout.
+**Closed in P6-T0 (P4 review, P5-T7, P5-T8).** The local API tests fail on Prisma's migration lock (P1002, "Timed out trying to acquire a postgres advisory lock", 10 s) when many test files start together: each file creates its own schema and runs `prisma migrate deploy` (`apps/api/test/support/test-app.ts`), and every deploy waits for the same advisory lock. First seen once in Phase 4 (coverage run). In P5-T8 the API tests and the coverage run failed on it four times in a row, each time in a different file before any test ran; every such file passed when run alone, so the local coverage report could not be written. Find a real fix, for example migrate one template schema once and copy or reuse it for each file, not only a longer timeout. **Done:** Prisma Migrate takes one advisory lock with a fixed key (`pg_advisory_lock(72707369)`) for every deploy, whatever the schema. `test/support/test-app.ts` now sets `PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1` (Prisma ≥ 5.3.0, still documented for v7) for the deploys of the per-file test schemas only: each file has its own new schema, and no migration changes anything shared by the whole database (no roles, default privileges or extensions). Checked on Prisma 7.10.1: with the lock held by another session, a deploy with the variable finished in 6.3 s and one without it failed with P1002. The dev database, the seed, Docker and CI deployments keep the lock. Proof: `pnpm test:api` 3 times in a row (119 s, 116 s, 124 s; 124 s before the fix) and the coverage run, all green, no P1002.
 
 **Open for Phase 8, task: find the cause (P4-T5, P5-T3, P5-T8).** E2E on Firefox is sometimes slow or flaky:
 - the forecast-screen test timed out waiting for the station picker search box once (Dec 2026), and passed 5 of 5 on rerun;
 - about 17 minutes instead of the usual 3–4 on 23 Dec 2026 (P5-T3, pull request #22), and passed;
 - 14 min 40 s on 24 Dec 2026 (P5-T8 review fixes, commit 3a6f636), the third slow run, with the web app unchanged, and passed.
 
-**Open for Phase 6 (P4-T3).** Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).
+**Closed in P6-T5, Build 3b (`plans-races.e2e-spec.ts`).** (P4-T3) Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).
 
-**Open for Phase 6 (P4-T6).** SRS FR-11 and FR-12 alternative flow (SDD API-07 side effect): after a resources save, a current draft plan built on an older version must show `resources_changed: true` and a "Regenerate" action. The flag lives on the plan read (API-10), so it is tested with the plans in Phase 6.
+**Closed in P6-T5, Build 3b (`plans-generate.e2e-spec.ts`, UC-05 flow).** (P4-T6) SRS FR-11 and FR-12 alternative flow (SDD API-07 side effect): after a resources save, a current draft plan built on an older version must show `resources_changed: true` and a "Regenerate" action. The flag lives on the plan read (API-10), so it is tested with the plans in Phase 6.
 
-**Open for Phase 6 (P5-T7, FR-27, TC-AI-04c).** Every plan stop gets its reason (`stop.reason`, API-11), medium and low risk included: the TPL-RISK-H family (with H1, H0 and HE), TPL-RISK-M and TPL-RISK-L, with hours rounded down as in API-09, and the FR-27 generic reason (risk level and time to stockout only) when template data is missing. Then turn the todo in `apps/api/test/api/tc-ai-04c-coverage.e2e-spec.ts` ("every medium- and low-risk station has a reason") into a real test that counts stops without a reason (0). The API-09 contract stays as it is: today it gives a reason only for high-risk tanks (16 seeded stations, 5 medium and 11 low, have none).
+**Closed in P6-T5, Build 3b (`tc-ai-04c-coverage.e2e-spec.ts`).** (P5-T7, FR-27, TC-AI-04c) Every plan stop gets its reason (`stop.reason`, API-11), medium and low risk included: the TPL-RISK-H family (with H1, H0 and HE), TPL-RISK-M and TPL-RISK-L, with hours rounded down as in API-09, and the FR-27 generic reason (risk level and time to stockout only) when template data is missing. Then turn the todo in `apps/api/test/api/tc-ai-04c-coverage.e2e-spec.ts` ("every medium- and low-risk station has a reason") into a real test that counts stops without a reason (0). The API-09 contract stays as it is: today it gives a reason only for high-risk tanks (16 seeded stations, 5 medium and 11 low, have none).
 
-**Open for Phase 6 (P5 review, CQ-P5-02).** Move the ALG-08 sentence filling into an `explanation/` module (MOD-EXPL, SDD Appendix B): the forecast sentences of `apps/api/src/forecast/forecast-explanations.ts` and `highRiskReason` of `apps/api/src/risk/network-view.ts`. Phase 6 needs the TPL-RISK-H family for every plan stop (FR-27), so do it before the plan uses them (`docs/sdd-deviations.md`, P5-T8).
+**Closed in P6-T5, Builds 3a and 3b.** (P6-T2, Entry 107) The plan contract (API-11 and API-12) has no field yet for three things the routing engine gives: the wait at each stop (`waitMin`, a deviation from FR-78, `docs/sdd-deviations.md`), the tankers left without a driver (FR-35 pairing in ID order) and the ERR-DATA-03 flag (cost not computed because the fuel price or a tanker's consumption is missing). Add them to `packages/contracts/src/plans.ts` and the mock fixtures with the endpoints.
+
+**Closed in P6-T5 (Entry 119): decided, no warning (`docs/sdd-deviations.md`).** No warning is given when a driver of the day is still on an open trip of another plan (a planned trip with no return time). Decide with the endpoints whether plan generation warns about it.
+
+**Closed in P6-T5, Build 3b: the day before's current plan, only once it is decided.** (P6-T1, Entry 107) Carry-over: it was not decided which plan of the previous day gives the stations that were left unserved (the carried-over flag of Equation 16). The quantities are not in question: each station's request is computed from its own tank.
+
+**Closed in P6-T4 (Entries 113, 115 and 116).** Add an **exchange move** to the local search: two served stations of different trips of one warehouse change places. Today, when both trips are nearly full, no station fits on the other one, so the search cannot rearrange them: the most likely cause of both misses on the 20 new instances of `docs/ai-evaluation.md` (instances 14 and 17, cost 5.50% and 47.62% above the optimum), accepted as a known limit for now. Judge the move on instances that were not used before: neither the 10 of TC-AI-03b nor those 20. **Done:** the move is in `local-search.ts`. Instances 14 and 17 are now optimal, and 20 of 20 instances not used before are within the gate (18 without the move). Two of the four conditions fixed before the run failed and are recorded as known limits: `docs/ai-evaluation.md`, "The exchange move".
+
+**Open for later (P6-T4, Entry 113).** The test kit `apps/api/src/testing/routing-kit.ts` gives the ranks 0, 1, 2… instead of 1, 2, 3… (`kitProblem`). The order of the stations is right, but each unserved station weighs 1 too much in key 2 of Equation 23. Kept on purpose: the 10 instances of TC-AI-03b use the kit and must not change. Real plans are not affected: their ranks come from ALG-03. `objective.spec.ts` sets its own ranks.
+
+**Closed in the Phase 6 review (CQ-P6-13, Entry 124).** SonarCloud listed 11 style remarks on PR #24. 8 are fixed, and S5906 is gone with the code it was about. Two stay, both in `packages/contracts/src/random.ts`: `codePointAt` (S7758) would change the pinned sample data, and `Number.parseInt` (S7773) brings nothing in a file that must not change. To do by hand: mark these two as accepted in SonarCloud.
+
+**Open for Phase 9 (P6-T1, Entry 110).** When an order is larger than any tanker of its warehouse, the size cap fills the deciding fuel first, so the second fuel can get 0 L (listed unserved, reason `capacity`); look at this again with real data.
+
+**Open for Phase 8 (P6-T5, Entry 119).** The screens do not show the new plan fields yet: the wait at each stop, tankers without a driver, missing cost, data unavailable, another warehouse, partly served. The unserved list also needs a second sentence for a station that receives only one of its fuels: TPL-UNS-01 says "is not served today", which is not true for it.
+
+**Open for Phase 8 (P6-T3, Entry 107).** Distance totals are stored in hundredths of a km; the screens show them with 1 decimal ("123.4 km").
+
+**Open for Phase 8 (P6-T3, Entry 107).** There are 8 route color tokens; with more than 8 tankers in a plan the colors repeat. Decide how a 9th route is told apart (label or pattern).
+
+**Closed in P6-T0 (P5 review, CQ-P5-02).** Move the ALG-08 sentence filling into an `explanation/` module (MOD-EXPL, SDD Appendix B): the forecast sentences of `apps/api/src/forecast/forecast-explanations.ts` and `highRiskReason` of `apps/api/src/risk/network-view.ts`. Phase 6 needs the TPL-RISK-H family for every plan stop (FR-27), so do it before the plan uses them (`docs/sdd-deviations.md`, P5-T8). **Done:** `apps/api/src/explanation/` holds `forecast-explanations.ts` and `risk-reasons.ts` (`highRiskReason`) with their tests; Forecast and Risk import it, never the opposite. A move only: no sentence, template version or result changed, and TC-AI-04b and TC-AI-04c pass unchanged (`docs/sdd-deviations.md`, P5-T8, P6-T0).
 
 **Open for Phase 8 (P5 review, SEC-P5-02).** API-19 has no minimum group size: if a warehouse ever served a single station with a tank of a fuel, its total would reveal that station's forecast to a dispatcher (D-17). Add a minimum group size, or a warning when a warehouse has only one station for a fuel (master data, API-P2). The seed has at least 6 stations per warehouse, so it cannot happen today (`docs/sdd-deviations.md`, P5-T8).
 
@@ -248,3 +268,36 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 - MVP acceptance (AC-21): use cases per role and their tests in [e2e/AC-21.md](../e2e/AC-21.md).
 - Every prompt of the build, step by step: [prompt_log.md](prompt_log.md).
 - The path from the MVP to v1, slice by slice: SDD §7.4.
+
+**Open for Phase 7 (P6-T5, Entry 120).** `comparison` of API-11, API-12 and API-P2 is always null: fill it for an edited plan when the edits are built (API-13).
+
+**Open for Phase 7 (P6-T5, Entry 120).** The mock/API parity table of the plans has no 409 case: the real API cannot decide a delivery yet. Add decided and partly decided days with API-15 and API-16.
+
+**Open for Phase 8 (P6-T5, Entry 120).** Plans are calculated one at a time, so a request can wait for its turn. Set the proxy's waiting time above the longest wait expected.
+
+**Open for later (P6-T5, Entry 120).** A partly served fuel does not say why (stock or tanker size): the engine does not give the cause.
+
+**Closed in the Phase 6 review (SEC-P6-01, SEC-P6-02, Entry 124).** A NUL character (`%00`) or a badly encoded ID (`%FF`) in the path answered 500 instead of 404. One `@IdParam` for every free-text ID, and the exception filter for `%FF`. The same fault in the login field now answers 401 like any wrong login.
+
+**Open for Phase 8 (P6-T5, Entry 122).** On a plan of a later day, the page says from which day the hours to stockout are counted: the plan ranks by the hours left on the delivery day, but shows the hours of API-09, counted from the first forecast day.
+
+**Open for later (P6-T6, Entry 122).** CI never builds the Docker images. The `migrate` image could not seed an empty database from P3-T2 until P6-T6 (the seed imports a file of `src` that the image deleted), and no check saw it. Add a CI job that builds the stack, waits for it and logs in.
+
+**Open after the Phase 6 review (Entry 124).** Findings left for later; details in `docs/reviews/phase-6/`.
+
+- **Phase 7 (start), CQ-P6-02 (rest):** split `plan-validator.ts` by subject (loads, times, stock, costs). The new files keep the rule: only `routing-types` is imported.
+- **Phase 7, QA-P6-05:** race tests with a second plan of version 1 made current during the calculation, and with only the resources locked.
+- **Phase 7, CQ-P6-05 and CQ-P6-08 (rest):** one `costFromStored` in the cost module for the shown costs of `plan-view.ts`; use `costFlag` in `notesOf`, or say that it exists for the validator.
+- **Phase 7, CQ-P6-06:** split `planningProblem` and `planRows`; the replans need parts of both.
+- **Phase 7, CQ-P6-16:** `VenziniError` takes `{ field, details, variant }` instead of five arguments in a row, at the first task that needs a second variant.
+- **Phase 7, check again: SEC-P6-03**, when the replans use the queue.
+- **Phase 8, SEC-P6-03:** a limit on the plan queue (one generation per user, a small total) and a time limit on database queries. Needs a decision: no error code of the SRS or SDD fits a refused request.
+- **Phase 8, SEC-P6-04:** a memory limit for the routing worker (`resourceLimits`), from a measurement on 100 stations, with the final container sizes.
+- **Phase 8, SEC-P6-05 (found while fixing SEC-P6-01):** a NUL character in a free-text body field (user name and new login, station name and region) answers 500 instead of 400. Admins and managers only; nothing is stored. Best fixed once in the contracts, for every text field.
+- **Phase 8, CQ-P6-04 with CQ-P5-03:** one `firstForecastDay`, with `addDays` and `localDate`, in `apps/api/src/data/dates.ts`, for `PlanService` and `RiskService`.
+- **Phase 8, CQ-P6-11 (rest):** move the refusals of the mock's API-11 handler into one function, so its complexity exception shrinks.
+- **Phase 8, CQ-P6-17 (rest):** a compare function for the `.sort()` calls of older files, `apps/api/src/data/engine/select-matrix.ts` included.
+- **P8-T9, CQ-P6-03:** move the moves of `local-search.ts` to `moves.ts` and name the states of `shakes`. The order of the random draws must not change; run the evaluation again.
+- **P8-T9, CQ-P6-10:** filter "requested litres above 0" once, in the `Network` constructor.
+- **With the file splits, CQ-P6-12:** clearer names for `Trip`, `pair()`, `View`, `Network` and the three test kits.
+- **Later, QA-P6-06 (rest):** a test for missing unloading times (`planning-input.repository.ts`): the seed always has them, and the result is a safe 500.

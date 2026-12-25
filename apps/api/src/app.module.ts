@@ -6,6 +6,7 @@ import { DataModule } from './data/data.module';
 import { ForecastModule } from './forecast/forecast.module';
 import { ResourcesModule } from './resources/resources.module';
 import { RiskModule } from './risk/risk.module';
+import { RoutingModule } from './routing/routing.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { RiskModule } from './risk/risk.module';
     ResourcesModule,
     ForecastModule,
     RiskModule,
+    RoutingModule,
   ],
 })
 export class AppModule {}

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { dayRange, fromDbDate, fromDbTime, toDbDate, toDbTime } from './dates';
+import { DISPLAY_TIME_ZONE } from '@venzini/contracts';
+import {
+  dayRange,
+  fromDbDate,
+  fromDbTime,
+  minutesOf,
+  toDbDate,
+  toDbTime,
+  tunisInstant,
+} from './dates';
 
 describe('local dates and times of the database', () => {
   it('maps a local date to its date column and back', () => {
@@ -29,5 +38,24 @@ describe('local dates and times of the database', () => {
 
   it('writes HH:MM as a time value and reads it back unchanged (00:00, 23:59)', () => {
     for (const t of ['00:00', '06:00', '23:59']) expect(fromDbTime(toDbTime(t))).toBe(t);
+  });
+});
+
+describe('tunisInstant and minutesOf (SDD 6.5)', () => {
+  it.each([
+    ['2026-11-03', 0, '2026-11-02T23:00:00.000Z'],
+    ['2026-11-03', 330, '2026-11-03T04:30:00.000Z'],
+    ['2026-11-03', 1500, '2026-11-04T00:00:00.000Z'],
+  ])('%s + %i min is %s', (day, minutes, iso) => {
+    expect(tunisInstant(day, minutes).toISOString()).toBe(iso);
+  });
+
+  it.each(['2026-01-15', '2026-07-15'])('agrees with the display time zone on %s', (day) => {
+    const shown = new Intl.DateTimeFormat('en-GB', {
+      timeZone: DISPLAY_TIME_ZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(tunisInstant(day, minutesOf('05:45')));
+    expect(shown).toBe('05:45');
   });
 });

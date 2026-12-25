@@ -3,6 +3,7 @@
 // (stops renumbered, values unchanged).
 import {
   EditRequest,
+  FORECAST_DAYS,
   formatNumber,
   GeneratePlanRequest,
   LimitsQuery,
@@ -34,6 +35,10 @@ import {
 import { displayDay } from './util';
 
 const DEMO_DAY = fixtures.demo.default_delivery_day;
+// A plan can be made for the 7 forecast days only (Entry 119): the demo day is the first one.
+const LAST_PLAN_DAY = new Date(Date.parse(DEMO_DAY) + (FORECAST_DAYS - 1) * 86_400_000)
+  .toISOString()
+  .slice(0, 10);
 const FIXTURE_PLAN_ID = fixtures.optimal.view.plan.plan_id;
 const NOT_DISPATCHED = 'Not dispatched: the manager rejected this delivery';
 const fuelName = (id: string) =>
@@ -280,27 +285,42 @@ const unknownLimits = (station: string): Limits => ({
   hint: `Max for this stop: not available. The limit for ${station} can't be computed.`,
 });
 
+/** The day is checked before its state, like the API: a past decided day is out of range. */
+function dayOutOfRange(day: string): Response | null {
+  if (day >= DEMO_DAY && day <= LAST_PLAN_DAY) return null;
+  const rule = `must be between ${displayDay(DEMO_DAY)} and ${displayDay(LAST_PLAN_DAY)}`;
+  return fail('ERR-VAL-02', { field: 'Delivery day', rule }, { field: 'delivery_day' });
+}
+
 // ---------- handlers ----------
 
 export const planHandlers = [
   http.post(
     api('/plans'),
-    // eslint-disable-next-line complexity -- MVP baseline P2-T8 (15)
+    // eslint-disable-next-line complexity -- MVP baseline P2-T8 (15), day range P6-T5 (16)
     endpoint('API-11', async ({ request }) => {
       const body = await readBody(request, GeneratePlanRequest);
       if ('error' in body) return body.error;
       const day = body.data.delivery_day;
+      const outside = dayOutOfRange(day);
+      if (outside) return outside;
       const res = store.state.resources[day];
       const existing = store.state.plans.get(day);
       if (res?.locked || existing?.current.view.plan.status === 'decided')
         return fail('ERR-VAL-04', { day: displayDay(day) });
+      // SM-01: refused, so the decisions already made are never lost.
+      if (existing?.current.view.plan.status === 'partly_decided')
+        return fail('ERR-VAL-04', { day: displayDay(day) }, { variant: 'partly_decided' });
       if (!res) return fail('ERR-PLAN-02', { day: displayDay(day) });
       if (!res.tankers.some((t) => t.available))
         return fail('ERR-PLAN-01', { missing: 'no tankers', day: displayDay(day) });
       if (!res.drivers.some((d) => d.available))
         return fail('ERR-PLAN-01', { missing: 'no drivers', day: displayDay(day) });
       if (res.stock.every((s) => s.stock_l === 0))
-        return fail('ERR-PLAN-01', { missing: 'no fuel stock', day: displayDay(day) });
+        return fail('ERR-PLAN-01', {
+          missing: 'no fuel stock at any warehouse',
+          day: displayDay(day),
+        });
 
       const record = day === DEMO_DAY ? clone(fixtures.optimal) : planForDay(day);
       const first = day === DEMO_DAY && !store.state.planArchive.has(FIXTURE_PLAN_ID);
@@ -310,7 +330,7 @@ export const planHandlers = [
         current: record,
         baseline: record,
         scriptBase: first,
-        usedReplans: existing?.usedReplans ?? new Set(),
+        usedReplans: new Set(),
         rejected: new Set(),
         edits: [],
       };

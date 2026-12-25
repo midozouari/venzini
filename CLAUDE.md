@@ -1,6 +1,6 @@
 # CLAUDE.md: working rules for Venzini
 
-Venzini is a fuel demand forecasting and delivery planning web platform. The MVP is built; the **v1 backend is in progress, built phase by phase (Phase 1: Foundation ✅ merged; next phases on their own branches)**.
+Venzini is a fuel demand forecasting and delivery planning web platform. The MVP is built; the **v1 backend is in progress, built phase by phase (Phases 1 to 6 ✅ merged; next: Phase 7; each phase on its own branch)**.
 
 ## Source documents (read before each step)
 
@@ -13,7 +13,7 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 ## Scope: MVP built, v1 backend in progress (SDD ch. 7, AC-21, D-26)
 
 - Build the real frontend, answered by **Mock Service Worker** in the browser with fake fixtures. Nothing is saved; reload resets the state.
-- **v1 backend in progress**, built phase by phase (Phase 1: Foundation ✅ merged; next phases on their own branches) in `apps/api`.
+- **v1 backend in progress**, built phase by phase (Phases 1 to 6 ✅ merged; next: Phase 7; each phase on its own branch) in `apps/api`.
 - The mock handlers do no real calculations: they return scripted outcomes (SDD 7.1, 7.2).
 - Never implement (SRS §20): price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or stock; loading at another warehouse; split deliveries; mobile, live tracking or real integrations; FR-10; plan handover to drivers.
 
@@ -103,6 +103,12 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 
    - The prompt is copied word for word (from the session transcript under `~/.claude/projects/`), never from memory.
    - "Accepted / rejected / changed" records what the user actually answered after the reply (options picked, corrections asked for); fill it in when the next prompt arrives.
+
+6. **Save context.** Read only what the step needs.
+   - Never open a large file in full (docs/prompt_log.md, docs/backlog.md, docs/sdd-deviations.md, the SDD and SRS, anything in packages/sample-data/fixtures): find the lines with grep, then read only those lines.
+   - Add a prompt log entry at the end of the file without reading the rest.
+   - Don't read again a file you already know and that has not changed.
+   - Keep command output short: failures and the final summary only.
 
 ## Sample data decisions (approved by the user)
 

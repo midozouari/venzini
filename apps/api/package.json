@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "nest start --watch",
     "build": "pnpm --filter @venzini/contracts build && prisma generate && nest build",
+    "check:worker": "node scripts/check-compiled-worker.mjs",
     "start": "node dist/main.js",
     "lint": "eslint .",
     "typecheck": "pnpm --filter @venzini/contracts build && prisma generate && tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json",
@@ -21,8 +22,11 @@
     "db:check-seed": "tsx prisma/check-seed.ts",
     "backtest:forecast": "tsx test/backtest/run-forecast-backtest.ts",
     "eval:forecast": "tsx test/ai/run-ai-evaluation.ts",
+    "eval:routing": "tsx test/ai/run-routing-evaluation.ts",
     "perf:forecast": "prisma generate && vitest run --mode perf --project perf test/perf/forecast-speed.perf.ts",
-    "perf:network": "prisma generate && vitest run --mode perf --project perf test/perf/network-speed.perf.ts"
+    "perf:network": "prisma generate && vitest run --mode perf --project perf test/perf/network-speed.perf.ts",
+    "perf:routing": "prisma generate && vitest run --mode perf --project perf test/perf/routing-speed.perf.ts",
+    "perf:plans": "pnpm build && vitest run --mode perf --project perf test/perf/plan-speed.perf.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.2",

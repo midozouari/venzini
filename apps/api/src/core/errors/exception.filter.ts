@@ -48,10 +48,22 @@ function fromCode(
   };
 }
 
+/** The code of an error that Nest or Express raised itself; null for the unexpected ones. */
+function codeOfHttp(exception: HttpException): ErrorCode | null {
+  const status = exception.getStatus();
+  // An unknown route (or method) is Nest's NotFoundException.
+  if (status === 404) return 'ERR-API-01';
+  if (status === 429) return 'ERR-API-02';
+  // Express cannot decode an ID such as `%FF`, before any guard runs: no such page or row exists.
+  if (status === 400 && exception.cause instanceof URIError) return 'ERR-API-01';
+  return null;
+}
+
 /** Maps any thrown value to an SRS 14.2 code (SDD 6.2). */
 function resolve(exception: unknown): Resolved {
   if (exception instanceof VenziniError) {
     return fromCode(exception.code, exception.params, {
+      message: exception.text,
       ...(exception.field ? { field: exception.field } : {}),
       ...(exception.details ? { details: exception.details } : {}),
     });
@@ -65,11 +77,8 @@ function resolve(exception: unknown): Resolved {
     // (no SRS 14.2 code has 413; recorded in docs/sdd-deviations.md).
     return fromCode('ERR-VAL-02', { field: 'Request body', rule: 'is too large' }, { status: 413 });
   }
-  if (exception instanceof HttpException) {
-    // An unknown route (or method) is Nest's NotFoundException.
-    if (exception.getStatus() === 404) return fromCode('ERR-API-01');
-    if (exception.getStatus() === 429) return fromCode('ERR-API-02');
-  }
+  const httpCode = exception instanceof HttpException ? codeOfHttp(exception) : null;
+  if (httpCode) return fromCode(httpCode);
   // Anything else is unexpected: generic ERR-SYS-01 text, details only in the log.
   return {
     code: 'ERR-SYS-01',

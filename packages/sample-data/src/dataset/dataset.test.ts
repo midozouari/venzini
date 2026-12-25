@@ -1,6 +1,7 @@
 // P2-T5: the v1 sample data set. Determinism (pinned hash), every database rule the seed will meet
 // (keys, foreign keys, CHECKs of apps/api/prisma/migrations), the documented history rules, and that
 // the MVP fixtures are untouched.
+import { PlanNotes } from '@venzini/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { addDays } from '../dates';
 import { generateFixtures } from '../fixtures';
@@ -12,7 +13,7 @@ import { HISTORY_END, HISTORY_RULES, HISTORY_START, HOLDOUT_DAYS, HOLDOUT_START 
 import type { Dataset } from './types';
 
 /** SHA-256 of the whole data set. Change it only on purpose, after reviewing the difference. */
-const PINNED_HASH = 'a9f7e50a7d166cea8170a67b7cd2df9512eb5a2a46ac51af4bdbe049f6989d04';
+const PINNED_HASH = '6f63367dbb60faf18c3113137564e58681af649f2ed5e6875ba7acb8f9c697ce';
 
 let result: DatasetResult;
 let d: Dataset;
@@ -275,6 +276,40 @@ describe('database rules (apps/api/prisma/migrations)', () => {
       d.stop.filter((s) => decided.has(s.plan_id)),
       (s) => s.decision_status !== 'pending',
     );
+  });
+
+  it('gives every plan its notes and every route its legs (P6-T5)', () => {
+    for (const p of d.plan) expect(PlanNotes.parse(p.notes)).toEqual(p.notes);
+    expect(d.plan.find((p) => p.plan_id === 'PL-2211')!.notes).toEqual({
+      fallback_forecast: [{ station_id: 'ST020', fuel_type_id: 'P95', confidence: 60 }],
+      data_unavailable: [
+        {
+          station_id: 'ST017',
+          tank_count: 2,
+          missing: [
+            { fuel_type_id: 'P95', what: 'tank_level' },
+            { fuel_type_id: 'DIESEL', what: 'tank_level' },
+          ],
+        },
+      ],
+      warehouse_fallbacks: [],
+      partly_served: [],
+      unpaired_tankers: [],
+      cost_missing: [],
+    });
+    for (const r of d.route) {
+      const stops = d.stop
+        .filter((s) => s.route_id === r.route_id)
+        .sort((a, b) => a.stop_order - b.stop_order)
+        .map((s) => s.station_id);
+      const home = d.tanker.find((t) => t.tanker_id === r.tanker_id)!.home_warehouse_id;
+      const path = [home, ...stops, home];
+      expect(r.segments.map((g) => [g.from, g.to])).toEqual(
+        path.slice(1).map((to, i) => [path[i], to]),
+      );
+      expect(r.segments.reduce((a, g) => a + g.km, 0)).toBeCloseTo(r.km, 1);
+    }
+    expectAll(d.stop, (s) => Number.isInteger(s.wait_min) && s.wait_min >= 0);
   });
 
   it('reports the highest generated ID per sequence', () => {

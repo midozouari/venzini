@@ -1,0 +1,111 @@
+// P6-T5 the sentences of a plan: every unserved cause (FR-38), another warehouse (FR-34), missing cost.
+import { fillTemplate } from '@venzini/contracts';
+import { describe, expect, it } from 'vitest';
+import type { UnservedCode, UnservedReason } from '../routing/engine/routing-types';
+import { costNote, missingForPlan, unservedReason, warehouseFallbackReason } from './plan-reasons';
+
+const warehouseId = 'WH-RIV';
+
+/** One row per engine code (a new code does not compile until it has its text here). */
+const CAUSES: Record<UnservedCode, [UnservedReason, string][]> = {
+  no_distance: [[{ code: 'no_distance' }, 'no road distance is known for this station']],
+  no_stock: [
+    [{ code: 'no_stock', warehouseId }, 'no Petrol 95 stock left at WH-RIV'],
+    [{ code: 'no_stock', warehouseId: null }, 'no Petrol 95 stock left at any warehouse'],
+  ],
+  no_pair: [[{ code: 'no_pair', warehouseId }, 'no tanker with a driver is available at WH-RIV']],
+  capacity: [
+    [
+      { code: 'capacity', warehouseId, needL: 11_700, maxFreeL: 11_500 },
+      'the delivery needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left',
+    ],
+    [
+      { code: 'capacity', warehouseId, needL: 40_000, maxFreeL: 0 },
+      'the delivery needs 40,000 L, but the tankers of WH-RIV have at most 0 L left',
+    ],
+  ],
+  compartments: [
+    [
+      { code: 'compartments', warehouseId },
+      'the delivery does not fit the tanker compartments left at WH-RIV',
+    ],
+  ],
+  window: [
+    [
+      { code: 'window', warehouseId },
+      'no tanker of WH-RIV can add it and keep every delivery on time',
+    ],
+  ],
+  depot_close: [
+    [
+      { code: 'depot_close', warehouseId },
+      'no tanker of WH-RIV can add it and be back by the depot closing time',
+    ],
+  ],
+};
+
+describe('unservedReason: one fixed text per cause (FR-38)', () => {
+  it.each(Object.values(CAUSES).flat())('%j', (cause, reason) => {
+    expect(unservedReason(cause, 'Petrol 95')).toBe(reason);
+    // As the web shows it: the sentence before "It moves up" stays under 25 words (SDD 5.9.8).
+    const sentence = fillTemplate('TPL-UNS-01', { station: 'ST006', reason });
+    expect(sentence.split('. ')[0]!.split(/\s+/).length).toBeLessThan(25);
+  });
+});
+
+describe('warehouseFallbackReason (FR-34, TPL-FB-01)', () => {
+  it('names the station, the fuel and both warehouses', () => {
+    expect(
+      warehouseFallbackReason(
+        {
+          station_id: 'ST007',
+          fuel_type_id: 'P95',
+          warehouse_id: 'WH-RIV',
+          nearest_warehouse_id: 'WH-NOR',
+        },
+        'Petrol 95',
+      ),
+    ).toBe('ST007 gets Petrol 95 from WH-RIV today: WH-NOR has none left.');
+  });
+});
+
+describe('costNote (ERR-DATA-03)', () => {
+  it.each([
+    [[], null],
+    [[{ what: 'fuel_price' }], 'Route cost not available: missing fuel price.'],
+    [
+      [{ what: 'consumption', tanker_id: 'T-03' }],
+      'Route cost not available: missing consumption of tanker T-03.',
+    ],
+    [
+      [
+        { what: 'fuel_price' },
+        { what: 'consumption', tanker_id: 'T-01' },
+        { what: 'consumption', tanker_id: 'T-03' },
+      ],
+      'Route cost not available: missing fuel price, consumption of tanker T-01 and consumption of tanker T-03.',
+    ],
+  ] as [Parameters<typeof costNote>[0], string | null][])('%j', (missing, note) => {
+    expect(costNote(missing)).toBe(note);
+  });
+});
+
+describe('missingForPlan: the {missing} of ERR-PLAN-01 (FR-39)', () => {
+  it.each([
+    [['tankers'], 'no tankers'],
+    [['drivers'], 'no drivers'],
+    [['tankers', 'drivers'], 'no tankers and no drivers'],
+    [['pairs'], 'no warehouse with both a tanker and a driver'],
+    [['stock'], 'no fuel stock at any warehouse'],
+    [['pair_and_stock'], 'no warehouse with a tanker, a driver and fuel stock'],
+  ] as const)('%s: %s', (missing, text) => {
+    expect(missingForPlan(missing, ['Petrol 95', 'Diesel'], ['WH-NOR', 'WH-RIV'])).toBe(text);
+  });
+
+  it('names the fuel when only one is needed, and the warehouse when there is only one', () => {
+    expect(missingForPlan(['stock'], ['Diesel'], ['WH-RIV'])).toBe('no Diesel stock at WH-RIV');
+    expect(missingForPlan(['stock'], ['Diesel'], ['WH-NOR', 'WH-RIV'])).toBe(
+      'no Diesel stock at any warehouse',
+    );
+  });
+});

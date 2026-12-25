@@ -94,7 +94,7 @@
           "level_pct": 7,
           "safety_stock_l": 2500,
           "risk_level": "medium",
-          "hours_to_stockout": 50
+          "hours_to_stockout": 49.9
         }
       ]
     },
@@ -210,7 +210,7 @@
           "level_pct": 22,
           "safety_stock_l": 3500,
           "risk_level": "low",
-          "hours_to_stockout": 140
+          "hours_to_stockout": 139.9
         }
       ]
     },
@@ -297,7 +297,7 @@
           "level_pct": 14,
           "safety_stock_l": 5000,
           "risk_level": "low",
-          "hours_to_stockout": 90
+          "hours_to_stockout": 89.9
         }
       ]
     },
@@ -317,7 +317,7 @@
           "level_pct": 5,
           "safety_stock_l": 3000,
           "risk_level": "medium",
-          "hours_to_stockout": 40.5
+          "hours_to_stockout": 40.4
         },
         {
           "fuel_type_id": "DIESEL",
@@ -326,7 +326,7 @@
           "level_pct": 16,
           "safety_stock_l": 3500,
           "risk_level": "low",
-          "hours_to_stockout": 110
+          "hours_to_stockout": 109.9
         }
       ]
     },
@@ -355,7 +355,7 @@
           "level_pct": 12,
           "safety_stock_l": 2500,
           "risk_level": "low",
-          "hours_to_stockout": 85
+          "hours_to_stockout": 84.9
         }
       ]
     },
@@ -433,7 +433,7 @@
           "level_pct": 4,
           "safety_stock_l": 3000,
           "risk_level": "medium",
-          "hours_to_stockout": 30
+          "hours_to_stockout": 29.9
         },
         {
           "fuel_type_id": "DIESEL",
@@ -471,7 +471,7 @@
           "level_pct": 14,
           "safety_stock_l": 2500,
           "risk_level": "low",
-          "hours_to_stockout": 95
+          "hours_to_stockout": 94.9
         }
       ]
     },
@@ -500,7 +500,7 @@
           "level_pct": 23,
           "safety_stock_l": 3500,
           "risk_level": "low",
-          "hours_to_stockout": 150
+          "hours_to_stockout": 149.9
         }
       ]
     },

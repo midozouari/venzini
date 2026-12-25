@@ -81,7 +81,7 @@ describe('on an empty database', () => {
     expect(rows).toHaveLength(40);
     expect(rows.some((r) => r.uncertain)).toBe(true);
     for (const r of rows) expect(r.reason !== null, JSON.stringify(r)).toBe(r.uncertain);
-  });
+  }, 120_000); // the whole seed: 3 to 7 s alone, over 30 s when every API test file runs together
 
   it('checks every new row: a sentence exactly below 70% (BR-27)', async () => {
     expect(await errorCode(insertRow(db, 'FC-M-1', 69, null))).toBe('23514');

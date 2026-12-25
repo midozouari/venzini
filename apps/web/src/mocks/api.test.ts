@@ -384,7 +384,7 @@ describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 
   it('generates the optimal plan PL-2211 and refuses a day without resources', async () => {
     const plan = await generate();
     expect([plan.plan.plan_id, plan.routes.length, plan.comparison]).toEqual(['PL-2211', 6, null]);
-    expect(errorCode(await call('POST', '/plans', { delivery_day: '2026-11-02' }))).toBe(
+    expect(errorCode(await call('POST', '/plans', { delivery_day: '2026-11-04' }))).toBe(
       'ERR-PLAN-02',
     );
   });
@@ -574,6 +574,73 @@ describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 
     const now = PlanView.parse((await call('GET', `/plans?day=${DAY}`)).body);
     expect(stopOf(now, 'ST009').decision_status).toBe('approved');
     expect(rej.replan!.kept_approved).toEqual([stopOf(now, 'ST009').stop_id]);
+  });
+
+  it('API-11: a new plan is refused once a delivery is decided, and every approval stays (SM-01, P6-T5)', async () => {
+    const plan = await generate();
+    const stop = stopOf(plan, 'ST009');
+    await call('POST', `/plans/PL-2211/stops/${stop.stop_id}/decision`, {
+      decision: 'approve',
+      expected_version: 1,
+    });
+    // Newer resources do not change the refusal: the plan is decided on the version it was built from.
+    await login('karim.b');
+    const saved = await call('PUT', `/resources/${DAY}`, {
+      tankers: [{ tanker_id: 'T-01', available: false }],
+      drivers: [],
+      stock: [],
+    });
+    expect(saved.status).toBe(200);
+    await login('sara.m');
+    const again = await call('POST', '/plans', { delivery_day: DAY });
+    expect([again.status, again.body.error]).toEqual([
+      409,
+      {
+        code: 'ERR-VAL-04',
+        message:
+          "Some deliveries for 03 Nov 2026 are already decided, so a new plan can't be generated.",
+      },
+    ]);
+    const now = PlanView.parse((await call('GET', `/plans?day=${DAY}`)).body);
+    expect([now.plan.plan_id, now.plan.status, now.plan.resources_changed]).toEqual([
+      'PL-2211',
+      'partly_decided',
+      true,
+    ]);
+    expect(stopOf(now, 'ST009').decision_status).toBe('approved');
+  });
+
+  it('API-11: a draft and an edited plan give a new draft (SM-01)', async () => {
+    const plan = await generate();
+    const second = await call('POST', '/plans', { delivery_day: DAY });
+    expect([second.status, second.body.plan.status]).toEqual([201, 'draft']);
+    const view = PlanView.parse(second.body);
+    const edited = await call('POST', `/plans/${view.plan.plan_id}/edits`, {
+      kind: 'reorder',
+      expected_version: 1,
+      stop_id: stopOf(view, 'ST014').stop_id,
+      position: 1,
+    });
+    expect(edited.body.plan.status).toBe('edited');
+    const third = await call('POST', '/plans', { delivery_day: DAY });
+    expect([third.status, third.body.plan.status]).toEqual([201, 'draft']);
+    expect(new Set([plan.plan.plan_id, view.plan.plan_id, third.body.plan.plan_id]).size).toBe(3);
+  });
+
+  it('API-11: no stock at all names every warehouse (ERR-PLAN-01, FR-39)', async () => {
+    await login('karim.b');
+    const { stock } = (await call('GET', `/resources/${DAY}`)).body;
+    await call('PUT', `/resources/${DAY}`, {
+      tankers: [],
+      drivers: [],
+      stock: stock.map((s: object) => ({ ...s, stock_l: 0 })),
+    });
+    await login('sara.m');
+    const res = await call('POST', '/plans', { delivery_day: DAY });
+    expect([res.status, res.body.error.message]).toEqual([
+      422,
+      'No plan can be made: no fuel stock at any warehouse for 03 Nov 2026.',
+    ]);
   });
 
   it('approve all → plan decided, one log entry per action plus one, resources locked, trips to record (FR-80, BR-30)', async () => {

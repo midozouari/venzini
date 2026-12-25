@@ -1,6 +1,6 @@
-# AI evaluation: forecast and risk (Phase 5, P5-T7)
+# AI evaluation: forecast, risk and routing
 
-The SRS 16.3 AI tests for the Phase 5 components, AIC-01 forecasting and AIC-02 risk.
+The SRS 16.3 AI tests for the Phase 5 components, AIC-01 forecasting and AIC-02 risk (P5-T7), and for AIC-03, the route planner (P6-T4, last section).
 
 > **The data is generated** (`packages/sample-data`, seed 42). These results prove that the evaluation pipeline works and that the engine keeps its rules. They do not measure real-world accuracy, which only real sales can show (Phase 9).
 
@@ -83,8 +83,8 @@ Each worst series has only 26–28 days, so one series can sit above the network
 | Test | Phase 5 check | Where |
 | --- | --- | --- |
 | TC-AI-02 | SC-07: 23, 24, 72 and 73 h give high, medium, medium and low with the real engine and scorer, 100% correct. 69% is uncertain, 70% is not. | `test/backtest/risk-scenarios.seed.spec.ts`, `statistical-engine.spec.ts` |
-| TC-AI-04b | Every number, name and date in each forecast sentence, at 02 Nov and on 52 earlier Mondays, and in each alert sentence, comes from the data. | `test/backtest/forecast-sentences.seed.spec.ts`, `test/api/network.e2e-spec.ts` |
-| TC-AI-04c | 0 of the 40 forecasts without an explanation; 0 high-risk tanks without a reason; 0 tanks without data and without a reason. | `test/api/tc-ai-04c-coverage.e2e-spec.ts` |
+| TC-AI-04b | Every number, name and date in each forecast sentence, at 02 Nov and on 52 earlier Mondays, and in each alert sentence, comes from the data, and so does each stop, unserved and notes sentence of the seeded 03 Nov plan (P6-T5). | `test/backtest/forecast-sentences.seed.spec.ts`, `test/api/network.e2e-spec.ts`, `test/backtest/plan-sentences.seed.spec.ts` |
+| TC-AI-04c | 0 of the 40 forecasts without an explanation; 0 high-risk tanks without a reason; 0 tanks without data and without a reason; 0 stops and 0 unserved fuels of a generated plan without a reason. | `test/api/tc-ai-04c-coverage.e2e-spec.ts` |
 | TC-AI-06 | SC-08: remote, low-volume ST018 is high risk at 12 h, ranks ahead of every medium- and low-risk station and gets its reason. | `test/backtest/risk-scenarios.seed.spec.ts` |
 
 ### Do the gates catch a broken engine?
@@ -106,7 +106,202 @@ Each break was made in the engine code for one run of the unit tests (637 tests)
 - **One held-back period of 4 weeks** (1,079 days). The weekly bias ranges from −0.6% to +5.6%, so a different 4 weeks could give a different overall bias.
 - **The gates cannot see a holiday break.** Putting holidays back in the weekday baseline passes all three gates (MAPE 8.8%, bias +2.7%, coverage 84.0%), because the 4 held-back weeks have too few holidays. The rule is covered by its ALG-01 unit test and the SC-07 tests, not by TC-AI-01. The gates stay as they are.
 - **Holiday eves stay too low.** They are not modelled (a known limitation from P5-T2).
-- **TC-AI-04c covers only part of FR-27.** API-09 gives a reason only for high-risk tanks. FR-27 asks for a reason for every station in the plan, medium and low included. That comes with the plan's `stop.reason` in Phase 6. Priorities are explained in Phase 6 too.
+- **TC-AI-04c covers all of FR-27 since P6-T5.** API-09 gives a reason only for high-risk tanks; every station in the plan, medium and low included, has its own in `stop.reason`.
 - **TC-AI-01b no events:** confidence does not drop, by design (above).
 - **TC-AI-01b 10% removed:** confidence does not drop in 12 of 40 series, for the three reasons above (`docs/sdd-deviations.md`).
 - **TC-AI-01 passes no deliveries.** Its inputs come from the backtest's `inputFor`, which passes no past deliveries; the API passes the approved deliveries of the last 28 days. fc-stat-1.0.0 ignores them (the orders factor is neutral), and the forecast is the same for all 40 series at 02 Nov and 05 Oct 2026 (`apps/api/test/api/forecast-input-parity.e2e-spec.ts`). A model that uses deliveries needs the production `buildInput` here (`docs/backlog.md`, Phase 9).
+
+## Routing (Phase 6, P6-T4)
+
+The SRS 16.3 tests of AIC-03, the route planner (ALG-04): cheapest-insertion construction, then the local search. The result of a plan is Equation 23, compared key by key, lower is better: (1) projected stockouts, (2) priority left unserved, (3) cost.
+
+- **Where:** `apps/api/test/ai/tc-ai-03-constraints.spec.ts` and `tc-ai-03b-optimality.spec.ts`, in `pnpm test`. The tables below: `pnpm --filter @venzini/api eval:routing`. Speed: `pnpm --filter @venzini/api perf:routing`.
+- **Judged independently:** the violations come from the PlanValidator, the keys from `test/ai/result-objective.ts` and the optimum from an exhaustive search. None of them calls the planner's code; they share only the time and cost arithmetic.
+
+### TC-AI-03 hard rules (gated)
+
+100 generated plans, 25 per scenario, each with its own levels, stock, availability and windows. One more was stopped by ERR-PLAN-01 (no resources) and is not a plan.
+
+| Measure | Construction alone | With the local search |
+| --- | ---: | ---: |
+| Violations found by the validator (gate: 0) | 0 | **0** |
+| Stations served | 1,196 | 1,282 |
+| Projected stockouts | 409 | 309 |
+
+Against its own construction, the final plan is better in 94 plans (66 by fewer stockouts, 19 by less priority left unserved, 9 by cost only), equal in 6 and **worse in 0** (gate: 0). No search used more than 22,398 evaluations.
+
+### The four scenarios
+
+| Scenario | Plan | Served | Trips | km | Cost | Stockouts | Priority left | Evaluations |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SC-01 | construction | 19 of 19 | 7 | 198.90 | $140.651 | 0 | 0 | 87 |
+| SC-01 | search | 19 of 19 | 8 | 174.27 | $121.345 | 0 | 0 | 16,736 |
+| SC-02 | construction | 16 of 19 | 6 | 170.09 | $117.021 | 0 | 22 | 75 |
+| SC-02 | search | 18 of 19 | 6 | 182.53 | $124.966 | 0 | 13 | 15,331 |
+| SC-03c | construction | 19 of 19 | 6 | 289.80 | $193.759 | 0 | 0 | 137 |
+| SC-03c | search | 19 of 19 | 7 | 226.01 | $148.405 | 0 | 0 | 11,482 |
+| SC-04 | construction | 19 of 19 | 7 | 234.35 | $166.953 | 0 | 0 | 87 |
+| SC-04 | search | 19 of 19 | 8 | 208.70 | $144.951 | 0 | 0 | 16,252 |
+
+SC-02 costs more after the search because it serves 2 more stations: serving comes before cost. Every search ended by itself (limit: 200,000 evaluations, no time limit reached).
+
+### TC-AI-03b distance to the optimum (gated)
+
+10 generated instances (1 warehouse, 1 or 2 tankers, 6 to 8 stations). Gate: stockouts and priority left equal to the optimum, cost at most 5% above. "Two moves" is the first version of the search, with 2-opt and relocate only: 4 of 10 passed, and the whole-trip move and the shake were added because of it (`docs/sdd-deviations.md`, P6-T4). Each pair is plan / optimum.
+
+| Instance | Kind | Stations / tankers | Two moves: stockouts | Priority left | Cost | Gap | Pass | Final search: stockouts | Priority left | Cost | Optimum | Gap | Pass, 4 seeds |
+| ---: | --- | --- | --- | --- | ---: | ---: | --- | --- | --- | ---: | ---: | ---: | --- |
+| 0 | plain | 6 / 1 | 0 / 0 | 0 / 0 | $125.426 | 3.58% | yes | 0 / 0 | 0 / 0 | $121.090 | $121.090 | 0.00% | 4 of 4 |
+| 1 | tight windows | 8 / 2 | 1 / 1 | 0 / 0 | $160.053 | 26.13% | **no** | 1 / 1 | 0 / 0 | $128.848 | $126.899 | 1.54% | 4 of 4 |
+| 2 | second trip | 6 / 1 | 0 / 0 | 0 / 0 | $120.172 | 3.84% | yes | 0 / 0 | 0 / 0 | $115.723 | $115.723 | 0.00% | 4 of 4 |
+| 3 | plain | 8 / 2 | 0 / 0 | 0 / 0 | $132.603 | 9.89% | **no** | 0 / 0 | 0 / 0 | $120.669 | $120.669 | 0.00% | 4 of 4 |
+| 4 | tight windows | 8 / 1 | 1 / 1 | 5 / 0 | $225.309 | −8.59% | **no** | 1 / 1 | 0 / 0 | $246.482 | $246.482 | 0.00% | 4 of 4 |
+| 5 | second trip | 6 / 1 | 2 / 1 | 0 / 0 | $179.370 | −3.08% | **no** | 1 / 1 | 0 / 0 | $185.076 | $185.076 | 0.00% | 4 of 4 |
+| 6 | plain | 7 / 1 | 0 / 0 | 0 / 0 | $153.615 | 5.71% | **no** | 0 / 0 | 0 / 0 | $145.322 | $145.322 | 0.00% | 4 of 4 |
+| 7 | tight windows | 8 / 2 | 0 / 0 | 0 / 0 | $190.749 | 25.60% | **no** | 0 / 0 | 0 / 0 | $151.865 | $151.865 | 0.00% | 4 of 4 |
+| 8 | second trip | 8 / 1 | 0 / 0 | 0 / 0 | $247.972 | 0.43% | yes | 0 / 0 | 0 / 0 | $247.972 | $246.921 | 0.43% | 4 of 4 |
+| 9 | plain | 6 / 2 | 0 / 0 | 0 / 0 | $160.370 | 0.55% | yes | 0 / 0 | 0 / 0 | $159.492 | $159.492 | 0.00% | 4 of 4 |
+
+**Result: 10 of 10, with each of the 4 seeds** (42, 1, 2 and 3; the table shows seed 42, the default).
+
+### 20 new instances (no gate)
+
+*Without the exchange move, which was added later because of instances 14 and 17.* The search was improved while looking at the 10 instances above, so they no longer prove that it works on others. These 20 instances of the same three kinds come from another generator seed. They were run once, after the algorithm was final, and nothing was changed afterwards.
+
+| Instance | Kind | Stations | Tankers | Stockouts plan / optimum | Priority left plan / optimum | Cost plan | Cost optimum | Gap | Within the gate |
+| ---: | --- | ---: | ---: | --- | --- | ---: | ---: | ---: | --- |
+| 0 | plain | 6 | 1 | 0 / 0 | 0 / 0 | $139.490 | $139.490 | 0.00% | yes |
+| 1 | tight windows | 6 | 2 | 0 / 0 | 0 / 0 | $85.335 | $85.335 | 0.00% | yes |
+| 2 | second trip | 8 | 1 | 0 / 0 | 0 / 0 | $175.460 | $175.460 | 0.00% | yes |
+| 3 | plain | 8 | 2 | 0 / 0 | 0 / 0 | $162.900 | $162.900 | 0.00% | yes |
+| 4 | tight windows | 8 | 1 | 0 / 0 | 0 / 0 | $164.873 | $164.873 | 0.00% | yes |
+| 5 | second trip | 6 | 1 | 0 / 0 | 0 / 0 | $95.541 | $95.541 | 0.00% | yes |
+| 6 | plain | 7 | 1 | 0 / 0 | 0 / 0 | $154.932 | $154.932 | 0.00% | yes |
+| 7 | tight windows | 6 | 2 | 0 / 0 | 0 / 0 | $119.255 | $119.255 | 0.00% | yes |
+| 8 | second trip | 7 | 1 | 0 / 0 | 0 / 0 | $163.550 | $163.550 | 0.00% | yes |
+| 9 | plain | 7 | 2 | 0 / 0 | 0 / 0 | $138.521 | $138.521 | 0.00% | yes |
+| 10 | tight windows | 5 | 1 | 1 / 1 | 2 / 2 | $108.209 | $108.209 | 0.00% | yes |
+| 11 | second trip | 8 | 1 | 0 / 0 | 0 / 0 | $197.505 | $197.505 | 0.00% | yes |
+| 12 | plain | 5 | 1 | 0 / 0 | 0 / 0 | $134.829 | $134.829 | 0.00% | yes |
+| 13 | tight windows | 7 | 2 | 1 / 1 | 0 / 0 | $134.982 | $134.982 | 0.00% | yes |
+| 14 | second trip | 7 | 1 | 0 / 0 | 0 / 0 | $214.004 | $202.852 | 5.50% | **no** |
+| 15 | plain | 7 | 2 | 0 / 0 | 0 / 0 | $102.577 | $102.577 | 0.00% | yes |
+| 16 | tight windows | 6 | 1 | 0 / 0 | 0 / 0 | $133.233 | $133.233 | 0.00% | yes |
+| 17 | second trip | 8 | 1 | 0 / 0 | 0 / 0 | $188.940 | $127.993 | 47.62% | **no** |
+| 18 | plain | 5 | 1 | 0 / 0 | 0 / 0 | $146.087 | $146.087 | 0.00% | yes |
+| 19 | tight windows | 8 | 2 | 0 / 0 | 0 / 0 | $138.366 | $138.366 | 0.00% | yes |
+
+**Result: 18 of 20 within the gate, 18 of 20 exactly optimal.** The two others serve every station without a stockout, but cost 5.50% (instance 14) and **47.62%** (instance 17) more than the optimum. Both need a second trip. The most likely cause is the same: the two trips are nearly full, so no station fits on the other trip, the optimum differs only by stations exchanged between the trips and their order, and the search has no move that exchanges two served stations. That move was left out because it brought nothing on the 10 instances (`docs/backlog.md`).
+
+### The exchange move (P6-T4, Build 2b)
+
+After the results above, a fourth move was added: **exchange**, two served stations of two trips of one warehouse change places. Everything above was measured without it. Everything below compares the same search without and with it. The construction does not change.
+
+**The decision rule was fixed before the run, and two of its four conditions failed.** The move was to be kept only if all four held:
+
+| Condition | Without | With | Result |
+| --- | ---: | ---: | --- |
+| The 10 instances of TC-AI-03b pass with each of 4 seeds | 40 of 40 | 39 of 40 | **failed**: instance 3 with seed 2 costs 6.98% above the optimum (limit 5%) |
+| Known instance 17 improves | 47.62% | 0.00% | held |
+| TC-AI-03: no more stockouts | 309 | 309 | held |
+| TC-AI-03: no fewer stations served | 1,282 | 1,281 | **failed**: one station fewer |
+
+**The move was kept all the same.** This was decided after the two failures, by looking at more seeds, so it is a judgement and not a passed test. The reasons:
+
+- **More seeds on the 10 instances.** With 24 seeds (42 and 1 to 23), 236 of 240 pass without the move and **239 of 240** with it. Without it, instance 3 also fails, at the same 6.98%, with seeds 8, 13 and 23, and instance 7 with seed 11 (7.75%): the 4 seeds happened to miss them.
+- **More seeds on TC-AI-03.** Over the 400 plans below, Equation 23 is better in 140, equal in 217 and worse in 43.
+- **The number of stations served is not part of Equation 23.** Its second key is the priority of the stations left unserved, so one station of high priority can count more than two of low priority. That key improves with each of the 4 seeds.
+
+| Seed | Served | Stockouts | Priority left | Total cost | Equation 23: better / equal / worse |
+| ---: | --- | --- | --- | --- | --- |
+| 42 | 1,282 → 1,281 | 309 → 309 | 5,312 → 5,279 | $11,757.767 → $11,389.253 | 36 / 52 / 12 |
+| 1 | 1,279 → 1,278 | 309 → 308 | 5,336 → 5,302 | $11,791.844 → $11,207.507 | 38 / 53 / 9 |
+| 2 | 1,276 → 1,279 | 308 → 309 | 5,299 → 5,289 | $11,807.623 → $11,300.518 | 32 / 56 / 12 |
+| 3 | 1,273 → 1,279 | 307 → 306 | 5,384 → 5,290 | $11,623.154 → $11,441.572 | 34 / 56 / 10 |
+
+These two comparisons can be repeated: `pnpm --filter @venzini/api eval:routing seeds-small` and `eval:routing seeds-tc-ai-03`. They do not run by default.
+
+**TC-AI-03 with the exchange (seed 42):** 100 plans, **0 violations**, better than the construction in 96 (65 by fewer stockouts, 19 by less priority left unserved, 12 by cost only), equal in 4 and **worse in 0**. No search used more than 23,403 evaluations.
+
+**The four scenarios.** Stations served, trips, stockouts and priority left are the same without and with the move.
+
+| Scenario | km | Cost | Evaluations |
+| --- | --- | --- | --- |
+| SC-01 | 174.27 → 174.27 | $121.345 → $121.345 | 16,736 → 15,411 |
+| SC-02 | 182.53 → 179.35 | $124.966 → $123.032 | 15,331 → 15,384 |
+| SC-03c | 226.01 → 212.75 | $148.405 → $139.335 | 11,482 → 19,445 |
+| SC-04 | 208.70 → 208.70 | $144.951 → $144.951 | 16,252 → 15,610 |
+
+**The 10 instances of TC-AI-03b (gated).** The automated gate is unchanged: seed 42, and **all 10 pass**. With seed 42, instances 1 (1.54%) and 8 (0.43%) are now optimal, instance 9 goes from 0.00% to 0.27%, and the others stay optimal. With the 4 seeds: **39 of 40**.
+
+**The 20 instances of the section above are now known cases:** the move was added because of two of them, so they no longer prove that it works on others. 20 of 20 are within the gate and exactly optimal: instance 14 from 5.50% to 0.00%, instance 17 from 47.62% to 0.00%.
+
+#### 20 new instances for the exchange move (no gate)
+
+The same three kinds, from a third generator seed. They were run once, after the decision above, with the final search; nothing was changed afterwards.
+
+| Instance | Kind | Stations | Tankers | Stockouts plan / optimum | Priority left plan / optimum | Cost optimum | Cost without | Gap without | Cost with | Gap with | Within the gate, with |
+| ---: | --- | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 0 | plain | 8 | 1 | 0 / 0 | 0 / 0 | $175.274 | $175.274 | 0.00% | $175.274 | 0.00% | yes |
+| 1 | tight windows | 6 | 2 | 1 / 1 | 0 / 0 | $98.513 | $98.513 | 0.00% | $99.841 | 1.35% | yes |
+| 2 | second trip | 8 | 1 | 0 / 0 | 0 / 0 | $183.068 | $191.966 | 4.86% | $183.068 | 0.00% | yes |
+| 3 | plain | 5 | 2 | 0 / 0 | 0 / 0 | $66.536 | $66.536 | 0.00% | $66.536 | 0.00% | yes |
+| 4 | tight windows | 5 | 1 | 1 / 1 | 0 / 0 | $127.401 | $127.401 | 0.00% | $127.401 | 0.00% | yes |
+| 5 | second trip | 6 | 1 | 0 / 0 | 0 / 0 | $152.405 | $152.405 | 0.00% | $152.405 | 0.00% | yes |
+| 6 | plain | 5 | 1 | 1 / 1 | 0 / 0 | $103.727 | $103.727 | 0.00% | $103.727 | 0.00% | yes |
+| 7 | tight windows | 7 | 2 | 0 / 0 | 0 / 0 | $129.880 | $129.880 | 0.00% | $129.880 | 0.00% | yes |
+| 8 | second trip | 7 | 1 | 0 / 0 | 0 / 0 | $148.767 | $148.767 | 0.00% | $148.767 | 0.00% | yes |
+| 9 | plain | 6 | 2 | 0 / 0 | 0 / 0 | $108.716 | $108.716 | 0.00% | $108.716 | 0.00% | yes |
+| 10 | tight windows | 8 | 1 | 1 / 1 | 0 / 0 | $190.197 | $190.197 | 0.00% | $190.197 | 0.00% | yes |
+| 11 | second trip | 7 | 1 | 0 / 0 | 0 / 0 | $168.132 | $181.326 | **7.85%** | $168.132 | 0.00% | yes |
+| 12 | plain | 6 | 1 | 0 / 0 | 0 / 0 | $117.612 | $117.612 | 0.00% | $117.612 | 0.00% | yes |
+| 13 | tight windows | 6 | 2 | 0 / 0 | 0 / 0 | $139.625 | $142.152 | 1.81% | $139.625 | 0.00% | yes |
+| 14 | second trip | 6 | 1 | 0 / 0 | 0 / 0 | $175.148 | $175.148 | 0.00% | $175.148 | 0.00% | yes |
+| 15 | plain | 7 | 2 | 0 / 0 | 0 / 0 | $143.452 | $143.452 | 0.00% | $143.452 | 0.00% | yes |
+| 16 | tight windows | 5 | 1 | 0 / 0 | 0 / 0 | $139.530 | $139.530 | 0.00% | $139.530 | 0.00% | yes |
+| 17 | second trip | 7 | 1 | 0 / 0 | 0 / 0 | $159.806 | $190.509 | **19.21%** | $159.806 | 0.00% | yes |
+| 18 | plain | 5 | 1 | 0 / 0 | 0 / 0 | $162.832 | $162.832 | 0.00% | $162.832 | 0.00% | yes |
+| 19 | tight windows | 5 | 2 | 0 / 0 | 0 / 0 | $125.668 | $125.668 | 0.00% | $125.668 | 0.00% | yes |
+
+**Result with the move: 20 of 20 within the gate, 19 of 20 exactly optimal, worst case 1.35% (instance 1).** Without it: 18 of 20 within the gate, 16 of 20 exactly optimal, worst case 19.21% (instance 17). The move is not better everywhere: instance 1 is optimal without it. The stockouts and the priority left are the optimum in every case, without and with it.
+
+### Speed (reported, not a gate)
+
+Planner alone, without the API, 20 runs on the development computer.
+
+| Profile | Median | 95th percentile | Slowest | Median evaluations | Most evaluations | Stopped by a time limit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Seed (SC-01, 19 stations) | 201 ms | 302 ms | 338 ms | 16,736 | 16,736 | 0 |
+| NFR-24 (100 stations, 10 warehouses, 30 tankers) | 1,195 ms | 1,532 ms | 1,673 ms | 79,301 | 99,551 | 0 |
+
+With the exchange move, measured on another day: seed median 166 ms, 95th percentile 195 ms, 15,411 evaluations; NFR-24 median 1,028 ms, 95th percentile 1,325 ms, median 76,685 evaluations, most 98,219; none stopped by a time limit. The speed of the computer changes too much from run to run (the search without the move took about 3 times longer that day) to compare the times: compare the evaluations.
+
+### Speed through the API and the worker thread (P6-T7, reported, not a gate)
+
+`pnpm --filter @venzini/api perf:plans`, with the compiled worker, on the development computer. One new worker per plan, its start included.
+
+| Target | Runs | Median | 95th percentile | Slowest | Limit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| NFR-19: generate a plan (API-11, SC-01) | 20 | 372 ms | 458 ms | 733 ms | 10 s |
+| NFR-02: read a plan, API part (API-P2) | 50 | 24 ms | 29 ms | 34 ms | 300 ms |
+| NFR-24: 100 stations, 10 warehouses, 30 tankers (worker) | 20 | 493 ms | 605 ms | 621 ms | 30 s |
+
+None was stopped by the time limit (25 s for NFR-24). NFR-24 measures the calculation, not the database reads and the saving, because the seed has 20 stations.
+
+| Health check | Median | 95th percentile | Slowest |
+| --- | ---: | ---: | ---: |
+| Nothing calculated | 3 ms | 4 ms | 15 ms |
+| During a 100-station plan, in the worker | 4 ms | 5 ms | 9 ms |
+| During the same plan, on the main thread | 341 ms | 401 ms | 401 ms |
+
+**Memory of the api container** (512 MB, real image, 5 generations in a row): 108 MB before, at most 192 MB, 182 MB after. The worker gets no memory limit of its own.
+
+### Limits of the routing results
+
+- **Generated data.** Distances, orders and windows come from the generator, not from real deliveries.
+- **The optimum is known only for small instances:** at most 8 stations, one warehouse, 1 or 2 tankers, and enough stock for every order. For the four scenarios and the 100 plans, the distance to the optimum is unknown.
+- **Nearly full trips could cost much more than needed**, as instance 17 showed (47.62%). The exchange move fixes the cases seen; it does not prove that no other exists.
+- **The result depends on the seed.** With seed 2, instance 3 of TC-AI-03b costs 6.98% above the optimum, over the 5% limit: 39 of 40 with the 4 seeds, 239 of 240 with 24. The gate checks seed 42 only.
+- **One station fewer on TC-AI-03.** With seed 42 the 100 plans serve 1,281 stations with the exchange move and 1,282 without it. The search optimises Equation 23, not the number of stations served, and 43 of 400 plans are worse on Equation 23 with the move.
+- **Which station to leave out is not compared with the optimum by the gate.** In all 10 instances of TC-AI-03b the best plan serves every station. Three checks cover the choice in part: known instance 10, where the best plan leaves out priority 2 and the search does the same (a regression test since the Phase 6 review, not a gate on new cases); SC-02, where the plan leaves 1 station of 19 without a stop; and TC-AI-03, where 619 station visits are left out over the 100 plans. For SC-02 and TC-AI-03 the validator proves that the plan breaks no rule and that each "no stock" reason is true, not that the best station was left out.
+- **0 violations** means 0 of the rules the validator checks.

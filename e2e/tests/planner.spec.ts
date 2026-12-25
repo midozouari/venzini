@@ -1,7 +1,7 @@
 // UI-05 Delivery planner: UC-05 generate, UC-06 edits with the scripted outcomes of SDD 7.2
 // (FR-38, FR-43 to FR-46, FR-54 to FR-60, FR-65, FR-66, FR-75 to FR-77).
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { clientNav, login, openPlanner, stubTiles } from './helpers';
+import { clientNav, login, loginHere, openPlanner, stubTiles } from './helpers';
 
 const NO_RISK = 'No risk: this change keeps all deliveries on time and within limits.';
 const OVERLOAD = 'Tanker T-02 is overloaded: 34,000 L on a 32,000 L tanker.';
@@ -36,7 +36,7 @@ test('generates the plan: routes on the map, tanker filter and unserved reasons 
   await expect(page.locator('.vz-stop')).toHaveCount(17);
   await expect(impact(page)).toContainText('Optimal plan, no changes');
   await expect(page.getByRole('region', { name: 'Not served today' })).toContainText(
-    "ST019 is not served today: Diesel needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left. It moves up in tomorrow's plan.",
+    "ST019 is not served today: the delivery needs 11,700 L, but the tankers of WH-RIV have at most 11,500 L left. It moves up in tomorrow's plan.",
   );
   await page.getByRole('radio', { name: 'T-01' }).click();
   await expect(page.locator('.vz-stop')).toHaveCount(2);
@@ -149,4 +149,36 @@ test('dispatcher and admin cannot open the planner or approvals (RBAC 6.1.1)', a
   await expect(page.getByText("You don't have access to this page.")).toBeVisible();
   await clientNav(page, '/approvals');
   await expect(page.getByText("You don't have access to this page.")).toBeVisible();
+});
+
+test('new resources: "Make a new plan" is offered for a draft, not once a delivery is decided (FR-11, SM-01)', async ({
+  page,
+}) => {
+  const as = async (who: string) => {
+    await page.getByRole('button', { name: 'Log out' }).click();
+    await loginHere(page, who);
+  };
+  const changeResources = async (version: number) => {
+    await as('karim.b');
+    await page.getByRole('switch', { name: 'T-01 available' }).click();
+    await page.getByRole('button', { name: 'Save resources' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Save resources' }).click();
+    await expect(page.getByText(`Saved as version ${version}.`)).toBeVisible();
+    await as('sara.m');
+    await expect(page).toHaveURL(/\/network$/);
+    await clientNav(page, '/planner');
+    await expect(page.getByText('The resources changed after this plan was made.')).toBeVisible();
+  };
+  const newPlan = page.getByRole('button', { name: 'Make a new plan' });
+
+  await openPlanner(page);
+  await changeResources(4);
+  await newPlan.click();
+  await expect(page.getByText('The resources changed after this plan was made.')).toHaveCount(0);
+
+  await clientNav(page, '/approvals');
+  await page.getByRole('button', { name: 'Approve ST012' }).click();
+  await expect(page.getByRole('button', { name: 'Approve ST012' })).toHaveCount(0);
+  await changeResources(5);
+  await expect(newPlan).toHaveCount(0);
 });

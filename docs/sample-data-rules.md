@@ -204,6 +204,7 @@ The forecast week has the MVP's events: a football match in Tunis North on 05 No
   - Because of the BR-30 trigger, the seed inserts each version **unlocked**, then its availability and stock rows, then locks it.
 - **Plans:**
   - PL-2211 (03 Nov, draft, current) is the MVP's optimal plan.
+  - Every route has its legs (`segments`), every stop its wait (`wait_min`) and every plan its `notes` (P6-T5). Only PL-2211 has something noted: the similar-stations forecast of ST020 Petrol 95 and the missing tank levels of ST017. Hours to stockout are rounded down to 0.1 h, as in API-09.
   - PL-2204 (01 Nov, decided, current) carries the MVP trips R-07 – R-12, with two approved stops each.
   - Each of the 30 MVP decision-log entries has its decided plan (PL-2140 …), rebuilt from its snapshot:
     - an action entry gives one route and one stop;

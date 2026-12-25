@@ -6,8 +6,13 @@
 // Only a station with no tank risk at all is "data unavailable" (data_available false, risk null, FR-14).
 // Risk levels, high_risk_stations and the alert order use the exact hours; the shown hours are rounded
 // down to 0.1 h and the sentences to whole hours, so a shown value never looks safer than the data.
-import { fillTemplate, highestRisk, type Network, type PlanStatus } from '@venzini/contracts';
+import { highestRisk, type Network, type PlanStatus } from '@venzini/contracts';
 import type { Station, TankRecord } from '../data/data.types';
+import {
+  dataUnavailableReason,
+  highRiskReason,
+  type MissingTankData,
+} from '../explanation/risk-reasons';
 import type { ResourceVersionRecord } from '../resources/resource.repository';
 import type { TankRisk } from './engine/risk-scorer';
 
@@ -18,24 +23,6 @@ import type { TankRisk } from './engine/risk-scorer';
  */
 export function shownHours(hours: number): number {
   return Math.floor(hours * 10) / 10;
-}
-
-/**
- * The FR-27 reason of a high-risk tank (TPL-RISK-H family, catalogue tpl-1.3.0), always true:
- * an empty tank; less than 1 hour; exactly 1 whole hour (singular); otherwise whole hours rounded down.
- */
-export function highRiskReason(
-  stationId: string,
-  fuelName: string,
-  levelL: number,
-  hours: number,
-): string {
-  const values = { station: stationId, fuel: fuelName };
-  if (levelL <= 0) return fillTemplate('TPL-RISK-HE', values);
-  const whole = Math.floor(hours);
-  if (whole < 1) return fillTemplate('TPL-RISK-H0', values);
-  if (whole === 1) return fillTemplate('TPL-RISK-H1', values);
-  return fillTemplate('TPL-RISK-H', { ...values, hours: whole });
 }
 
 export interface NetworkInput {
@@ -61,25 +48,6 @@ export interface NetworkInput {
 }
 
 export const tankKey = (stationId: string, fuelTypeId: string) => `${stationId}|${fuelTypeId}`;
-
-type Problem = { fuel: string; kind: 'level' | 'forecast' };
-
-/**
- * One reason per station: what is missing, naming the fuel unless every tank misses the same thing
- * ("No tank level", the SDD's API-09 example; "No Diesel tank level"; "No forecast").
- */
-function unavailableReason(problems: readonly Problem[], tankCount: number): string {
-  const all = problems.length === tankCount;
-  const part = (kind: Problem['kind'], what: string) => {
-    const fuels = problems.filter((p) => p.kind === kind).map((p) => p.fuel);
-    if (fuels.length === 0) return null;
-    return all && fuels.length === tankCount ? `No ${what}` : `No ${fuels.join(' and ')} ${what}`;
-  };
-  const [first, second] = [part('level', 'tank level'), part('forecast', 'forecast')].filter(
-    (p): p is string => p !== null,
-  );
-  return second ? `${first}; ${second.charAt(0).toLowerCase()}${second.slice(1)}` : first!;
-}
 
 /** The KPIs of the day (point 2 of P5-T6): resources and plan of `day`; risk of the present. */
 function kpisOf(input: NetworkInput, highRiskStations: number): Network['kpis'] {
@@ -119,9 +87,9 @@ interface KnownTank {
 }
 
 /** What a tank misses: its level first, else its forecast; nothing when it has a risk. */
-function problemOf(level: number | null, known: KnownTank): Problem | undefined {
-  if (level === null) return { fuel: known.fuelName, kind: 'level' };
-  if (known.noForecast || !known.risk) return { fuel: known.fuelName, kind: 'forecast' };
+function problemOf(level: number | null, known: KnownTank): MissingTankData | undefined {
+  if (level === null) return { fuel: known.fuelName, what: 'tank_level' };
+  if (known.noForecast || !known.risk) return { fuel: known.fuelName, what: 'forecast' };
   return undefined;
 }
 
@@ -163,7 +131,7 @@ function viewTank(
   stationId: string,
   tank: Station['tanks'][number],
   known: KnownTank,
-): { tank: TankView; problem?: Problem; reading?: string | null; alert?: Alert } {
+): { tank: TankView; problem?: MissingTankData; reading?: string | null; alert?: Alert } {
   const level = known.record?.current_level_l ?? null;
   return {
     tank: tankView(tank, level, known.risk),
@@ -183,7 +151,7 @@ export function buildNetwork(input: NetworkInput): Network {
   const readings: string[] = [];
 
   const stations = input.stations.map((s): Network['stations'][number] => {
-    const problems: Problem[] = [];
+    const problems: MissingTankData[] = [];
     const views = s.tanks.map((t) => {
       const key = tankKey(s.station_id, t.fuel_type_id);
       return viewTank(s.station_id, t, {
@@ -204,7 +172,7 @@ export function buildNetwork(input: NetworkInput): Network {
       unavailable.push({
         station_id: s.station_id,
         code: 'ERR-DATA-01',
-        reason: unavailableReason(problems, s.tanks.length),
+        reason: dataUnavailableReason(problems, s.tanks.length),
       });
     return {
       station_id: s.station_id,

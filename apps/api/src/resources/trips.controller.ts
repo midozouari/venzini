@@ -1,9 +1,10 @@
-import { Controller, Get, Param, Patch } from '@nestjs/common';
+import { Controller, Get, Patch } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Trip, TripList, TripsQuery, UpdateTripRequest } from '@venzini/contracts';
 import { Roles } from '../core/security/roles.decorator';
 import { CurrentUser, type SessionUser } from '../core/security/session-user';
 import { ZodResponse } from '../core/swagger/zod-response';
+import { IdParam } from '../core/validation/id-param';
 import { ZodBody } from '../core/validation/zod-body';
 import { ApiZodQuery, ZodQuery } from '../core/validation/zod-query';
 import type { z } from 'zod';
@@ -54,7 +55,7 @@ export class TripsController {
   @ZodResponse(200, Trip, 'The trip after the change')
   async update(
     @CurrentUser() actor: SessionUser,
-    @Param('routeId') routeId: string,
+    @IdParam('routeId') routeId: string,
     @ZodBody(UpdateTripRequest, {
       departure: {
         summary: 'Record the departure',

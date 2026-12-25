@@ -213,15 +213,18 @@ function Planner({
           ) : null}
           {base.plan.resources_changed && !readOnly ? (
             <Callout icon={RefreshCw} title="The resources changed after this plan was made.">
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-2"
-                disabled={generate.isPending}
-                onClick={() => generate.mutate()}
-              >
-                Make a new plan
-              </Button>
+              {/* Once a delivery is decided, a new plan is refused (SM-01): no button. */}
+              {base.plan.status === 'partly_decided' ? null : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-2"
+                  disabled={generate.isPending}
+                  onClick={() => generate.mutate()}
+                >
+                  Make a new plan
+                </Button>
+              )}
             </Callout>
           ) : null}
           {notice ? (

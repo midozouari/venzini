@@ -3312,5 +3312,709 @@ Entry 104 – P5-T8 step 3: Phase 5 merge
   ```
 
 * What Claude Code gave back (1–2 lines): docs/backlog.md: the Firefox E2E item is now a Phase 8 task (find the cause), with the 14 min 40 s run of 24 Dec 2026; a new first task of Phase 6 for the P1002 migration lock of the local API tests (a real fix, not a longer timeout). Entry 103 got the CI result. CI green on 0f14d6e (8 of 8) and the branch was not behind main. Pull request #22 was marked ready as "Phase 5 – Forecast + Risk" and merged with a regular merge commit: 4f8f04d, parents 97d7008 (main) and 0f14d6e (phase-5-forecast), 24 Dec 2026 at 01:53 Tunis time (00:53 UTC). The remote and local phase-5-forecast branches were deleted after checking the merge commit is on main.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted: Phase 5 merged (pull request #22, merge commit 4f8f04d; merge log pull request #23, 9ffc67e). Next prompt: start of Phase 6 (Entry 105).
 * How I verified it (tests, manual trace, diff): Before committing: format:check, lint, typecheck and gitleaks on the staged files. gh pr checks 22 (all 8 pass on 0f14d6e), git rev-list (0 commits behind origin/main), gh pr view 22 (state MERGED, merge commit 4f8f04d, merged at 2026-12-24T00:53:11Z), git log (parents 97d7008 and 0f14d6e), git merge-base --is-ancestor (on origin/main), git ls-remote (no phase-5-forecast on origin). Prompt copied from the session transcript.
+
+
+Entry 105 – P6-T0: Phase 6 start (migration lock, explanation module)
+
+* Prompt (exact):
+
+  ```text
+  Venzini backend, start of Phase 6 (Routing + Cost). Phase 5 is merged (9ffc67e), main is green.
+
+  NOTE: I started this same prompt in another chat and cancelled it midway. Before START, check git status, the current branch, and whether phase-6-routing already exists. If there is unfinished work from that run, review it, keep what is correct and continue from there. Do not create the branch twice, and do not stop just because git status is not clean.
+
+  START
+  1. If phase-6-routing does not exist yet: git checkout main, git pull, pnpm install, then create the branch phase-6-routing. If it exists, stay on it and run pnpm install.
+  2. Read CLAUDE.md, docs/backlog.md (all "Open for Phase 6" items) and docs/sdd-deviations.md (Phase 5 rows).
+  3. In CLAUDE.md and AGENTS.md, check the status line. If it still says only Phase 1 is merged, correct it: Phases 1 to 5 merged, Phase 6 in progress.
+
+  P6-T0a: THE DATABASE LOCK (P1002) IN THE API TESTS
+  Every test file creates its own schema and runs prisma migrate deploy, and they all wait for the same advisory lock.
+  - First option to check: PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1, set only for the deploys of the test schemas (test-app.ts). Each file has its own schema, so they do not need to wait for each other. Confirm it in the Prisma documentation for our version, and check that no migration changes something shared by the whole database (roles, default privileges, extensions) that could conflict when several run together.
+  - If that is not safe, use one migrated template that each file copies. Tell me why before building it.
+  - Never disable the lock for the dev database, the seed, Docker or CI deployments.
+  - Proof: pnpm test:api three times in a row, then pnpm test:cov once, all green, with the time of each run, compared with the time before the fix if you have it.
+
+  P6-T0b: THE EXPLANATION MODULE (CQ-P5-02)
+  - Move the sentence filling of forecast-explanations.ts and highRiskReason of network-view.ts into apps/api/src/explanation/ (MOD-EXPL, SDD Appendix B), with their tests.
+  - Pure code, no database. No dependency cycle: Forecast and Risk use Explanation, never the opposite.
+  - Move only: no sentence, no template version and no result may change. The TC-AI-04b and TC-AI-04c tests must pass without changing what they check.
+  - Update the deviation row and close the two backlog items.
+
+  CHECKS, LOG, PUSH
+  - Run what CI runs locally. Skip e2e unless the web app changed. The login_attempt difference in check-seed is known.
+  - Complete Entry 104 (accepted: Phase 5 merged). Add Entry 105 with this exact prompt. If the cancelled run already wrote an Entry 105, replace it, do not add a second one.
+  - If everything passes, commit, no AI attribution:
+    - test(api): P6-T0 no migration lock between test schemas
+    - refactor(explanation): P6-T0 explanation module
+    - docs: Phase 6 start, prompt log entries 104-105
+  - gitleaks on the staged files, push, and open a draft PR "Phase 6 – Routing + Cost" into main.
+  - Watch CI with gh pr checks --watch (in the background if it takes long). Report the 8 checks. If anything fails, show me the exact error and STOP without fixing it.
+
+  Do not start P6-T1.
+  ```
+
+* What Claude Code gave back (1–2 lines): The cancelled run had only created phase-6-routing from main (9ffc67e, not pushed) and corrected the status line of CLAUDE.md and AGENTS.md (Phases 1 to 5 merged, Phase 6 in progress); both kept. P6-T0a: `PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1` only for the deploys of the per-file test schemas (`test/support/test-app.ts`); no migration touches roles, default privileges or extensions; checked on Prisma 7.10.1 (lock held by another session: deploy with the variable 6.3 s, without it P1002). test:api 119 s, 116 s, 124 s (124 s before the fix, which passed that time) and test:cov, all green, no P1002. P6-T0b: `apps/api/src/explanation/` (MOD-EXPL) with `forecast-explanations.ts` and `risk-reasons.ts` (`highRiskReason`) and their tests; explanation imports nothing from forecast/ or risk/ (it declares the facts its sentences read, `ForecastFacts`, checked against the engine's `ForecastResult` by the compiler); deviation row updated, both backlog items closed.
+* What I accepted / rejected / changed: Accepted as delivered, including the late gitleaks scan (the three commits were scanned with gitleaks in Docker before the push, not before each commit). New standing rule: run gitleaks in Docker on the staged files before every commit; if it cannot run, stop and say so.
+* How I verified it (tests, manual trace, diff): Prisma docs (advisory locking, environment variables, v7) and a lock probe on a throwaway schema in venzini_test. Locally, as CI: audit, knip, lint, format:check, typecheck, test, build, size, db:migrate, db:drift, db:check-seed (only the known login_attempt difference: 22 rows, expected 10), test:api, test:cov (89 files) and the coverage summary (statements 96.67% and branches 92.88%, unchanged with the same 2015 statements; MAPE 8.9%, bias +2.9%, band 84.1%, BVA 79/79, complexity ≤ 10). TC-AI-04b and TC-AI-04c pass; only the import path of forecast-sentences.seed.spec.ts changed. E2E skipped (web app unchanged). Prompt copied from the session transcript.
+
+
+Entry 106 – P6-T1 to P6-T4 plan: allocation, routing (ALG-04) and cost (ALG-05)
+
+* Prompt (exact):
+
+  ```text
+  P6-T0 accepted. Entry 105: accepted as delivered, including the late gitleaks scan.
+  From now on, run gitleaks in Docker on the staged files BEFORE every commit. If it cannot run, STOP and tell me.
+
+  P6-T1 to P6-T4, ENGINE PART: ALLOCATION, ROUTING (ALG-04) AND COST (ALG-05). PLAN ONLY.
+  Write no code, commit nothing. Show me the plan and STOP.
+
+  READ FIRST
+  - CLAUDE.md, docs/backlog.md (Open for Phase 6), docs/sdd-deviations.md.
+  - SDD 5.9.3 to 5.9.5, 5.10.1, 5.10.2, 8.1, 8.2. SRS FR-26 to FR-43, FR-78, AIC-03, BR-04 to BR-08, BR-16 to BR-25, BR-31, TC-AI-03, TC-AI-03b.
+  - risk/engine, the distance matrix, packages/contracts/src/plans.ts, the plan tables in schema.prisma, and packages/sample-data/src/planning.ts (the MVP's scripted version, for reference only).
+
+  THE EQUATIONS (blank in the SDD PDF, copied here from my Word source)
+  - Eq. 18: w*(s) = argmin over w of dist(s, w)
+  - Eq. 19: g_i = min(q_i, R_(i-1)); R_i = R_(i-1) - g_i; R_0 = stock(w, fuel), stations in priority order
+  - Eq. 20: t_j = max(a_j, t_i + u_i + tau_ij), with t_j <= b_j (a, b = window opening and closing)
+  - Eq. 21: u_i = 15 + 3 * q_i / 1000 minutes
+  - Eq. 22: t_dep(2) = t_ret(1) + 30 min; t_ret(2) <= 22:00. The depot opens at 05:00.
+  - Eq. 23: minimise in this order (N_stockout, sum over unserved s of (n + 1 - rank_s), sum of route costs). N_stockout = stops reached after their stockout time + high-risk stations left unserved.
+  - Eq. 24: insertion cost of k between i and j = d_ik + d_kj - d_ij
+  - Eq. 25: 2-opt gain = d_ac + d_bd - d_ab - d_cd, kept if < 0
+  - Eq. 26: cost_v = D_v * c_v * p, D_v includes the return leg
+  - Eq. 27: plan cost = sum of route costs
+  - Eq. 28: diff = cost(edited) - cost(optimal)
+  - Eq. 29: diff % = round(diff / cost(optimal) * 100, 1)
+  Search: cheapest insertion in priority order, first trips before second trips; then local search (2-opt within a route, relocate between routes of the same warehouse) in a seeded random order, first improvement, unserved stations retried after each pass. It stops when nothing improves, after 200,000 evaluations, or after 8 s (time_limited = true).
+
+  THE PLAN MUST COVER
+  1. The modules and files: pure engines (no database, clock, environment or Math.random), types, interface and injection token like FORECAST_ENGINE, and the PlanValidator as separate code that never reuses the optimizer's own checks.
+  2. The inputs and outputs of each engine, and how they map to PlanView and the tables.
+  3. The steps from resources to plan: missing resources (ERR-PLAN-01/02), tanker-driver pairs, allocation, insertion, second trips, local search, compartments, times, cost, unserved with its reason, validation.
+  4. The split into 2 builds, small enough for one session each, with what each one proves.
+  5. The tests by STQA technique: every limit as boundary values, TC-AI-03 (100 plans, 0 violations), TC-AI-03b (10 instances of at most 8 stations against an exhaustive search, cost gap <= 5%), determinism (same input and seed, same plan; input order must not matter), and the tests that must fail when a constraint is removed on purpose.
+  6. The expected speed on the seed, and how you will measure it.
+
+  POINTS TO SETTLE. For each: what the documents say, your recommendation, the effect on the plan.
+  a. Two fuels, one tanker. BR-24 allows one tanker per station and each tanker loads only at its home warehouse, but Eq. 19 works per fuel and could send two fuels of one station to two warehouses. My preference: one warehouse per station and per plan. Propose the exact rule.
+  b. Stock given to a station that then fits on no route. My preference: it goes back and the next stations can use it.
+  c. A station that needs more than a tanker can carry, or more than what is left: full quantity, reduced quantity (FR-28, BR-06), or unserved?
+  d. Waiting time. Eq. 20 allows waiting before a window opens, but FR-78 says return = departure + driving + unloading, to the minute. Can the departure be chosen so both hold?
+  e. Must a first trip also be back by 22:00? BR-23 says a trip may last more than one day; Eq. 22 limits only the second trip.
+  f. Which clock time the hours to stockout start from, to compare them with an arrival time.
+  g. What counts as one evaluation, and whether the 200,000 apply to the whole plan or to each warehouse. The 8 s limit must not make normal runs non-deterministic.
+  h. A tanker or driver still on an open trip of an earlier day: available or not?
+  i. Rounding of km, minutes and cost, so the totals shown equal the sum of the routes shown (AC-16; stored with 3 decimals, shown with 2, half-even).
+  j. The code shared with the MVP's planning.ts: what moves to contracts, what stays separate, and why.
+  Add any other contradiction or gap you find in the documents. Do not guess silently.
+
+  OUT OF SCOPE FOR NOW: the endpoints (API-11, API-12, API-P2), saving plans, the worker thread, the reasons of every stop, the "resources changed" flag. Only say what the engine must provide for them.
+
+  LOG
+  Complete Entry 105. Add Entry 106 with this exact prompt. Leave both uncommitted; they go in with the first build.
+  ```
+
+* What Claude Code gave back (1–2 lines): A plan only, no code: the routing and cost engines (modules, inputs and outputs, steps from resources to a validated plan), a split into 2 builds, the tests by technique (BVA, TC-AI-03, TC-AI-03b, determinism, tests that must fail when a constraint is removed), the expected speed, and a recommendation for each of the points a to j plus the other gaps found in the SDD and SRS.
+* What I accepted / rejected / changed: Plan approved with changes (Entry 107): rule a changed to one warehouse per station chosen by its most urgent requested fuel; waits that cannot be removed allowed and reported per stop (deviation from FR-78); SC-03c uses the fallback; the 2-build split kept with CostCalculator in Build 1; additions for preflight (no warehouse with both a pair and stock), the size cap, trip 2 rechecks, construction always complete, stored and shown totals, the ERR-DATA-03 flag, test-only removable checks and an SC-02 report.
+* How I verified it (tests, manual trace, diff): Read SDD 5.9.3 to 5.9.6, 5.10.1 to 5.10.3, 8.1 to 8.3 and the module table, SRS FR-26 to FR-43, FR-78, AIC-03, the business rules register and TC-AI-03/03b (text extracted from the PDFs), and the code: the risk engine, the distance matrix, plans.ts, the plan tables and the MVP planning.ts. Prompt copied from the session transcript.
+
+
+Entry 107 – P6-T1 to P6-T3: Build 1 (allocation, construction, cost, validator)
+
+* Prompt (exact):
+
+  ```text
+  Plan approved with the changes below. Build 1 now (P6-T1 to P6-T3 of your plan). Direct build, no new plan. Do NOT start local search, endpoints, saving or the worker thread. Log this prompt as Entry 107 in docs/prompt_log.md.
+
+  ANSWERS TO YOUR QUESTIONS
+
+  1. Rule a: CHANGED. One warehouse per station per plan, chosen by the station's most urgent fuel:
+     - Deciding fuel = the requested fuel (Eq. 17 > 0) with the fewest hours to stockout (null last); ties: larger request, then fuel ID.
+     - Warehouse = the closest one with at least 100 L of the deciding fuel left when the station's turn comes; distance ties: lower warehouse ID.
+     - If no warehouse has the deciding fuel, that fuel is no_stock and the next most urgent requested fuel decides.
+     - The other fuel is given from the same warehouse, on the same tanker (BR-24); if it has less than 100 L there, it is no_stock.
+     - Why: with "any needed fuel", a station about to run out of Diesel could get only Petrol 95 because its closest warehouse still has some.
+     - FR-34 then holds exactly for the deciding fuel. The other fuel may come from a non-closest warehouse that is not empty at the closest: log this as a deviation (FR-34 / AIC-03 against BR-24).
+     - fallbacks[] lists a fuel only when the closer warehouse really has none of it left, so TPL-FB-01 is never false.
+     - PlanValidator checks BR-17 on the deciding fuel, with its own code.
+
+  2. Point d: as you recommend. Waits that cannot be removed are allowed and reported per stop (waitMin). Log it as a deviation from FR-78.
+
+  3. SC-03c: use the fallback. The SRS already answers it: FR-39 says no stock at a warehouse blocks only its stations and "the plan stops entirely only when no station can be served"; FR-34 and SDD 5.9.3 send them to the next warehouse. (The SC-03 sentence is in AC-09, not AC-12.) So SC-03c gives a plan, SC-03a and SC-03b give ERR-PLAN-01.
+
+  4. Two builds: OK as split. CostCalculator stays in Build 1.
+
+  Points b, c, e, f, g, h, i, j and gaps 1 to 11: approved as you recommend, with these additions.
+
+  ADDITIONS
+
+  - Preflight: also return ERR-PLAN-01 when no single warehouse has both a tanker-driver pair and stock of a needed fuel (example: pairs only at W1, stock only at W2). Name what is missing. Test it.
+  - Point c: the size cap uses the tanker of that warehouse that can carry the most of this station's request. If the two fuels don't both fit, the deciding fuel is filled first. Ties: lower tanker ID.
+  - Trip 2 depends on trip 1: any change to trip 1 (insertion now, moves in Build 2) must recheck the tanker's trip 2: departure, windows, back by 22:00. Add a test where an insertion into trip 1 is refused only because it breaks trip 2.
+  - Point g: construction always runs to the end. The evaluation budget and shouldStop() only stop the local search, so a plan is always complete.
+  - Point i: the stored plan total is the sum of the stored route costs (3 decimals); the shown total is the sum of the shown route costs (2 decimals).
+  - Gap 8: the SDD says the plan is flagged ERR-DATA-03 when the price or a consumption is missing, so the result must carry that flag, not only null costs.
+  - Removable feasibility checks are for tests only: the default is all of them, and the module binding never passes a list.
+  - FR-38 says unserved stations are the lowest-priority ones. Run SC-02 and report every unserved station that ranks above a served one, with its reason. Report only, don't change the algorithm for it.
+
+  RECORD
+  - docs/sdd-deviations.md: one row per real deviation (rule a, waits against FR-78, unloading rounded up, shown totals, objective instead of Eq. 25 alone, and any other you apply).
+  - docs/backlog.md: contract fields for waitMin, unpaired tankers and the ERR-DATA-03 flag; no warning for a driver on an open trip; carry-over source; km totals shown with 1 decimal; route colors repeating above 8 tankers.
+
+  TESTS
+  - Everything your plan lists for Build 1: boundary values, equivalence classes, decision tables, trip states, one broken plan per validator rule, the removed-constraint tests, shuffled-input determinism, and TC-AI-03 on construction alone (100 plans, 0 violations).
+  - Decision table for rule a: deciding fuel at the closest / only at the next / nowhere, crossed with the other fuel there / not there.
+  - If TC-AI-03 finds a violation, fix the planner. Never loosen the validator or change the generated cases to make it pass.
+
+  THEN
+  - Run lint, typecheck, unit tests, test:api, test:cov, knip and gitleaks (gitleaks BEFORE any commit).
+  - STOP before committing and report: files added, test counts, coverage, TC-AI-03 numbers (plans, violations, served, unserved), the SC-02 list, deviations added, and anything you did differently from the plan.
+  ```
+
+* What Claude Code gave back (1–2 lines): Build 1 of Phase 6 with no endpoints: rule a allocation, Eq. 20–24 construction with the trip-2 recheck, the ALG-05 CostCalculator, an independent PlanValidator, TC-AI-03 on construction (100 plans, 0 violations), the SC-02 report, 8 deviation rows and 5 backlog items. Stopped before committing.
+* What I accepted / rejected / changed: Build 1 accepted with one correction: deviation row 8 (objective) was wrong; the objective is SDD Equation 23 key by key, and the only deviation is keeping a 2-opt move when it improves Eq. 23 instead of a negative Eq. 25 gain. Asked for a check of the SC-02 compartments and of the Entry 107 additions before the commit.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, pnpm test (802 API unit tests), test:api (935 + 1 todo), test:cov (routing engine 98.4% statements, 99.4% lines; cost at 100%), knip, gitleaks in Docker on the staged files; SC-01 to SC-04 traced by hand on the seed.
+
+
+Entry 108 – P6 Build 1: objective row fixed, SC-02 compartments and Entry 107 additions checked
+
+* Prompt (exact):
+
+  ```text
+  Build 1 is accepted, with one correction and a short check before the commit. Do not start Build 2. Log this prompt as Entry 108 and fill the "accepted" line of Entry 107.
+
+  1. FIX DEVIATION ROW 8 (docs/sdd-deviations.md). "Served stations first, then Eq. 25 distance" is wrong and was never approved. The objective is SDD Equation 23, compared key by key:
+     - key 1: number of projected stockouts = stops reached strictly after their stockout time + stations with a high-risk fuel that gets 0 L;
+     - key 2: sum of (n + 1 - rank) over the stations with no stop, n = number of ranked stations;
+     - key 3: total route cost (total km when a cost is missing, ERR-DATA-03).
+     The only deviation is this one: Eq. 25 says a 2-opt move is kept if its distance gain is negative; we keep a move when it improves Eq. 23, as the SDD pseudocode says. Rewrite the row that way. Search the code, comments, backlog and prompt log for the wrong version and correct it there too.
+
+  2. CHECK THE COMPARTMENTS IN SC-02. Two stops of the same fuel on one trip must be able to share a compartment (BR-31: one fuel per compartment, and the load of a fuel is at most the total size of its compartments).
+     - Show for both trips of T-02: each compartment with its size, fuel and litres, and the stops with their litres per fuel.
+     - Show why ST013 (Diesel 4,100 L), ST008 (P95 3,000 L) and ST006 (P95 5,900 L) fit in neither trip.
+     - If there is no test where two stops of the same fuel share one compartment, add one.
+
+  3. CHECK MY ADDITIONS FROM ENTRY 107, because the chat was compacted during the build. Read the entry again and give one line per item: done or not, with the file and the test that proves it:
+     - ERR-PLAN-01 when no single warehouse has both a tanker-driver pair and stock of a needed fuel;
+     - size cap from the tanker that can carry the most of the request, deciding fuel filled first;
+     - stored total = sum of stored route costs (3 decimals), shown total = sum of shown route costs (2 decimals);
+     - ERR-DATA-03 flag in the result, not only null costs;
+     - module binding never passes a list of checks;
+     - fallbacks[] only when the closer warehouse really has less than 100 L of that fuel.
+     Also report SC-01 (the normal day): stations served and unserved, trips, total km and cost.
+
+  THEN
+  - If 2 shows a bug, or anything in 3 is missing: STOP, report it, and commit nothing.
+  - If all is fine: run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, then gitleaks on the staged files. Commit in small logical commits without any AI attribution, push to phase-6-routing (PR #24), and run gh pr checks 24 --watch.
+  - Checks green: report the results of 1, 2 and 3. A check fails: show the failing error and STOP without fixing it.
+  ```
+
+* What Claude Code gave back (1–2 lines): Row 8 rewritten to Equation 23 (no other copy of the wrong wording in code, backlog or log); SC-02 traced (no compartment bug) and a shared-compartment test added; the Entry 107 additions checked, with one mismatch: the size cap picks the tanker by the most deciding fuel, not by the most of the whole request. Stopped without committing. **Note (Entry 110):** the size-cap mismatch was not real, and the tanker A / B example was wrong: with the deciding fuel filled first inside each tanker, B carries Diesel 25,000 + P95 0, like A, and choosing by the largest total always picks the same tanker as the original code.
+* What I accepted / rejected / changed: Accepted the report and asked for the size-cap fix: choose the tanker carrying the largest total of the request (ties: lower tanker ID), deciding fuel still filled first inside each tanker, with the tanker A / B test and a tie test, then the checks and the commits.
+* How I verified it (tests, manual trace, diff): SC-02 and SC-01 dumped from the planner on the seed; new planner test (2 P95 stops in one compartment) passes; size-cap code and tests re-read against Entry 107.
+
+
+Entry 109 – P6 Build 1: size cap by the largest total
+
+* Prompt (exact):
+
+  ```text
+  Yes, change it. Log this prompt as Entry 109 and complete Entry 108.
+
+  1. sizeCap (compartments.ts): choose the tanker that carries the largest total of the station's request, ties to the lower tanker ID. Inside each tanker the deciding fuel is still filled first. Why: a station gets one tanker per plan (BR-24), so choosing by the deciding fuel alone can leave its other fuel at 0 L even when that fuel is high risk too.
+  2. Add the test with tankers A and B from your report (Diesel 25,000 + P95 15,000: B is chosen, Diesel 24,000 + P95 12,000), and one test for a tie on the total.
+  3. Run TC-AI-03 and SC-01 to SC-04 again. SC-01 must stay at 19 of 19 served, 7 trips, 198.90 km, $140.651. Report any number that changed.
+  4. Run lint, format:check, typecheck, unit tests, test:api, test:cov, knip. Stage everything, then gitleaks on the staged files.
+  5. If all pass: small logical commits, no AI attribution, push to phase-6-routing (PR #24), then gh pr checks 24 --watch.
+
+  Checks green: report the commits, the test counts, the coverage and any changed number. If anything fails: show the error and STOP without fixing it. Do not start Build 2.
+  ```
+
+* What Claude Code gave back (1–2 lines): Changed sizeCap to the largest total and added the two tests; both fail, because the tanker A / B example in the Entry 108 report was wrong: with the deciding fuel filled first inside each tanker, B carries Diesel 25,000 and P95 0, like A. Stopped without committing and asked which rule applies inside a tanker.
+* What I accepted / rejected / changed: Chose Option 2 (the deciding fuel first inside each tanker, as before); the Entry 109 rule is cancelled because the approved example was wrong. Asked to restore the original sizeCap, add correct tests, check that a fuel cut to 0 L is listed unserved, add a backlog line and correct the Entry 108 explanation.
+* How I verified it (tests, manual trace, diff): compartments.spec.ts: the 2 new tests fail (26 pass); traced by hand.
+
+
+Entry 110 – P6 Build 1: original size cap restored, correct tests, commits
+
+* Prompt (exact):
+
+  ```text
+  Option 2. Log this prompt as Entry 110 and complete Entry 109. My Entry 109 rule is cancelled: the example I approved was wrong.
+
+  1. Restore the original sizeCap (deciding fuel first inside each tanker) and remove the two failing tests.
+  2. Add correct tests for it: one where two tankers both hold all of the deciding fuel and the other fuel decides, one tie won by the lower tanker ID, and one where a small urgent request keeps its full quantity although the other fuel would give a larger total (one 10,000 L compartment, deciding Diesel 4,000, P95 10,000: Diesel 4,000, P95 0).
+  3. Check that a requested fuel cut to 0 L by the size cap appears in unserved with a reason, like any other unserved fuel, and is never dropped silently. Add a test if there is none. If the code does drop it: STOP and report, commit nothing.
+  4. docs/backlog.md: one line. When an order is larger than any tanker, the second fuel can get 0 L; to look at again with real data.
+  5. Correct the wrong A / B explanation in Entry 108 with a short note saying that the mismatch was not real.
+  6. Run TC-AI-03 and SC-01 to SC-04. SC-01 must stay at 19 of 19 served, 7 trips, 198.90 km, $140.651. Report any number that changed.
+  7. Run lint, format:check, typecheck, unit tests, test:api, test:cov, knip. Stage everything, then gitleaks on the staged files.
+  8. If all pass: small logical commits, no AI attribution, push to phase-6-routing (PR #24), then gh pr checks 24 --watch.
+
+  Checks green: report the commits, the test counts, the coverage and any changed number. If anything fails: show the error and STOP without fixing it. Do not start Build 2.
+  ```
+
+* What Claude Code gave back (1–2 lines): Original sizeCap restored and the 2 failing tests removed; 3 correct size-cap tests added; a fuel cut to 0 L by the size cap is already listed unserved with reason capacity (allocation.spec.ts); backlog line added and Entry 108 corrected; checks run, committed and pushed to PR #24.
+* What I accepted / rejected / changed: Accepted as it is; asked for Build 2 (the local search, P6-T4).
+* How I verified it (tests, manual trace, diff): compartments.spec.ts (13 pass); TC-AI-03 and SC-01 to SC-04 re-run; lint, format:check, typecheck, unit tests, test:api, test:cov, knip; gitleaks in Docker on the staged files; gh pr checks 24.
+
+
+Entry 111 – P6 Build 2: local search (P6-T4), stopped on TC-AI-03b
+
+* Prompt (exact):
+
+  ```text
+  This is a new chat, continuing Phase 6 on branch phase-6-routing (last commit 509b10c). Read CLAUDE.md and Entries 107 to 110 in docs/prompt_log.md first. Check that the branch is right and the working tree is clean; if not, STOP and tell me.
+
+  Entry 110 is accepted. Phase 6 Build 2: the local search (P6-T4 of the approved Phase 6 plan; everything you need from that plan is in this prompt). Direct build. Do NOT start endpoints, saving, config or the worker thread. Log this prompt as Entry 111 in docs/prompt_log.md.
+
+  READ FIRST: apps/api/src/routing/engine/ (all files), cost/engine/cost-calculator.ts, testing/routing-kit.ts, test/ai/routing-instances.ts, and the P6 rows of docs/sdd-deviations.md. Spec: SDD 5.9.4 (ALG-04, Equations 23 and 25).
+
+  1. OBJECTIVE (Equation 23), a pure file objective.ts, compared key by key, lower is better:
+     - key 1, stockouts: stops whose arrival is strictly after stockoutMin, plus stations with a high-risk fuel that gets 0 L. A station counts at most once. Arrivals are those of the earliest departure (shifted() keeps the stockout status).
+     - key 2: sum of (n + 1 - rank) over the stations with no stop, n = number of ranked stations.
+     - key 3: the exact total cost before any rounding; total km when the price or any consumption is missing.
+     Cost never outweighs key 1 or 2.
+
+  2. LOCAL SEARCH, a pure file local-search.ts, working on a complete plan:
+     - Moves: 2-opt inside a trip (reverse a part), and relocate one station to any position of another trip of the same warehouse. The target may be an empty first trip, or the empty second trip of a tanker whose first trip is not empty.
+     - Every move keeps every rule of construction. A change to a first trip rechecks that tanker's second trip. When a first trip becomes empty, the second becomes the first and its times are computed again from 05:00.
+     - A move is kept only if it is feasible and strictly improves Equation 23. First improvement, then a new pass with a new move list.
+     - Moves are tried in a seeded random order: one generator per warehouse from (seed, warehouse ID), so the result does not depend on the order of the warehouses.
+     - Refused moves leave the plan exactly as it was.
+
+  3. RETRY OF UNSERVED STATIONS, after the warehouses have no improving move left, in global priority order:
+     - Only stations with no stop. Run allocate() again with the stock left now: the warehouse, the quantities, the reasons and the fallbacks are recomputed, never reused from construction.
+     - If a station is placed: take its stock, replace its unserved rows and fallbacks, then search the changed warehouses again. If not, it keeps the reason of its last try.
+     - Stop when no move improves and no retry succeeds.
+
+  4. BUDGET:
+     - solve(problem, options): seed, maxEvals (default 200,000) and shouldStop() (default: never). One evaluation = one candidate checked (insertion position, 2-opt or relocate).
+     - Construction always runs to the end, whatever the budget. The budget and shouldStop() only stop the search. The budget is shared among warehouses by their share of stations, so it does not depend on their order.
+     - shouldStop() is asked every 1,000 evaluations. timeLimited is true only when it stopped the search, not when the budget did. The engine reads no clock.
+     - The result is always complete and valid when stopped early.
+
+  5. RANDOM GENERATOR: move Rng and hashString from sample-data to contracts (the API image has no sample-data) and let sample-data use them from there. The generated data must stay identical: its pinned hash must not change.
+
+  6. VALIDATOR: check that the no_stock reasons are true. With no warehouse named, every warehouse has less than 100 L of that fuel left at the end; with a warehouse named, that one has. Add a broken-plan test for each case.
+
+  7. DOCS TO CORRECT:
+     - sdd-deviations.md, first P6-T1 row: BR-24 is "one tanker per station per plan"; "served from its closest warehouse" is BR-17.
+     - backlog.md: the plan contract is API-11 and API-12, not API-10 and API-11.
+     - backlog.md, carry-over: the open question is which plan of the previous day gives the stations that were left unserved (the carried-over flag of Equation 16), not quantities still waited for.
+     - Add a deviation row only for what really differs from the SDD.
+
+  TESTS
+  - Objective: each key decides alone; cost never beats a stockout; arrival exactly at stockoutMin is not a stockout, one minute later is; missing cost uses km.
+  - A 2-opt that removes a stockout but adds km is kept. A shorter route that creates a stockout is refused.
+  - Relocate: refused by capacity, compartments, window, and by the second trip of the source and of the target tanker. First trip emptied, second trip promoted. Station moved to an empty trip.
+  - Retry: a station refused by construction is placed after a move; its stock was partly taken in between (new litres); its warehouse ran out in between (next warehouse, with its fallback).
+  - Budget: 0, 1, 199,999 and 200,000; a fake shouldStop() that fires; every result valid.
+  - Determinism: same input and seed give the same bytes; shuffled input gives the same plan.
+  - The search never makes Equation 23 worse than construction, on every plan of TC-AI-03.
+  - TC-AI-03 again with the search: 100 plans, 0 violations.
+  - TC-AI-03b: 10 generated instances (1 warehouse, 1 or 2 tankers, at most 8 stations, some with tight windows or needing a second trip) against an exhaustive search that shares only the time and cost arithmetic. Pass: keys 1 and 2 equal the optimum, cost at most 5% above. If one fails, STOP and report it with the numbers. Do not change or replace the instances.
+  - Speed script test/perf/routing-speed.perf.ts (same style as network-speed): the seed, and the NFR-24 profile (100 stations, 10 warehouses, 30 tankers): median and p95 time, evaluations, timeLimited. Reported, not a gate.
+  - On the seed the search ends by itself: evaluations under 200,000 and timeLimited false.
+
+  RECORD the results in docs/ai-evaluation.md (TC-AI-03 and TC-AI-03b), with the limits: generated data, small instances for the optimum.
+
+  THEN
+  - Run lint, format:check, typecheck, unit tests, test:api, test:cov, knip. Stage everything, then gitleaks on the staged files.
+  - STOP before committing and report:
+    - a before/after table (construction against search) for SC-01, SC-02, SC-03c and SC-04: served, trips, km, cost, keys 1 and 2, evaluations;
+    - the 10 gaps of TC-AI-03b, the speed table, test counts and coverage;
+    - anything you did differently from this prompt.
+  - If the chat is compacted during the work, read Entry 111 again and check every point above before reporting.
+  ```
+
+* What Claude Code gave back (1–2 lines): The Eq. 23 objective, the local search with the retries and the budget, and the random generator moved to contracts (pinned hash unchanged); TC-AI-03: 100 plans, 0 violations, none worse than construction. Stopped as asked because TC-AI-03b failed on 6 of 10 instances (1, 3, 4, 5, 6, 7); the validator check, most unit tests, the speed script and the docs are not done, nothing committed.
+* What I accepted / rejected / changed: Accepted the stop. Answer 1: add the whole-trip move and the shake. Answer 2: for instance 4 try the swap, then remove and insert again, else record it as a known limit. Accepted the three choices, with one change: a retry refused only because another stop would become late gives the reason "window" (Entry 112).
+* How I verified it (tests, manual trace, diff): TC-AI-03 and TC-AI-03b run; the 10 optima checked as feasible plans with 0 violations by the validator; the gaps measured again with other seeds and stronger searches in scratch scripts.
+
+
+Entry 112 – P6 Build 2: whole-trip move, shake and swap for the local search (P6-T4)
+
+* Prompt (exact):
+
+  ```text
+  Good stop. Continue Phase 6 Build 2. Log this prompt as Entry 112. Everything in Entry 111 still applies, except what changes below; read it again first, since the chat was compacted.
+
+  ANSWER 1: yes, add the whole-trip move and the shake.
+  - Moves: 2-opt, relocate, and the whole-trip move (move a trip to another tanker of the same warehouse, or swap two trips). Do not add the moves that brought nothing (move within a trip, swap of two served stations).
+  - Shake: from the best plan, 3 random feasible moves, search again, keep the new plan only if Equation 23 is strictly better, otherwise go back to the best plan. Every plan in between keeps all the hard rules.
+  - When to stop, per warehouse: after 5,000 evaluations with no improvement, or when its share of the budget is used. So the search still ends by itself on the seed, under 200,000 evaluations, with timeLimited false.
+  - Same seeded generator per warehouse, no clock, shouldStop() still asked every 1,000 evaluations. Stopping anywhere returns the best plan found, complete and valid.
+
+  ANSWER 2: instance #4, in this order.
+  a. Try the swap: an unserved station takes the place of a served one of the same warehouse, and the removed station is tried again everywhere. Kept only if Equation 23 improves. Stock given back and taken correctly.
+  b. If #4 still fails, replace (a) with this: as part of the shake, remove up to 3 random stations of the warehouse and insert them again together with its unserved stations, the unserved ones first.
+  c. If #4 still fails, keep whichever of the two gave better results (none if neither helps), do not change the instance or the gate for the other 9, and record #4 as a known limit: the test states it by name with its real numbers, and docs/ai-evaluation.md explains it. Then finish the rest of the work.
+
+  NEW CHECK, against tuning on our own test: when the algorithm is final, generate 20 new instances of the same three kinds with a different generator seed, and run them once against the exhaustive search. Report the pass rate and the gaps as they are, not as a gate, and do not change the algorithm after seeing them. Record them in docs/ai-evaluation.md next to the 10.
+
+  YOUR THREE CHOICES
+  - A retried station is placed only where Equation 23 improves: accepted. When the only obstacle is that another stop would become late, give the reason "window", not its earlier reason, which may no longer be true. Add it to the reason row of sdd-deviations.md.
+  - The budget includes the evaluations of construction: accepted.
+  - eval:routing: accepted.
+
+  THE TWO OLD UNIT TESTS: keep what they check about construction by running them without the search (maxEvals 0), and add a test for the new reason after the retry. Do not weaken them.
+
+  DEVIATION ROW: the SDD names two moves and stops when none improves. Say what was added, why (the first TC-AI-03b result: 4 of 10 passed), and the result after.
+
+  THEN finish what is left from Entry 111: the validator's no_stock check, all the listed unit tests, plus tests for the new moves, the shake and its stop rule, the speed script, the docs to correct, the full checks and gitleaks on the staged files.
+
+  STOP before committing and report:
+  - TC-AI-03b before and after for the 10 instances, and with 4 seeds; the result of the 20 new ones; which option was used for #4;
+  - TC-AI-03: violations, plans better, equal and worse than construction, stockouts, stations served;
+  - the before/after table for the 4 scenarios, the speed table, test counts and coverage;
+  - anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): Whole-trip move, shake with the 5,000-evaluation stop, and for instance 4 option (b), remove and insert again (the swap of option (a) did not fix it): TC-AI-03b 10 of 10 with each of 4 seeds, 18 of 20 new instances (gaps 5.50% and 47.62%), TC-AI-03 100 plans with 0 violations and none worse than construction. Validator check FR-38, unit tests, speed script and docs done; stopped before committing.
+* What I accepted / rejected / changed: Accepted: the 2 misses of the 20 new instances are a known limit for now, the exchange move comes next as a separate step judged on new instances; commit and push (Entry 113).
+* How I verified it (tests, manual trace, diff): Unit tests of every rule, move, retry and stop; the 10 instances with 4 seeds; the 20 new instances run once on the frozen engine; the two misses checked as real (their optimum is a valid plan) and explained; full checks and gitleaks.
+
+
+Entry 113 – P6 Build 2: commit and push the local search (P6-T4)
+
+* Prompt (exact):
+
+  ```text
+  Accepted, both questions: yes. Log this as Entry 113.
+
+  1. The 2 misses are a known limit for now. The exchange move comes next as a separate step, judged on new instances; do not start it.
+  2. Before committing, in docs/backlog.md: add the exchange move, and the test kit slip (ranks from 0 instead of 1, kept because the 10 instances use it).
+  3. Commit the staged work in a few logical commits (random generator moved to contracts; search and objective; validator check; tests and evaluation; docs). gitleaks before the first commit. No AI attribution.
+  4. Push to phase-6-routing, then gh pr checks 24 --watch. Report green, or show the failing error and STOP without fixing.
+  ```
+
+* What Claude Code gave back (1–2 lines): The exchange move and the test kit slip added to the backlog; Build 2 committed in 5 logical commits and pushed to phase-6-routing, then the checks of PR #24 watched.
+* What I accepted / rejected / changed: CI was not green (SonarCloud quality gate, 3 findings of rule S7727). Accepted the suggested fix in the three places; the 11 style remarks wait for the phase review (Entry 114).
+* How I verified it (tests, manual trace, diff): gitleaks on the staged files before the first commit; the full checks of Entry 112; CI on PR #24.
+
+
+Entry 114 – P6 Build 2: SonarCloud quality gate fix (P6-T4)
+
+* Prompt (exact):
+
+  ```text
+  Yes. Make the fix in the three places only, rerun the routing tests, lint, typecheck and gitleaks, commit and push. Log this as Entry 114. Leave the 11 style remarks for the phase review and note them in docs/backlog.md. Then gh pr checks 24 --watch: report green, or show the error and STOP.
+  ```
+
+* What Claude Code gave back (1–2 lines): `addObjective` is now called inside an arrow function in the three `.reduce()` calls (rule S7727), with the same results; the 11 style remarks are noted in the backlog.
+* What I accepted / rejected / changed: Accepted; the exchange move is next (Entry 115).
+* How I verified it (tests, manual trace, diff): Routing tests with TC-AI-03 and TC-AI-03b, lint, typecheck, gitleaks, then CI on PR #24.
+
+
+Entry 115 – P6 Build 2b: the exchange move (P6-T4), stopped by the decision rule
+
+* Prompt (exact):
+
+  ```text
+  This is a new chat, continuing Phase 6 on branch phase-6-routing (last commit c2eb408). Read CLAUDE.md and Entries 111 to 114 in docs/prompt_log.md first. Check that the branch is right and the working tree is clean; if not, STOP and tell me.
+
+  Entry 114 is accepted. Phase 6 Build 2b, a small direct build: the exchange move. Log this as Entry 115. Read routing/engine/local-search.ts, test/ai/small-instances.ts and the TC-AI-03b part of docs/ai-evaluation.md. Do NOT start endpoints.
+
+  1. Add one move to local-search.ts: exchange. Two served stations of two different trips of the same warehouse change places; each takes the other's position. The two trips can be of the same tanker or of two tankers. Same rules as the other moves: feasible (second trips rechecked), kept only if Equation 23 strictly improves, also used by the shake, one evaluation each. Change nothing else in the search: same 3 shake moves, same 5,000 evaluations stop rule, same budget.
+
+  2. Measure, before and after the exchange:
+     - the 10 instances of TC-AI-03b with 4 seeds: all must still pass (gate);
+     - the 20 instances of last time, with #14 and #17 shown: they are now known cases, so say so;
+     - 20 NEW instances of the same three kinds, another generator seed, run once when the code is final. Reported as they are, not a gate. Do not change the algorithm after seeing them;
+     - TC-AI-03: 100 plans, 0 violations, none worse than construction, stockouts and stations served;
+     - SC-01, SC-02, SC-03c, SC-04, and the speed script.
+
+  3. Decision rule: keep the move if the 10 still pass, #17 improves, and TC-AI-03 does not get worse on stockouts or stations served. If one of these fails, STOP and report the numbers, without tuning anything.
+
+  4. Tests: exchange between two tankers, exchange between the two trips of one tanker, refused by capacity, compartments, window and by a second trip; a case where both trips are full and only an exchange helps; determinism.
+
+  5. Docs: ai-evaluation.md (the new results next to the old ones, nothing deleted), the deviation row, the backlog item closed. Write reduce calls with an explicit arrow function (SonarCloud rule S7727).
+
+  THEN lint, format:check, typecheck, unit tests, test:api, test:cov, knip, gitleaks on the staged files. STOP before committing and report the tables of point 2, test counts, coverage, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): The exchange move and its tests, then stopped by the decision rule: #14 and #17 are now optimal, but instance 3 of TC-AI-03b fails with seed 2 (6.98%) and TC-AI-03 serves 1,281 stations instead of 1,282 (stockouts the same, 309). The 20 new instances were not run, the docs are not done, nothing committed.
+* What I accepted / rejected / changed: Accepted the stop, then kept the exchange move as it is, with both failures recorded as known limits; asked for the comparisons to stay repeatable and for the 20 new instances to be run once (Entry 116).
+* How I verified it (tests, manual trace, diff): The evaluation before and after the move; the search before and after compared on the 10 instances with 24 seeds and on TC-AI-03 with 4 seeds, in a scratch script; local-search.spec.ts.
+
+
+Entry 116 – P6 Build 2b: the exchange move kept, new instances, docs and commit (P6-T4)
+
+* Prompt (exact):
+
+  ```text
+  Decision: keep the exchange move as it is, no tuning. Log this as Entry 116.
+
+  1. Docs, written honestly in ai-evaluation.md: the decision rule was fixed before the run, two of its four conditions failed (instance 3 with seed 2; 1,281 stations instead of 1,282), and the move was kept after looking at more seeds. Give the reasons with the numbers: 24 seeds (236 to 239 of 240), 4 seeds of TC-AI-03 with Equation 23 (140 better, 217 equal, 43 worse of 400), and the fact that stations served is not part of Equation 23. Record both as known limits. The automated gate stays as it is (seed 42, all 10 pass); state the 4-seed result as 39 of 40.
+  2. Keep the 24-seed and 4-seed comparisons repeatable: add them to eval:routing as an option, small, not run by default.
+  3. Now run the 20 NEW instances, once. Report them as they are and write them in the docs. Change nothing in the algorithm after seeing them, whatever the result.
+  4. Finish point 5 of Entry 115 (deviation row, backlog item closed).
+  5. routing.module.spec.ts hit its 5-second limit under load: check why it is slow. If it is only the module loading, give this one test a longer limit; if it is something else, STOP and tell me.
+  6. Full checks: lint, format:check, typecheck, unit tests, test:api, test:cov, knip, gitleaks on the staged files.
+  7. If everything passes, commit in logical commits (no AI attribution), push to phase-6-routing, then gh pr checks 24 --watch. If anything fails, STOP before committing.
+
+  Report: the 20 new instances (pass rate, gaps, worst case), test counts, coverage, the commits, the CI result, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): The exchange move kept without tuning; 20 of 20 new instances within the gate (worst 1.35%; 18 of 20 without the move, worst 19.21%); the failed decision rule, the reasons and the two known limits written in the docs; the seed comparisons added to eval:routing; a longer limit for the module test, slow only because Nest loads at its first use. Stopped before committing: the seed step of forecast-migration.e2e-spec.ts passed its 30-second limit in the full test:api and test:cov runs (3 to 7 s when run alone).
+* What I accepted / rejected / changed: Accepted; a 120-second limit for that one seed step, then both suites again, commit and push if they pass (Entry 117).
+* How I verified it (tests, manual trace, diff): The seed comparisons repeat the numbers of Entry 115 exactly; the 20 new instances run once on the final search; lint, format:check, typecheck, unit tests, knip and gitleaks passed; test:api and test:cov failed on that one file.
+
+
+Entry 117 – P6 Build 2b: longer limit for one seed test, commit and push (P6-T4)
+
+* Prompt (exact):
+
+  ```text
+  Yes. Raise that one limit to 120 seconds, only for that seed step, and change nothing in what it checks. Log this as Entry 117. Rerun test:api, then test:cov, one after the other and with nothing else running. If both pass, give me the API coverage, run gitleaks on the staged files, commit in logical commits (no AI attribution), push to phase-6-routing, then gh pr checks 24 --watch. If the same test times out again, or anything else fails, STOP and show me.
+  ```
+
+* What Claude Code gave back (1–2 lines): The limit of that one seed step raised from 30 to 120 seconds, its checks unchanged; the exchange move committed in logical commits and pushed to phase-6-routing, then the checks of PR #24 watched.
+* What I accepted / rejected / changed: Accepted as reported; next, the plan of the last part of Phase 6 (Entry 118).
+* How I verified it (tests, manual trace, diff): test:api, then test:cov, run alone one after the other; gitleaks on the staged files; CI on PR #24.
+
+
+Entry 118 – P6 plan API, worker and tests: the plan (tracker T5 to T7; P6-T5 to P6-T7)
+
+* Prompt (exact):
+
+  ```text
+  Entry 117 is accepted. Phase 6, the last part: tracker T5 (plan API), T6 (worker and time limit) and T7 (tests). PLAN ONLY: write no code, then STOP. Log this as Entry 118. (These tracker numbers differ from your P6-T numbers; name both.)
+
+  READ FIRST: SDD 5.6.4 (API-11, API-12, API-P2, PlanView), 5.6.3 (API-07 side effect), 5.10.1 to 5.10.3, 5.11.2, SM-02, TBL-18 to TBL-21; SRS FR-11, FR-12, FR-25, FR-27, FR-29 to FR-42, FR-78, NFR-02, NFR-19, NFR-24, NFR-26; every "Open for Phase 6" line of docs/backlog.md; packages/contracts/src/plans.ts; the plan mock handlers; routing/, risk/, forecast/ and resources/ in apps/api/src.
+
+  WHAT MUST EXIST AT THE END
+  1. POST /plans, GET /plans/{id}, GET /plans?day= as in the SDD, manager only, 6 generations per minute, with ERR-PLAN-01, ERR-PLAN-02, ERR-VAL-04, ERR-SYS-02 and ERR-API-01.
+  2. Generation: read a consistent set of inputs, calculate with no database transaction open, then take the day lock only to write. Under the lock, check again that the day is not decided. A plan that breaks a rule is never stored or shown (ERR-SYS-02, logged as fatal).
+  3. If resources are saved during the calculation, the plan keeps the version it was built from and shows resources_changed: true.
+  4. The engine runs in a worker thread, one at a time, other requests wait their turn. The clock is outside the engine and stops the search through shouldStop() (8 s by config, 25 s for the NFR-24 profile), time_limited is stored. The API stays responsive meanwhile. Cover: worker crash, worker that never answers, app shutdown, the built Docker image as well as the tests.
+  5. stop.reason for every stop, medium and low risk included, and the FR-38 sentence for every unserved fuel. Turn the TC-AI-04c todo into a real test.
+  6. Contract and fixtures: wait at each stop, tankers without a driver, missing cost (ERR-DATA-03). Stored values keep their precision, shown totals equal the sum of the shown routes.
+
+  DECIDE AND PROPOSE (one recommendation each, with the reason, and the SDD or SRS line it comes from)
+  a. Carry-over: which plan of the previous day gives the stations left unserved. My preference: the current plan of the day before, only if it is decided; none otherwise.
+  b. Generating again when the current plan is edited, or partly decided with approvals already given: what the SDD and SRS allow, and what happens to those approvals. Do not lose an approval silently.
+  c. Two generations of the same day at the same moment, and a generation while the first is still waiting for the worker.
+  d. A driver of the day still on an open trip of another plan: warn or not, and where.
+  e. What fallback_forecast lists, and what happens with a station whose tank level is missing.
+  f. How the worker is loaded in tests, in development and in the built image, with no dependency on test or sample-data code.
+
+  THE PLAN GIVES
+  - The files to create or change, module by module, with no circular dependency.
+  - Any migration needed, or "none", with the reason.
+  - Two builds: Build 3 (API, saving, reasons, contract) and Build 4 (worker, time limit, remaining tests). Say if another split is safer.
+  - The tests: each error code, the role matrix, the lock and race cases with two real connections, state transitions of SM-02, mock against API parity, TC-FR-35 to TC-FR-39 through the API, TC-AI-04c, time budgets (NFR-02, NFR-19), and the flow of UC-05.
+  - Which backlog lines get closed, which stay open and why.
+  - Every place where the SDD, the SRS, the mock and the code disagree.
+  - Risks and your questions, the important ones first.
+
+  Not in this phase: edits, risk analysis of edits, approvals and history (Phase 7). Keep it as simple as the requirements allow.
+  ```
+
+  Then, while the plan was being prepared:
+
+  ```text
+  You are close to auto-compact. Write the plan now into docs/phase-6-api-plan.md, section by section as you decide, so nothing is lost. Do not commit it. Read more files only if a decision really depends on them. If the chat is compacted, read Entry 118 and that file again, then continue. When finished, STOP and give me the full plan here too.
+  ```
+
+* What Claude Code gave back (1–2 lines): A plan only, no code, in docs/phase-6-api-plan.md: Builds 3a and 3b (P6-T5: API-11, API-12 and API-P2, inputs, saving, reasons, contract, one small migration) and Build 4 (P6-T6 and P6-T7: worker, queue, time limit, remaining tests), one recommendation for each point a to f, the places where the SDD, the SRS, the mock and the code disagree, the risks and the questions.
+* What I accepted / rejected / changed: Approved with its five recommendations and the split 3a, 3b, 4; four decisions to write into the plan: generating again refused when partly decided, later delivery days allowed within the 7 forecast days, a strict schema for plan.notes, the rest as recommended (Entry 119).
+* How I verified it (tests, manual trace, diff): Read against the SDD (its diagrams SEQ-02, SM-01 and SM-02 included), the SRS, the backlog, the contract, the mock and the code; a throwaway script outside the project showed that a worker thread loads the engine compiled and through tsx, not with plain Node on the TypeScript files, and that a stuck worker can be stopped.
+
+
+Entry 119 – P6 Build 3a: plan contract, sentences, migration, seed, fixtures and mock (P6-T5)
+
+* Prompt (exact):
+
+  ```text
+  This is a new chat, continuing Phase 6 on branch phase-6-routing (last commit f5f13e5). Read CLAUDE.md, Entry 118 in docs/prompt_log.md and docs/phase-6-api-plan.md first. Expected uncommitted changes: only those two docs. If there is anything else, STOP and tell me.
+
+  The plan is approved, with its five recommendations and the split 3a, 3b, 4. Log this as Entry 119. DIRECT BUILD of 3a only: contract, sentences, migration, seed, fixtures, mock and the planner page condition. Do NOT start 3b (service, endpoints, queue) or 4 (worker).
+
+  DECISIONS TO WRITE INTO docs/phase-6-api-plan.md, so the next chats read them there:
+  1. Generating again when the plan is partly decided: refused (409), no approval touched. The button is hidden in that case.
+  2. Later delivery days: allowed, from the first forecast day up to the last of the 7 forecast days; any other day is refused with a validation error. Hours to stockout are counted from the start of the delivery day for the routing (already empty = already a stockout), while the hours shown stay the ones of API-09. Known limit to record: v1 never adds a delivery to a tank level, so a later plan can refill the same stations.
+  3. plan.notes has a strict Zod schema in contracts, checked when written and when read. It stores codes and values; the sentences are made when the plan is read. Unknown keys are refused.
+  4. The three extra contract fields, the carry-over rule, no driver warning and one new worker per plan: as you recommend.
+
+  BUILD 3a, as in sections 5, 6, 7 and 8 of the plan:
+  - The migration only adds the 3 columns, with defaults, and is tested on a database that already has plans. Decided plans stay protected by the triggers.
+  - The mock refuses a partly decided day and keeps every approval; hours are rounded down as in the API. Correct the mock where the plan's section 11 says it differs.
+  - The seed's pinned hash changes once: say exactly which values changed and why, and check that nothing else did.
+  - Every template has a test, including the fallback sentence when data is missing. TC-AI-04b must still find every number of every sentence in the data.
+  - Read only the files this step needs.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the full e2e, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), including docs/phase-6-api-plan.md, push, then gh pr checks 24 --watch.
+  - If anything fails and the cause is not clear and small, or if the approved plan has to change: STOP before committing and tell me.
+
+  Report: what changed in the seed hash, the new fields and sentences (list the sentences), test counts, coverage, the commits, the CI result, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): Build 3a only: the new plan fields and the strict PlanNotes schema, catalogue tpl-1.4.0 with a sentence for every stop and every unserved cause, one migration of 3 columns tested on a database with plans, the seed and fixtures regenerated, the mock refusing a partly decided day, and the planner button hidden in that case.
+* What I accepted / rejected / changed: Accepted. Build 3b can start.
+* How I verified it (tests, manual trace, diff): The seed compared value by value before and after the hash change; lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the full e2e; gitleaks on the staged files; CI on PR #24.
+
+
+Entry 120 – P6 Build 3b: inputs, queue, saving and the three plan endpoints (P6-T5)
+
+* Prompt (exact):
+
+  ```text
+  This is a new chat, continuing Phase 6 on branch phase-6-routing (last commit 97bfc96). Read CLAUDE.md, Entry 119 in docs/prompt_log.md and docs/phase-6-api-plan.md (section 0 wins). Check that the working tree is clean; if not, STOP and tell me.
+
+  Build 3a is accepted. DIRECT BUILD of 3b only: inputs, queue, saving, the 3 endpoints and their tests, exactly as in sections 2, 3, 6, 7 and 9 of the plan, plus "Left for 3b on purpose" in section 0. The engine still runs on the main thread. Do NOT start Build 4 (worker, time limit, Docker, performance). Log this as Entry 120.
+
+  To save context: keep a short "Progress 3b" section at the end of the plan file, updated after each big step (done, left, failing, decisions). Read only the files the step needs. If the chat is compacted, read Entry 120 and that section, check git status, and continue without redoing finished work. Remove the section before the commit.
+
+  ORDER
+  1. planning-problem.ts and plan-view.ts, pure, with their unit tests.
+  2. The input reads and the saving (repositories), with tests on the real database.
+  3. The queue and the service.
+  4. The controller, the error texts, RoutingModule in the app, the role matrix.
+  5. The mock's day range with the parity table, then the UC-05 flow and TC-AI-04c.
+
+  POINTS I WILL CHECK
+  - No transaction is open while the engine runs. The day lock is taken only to write, and everything that could have changed is checked again under it.
+  - A failed job never blocks the queue, and a client that disconnects does not break it.
+  - One bad plan is never stored: test ERR-SYS-02 with a planner that breaks a rule, and check the fatal log.
+  - What is read back equals what was calculated: compare a stored and reloaded plan with the engine's result, field by field (times in Tunis time, legs, waits, compartments, litres, costs).
+  - The shown total equals the sum of the shown routes.
+  - For SC-01, the plan through the API gives the numbers of docs/ai-evaluation.md: 19 stations, 8 trips, 174.27 km, $121.345. If it does not, STOP and explain the difference.
+  - The carry-over changes the ranking of the next day, tested through the API.
+  - A later delivery day counts the hours from that day; the first day, the last allowed day and one day outside on each side are tested.
+  - Decided and partly decided days: refused, and every stored row unchanged.
+  - Logs contain no password, token or full request body.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, and the e2e tests of the planner, with nothing else running, then gitleaks on the staged files. STOP before committing.
+
+  Report: the point list above with the proof for each (test name), the plan of SC-01 through the API, the time of one generation, test counts, coverage, new deviations and backlog lines, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): Build 3b only: API-11, API-12 and API-P2 on the real engine (inputs in one snapshot, calculation without a transaction, one plan at a time, day lock only to write), the mock's day range with a shared parity table, and the race, saving, UC-05 and TC-AI-04c tests. SC-01 through the API gives 19 stations, 8 trips, 174.27 km and $121.345.
+* What I accepted / rejected / changed: During the build I asked for the save-context rules, first for this build, then as rule 6 of CLAUDE.md. Accepted; the later-day ranking and the engine version names are still to be checked by me.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, the planner e2e and gitleaks on the staged files; the stored plan compared field by field with the engine's result.
+
+
+Entry 121 – P6 Build 3b: commit, push and CI (P6-T5)
+
+* Prompt (exact):
+
+  ```text
+  Accepted. Commit Build 3b in logical commits (no AI attribution), gitleaks before the first one, push to phase-6-routing, then gh pr checks 24 --watch. Log this as Entry 121. Report green, or show the failing error and STOP without fixing.
+
+  In your report, copy the full text of the two deviations I still have to check: how a later day is ranked, and the names of the engine versions. Also give the ranking formula with one example: the same station on 03 Nov and on 05 Nov.
+  ```
+
+* What Claude Code gave back (1–2 lines): Build 3b in logical commits, pushed to phase-6-routing, the CI result of pull request 24, the full text of the two deviations, and the ranking formula with an example.
+* What I accepted / rejected / changed: Accepted, with both deviations. I asked for a Phase 8 backlog line: the page of a later day's plan says from which day the hours are counted.
+* How I verified it (tests, manual trace, diff): gitleaks on the staged files before the first commit; CI on pull request 24.
+
+
+Entry 122 – P6 Build 4: worker thread, time limit, shutdown, Docker and speed (P6-T6, P6-T7)
+
+* Prompt (exact):
+
+  ```text
+  This is a new chat, continuing Phase 6 on branch phase-6-routing (last commit f24b73b). Follow rule 6 of CLAUDE.md (save context). Read only docs/phase-6-api-plan.md (section 0, 4, 9 and 12), apps/api/src/routing/plan-solver.ts, plan.service.ts, plan-queue.ts, routing.module.ts, engine/route-planner.ts, the config schema, apps/api/Dockerfile and docker-compose.yml. Check that the working tree is clean; if not, STOP and tell me.
+
+  Build 3b is accepted, and both deviations are approved: write it in sdd-deviations.md. Add to the backlog, Phase 8: on a plan of a later day, the page says from which day the hours to stockout are counted. Log this as Entry 122 (append only).
+
+  DIRECT BUILD of Build 4 (P6-T6 and P6-T7), as in section 4 of the plan: the worker thread, the time limit, crash, no answer, shutdown, Docker, and the remaining tests. Keep a "Progress 4" section in the plan file, removed before the commit.
+
+  POINTS I WILL CHECK
+  - The engine files do not change. The clock exists only in the worker's entry file.
+  - The worker gives exactly the same plan as the engine called directly, on SC-01 to SC-04.
+  - Time limit: the best plan so far is stored, valid, with time_limited true. Tested with a short limit, not by waiting 8 s.
+  - Crash, no answer and a worker that cannot start: 500 ERR-SYS-01, logged, nothing stored, and the next request works. No worker is left running after any test.
+  - Shutdown while one plan is calculated and another waits: both requests get a clean answer, the app closes with code 0.
+  - The health check answers quickly while a long plan is calculated (give the time with and without the worker).
+  - The 3 settings are validated at start and are in .env.example and docker-compose.yml.
+  - The real Docker image: build it, start the stack, log in, generate a plan for 03 Nov, read it back, stop it. Give the memory used by the api container during a generation, against its 512 MB.
+  - Speed, measured and not asserted: NFR-19 (20 generations), NFR-02 (50 reads), NFR-24 (100 stations, through the worker). Give median, p95 and maximum, next to the target.
+  - The coverage gate includes routing. Say what coverage cannot see (the worker's entry file) and what tests it instead.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the full e2e, with nothing else running, and gitleaks on the staged files.
+  - If everything passes and every target is met: commit in logical commits (no AI attribution), push, then gh pr checks 24 --watch.
+  - If a target is missed, the plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, the speed and memory tables, test counts, coverage, commits, the CI result, and anything done differently. Do not start the phase review.
+  ```
+
+* What Claude Code gave back (1–2 lines): Plans are calculated in a new worker thread each, with a time limit, clean errors for a crash, no answer and a shutdown, and three checked settings. The same plan as the engine called directly on SC-01 to SC-04; the real Docker image makes the SC-01 plan. Found and fixed: the migrate image could not seed an empty database.
+* What I accepted / rejected / changed: Accepted, with both deviations.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, the full e2e and gitleaks; perf:plans; the real Docker stack started, a plan generated and read back, and the container stopped while one plan was calculated and one waited (exit code 0).
+
+
+Entry 123 – P6: Build 4 accepted, Phase 6 review run
+
+* Prompt (exact):
+
+  ```text
+  This is a new chat, on branch phase-6-routing (last commit bee7777). Follow rule 6 of CLAUDE.md. Check that the working tree is clean; if not, STOP and tell me.
+
+  Build 4 is accepted and its two deviations are approved: mark them in docs/sdd-deviations.md (find the lines with grep). Log this as Entry 123 (append only). Do not commit yet.
+
+  If graphify-out/graph.json exists, update the graph first (code only), so the agents navigate with the current code.
+
+  Then run /phase-review 6. Tell each agent, in addition to the command's text:
+  - Save context: search first, read only the lines needed, never open the prompt log, the backlog or the fixtures in full.
+  - firewall: look above all at the plan endpoints (roles, CSRF, rate limit, IDs in the path, what the errors and logs reveal), the worker thread, the queue (can one user block the others?), and the new settings.
+  - nitpick: check that the tests prove what they claim: the races, the worker failures, TC-AI-03, TC-AI-03b and the known limits written in docs/ai-evaluation.md.
+  - tidy: routing/ is the largest module so far. Files over 300 lines, duplicated logic between the planner, the validator and the view, names, dead code, and comments that no longer match the code.
+  - The two items marked "Open for the Phase 6 review" in the backlog are known: the 11 SonarCloud remarks and the NUL character in path IDs. Judge them, don't rediscover them.
+
+  Fix nothing and commit nothing. When it is finished, STOP and give me:
+  1. captain-drop's verdict and the blockers, if any;
+  2. every finding in one table: severity, agent, file and line, the problem in one simple sentence, the suggested fix, and "fix now" or "later" with the reason;
+  3. the metrics of each agent;
+  4. anything an agent could not check.
+  ```
+
+* What Claude Code gave back (1–2 lines): Both Build 4 deviations marked as approved, and the Phase 6 review: ready to merge, 0 blockers, 26 findings (4 should fix, 22 nice to have). Nothing fixed, nothing committed.
+* What I accepted / rejected / changed: Accepted. I asked to fix the 16 "fix now" findings without the parts marked later, to put the later ones in the backlog, and to test the login field and `%FF` too.
+* How I verified it (tests, manual trace, diff): nitpick ran test:cov (2,016 tests passed, 97.58% statements, 93.96% branches); firewall and tidy ran lint and typecheck; the reports are in docs/reviews/phase-6/.
+
+
+Entry 124 – P6: review findings fixed, end of Phase 6
+
+* Prompt (exact):
+
+  ```text
+  Yes: fix the 16 "fix now" findings on phase-6-routing, without the parts marked later, and add the later items to the backlog with their IDs. Log this as Entry 124. Follow rule 6; work from docs/reviews/phase-6/phase-review.md and open the other review files only for a finding you are fixing.
+
+  ALSO
+  - The possible NUL fault in the login field (packages/contracts/src/auth.ts:6): write the test first. If it answers 500, fix it so that it gives the same answer as any wrong login. Check the %FF case the same way, test first.
+  - docs/ai-evaluation.md: add the limit that in all 10 TC-AI-03b instances the best plan serves every station, so choosing which station to leave out is not compared with the optimum. Name what covers it partly (SC-02, TC-AI-03).
+
+  RULES
+  - One finding at a time. For the test findings, prove that the new test really fails without the thing it protects: for example, QA-P6-02 must fail when the exchange move is switched off with withoutMoves.
+  - The refactors change no result: SC-01, SC-02, SC-03c, SC-04, the 10 instances and TC-AI-03 give exactly the same numbers as before. If one number changes, STOP.
+  - If a fix turns out bigger than described, leave it, move it to the backlog and tell me.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the full e2e, with nothing else running, and gitleaks on the staged files.
+
+  IF EVERYTHING PASSES
+  1. Update the phase status in CLAUDE.md and README (Phase 6 done).
+  2. Commit in logical commits (no AI attribution), push, and watch the 8 checks of PR 24.
+  3. Only if all 8 are green: give PR 24 its final description (what was built, results, known limits), mark it ready, merge it into main with a regular merge commit, delete the remote branch, and check that CI on main is green.
+  If anything is red or unclear: STOP before the merge and tell me.
+
+  Report: the findings fixed and the ones moved to later, the proof for each new test, the unchanged results, test counts, coverage, the merge commit, the CI of main, and anything done differently. Do not start Phase 7.
+  ```
+
+  Sent while the work was running:
+
+  ```text
+  Keep a "Progress" list at the end of docs/reviews/phase-6/phase-review.md: each finding with done, left or moved to later. Update it after each one. If the chat is compacted, read Entry 124 (find it with grep) and that list, check git status, then continue without redoing finished work. Remove the list before the commit.
+  ```
+
+* What Claude Code gave back (1–2 lines): The 16 findings fixed without the parts marked later, the login and `%FF` faults confirmed by a test and fixed, the later items in the backlog. New item for later: a NUL character in a free-text body field answers 500 (SEC-P6-05).
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): each new test was seen failing without what it protects; every plan of the 4 scenarios, the 10 and the 20 known instances and TC-AI-03 is identical before and after; the old and new validator agree on 5,100 broken plans; lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, the full e2e and gitleaks.

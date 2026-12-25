@@ -10,14 +10,15 @@
 // To add an endpoint or a status, add its cases here and its statuses to PARITY_STATUSES; the guard test
 // (phase-4.test.ts) fails while any endpoint lacks a case for a status it can return.
 
-export type ParityEndpoint = 'API-06' | 'API-07' | 'API-08' | 'API-P3';
+type Phase4Endpoint = 'API-06' | 'API-07' | 'API-08' | 'API-P3';
+export type ParityEndpoint = Phase4Endpoint | 'API-11' | 'API-12' | 'API-P2';
 export type ParityCaller = 'none' | 'manager' | 'dispatcher' | 'admin';
 
 export interface ParityCase {
   name: string;
   endpoint: ParityEndpoint;
   as: ParityCaller;
-  method: 'GET' | 'PUT' | 'PATCH';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH';
   /** The path under /api/v1, query included. */
   path: string;
   body?: unknown;
@@ -30,7 +31,7 @@ export interface ParityCase {
 }
 
 /** Every status each endpoint can return (SDD 5.6.1, 5.6.3, 6.1.1); the guard test checks each has a case. */
-export const PARITY_STATUSES: Record<ParityEndpoint, number[]> = {
+export const PARITY_STATUSES: Record<Phase4Endpoint, number[]> = {
   'API-06': [200, 400, 401, 403, 404],
   'API-07': [200, 400, 401, 403, 409],
   'API-08': [200, 400, 401, 403, 404, 409],

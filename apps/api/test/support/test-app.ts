@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import { PARAMS_PROVIDER_TOKEN } from 'nestjs-pino';
 import { Client } from 'pg';
@@ -13,6 +13,8 @@ import { APP_CONFIG } from '../../src/core/config/config.module';
 import type { AppConfig } from '../../src/core/config/config.schema';
 import { Clock } from '../../src/core/clock/clock';
 import { pinoOptions } from '../../src/core/logging/logging.module';
+import { TsPlanWorkerStarter } from '../../src/testing/ts-plan-worker-starter';
+import { PlanWorkerStarter } from '../../src/routing/plan-worker-starter';
 import { ResettableThrottlerStorage } from './resettable-throttler-storage';
 import { TestRoutesModule } from './test-routes.module';
 import { testDatabaseUrls } from './test-env';
@@ -29,7 +31,16 @@ function withSchema(url: string, schema: string): string {
   return parsed.toString();
 }
 
-/** Runs the API's migrations into one schema, as the owner role (SDD 8.2: created from migrations). */
+/**
+ * Runs the API's migrations into one schema, as the owner role (SDD 8.2: created from migrations).
+ *
+ * Prisma Migrate takes one advisory lock with a fixed key for every deploy, whatever the schema, so test
+ * files starting together used to queue on it and fail after its 10 s timeout (P1002, P6-T0). Each test
+ * file deploys into its own new schema, and no migration touches anything shared by the whole database
+ * (no roles, default privileges or extensions; only `CREATE SCHEMA IF NOT EXISTS "public"`, a no-op), so
+ * these deploys need no lock between them: PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK (Prisma >= 5.3.0) is set
+ * here only. The dev database, the seed, Docker and CI deployments keep the lock.
+ */
 function migrate(ownerUrl: string, schema: string): void {
   const prismaCli = createRequire(resolve(apiRoot, 'package.json')).resolve(
     'prisma/build/index.js',
@@ -38,7 +49,11 @@ function migrate(ownerUrl: string, schema: string): void {
   url.searchParams.set('schema', schema);
   execFileSync(process.execPath, [prismaCli, 'migrate', 'deploy'], {
     cwd: apiRoot,
-    env: { ...process.env, MIGRATE_DATABASE_URL: url.toString() },
+    env: {
+      ...process.env,
+      MIGRATE_DATABASE_URL: url.toString(),
+      PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK: '1',
+    },
     stdio: 'pipe',
   });
 }
@@ -111,6 +126,10 @@ export interface TestAppOptions {
    * they never exist in production.
    */
   testRoutes?: boolean;
+  /** Replaces the default stop rules of the routing search. */
+  routing?: AppConfig['routing'];
+  /** Replaces more providers (for example the PlanSolver) before the app is built. */
+  configure?: (builder: TestingModuleBuilder) => void;
 }
 
 /** The JWT secret of the API tests only (32 characters, the minimum). */
@@ -120,6 +139,10 @@ export const TEST_JWT_SECRET = 'test-only-jwt-secret-32-chars-xx';
 export function resetRateLimits(app: NestExpressApplication): void {
   app.get<ResettableThrottlerStorage>(ThrottlerStorage).reset();
 }
+
+/** The app's routing workers, as started by the tests. */
+export const workersOf = (app: NestExpressApplication) =>
+  app.get<TsPlanWorkerStarter>(PlanWorkerStarter);
 
 /**
  * The real API (AppModule, set up by the same setupApp as main.ts) plus the test-only routes, with a
@@ -131,6 +154,8 @@ export async function createTestApp({
   clock,
   logLines,
   testRoutes = true,
+  routing = { seed: 42, maxEvals: 200_000, timeLimitMs: 8_000 },
+  configure,
 }: TestAppOptions): Promise<NestExpressApplication> {
   const config: AppConfig = {
     nodeEnv,
@@ -141,19 +166,23 @@ export async function createTestApp({
     providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
     jwtSecret: TEST_JWT_SECRET,
     sessionIdleMin: 30,
+    routing,
   };
   const imports = testRoutes ? [AppModule, TestRoutesModule] : [AppModule];
   const builder = Test.createTestingModule({ imports })
     .overrideProvider(APP_CONFIG)
     .useValue(config)
     .overrideProvider(ThrottlerStorage)
-    .useValue(new ResettableThrottlerStorage());
+    .useValue(new ResettableThrottlerStorage())
+    .overrideProvider(PlanWorkerStarter)
+    .useValue(new TsPlanWorkerStarter());
   if (clock) builder.overrideProvider(Clock).useValue(clock);
   if (logLines) {
     const options = pinoOptions({ ...config, logLevel: 'trace' });
     const capture = { write: (line: string) => void logLines.push(line) };
     builder.overrideProvider(PARAMS_PROVIDER_TOKEN).useValue({ pinoHttp: [options, capture] });
   }
+  configure?.(builder);
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   await setupApp(app, config);

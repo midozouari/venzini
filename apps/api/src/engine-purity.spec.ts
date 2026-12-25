@@ -37,7 +37,7 @@ function impurities(code: string): string[] {
 }
 
 describe('engine purity', () => {
-  it('finds the engine folders, the forecast and risk engines included', () => {
+  it('finds the engine folders, the forecast, risk, routing and cost engines included', () => {
     const files = engineFiles();
     expect(files).toEqual(
       expect.arrayContaining([
@@ -45,6 +45,12 @@ describe('engine purity', () => {
         'forecast/engine/stat/statistical-engine.ts',
         'risk/engine/risk-scorer.ts',
         'risk/engine/alg03-risk-scorer.ts',
+        'routing/engine/insertion-local-search-planner.ts',
+        'routing/engine/local-search.ts',
+        'routing/engine/objective.ts',
+        'routing/engine/placement.ts',
+        'routing/engine/plan-validator.ts',
+        'cost/engine/cost-calculator.ts',
       ]),
     );
   });

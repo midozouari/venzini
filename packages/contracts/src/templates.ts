@@ -1,6 +1,6 @@
 // Fixed explanation sentences with typed blanks (ALG-08, D-11). No text is generated.
 
-export const TEMPLATE_CATALOG_VERSION = 'tpl-1.3.0';
+export const TEMPLATE_CATALOG_VERSION = 'tpl-1.4.0';
 
 export const TEMPLATES = {
   'TPL-FC-01': 'Recent {fuel} sales average {litres} per day on {weekday}s.',
@@ -51,8 +51,22 @@ export const TEMPLATES = {
   'TPL-RISK-M':
     '{station} is medium risk: current {fuel} stock covers {hours} hours of forecast demand.',
   'TPL-RISK-L': '{station} is low risk: current {fuel} stock lasts more than 3 days.',
+  // tpl-1.4.0 (P6-T5): the FR-27 general reason, when the fuel or the tank level of a stop is not known.
+  // {time} is "14 hours", "1 hour", "less than 1 hour" or "more than 7 days".
+  'TPL-RISK-G': '{station} is {level} risk: {time} to stockout.',
   'TPL-PRI-01': 'Priority {rank}: {level} risk, {hours} hours to stockout, needs {litres}.',
   'TPL-UNS-01': "{station} is not served today: {reason}. It moves up in tomorrow's plan.",
+  // tpl-1.4.0 (P6-T5): the {reason} of TPL-UNS-01, one text per cause found by the routing engine. The
+  // litres and the checks are those of the whole delivery (all its fuels), so no fuel is named there.
+  'TPL-UNS-DISTANCE': 'no road distance is known for this station',
+  'TPL-UNS-STOCK': 'no {fuel} stock left at {warehouse}',
+  'TPL-UNS-STOCK-ALL': 'no {fuel} stock left at any warehouse',
+  'TPL-UNS-PAIR': 'no tanker with a driver is available at {warehouse}',
+  'TPL-UNS-CAPACITY':
+    'the delivery needs {need}, but the tankers of {warehouse} have at most {free} left',
+  'TPL-UNS-COMPARTMENTS': 'the delivery does not fit the tanker compartments left at {warehouse}',
+  'TPL-UNS-WINDOW': 'no tanker of {warehouse} can add it and keep every delivery on time',
+  'TPL-UNS-DEPOT': 'no tanker of {warehouse} can add it and be back by the depot closing time',
   'TPL-FB-01': '{station} gets {fuel} from {warehouse} today: {nearest} has none left.',
   'TPL-TRIP-01': 'Plan for {date} decided: {n} trips to record.',
   'TPL-TRIP-02': 'Tanker {tanker} makes a second trip, leaving at {time} after reloading.',

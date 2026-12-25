@@ -1,0 +1,99 @@
+// InsertionLocalSearchPlanner (SDD module table; ALG-04, SDD 5.9.4; AIC-03): the preflight, the pairs, the
+// cheapest-insertion construction, the local search (2-opt, relocate, whole trips, exchanges, shakes, retries
+// of the stations left without a stop), then the completed routes and their cost. The construction always runs
+// to the end; the evaluation budget and shouldStop() only stop the search, so a plan is always complete.
+//
+// Pure (SDD Appendix B, ADR-02): no NestJS, Prisma, clock or environment. The only randomness is the seeded
+// order of the moves (contracts/random.ts), so the same input and seed give the same plan (NFR-13).
+import type { CostCalculator } from '../../cost/engine/cost-calculator';
+import { StockLedger } from './allocation';
+import { Construction } from './construction';
+import { improve, type MoveKind } from './local-search';
+import { Network } from './network';
+import { PlanObjective } from './objective';
+import { type PlanState, placeStation } from './placement';
+import { planResult } from './plan-result';
+import { missingResources, pairTankers } from './preflight';
+import {
+  DEFAULT_MAX_EVALS,
+  DEFAULT_SEED,
+  FEASIBILITY_CHECKS,
+  type FeasibilityCheck,
+  type RoutePlanner,
+  type SolveOptions,
+} from './route-planner';
+import type { PlanOutcome, RoutingProblem } from './routing-types';
+
+/** Stored with every plan (plan.model_versions, TBL-18): raise it when a change can give another plan. */
+export const ALG04_VERSION = 'alg04-1.0.0';
+
+export interface PlannerOptions {
+  /**
+   * TESTS ONLY: rules switched off to prove that the PlanValidator catches each of them. The default is
+   * every rule, and createPlanner() (plan-engine.ts) never passes this option.
+   */
+  withoutChecks?: readonly FeasibilityCheck[];
+  /** TESTS ONLY: moves of the local search left out, to measure what one brings (eval:routing). */
+  withoutMoves?: readonly MoveKind[];
+}
+
+export class InsertionLocalSearchPlanner implements RoutePlanner {
+  private readonly checks: ReadonlySet<FeasibilityCheck>;
+  private readonly withoutMoves: ReadonlySet<MoveKind>;
+
+  constructor(
+    private readonly cost: CostCalculator,
+    options: PlannerOptions = {},
+  ) {
+    const off = new Set(options.withoutChecks ?? []);
+    this.checks = new Set(FEASIBILITY_CHECKS.filter((c) => !off.has(c)));
+    this.withoutMoves = new Set(options.withoutMoves ?? []);
+  }
+
+  solve(problem: RoutingProblem, options: SolveOptions = {}): PlanOutcome {
+    const net = new Network(problem);
+    const pairing = pairTankers(net);
+    const missing = missingResources(net, pairing);
+    if (missing.length > 0) return { kind: 'missing', missing };
+
+    const construction = new Construction(net, pairing, this.checks);
+    const plan: PlanState = {
+      ctx: {
+        net,
+        ledger: new StockLedger(net, this.checks.has('stock')),
+        pairing,
+        rules: {
+          closestWarehouse: this.checks.has('closest_warehouse'),
+          homeWarehouse: this.checks.has('home_warehouse'),
+        },
+      },
+      construction,
+      objective: new PlanObjective(
+        net,
+        construction.tankers.map((t) => t.pair.tanker),
+      ),
+      rows: new Map(),
+    };
+    // One loop in global priority order: the stock a station takes depends on the stations before it.
+    for (const station of net.stations) placeStation(plan, station);
+    const timeLimited = improve(
+      plan,
+      {
+        seed: options.seed ?? DEFAULT_SEED,
+        maxEvals: options.maxEvals ?? DEFAULT_MAX_EVALS,
+        shouldStop: options.shouldStop ?? (() => false),
+      },
+      this.withoutMoves,
+    );
+    const rows = [...plan.rows.values()];
+    const lists = {
+      unserved: rows.flatMap((r) => r.unserved),
+      fallbacks: rows.flatMap((r) => r.fallbacks),
+      unpaired: pairing.unpaired,
+    };
+    return {
+      kind: 'plan',
+      result: planResult(net, this.cost, construction, lists, timeLimited),
+    };
+  }
+}

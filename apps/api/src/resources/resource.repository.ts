@@ -103,6 +103,16 @@ export class ResourceRepository {
     };
   }
 
+  /** The ID of the day's current version alone. */
+  async latestId(day: string, db: Prisma.TransactionClient): Promise<string | null> {
+    const row = await db.resourceVersion.findFirst({
+      where: { delivery_day: toDbDate(day) },
+      orderBy: { version_no: 'desc' },
+      select: { resource_version_id: true },
+    });
+    return row?.resource_version_id ?? null;
+  }
+
   /** BR-30, asked of the database after a refused write (outside the rolled-back transaction). */
   isLocked(day: string): Promise<boolean> {
     return isDayLocked(this.prisma, day);

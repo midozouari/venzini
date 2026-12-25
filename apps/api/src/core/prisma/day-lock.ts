@@ -1,5 +1,5 @@
 // The per-day lock of SDD 5.10.3 and the BR-30 trigger's refusal, shared by every module that writes a
-// delivery day's data (resources save now; plan generation and the decision later). Kept in core so no
+// delivery day's data (the resources save and the plan generation). Kept in core so no
 // module imports another for it (SDD 5.4).
 import type { Prisma } from '../../generated/prisma/client';
 

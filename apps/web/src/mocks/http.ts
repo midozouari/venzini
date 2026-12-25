@@ -10,6 +10,7 @@ import {
   formatMessage,
   type EndpointId,
   type ErrorCode,
+  type ErrorVariant,
   type SessionUser,
 } from '@venzini/contracts';
 import {
@@ -35,17 +36,22 @@ export function noContent() {
 }
 
 /** An error response with the SRS 14.2 message (SDD 5.6.1 error body). */
-export function fail(
-  code: ErrorCode,
+export function fail<C extends ErrorCode>(
+  code: C,
   params: Record<string, string | number> = {},
-  extra: { field?: string; details?: Record<string, unknown>; status?: number } = {},
+  extra: {
+    field?: string;
+    details?: Record<string, unknown>;
+    status?: number;
+    variant?: ErrorVariant<C>;
+  } = {},
 ) {
   const status = extra.status ?? ERRORS[code].status ?? 400;
   return HttpResponse.json(
     {
       error: {
         code,
-        message: formatMessage(code, params),
+        message: formatMessage(code, params, extra.variant),
         ...(extra.field ? { field: extra.field } : {}),
         ...(extra.details ? { details: extra.details } : {}),
       },

@@ -13,6 +13,7 @@ import {
   isUncertain,
   latenessSeverity,
   MIN_SALES_DAYS,
+  PlanNotes,
   riskLevelFromHours,
   roundHalfEven,
   SALES_WINDOW_DAYS,
@@ -94,6 +95,12 @@ describe('messages and templates', () => {
     );
   });
 
+  it('has a second ERR-VAL-04 text for a partly decided day (P6-T5)', () => {
+    expect(formatMessage('ERR-VAL-04', { day: '03 Nov 2026' }, 'partly_decided')).toBe(
+      "Some deliveries for 03 Nov 2026 are already decided, so a new plan can't be generated.",
+    );
+  });
+
   it('refuses to invent a missing template value (ALG-08)', () => {
     expect(() => fillTemplate('TPL-EDIT-04', { station: 'ST014' })).toThrow();
   });
@@ -113,6 +120,86 @@ describe('access (SDD 6.1.1)', () => {
     ]);
     expect(canCall('API-17', 'admin')).toBe(true);
     expect(canCall('API-03', null)).toBe(false);
+  });
+});
+
+describe('PlanNotes: what a plan stores in plan.notes (P6-T5)', () => {
+  const full = {
+    fallback_forecast: [{ station_id: 'ST020', fuel_type_id: 'P95', confidence: 60 }],
+    data_unavailable: [
+      {
+        station_id: 'ST017',
+        tank_count: 2,
+        missing: [{ fuel_type_id: 'P95', what: 'tank_level' }],
+      },
+    ],
+    warehouse_fallbacks: [
+      {
+        station_id: 'ST007',
+        fuel_type_id: 'P95',
+        warehouse_id: 'WH-RIV',
+        nearest_warehouse_id: 'WH-NOR',
+      },
+    ],
+    partly_served: [
+      { station_id: 'ST001', fuel_type_id: 'P95', requested_l: 8000, delivered_l: 5000 },
+    ],
+    unpaired_tankers: ['T-06'],
+    cost_missing: [{ what: 'fuel_price' }, { what: 'consumption', tanker_id: 'T-03' }],
+  };
+
+  it('keeps the values as they are, and reads {} (a plan made before the column) as nothing noted', () => {
+    expect(PlanNotes.parse(full)).toEqual(full);
+    expect(PlanNotes.parse({})).toEqual({
+      fallback_forecast: [],
+      data_unavailable: [],
+      warehouse_fallbacks: [],
+      partly_served: [],
+      unpaired_tankers: [],
+      cost_missing: [],
+    });
+  });
+
+  it('refuses an unknown key, at the top and in every list', () => {
+    expect(PlanNotes.safeParse({ ...full, reason: 'text' }).success).toBe(false);
+    const lists = [
+      'fallback_forecast',
+      'data_unavailable',
+      'warehouse_fallbacks',
+      'partly_served',
+      'cost_missing',
+    ] as const;
+    for (const key of lists) {
+      const withExtra = { ...full, [key]: [{ ...full[key][0], reason: 'text' }] };
+      expect(PlanNotes.safeParse(withExtra).success, key).toBe(false);
+    }
+    const tank = {
+      ...full.data_unavailable[0],
+      missing: [{ ...full.data_unavailable[0]!.missing[0], reason: 'x' }],
+    };
+    expect(PlanNotes.safeParse({ ...full, data_unavailable: [tank] }).success).toBe(false);
+  });
+
+  it.each([
+    [
+      'a full delivery is not partly served',
+      { partly_served: [{ ...full.partly_served[0], delivered_l: 8000 }] },
+    ],
+    [
+      'nothing delivered is unserved, not partly served',
+      { partly_served: [{ ...full.partly_served[0], delivered_l: 0 }] },
+    ],
+    [
+      'a station with nothing missing',
+      { data_unavailable: [{ ...full.data_unavailable[0], missing: [] }] },
+    ],
+    ['an unknown kind of missing cost', { cost_missing: [{ what: 'driver' }] }],
+    [
+      'a confidence above 100',
+      { fallback_forecast: [{ ...full.fallback_forecast[0], confidence: 101 }] },
+    ],
+  ])('refuses: %s', (_name, change) => {
+    expect(PlanNotes.safeParse({ ...full, ...change }).success).toBe(false);
   });
 });
 

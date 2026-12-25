@@ -168,3 +168,42 @@ to merge, 0 blockers, 2 should fix).
 - Review result: 0 blockers and 17 findings (3 should fix: QA-P5-01, CQ-P5-01, CQ-P5-02; 14 nice to have). Firewall: High 0 / Medium 0 / Low 2, secrets found 0. Duplication 0.12%. Verdict: ready to merge (`docs/reviews/phase-5/phase-review.md`).
 
 **Feeds:** forecasting and AI design (ALG-01 and ALG-02 statistical engine, factors, holiday estimate, similar-stations baseline, pooled cv and band, engine interface for Phase 9), risk and prioritisation (ALG-03, time to stockout, ranking, refill), backend architecture (forecast and risk modules, injection tokens, module boundaries, bulk loading), API design and contracts (API-09, API-10, API-19, D-17, `ref_date` rules, error codes, removal of `manual_planning`), explainability (TPL-FC and TPL-RISK-H templates, catalogue versions, TC-AI-04b), database design (forecast storage by input hash, app-role rights), testing and quality (backtest, TC-AI-01 gates, robustness tests, fault-injection proof, flow test, coverage), SDD deviations and decisions, and the review process (Phase 5 verdict).
+
+## Phase 6 – Routing + Cost (25 Dec 2026, bee7777)
+
+**Built:**
+
+- P6-T0: the ALG-08 sentence filling moved to its own module, `apps/api/src/explanation/` (MOD-EXPL): pure functions with no database. Forecast and Risk import it, never the opposite. Test schemas no longer wait for one migration lock.
+- P6-T1 and P6-T2: warehouse stock allocation (ALG-03, Equations 18 and 19) and the ALG-04 construction (Equations 20–24: cheapest insertion in priority order, second trips, time windows, compartments). An independent `PlanValidator` checks the hard rules on every plan, and later also that each "no stock" reason is true (FR-38).
+- P6-T3: ALG-05 `CostCalculator` in the cost module (Equation 27, AC-16).
+- P6-T4: the local search on Equation 23: 2-opt, relocate, whole-trip move, exchange move, shakes, and retries for unserved stations. TC-AI-03 (hard rules, 100 generated plans) and TC-AI-03b (distance to the optimum, 10 small instances) run in `pnpm test`; `eval:routing` and `perf:routing` give the detailed tables.
+- P6-T5: API-11 (generate a plan), API-12 and API-P2 (read plans), on the real engine. One migration adds `plan.notes`, `route.segments` and `stop.wait_min`. Catalogue tpl-1.4.0 gives a reason for every stop (FR-27) and every unserved fuel (FR-38). The mock follows the same day range through a shared parity table. Tests cover races, saving, the UC-05 flow and TC-AI-04c on every stop.
+- P6-T6 and P6-T7: each plan is calculated in a worker thread, with a time limit and clean errors for a crash, no answer and a shutdown. The three `ROUTING_` settings are checked at start. Tests show the same plan from the worker and from the engine called directly on SC-01 to SC-04. The coverage gate now includes routing.
+
+**Decisions (final):**
+
+- One warehouse per station and plan, chosen by the most urgent fuel: the closest warehouse with at least 100 L of that fuel left. Split deliveries and loading at another warehouse are out of scope (SRS §20).
+- Quantities are rounded down to whole 100 L, which never breaks free storage (BR-04); a fuel below 100 L is unserved. Unloading time is rounded up to the next minute, so no arrival is promised too early.
+- A wait that cannot be removed is allowed and reported per stop (FR-78), because refusing it would leave stations unserved for a few minutes. A return at exactly 22:00 is accepted.
+- Every local search move is kept only if it improves Equation 23, compared key by key: projected stockouts, then priority left unserved, then cost. A shorter trip can still cause a stockout.
+- The whole-trip move, exchange move and shake are added to the SDD's two moves, because 2-opt and relocate alone passed only 4 of the 10 TC-AI-03b instances.
+- The exchange move is kept although two of the four conditions fixed before its run failed; this is a judgement based on more seeds. With it, 239 of 240 runs pass (24 seeds on 10 instances), against 236 without it.
+- Known limits of the search: instance 3 with seed 2 costs 6.98% above the optimum (limit 5%), and TC-AI-03 serves 1,281 stations instead of 1,282 without the move. The gate checks seed 42 only.
+- An unserved station gets the reason of the furthest check it passed on any tanker (capacity, compartments, window, depot close), so the dispatcher sees what to change.
+- The stored plan total is the sum of the stored route costs, and the shown total is the sum of the shown route costs, so the shown numbers add up (AC-16).
+- Generating again is refused (409 ERR-VAL-04) for a decided or a partly decided plan, so no approval is lost.
+- The day lock is taken only to write. Inputs come from one read-only snapshot, and the calculation runs outside any transaction. If the current plan changed meanwhile, the answer is 409 ERR-API-03; if resources were saved meanwhile, the plan is kept and shows `resources_changed`.
+- Stations are carried over only from the previous day's current plan, and only if it is decided, because a draft was never carried out (BR-01).
+- A plan can be made for each of the 7 forecast days, and stations are ranked by the hours left at 00:00 of the delivery day. Known limit: v1 never adds a delivery to a tank level, so a later plan can refill the same stations.
+- Known limit: there is no warning when a driver of the day is still on an open trip of another plan; the SRS and SDD define this warning for tankers only.
+- `plan.notes` holds codes and values under a strict schema, never sentences; sentences are made when the plan is read.
+- One new worker thread per plan, one plan at a time, so a crash or an endless loop never reaches the next plan. A worker that gives no answer is stopped 5 s after the time limit, which can be at most 25 s, within the 30 s of NFR-24.
+- When the API stops, the plan being calculated and the waiting ones get 500 ERR-SYS-01; a plan already being saved is saved.
+
+**Key numbers:**
+
+- TC-AI-03: 100 generated plans, 0 violations found by the independent validator (`docs/ai-evaluation.md`, "The exchange move").
+- API-11 speed (NFR-19): 95th percentile 458 ms over 20 generations of SC-01, limit 10 s, on the development computer (`docs/ai-evaluation.md`, "Speed through the API and the worker thread").
+- Phase review: 0 blockers and 26 findings (4 should fix, 22 nice to have), verdict "Ready to merge"; at this commit no finding is fixed and the phase is not merged (`docs/reviews/phase-6/phase-review.md`).
+
+**Feeds:** routing and optimisation (ALG-04 construction, local search, Equation 23, distance to the optimum, known limits), allocation and cost (ALG-03 stock allocation, ALG-05), backend architecture (routing, cost and explanation modules, worker thread, queue, shutdown), API design and contracts (API-11, API-12, API-P2, PlanView fields, error codes), database design (the three plan columns, snapshot reads, day lock), explainability (tpl-1.4.0, stop reasons, unserved reasons, TC-AI-04c), testing and quality (TC-AI-03, TC-AI-03b, independent validator, race and worker failure tests), performance (NFR-02, NFR-19, NFR-24), SDD deviations and decisions, and the review process (Phase 6 verdict).

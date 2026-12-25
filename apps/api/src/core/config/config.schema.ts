@@ -18,6 +18,20 @@ const providerSetting = () =>
       .default('simulated'),
   );
 
+/** A whole number between two limits, with a default. */
+const wholeNumber = (min: number, max: number, byDefault: number) => {
+  const error = `must be a whole number between ${min} and ${max}`;
+  return z.preprocess(
+    blankToUndefined,
+    z.coerce
+      .number({ error })
+      .int({ error })
+      .min(min, { error })
+      .max(max, { error })
+      .default(byDefault),
+  );
+};
+
 /**
  * Every environment variable the API reads (SDD 5.11.2, 6.4), validated once at start.
  * Later tasks add one field each here and in `toAppConfig` (DATABASE_URL in P1-T3, LOG_LEVEL in P1-T4, JWT_SECRET and SESSION_IDLE_MIN in P3-T3).
@@ -95,6 +109,11 @@ export const envSchema = z.object({
       .max(120, { error: 'must be a whole number between 1 and 120' })
       .default(30),
   ),
+  // SDD 5.11.2, 5.9.4: the seed and the two stop rules of the routing search (NFR-13, NFR-19). At most
+  // 25 s, so that with the 5 s the worker may still take the answer comes within the 30 s of NFR-24.
+  ROUTING_SEED: wholeNumber(0, 2_147_483_647, 42),
+  ROUTING_MAX_EVALS: wholeNumber(1_000, 10_000_000, 200_000),
+  ROUTING_TIME_LIMIT_MS: wholeNumber(100, 25_000, 8_000),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -116,6 +135,8 @@ export interface AppConfig {
   readonly jwtSecret: string;
   /** Idle limit of a session in minutes (NFR-22). */
   readonly sessionIdleMin: number;
+  /** ALG-04: seed, evaluation budget and time limit of the routing search (NFR-13, NFR-19). */
+  readonly routing: Readonly<{ seed: number; maxEvals: number; timeLimitMs: number }>;
 }
 
 export function toAppConfig(env: Env): AppConfig {
@@ -132,5 +153,10 @@ export function toAppConfig(env: Env): AppConfig {
     }),
     jwtSecret: env.JWT_SECRET,
     sessionIdleMin: env.SESSION_IDLE_MIN,
+    routing: Object.freeze({
+      seed: env.ROUTING_SEED,
+      maxEvals: env.ROUTING_MAX_EVALS,
+      timeLimitMs: env.ROUTING_TIME_LIMIT_MS,
+    }),
   });
 }

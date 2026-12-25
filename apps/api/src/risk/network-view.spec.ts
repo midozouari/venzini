@@ -1,18 +1,13 @@
-// P5-T6 the API-09 answer builder (pure): the shown hours and the TPL-RISK-H sentences (boundary values),
+// P5-T6 the API-09 answer builder (pure): the shown hours (boundary values; the TPL-RISK-H sentences are in
+// explanation/risk-reasons.spec.ts since P6-T0),
 // missing data (decision table: level known or not × forecast made or not, per tank), the KPIs of the day,
 // the alert order and as_of. The scorer's tank risks are given directly.
-import { Network, riskLevelFromHours, TEMPLATES } from '@venzini/contracts';
+import { Network, riskLevelFromHours } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
 import type { Station, TankRecord } from '../data/data.types';
 import type { ResourceVersionRecord } from '../resources/resource.repository';
 import type { TankRisk } from './engine/risk-scorer';
-import {
-  buildNetwork,
-  highRiskReason,
-  type NetworkInput,
-  shownHours,
-  tankKey,
-} from './network-view';
+import { buildNetwork, type NetworkInput, shownHours, tankKey } from './network-view';
 
 const NOW = new Date('2026-11-02T09:30:00.000Z');
 const READ = '2026-11-02T07:00:00.000Z';
@@ -88,7 +83,6 @@ function input(over: Partial<NetworkInput> = {}): NetworkInput {
 }
 
 const build = (over: Partial<NetworkInput> = {}) => Network.parse(buildNetwork(input(over)));
-const words = (s: string) => s.split(/\s+/).length;
 
 describe('shownHours: rounded down to 0.1 h, never above the exact value', () => {
   it.each([
@@ -111,42 +105,6 @@ describe('shownHours: rounded down to 0.1 h, never above the exact value', () =>
     expect((justBelow24 + 24) / 2).toBe(24); // nothing lies between it and 24
     expect(riskLevelFromHours(justBelow24)).toBe('high');
     expect(shownHours(justBelow24)).toBe(23.9);
-  });
-});
-
-describe('highRiskReason: TPL-RISK-H always true, under 25 words', () => {
-  it.each([
-    [0, 0, 'ST014 is high risk: the Diesel tank is empty.'],
-    [-5, 0, 'ST014 is high risk: the Diesel tank is empty.'],
-    [
-      1,
-      0.04,
-      'ST014 is high risk: current Diesel stock covers less than 1 hour of forecast demand.',
-    ],
-    [
-      40,
-      0.999,
-      'ST014 is high risk: current Diesel stock covers less than 1 hour of forecast demand.',
-    ],
-    [50, 1, 'ST014 is high risk: current Diesel stock covers 1 hour of forecast demand.'],
-    [90, 1.99, 'ST014 is high risk: current Diesel stock covers 1 hour of forecast demand.'],
-    [100, 2, 'ST014 is high risk: current Diesel stock covers 2 hours of forecast demand.'],
-    [423, 14.44, 'ST014 is high risk: current Diesel stock covers 14 hours of forecast demand.'],
-    [999, 23.98, 'ST014 is high risk: current Diesel stock covers 23 hours of forecast demand.'],
-  ])('level %s L, %s h', (level, hours, sentence) => {
-    const text = highRiskReason('ST014', 'Diesel', level, hours);
-    expect(text).toBe(sentence);
-    expect(words(text)).toBeLessThan(25);
-  });
-
-  it('the longest fuel name keeps every high-risk template under 25 words', () => {
-    for (const id of ['TPL-RISK-H', 'TPL-RISK-H1', 'TPL-RISK-H0', 'TPL-RISK-HE'] as const) {
-      const text = TEMPLATES[id]
-        .replace('{station}', 'ST014')
-        .replace('{fuel}', 'Petrol 95')
-        .replace('{hours}', '23');
-      expect(words(text), id).toBeLessThan(25);
-    }
   });
 });
 
