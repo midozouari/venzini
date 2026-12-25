@@ -39,6 +39,8 @@ export const Stop = z.object({
   station_name: z.string(),
   stop_order: z.number().int().min(1),
   est_arrival: IsoDateTime,
+  /** Minutes the tanker waits for the delivery window to open (Eq. 20, FR-78 deviation P6-T2). */
+  wait_min: z.number().int().min(0),
   priority_rank: z.number().int().min(1),
   risk_level: RiskLevel,
   hours_to_stockout: z.number().nullable(),
@@ -126,6 +128,68 @@ export const Comparison = z.object({
   minutes_diff_pct: z.number(),
 });
 
+/** A fuel that comes from another warehouse because the closest one has none left (FR-34). */
+const WarehouseFallback = z.strictObject({
+  station_id: z.string(),
+  fuel_type_id: z.string(),
+  warehouse_id: z.string(),
+  nearest_warehouse_id: z.string(),
+});
+
+/** A fuel delivered below its request (FR-33: stock or tanker size). */
+const PartlyServed = z
+  .strictObject({
+    station_id: z.string(),
+    fuel_type_id: z.string(),
+    requested_l: z.number().int().positive(),
+    delivered_l: z.number().int().positive(),
+  })
+  .refine((p) => p.delivered_l < p.requested_l, { message: 'must be below the requested litres' });
+
+const FallbackForecast = z.strictObject({
+  station_id: z.string(),
+  fuel_type_id: z.string(),
+  confidence: z.number().int().min(0).max(100),
+});
+
+/**
+ * What a plan must remember and could not work out again later (column plan.notes, P6-T5). Codes and values
+ * only: the sentences are made when the plan is read. Parsed when written and when read; an unknown key is
+ * refused. A list left out means "nothing to note": plans made before the column hold `{}`.
+ */
+export const PlanNotes = z.strictObject({
+  fallback_forecast: z.array(FallbackForecast).default([]),
+  /** Tanks left out of the plan because their level or their forecast is missing (FR-14, ERR-DATA-01). */
+  data_unavailable: z
+    .array(
+      z.strictObject({
+        station_id: z.string(),
+        /** The station's tanks: when all miss the same thing, the sentence names no fuel. */
+        tank_count: z.number().int().min(1),
+        missing: z
+          .array(
+            z.strictObject({ fuel_type_id: z.string(), what: z.enum(['tank_level', 'forecast']) }),
+          )
+          .min(1),
+      }),
+    )
+    .default([]),
+  warehouse_fallbacks: z.array(WarehouseFallback).default([]),
+  partly_served: z.array(PartlyServed).default([]),
+  /** Available tankers without a driver of their warehouse (FR-35). */
+  unpaired_tankers: z.array(z.string()).default([]),
+  /** What is missing for the cost (ERR-DATA-03); empty when the cost is known. */
+  cost_missing: z
+    .array(
+      z.discriminatedUnion('what', [
+        z.strictObject({ what: z.literal('fuel_price') }),
+        z.strictObject({ what: z.literal('consumption'), tanker_id: z.string() }),
+      ]),
+    )
+    .default([]),
+});
+export type PlanNotes = z.infer<typeof PlanNotes>;
+
 /** Returned by API-11, API-12, API-13 and API-P2 (SDD 5.6.4). */
 export const PlanView = z.object({
   plan: z.object({
@@ -142,9 +206,18 @@ export const PlanView = z.object({
   }),
   routes: z.array(Route),
   unserved: z.array(Unserved),
-  fallback_forecast: z.array(
-    z.object({ station_id: z.string(), fuel_type_id: z.string(), confidence: z.number().int() }),
+  fallback_forecast: z.array(FallbackForecast),
+  /** Stations with a tank left out of the plan, in the words of API-09 (FR-14). */
+  data_unavailable: z.array(
+    z.object({ station_id: z.string(), code: z.literal('ERR-DATA-01'), reason: z.string() }),
   ),
+  /** Fuels from another warehouse than the closest one, with the reason (FR-34, TPL-FB-01). */
+  warehouse_fallbacks: z.array(WarehouseFallback.extend({ reason: z.string() })),
+  partly_served: z.array(PartlyServed),
+  /** Available tankers left without a driver (FR-35), by ID. */
+  unpaired_tankers: z.array(z.string()),
+  /** ERR-DATA-03 naming what is missing; null when the cost is known. */
+  cost_note: z.string().nullable(),
   /** Null for an unedited optimal plan ("Optimal plan, no changes", FR-43). */
   comparison: Comparison.nullable(),
   risks: z.array(PlanRisk),

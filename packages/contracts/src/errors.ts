@@ -38,6 +38,11 @@ export const ERRORS = {
     status: 409,
     level: 'info',
     message: 'The plan for {day} is already decided. This data can no longer be changed.',
+    // SM-01: no new plan once some deliveries are decided, so no approval is lost (P6-T5).
+    variants: {
+      partly_decided:
+        "Some deliveries for {day} are already decided, so a new plan can't be generated.",
+    },
   },
   'ERR-VAL-05a': {
     status: 400,
