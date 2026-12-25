@@ -242,6 +242,23 @@ export interface Tc03Summary {
   maxEvaluations: number;
 }
 
+/** Generated case i of TC-AI-03: the scenarios in turn, each with its own seeded changes. */
+function tcAi03Problem(raws: Map<Scenario, RawInstance>, i: number): RoutingProblem {
+  const scenario = SCENARIOS[i % SCENARIOS.length]!;
+  return problemOf(variantOf(raws.get(scenario)!, rngFor('tc-ai-03', scenario, i)));
+}
+
+/** The problems of the 100 plans of runTcAi03: those that ERR-PLAN-01 does not stop. */
+export function tcAi03Problems(raws: Map<Scenario, RawInstance>): RoutingProblem[] {
+  const planner = new InsertionLocalSearchPlanner(new Alg05CostCalculator());
+  const problems: RoutingProblem[] = [];
+  for (let i = 0; problems.length < PLANS; i++) {
+    const problem = tcAi03Problem(raws, i);
+    if (planner.solve(problem, { maxEvals: 0 }).kind === 'plan') problems.push(problem);
+  }
+  return problems;
+}
+
 /** 100 plans, a quarter per scenario, each from its own seeded variant: construction alone, then with the search. */
 export function runTcAi03(raws: Map<Scenario, RawInstance>): Tc03Summary {
   const s: Tc03Summary = {
@@ -265,7 +282,7 @@ export function runTcAi03(raws: Map<Scenario, RawInstance>): Tc03Summary {
   const validator = new HardRulePlanValidator();
   for (let i = 0; s.plans < PLANS; i++) {
     const scenario = SCENARIOS[i % SCENARIOS.length]!;
-    const problem = problemOf(variantOf(raws.get(scenario)!, rngFor('tc-ai-03', scenario, i)));
+    const problem = tcAi03Problem(raws, i);
     const outcome = planner.solve(problem);
     const construction = planner.solve(problem, { maxEvals: 0 });
     if (outcome.kind === 'missing' || construction.kind === 'missing') {

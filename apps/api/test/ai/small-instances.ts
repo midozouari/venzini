@@ -17,9 +17,14 @@ export type SmallKind = 'plain' | 'tight windows' | 'second trip';
 export const kindOf = (i: number): SmallKind =>
   (['plain', 'tight windows', 'second trip'] as const)[i % 3]!;
 
-/** 20 more instances of the same kinds, from another seed, run once when the algorithm was final: no gate. */
-export const NEW_INSTANCES = 20;
-export const newInstance = (i: number): RoutingProblem => smallInstance(i, 'tc-ai-03b-new');
+/**
+ * Two more sets of 20 instances of the same kinds, each from another seed. No gate.
+ * - known: run before the exchange move, which was added because of two of them (14 and 17);
+ * - new: run once, when the search with the exchange move was final.
+ */
+export const MORE_INSTANCES = 20;
+export const knownInstance = (i: number): RoutingProblem => smallInstance(i, 'tc-ai-03b-new');
+export const newInstance = (i: number): RoutingProblem => smallInstance(i, 'tc-ai-03b-exchange');
 
 /**
  * Instance i: 5 to 8 stations within 40 km, 1 or 2 tankers. Four stations in ten run dry between 06:00 and
