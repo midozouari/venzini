@@ -104,6 +104,12 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
    - The prompt is copied word for word (from the session transcript under `~/.claude/projects/`), never from memory.
    - "Accepted / rejected / changed" records what the user actually answered after the reply (options picked, corrections asked for); fill it in when the next prompt arrives.
 
+6. **Save context.** Read only what the step needs.
+   - Never open a large file in full (docs/prompt_log.md, docs/backlog.md, docs/sdd-deviations.md, the SDD and SRS, anything in packages/sample-data/fixtures): find the lines with grep, then read only those lines.
+   - Add a prompt log entry at the end of the file without reading the rest.
+   - Don't read again a file you already know and that has not changed.
+   - Keep command output short: failures and the final summary only.
+
 ## Sample data decisions (approved by the user)
 
 - Stations are ST001–ST020. The SDD's ST032 is **ST012 "Westside Terminal"**. Any SDD example with ST021 must map to an existing station; tell the user which.

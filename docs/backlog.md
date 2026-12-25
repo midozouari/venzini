@@ -182,17 +182,17 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 - about 17 minutes instead of the usual 3–4 on 23 Dec 2026 (P5-T3, pull request #22), and passed;
 - 14 min 40 s on 24 Dec 2026 (P5-T8 review fixes, commit 3a6f636), the third slow run, with the web app unchanged, and passed.
 
-**Open for Phase 6 (P4-T3).** Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).
+**Closed in P6-T5, Build 3b (`plans-races.e2e-spec.ts`).** (P4-T3) Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).
 
-**Open for Phase 6 (P4-T6).** SRS FR-11 and FR-12 alternative flow (SDD API-07 side effect): after a resources save, a current draft plan built on an older version must show `resources_changed: true` and a "Regenerate" action. The flag lives on the plan read (API-10), so it is tested with the plans in Phase 6.
+**Closed in P6-T5, Build 3b (`plans-generate.e2e-spec.ts`, UC-05 flow).** (P4-T6) SRS FR-11 and FR-12 alternative flow (SDD API-07 side effect): after a resources save, a current draft plan built on an older version must show `resources_changed: true` and a "Regenerate" action. The flag lives on the plan read (API-10), so it is tested with the plans in Phase 6.
 
-**Open for Phase 6 (P5-T7, FR-27, TC-AI-04c).** Every plan stop gets its reason (`stop.reason`, API-11), medium and low risk included: the TPL-RISK-H family (with H1, H0 and HE), TPL-RISK-M and TPL-RISK-L, with hours rounded down as in API-09, and the FR-27 generic reason (risk level and time to stockout only) when template data is missing. Then turn the todo in `apps/api/test/api/tc-ai-04c-coverage.e2e-spec.ts` ("every medium- and low-risk station has a reason") into a real test that counts stops without a reason (0). The API-09 contract stays as it is: today it gives a reason only for high-risk tanks (16 seeded stations, 5 medium and 11 low, have none).
+**Closed in P6-T5, Build 3b (`tc-ai-04c-coverage.e2e-spec.ts`).** (P5-T7, FR-27, TC-AI-04c) Every plan stop gets its reason (`stop.reason`, API-11), medium and low risk included: the TPL-RISK-H family (with H1, H0 and HE), TPL-RISK-M and TPL-RISK-L, with hours rounded down as in API-09, and the FR-27 generic reason (risk level and time to stockout only) when template data is missing. Then turn the todo in `apps/api/test/api/tc-ai-04c-coverage.e2e-spec.ts` ("every medium- and low-risk station has a reason") into a real test that counts stops without a reason (0). The API-09 contract stays as it is: today it gives a reason only for high-risk tanks (16 seeded stations, 5 medium and 11 low, have none).
 
-**Partly closed in P6-T5, Build 3a** (contract, sentences, columns, mock and fixtures; the API fills them in Build 3b). **Open for Phase 6, endpoints (P6-T2, Entry 107).** The plan contract (API-11 and API-12) has no field yet for three things the routing engine gives: the wait at each stop (`waitMin`, a deviation from FR-78, `docs/sdd-deviations.md`), the tankers left without a driver (FR-35 pairing in ID order) and the ERR-DATA-03 flag (cost not computed because the fuel price or a tanker's consumption is missing). Add them to `packages/contracts/src/plans.ts` and the mock fixtures with the endpoints.
+**Closed in P6-T5, Builds 3a and 3b.** (P6-T2, Entry 107) The plan contract (API-11 and API-12) has no field yet for three things the routing engine gives: the wait at each stop (`waitMin`, a deviation from FR-78, `docs/sdd-deviations.md`), the tankers left without a driver (FR-35 pairing in ID order) and the ERR-DATA-03 flag (cost not computed because the fuel price or a tanker's consumption is missing). Add them to `packages/contracts/src/plans.ts` and the mock fixtures with the endpoints.
 
 **Closed in P6-T5 (Entry 119): decided, no warning (`docs/sdd-deviations.md`).** No warning is given when a driver of the day is still on an open trip of another plan (a planned trip with no return time). Decide with the endpoints whether plan generation warns about it.
 
-**Open for Phase 6, endpoints (P6-T1, Entry 107).** Carry-over: it is not decided which plan of the previous day gives the stations that were left unserved (the carried-over flag of Equation 16). The quantities are not in question: each station's request is computed from its own tank.
+**Closed in P6-T5, Build 3b: the day before's current plan, only once it is decided.** (P6-T1, Entry 107) Carry-over: it was not decided which plan of the previous day gives the stations that were left unserved (the carried-over flag of Equation 16). The quantities are not in question: each station's request is computed from its own tank.
 
 **Closed in P6-T4 (Entries 113, 115 and 116).** Add an **exchange move** to the local search: two served stations of different trips of one warehouse change places. Today, when both trips are nearly full, no station fits on the other one, so the search cannot rearrange them: the most likely cause of both misses on the 20 new instances of `docs/ai-evaluation.md` (instances 14 and 17, cost 5.50% and 47.62% above the optimum), accepted as a known limit for now. Judge the move on instances that were not used before: neither the 10 of TC-AI-03b nor those 20. **Done:** the move is in `local-search.ts`. Instances 14 and 17 are now optimal, and 20 of 20 instances not used before are within the gate (18 without the move). Two of the four conditions fixed before the run failed and are recorded as known limits: `docs/ai-evaluation.md`, "The exchange move".
 
@@ -276,3 +276,13 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 - MVP acceptance (AC-21): use cases per role and their tests in [e2e/AC-21.md](../e2e/AC-21.md).
 - Every prompt of the build, step by step: [prompt_log.md](prompt_log.md).
 - The path from the MVP to v1, slice by slice: SDD §7.4.
+
+**Open for Phase 7 (P6-T5, Entry 120).** `comparison` of API-11, API-12 and API-P2 is always null: fill it for an edited plan when the edits are built (API-13).
+
+**Open for Phase 7 (P6-T5, Entry 120).** The mock/API parity table of the plans has no 409 case: the real API cannot decide a delivery yet. Add decided and partly decided days with API-15 and API-16.
+
+**Open for Phase 8 (P6-T5, Entry 120).** Plans are calculated one at a time, so a request can wait for its turn. Set the proxy's waiting time above the longest wait expected.
+
+**Open for later (P6-T5, Entry 120).** A partly served fuel does not say why (stock or tanker size): the engine does not give the cause.
+
+**Open for the Phase 6 review (P6-T5, Entry 120).** `PATCH /trips/%00` and `PATCH /stations/%00` (a NUL character as the ID) answer 500 ERR-SYS-01 instead of 404, because PostgreSQL text cannot hold it. No data is touched. `GET /plans/:id` had the same fault and is fixed; best fixed once for every ID in the path.

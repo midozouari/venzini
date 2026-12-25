@@ -3858,5 +3858,60 @@ Entry 119 – P6 Build 3a: plan contract, sentences, migration, seed, fixtures a
   ```
 
 * What Claude Code gave back (1–2 lines): Build 3a only: the new plan fields and the strict PlanNotes schema, catalogue tpl-1.4.0 with a sentence for every stop and every unserved cause, one migration of 3 columns tested on a database with plans, the seed and fixtures regenerated, the mock refusing a partly decided day, and the planner button hidden in that case.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted. Build 3b can start.
 * How I verified it (tests, manual trace, diff): The seed compared value by value before and after the hash change; lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the full e2e; gitleaks on the staged files; CI on PR #24.
+
+
+Entry 120 – P6 Build 3b: inputs, queue, saving and the three plan endpoints (P6-T5)
+
+* Prompt (exact):
+
+  ```text
+  This is a new chat, continuing Phase 6 on branch phase-6-routing (last commit 97bfc96). Read CLAUDE.md, Entry 119 in docs/prompt_log.md and docs/phase-6-api-plan.md (section 0 wins). Check that the working tree is clean; if not, STOP and tell me.
+
+  Build 3a is accepted. DIRECT BUILD of 3b only: inputs, queue, saving, the 3 endpoints and their tests, exactly as in sections 2, 3, 6, 7 and 9 of the plan, plus "Left for 3b on purpose" in section 0. The engine still runs on the main thread. Do NOT start Build 4 (worker, time limit, Docker, performance). Log this as Entry 120.
+
+  To save context: keep a short "Progress 3b" section at the end of the plan file, updated after each big step (done, left, failing, decisions). Read only the files the step needs. If the chat is compacted, read Entry 120 and that section, check git status, and continue without redoing finished work. Remove the section before the commit.
+
+  ORDER
+  1. planning-problem.ts and plan-view.ts, pure, with their unit tests.
+  2. The input reads and the saving (repositories), with tests on the real database.
+  3. The queue and the service.
+  4. The controller, the error texts, RoutingModule in the app, the role matrix.
+  5. The mock's day range with the parity table, then the UC-05 flow and TC-AI-04c.
+
+  POINTS I WILL CHECK
+  - No transaction is open while the engine runs. The day lock is taken only to write, and everything that could have changed is checked again under it.
+  - A failed job never blocks the queue, and a client that disconnects does not break it.
+  - One bad plan is never stored: test ERR-SYS-02 with a planner that breaks a rule, and check the fatal log.
+  - What is read back equals what was calculated: compare a stored and reloaded plan with the engine's result, field by field (times in Tunis time, legs, waits, compartments, litres, costs).
+  - The shown total equals the sum of the shown routes.
+  - For SC-01, the plan through the API gives the numbers of docs/ai-evaluation.md: 19 stations, 8 trips, 174.27 km, $121.345. If it does not, STOP and explain the difference.
+  - The carry-over changes the ranking of the next day, tested through the API.
+  - A later delivery day counts the hours from that day; the first day, the last allowed day and one day outside on each side are tested.
+  - Decided and partly decided days: refused, and every stored row unchanged.
+  - Logs contain no password, token or full request body.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, and the e2e tests of the planner, with nothing else running, then gitleaks on the staged files. STOP before committing.
+
+  Report: the point list above with the proof for each (test name), the plan of SC-01 through the API, the time of one generation, test counts, coverage, new deviations and backlog lines, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): Build 3b only: API-11, API-12 and API-P2 on the real engine (inputs in one snapshot, calculation without a transaction, one plan at a time, day lock only to write), the mock's day range with a shared parity table, and the race, saving, UC-05 and TC-AI-04c tests. SC-01 through the API gives 19 stations, 8 trips, 174.27 km and $121.345.
+* What I accepted / rejected / changed: During the build I asked for the save-context rules, first for this build, then as rule 6 of CLAUDE.md. Accepted; the later-day ranking and the engine version names are still to be checked by me.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, the planner e2e and gitleaks on the staged files; the stored plan compared field by field with the engine's result.
+
+
+Entry 121 – P6 Build 3b: commit, push and CI (P6-T5)
+
+* Prompt (exact):
+
+  ```text
+  Accepted. Commit Build 3b in logical commits (no AI attribution), gitleaks before the first one, push to phase-6-routing, then gh pr checks 24 --watch. Log this as Entry 121. Report green, or show the failing error and STOP without fixing.
+
+  In your report, copy the full text of the two deviations I still have to check: how a later day is ranked, and the names of the engine versions. Also give the ranking formula with one example: the same station on 03 Nov and on 05 Nov.
+  ```
+
+* What Claude Code gave back (1–2 lines): Build 3b in logical commits, pushed to phase-6-routing, the CI result of pull request 24, the full text of the two deviations, and the ranking formula with an example.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): gitleaks on the staged files before the first commit; CI on pull request 24.

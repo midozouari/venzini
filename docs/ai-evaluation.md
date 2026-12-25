@@ -84,7 +84,7 @@ Each worst series has only 26–28 days, so one series can sit above the network
 | --- | --- | --- |
 | TC-AI-02 | SC-07: 23, 24, 72 and 73 h give high, medium, medium and low with the real engine and scorer, 100% correct. 69% is uncertain, 70% is not. | `test/backtest/risk-scenarios.seed.spec.ts`, `statistical-engine.spec.ts` |
 | TC-AI-04b | Every number, name and date in each forecast sentence, at 02 Nov and on 52 earlier Mondays, and in each alert sentence, comes from the data, and so does each stop, unserved and notes sentence of the seeded 03 Nov plan (P6-T5). | `test/backtest/forecast-sentences.seed.spec.ts`, `test/api/network.e2e-spec.ts`, `test/backtest/plan-sentences.seed.spec.ts` |
-| TC-AI-04c | 0 of the 40 forecasts without an explanation; 0 high-risk tanks without a reason; 0 tanks without data and without a reason. | `test/api/tc-ai-04c-coverage.e2e-spec.ts` |
+| TC-AI-04c | 0 of the 40 forecasts without an explanation; 0 high-risk tanks without a reason; 0 tanks without data and without a reason; 0 stops and 0 unserved fuels of a generated plan without a reason. | `test/api/tc-ai-04c-coverage.e2e-spec.ts` |
 | TC-AI-06 | SC-08: remote, low-volume ST018 is high risk at 12 h, ranks ahead of every medium- and low-risk station and gets its reason. | `test/backtest/risk-scenarios.seed.spec.ts` |
 
 ### Do the gates catch a broken engine?
@@ -106,7 +106,7 @@ Each break was made in the engine code for one run of the unit tests (637 tests)
 - **One held-back period of 4 weeks** (1,079 days). The weekly bias ranges from −0.6% to +5.6%, so a different 4 weeks could give a different overall bias.
 - **The gates cannot see a holiday break.** Putting holidays back in the weekday baseline passes all three gates (MAPE 8.8%, bias +2.7%, coverage 84.0%), because the 4 held-back weeks have too few holidays. The rule is covered by its ALG-01 unit test and the SC-07 tests, not by TC-AI-01. The gates stay as they are.
 - **Holiday eves stay too low.** They are not modelled (a known limitation from P5-T2).
-- **TC-AI-04c covers only part of FR-27.** API-09 gives a reason only for high-risk tanks. FR-27 asks for a reason for every station in the plan, medium and low included. That comes with the plan's `stop.reason` in Phase 6. Priorities are explained in Phase 6 too.
+- **TC-AI-04c covers all of FR-27 since P6-T5.** API-09 gives a reason only for high-risk tanks; every station in the plan, medium and low included, has its own in `stop.reason`.
 - **TC-AI-01b no events:** confidence does not drop, by design (above).
 - **TC-AI-01b 10% removed:** confidence does not drop in 12 of 40 series, for the three reasons above (`docs/sdd-deviations.md`).
 - **TC-AI-01 passes no deliveries.** Its inputs come from the backtest's `inputFor`, which passes no past deliveries; the API passes the approved deliveries of the last 28 days. fc-stat-1.0.0 ignores them (the orders factor is neutral), and the forecast is the same for all 40 series at 02 Nov and 05 Oct 2026 (`apps/api/test/api/forecast-input-parity.e2e-spec.ts`). A model that uses deliveries needs the production `buildInput` here (`docs/backlog.md`, Phase 9).
