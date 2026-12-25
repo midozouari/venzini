@@ -7,9 +7,8 @@ import { Client } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 import { seed } from '../../prisma/seed-core';
-import type { Clock } from '../../src/core/clock/clock';
 import { ACCOUNTS, DEMO_PASSWORD } from './route-cases';
-import { createTestApp, resetRateLimits, TestSchema } from './test-app';
+import { createTestApp, resetRateLimits, type TestAppOptions, TestSchema } from './test-app';
 
 export type Role = keyof typeof ACCOUNTS;
 
@@ -24,7 +23,9 @@ export interface ApiSuite {
   loginAs(role: Role): Promise<string>;
 }
 
-export function useApiSuite(options: { clock?: Clock } = {}): ApiSuite {
+export function useApiSuite(
+  options: Pick<TestAppOptions, 'clock' | 'logLines' | 'configure'> = {},
+): ApiSuite {
   const schema = new TestSchema();
   const cookies = new Map<Role, string>();
   let app: NestExpressApplication | undefined;
@@ -33,7 +34,7 @@ export function useApiSuite(options: { clock?: Clock } = {}): ApiSuite {
   beforeAll(async () => {
     await schema.create();
     await seed({ connectionString: schema.ownerUrl, demoPassword: DEMO_PASSWORD });
-    app = await createTestApp({ schema, clock: options.clock });
+    app = await createTestApp({ schema, ...options });
     db = new Client({ connectionString: schema.ownerUrl });
     await db.connect();
   }, 120_000);

@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import { PARAMS_PROVIDER_TOKEN } from 'nestjs-pino';
 import { Client } from 'pg';
@@ -124,6 +124,8 @@ export interface TestAppOptions {
    * they never exist in production.
    */
   testRoutes?: boolean;
+  /** Replaces more providers (for example the PlanSolver) before the app is built. */
+  configure?: (builder: TestingModuleBuilder) => void;
 }
 
 /** The JWT secret of the API tests only (32 characters, the minimum). */
@@ -144,6 +146,7 @@ export async function createTestApp({
   clock,
   logLines,
   testRoutes = true,
+  configure,
 }: TestAppOptions): Promise<NestExpressApplication> {
   const config: AppConfig = {
     nodeEnv,
@@ -167,6 +170,7 @@ export async function createTestApp({
     const capture = { write: (line: string) => void logLines.push(line) };
     builder.overrideProvider(PARAMS_PROVIDER_TOKEN).useValue({ pinoHttp: [options, capture] });
   }
+  configure?.(builder);
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   await setupApp(app, config);
