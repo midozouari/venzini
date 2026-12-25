@@ -24,7 +24,8 @@
     "eval:routing": "tsx test/ai/run-routing-evaluation.ts",
     "perf:forecast": "prisma generate && vitest run --mode perf --project perf test/perf/forecast-speed.perf.ts",
     "perf:network": "prisma generate && vitest run --mode perf --project perf test/perf/network-speed.perf.ts",
-    "perf:routing": "prisma generate && vitest run --mode perf --project perf test/perf/routing-speed.perf.ts"
+    "perf:routing": "prisma generate && vitest run --mode perf --project perf test/perf/routing-speed.perf.ts",
+    "perf:plans": "pnpm build && vitest run --mode perf --project perf test/perf/plan-speed.perf.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.2",

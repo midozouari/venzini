@@ -76,6 +76,8 @@ export default defineConfig(({ mode }) => ({
         statements: 80,
         branches: 70,
         'src/**/engine/**': { lines: 80 },
+        // P6-T7: the whole routing module, engine and plan service (NFR-28).
+        'src/routing/**': { lines: 80 },
       },
     },
   },
