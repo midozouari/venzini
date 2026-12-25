@@ -1,12 +1,12 @@
-// P5-T7 TC-AI-04c, Phase 5 part (SRS 16.3 "count forecasts, priorities and risks without explanation":
+// P5-T7, P6-T5 TC-AI-04c (SRS 16.3 "count forecasts, priorities and risks without explanation":
 // 0, 100% covered; AC-08), through HTTP, the real Nest app and the seeded PostgreSQL at the default day:
 // - every forecast of the 40 series (API-10) has its factor sentences, an uncertain sentence exactly when
 //   it is uncertain and a baseline note when it comes from similar stations;
 // - every high-risk tank of API-09 has an alert with its FR-27 reason, and every tank without a risk
 //   level has its station's data-unavailable reason.
-// Medium and low risk levels have no reason in API-09 yet: FR-27 asks for one per station in the plan,
-// which Phase 6 gives (stop.reason, TPL-RISK-M and TPL-RISK-L). Priorities come with the plan too (Phase 6).
-import { Forecast, Network } from '@venzini/contracts';
+// - every stop of a generated plan, whatever its risk level, every unserved fuel and every other note of the
+//   plan has its sentence (Phase 6, P6-T5). Risk levels and priorities outside the plan have none in API-09.
+import { CSRF_HEADER, CSRF_VALUE, Forecast, Network, PlanView } from '@venzini/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { useApiSuite } from '../support/api-suite';
 
@@ -39,7 +39,7 @@ beforeAll(async () => {
       );
 });
 
-describe('TC-AI-04c: forecasts and risk levels without an explanation (Phase 5)', () => {
+describe('TC-AI-04c: forecasts and risk levels without an explanation', () => {
   it('0 of the 40 forecasts without an explanation', () => {
     expect(forecasts).toHaveLength(40);
     const unexplained = forecasts.filter(
@@ -68,5 +68,42 @@ describe('TC-AI-04c: forecasts and risk levels without an explanation (Phase 5)'
     expect(unknown.filter(({ s }) => !filled(reasonOf(s.station_id)))).toEqual([]);
   });
 
-  it.todo('every medium- and low-risk station has a reason (FR-27): Phase 6, stop.reason');
+  it('0 stops and 0 unserved fuels of a plan without a reason (FR-27, FR-38)', async () => {
+    const plan = async () => {
+      const res = await suite
+        .http()
+        .post('/api/v1/plans')
+        .set(CSRF_HEADER, CSRF_VALUE)
+        .set('Cookie', await suite.loginAs('manager'))
+        .send({ delivery_day: '2026-11-03' });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      return PlanView.parse(res.body);
+    };
+    const full = await plan();
+    const stops = full.routes.flatMap((r) => r.stops);
+    // Every risk level is in it, so the medium and low sentences are counted too.
+    expect(new Set(stops.map((s) => s.risk_level))).toEqual(new Set(['high', 'medium', 'low']));
+    expect(stops.filter((s) => !filled(s.reason))).toEqual([]);
+    expect(full.data_unavailable.filter((d) => !filled(d.reason))).toEqual([]);
+
+    // With one driver, stations are left unserved: the same count on a plan that has some.
+    const off = await suite
+      .http()
+      .put('/api/v1/resources/2026-11-03')
+      .set(CSRF_HEADER, CSRF_VALUE)
+      .set('Cookie', await suite.loginAs('dispatcher'))
+      .send({
+        tankers: [],
+        drivers: Array.from({ length: 5 }, (_, i) => ({
+          driver_id: `D-0${i + 2}`,
+          available: false,
+        })),
+        stock: [],
+      });
+    expect(off.status, JSON.stringify(off.body)).toBe(200);
+    const short = await plan();
+    expect(short.unserved.length).toBeGreaterThan(0);
+    expect(short.unserved.filter((u) => !filled(u.reason))).toEqual([]);
+    expect(short.routes.flatMap((r) => r.stops).filter((s) => !filled(s.reason))).toEqual([]);
+  });
 });
