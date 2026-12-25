@@ -527,6 +527,7 @@ model Plan {
   version             Int        @default(1)
   time_limited        Boolean    @default(false)
   unserved            Json       @default("[]")
+  notes               Json       @default("{}")
   total_km            Decimal    @db.Decimal(9, 2)
   total_minutes       Int
   total_litres        Int
@@ -552,6 +553,7 @@ model Plan {
 /// TBL-19 route (trip), DE-16. Owner: ROUTE (trip columns written by RES). Mutable.
 /// At most two trips per tanker per plan (BR-23). (route_id, plan_id) is unique so a stop can point at
 /// both together (P2-T3).
+/// segments: km and minutes of each leg, the return included (P6-T5).
 /// Raw SQL: CHECK trip_no IN (1, 2); actual_return > actual_departure; cancel_reason set when cancelled
 /// (SM-03); partial index (trip_status) WHERE trip_status = 'departed' (WARN-RES-01).
 model Route {
@@ -562,6 +564,7 @@ model Route {
   driver_id        String     @db.VarChar(12)
   color            String     @db.VarChar(16)
   compartment_plan Json
+  segments         Json       @default("[]")
   est_departure    DateTime   @db.Timestamptz(6)
   est_return       DateTime   @db.Timestamptz(6)
   km               Decimal    @db.Decimal(9, 2)
@@ -592,7 +595,8 @@ model Route {
 /// TBL-20 stop (recommended action), DE-18. Owner: ROUTE (decision columns written by DEC). Mutable
 /// until decided. One stop per station per plan (BR-24). The route link is the composite foreign key
 /// (route_id, plan_id) -> route (P2-T3), so plan_id always equals the route's plan.
-/// Raw SQL: CHECK stop_order >= 1; unique (route_id, stop_order) DEFERRABLE INITIALLY DEFERRED.
+/// wait_min: minutes before the delivery window opens (P6-T5).
+/// Raw SQL: CHECK stop_order >= 1; CHECK wait_min >= 0; unique (route_id, stop_order) DEFERRABLE INITIALLY DEFERRED.
 model Stop {
   stop_id           String         @id @default(dbgenerated("next_stop_id()")) @db.VarChar(16)
   route_id          String         @db.VarChar(16)
@@ -600,6 +604,7 @@ model Stop {
   station_id        String         @db.VarChar(12)
   stop_order        Int            @db.SmallInt
   est_arrival       DateTime       @db.Timestamptz(6)
+  wait_min          Int            @default(0)
   priority_rank     Int            @db.SmallInt
   risk_level        RiskLevel
   hours_to_stockout Decimal?       @db.Decimal(6, 1)
