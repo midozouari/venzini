@@ -3913,5 +3913,40 @@ Entry 121 – P6 Build 3b: commit, push and CI (P6-T5)
   ```
 
 * What Claude Code gave back (1–2 lines): Build 3b in logical commits, pushed to phase-6-routing, the CI result of pull request 24, the full text of the two deviations, and the ranking formula with an example.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted, with both deviations. I asked for a Phase 8 backlog line: the page of a later day's plan says from which day the hours are counted.
 * How I verified it (tests, manual trace, diff): gitleaks on the staged files before the first commit; CI on pull request 24.
+
+
+Entry 122 – P6 Build 4: worker thread, time limit, shutdown, Docker and speed (P6-T6, P6-T7)
+
+* Prompt (exact):
+
+  ```text
+  This is a new chat, continuing Phase 6 on branch phase-6-routing (last commit f24b73b). Follow rule 6 of CLAUDE.md (save context). Read only docs/phase-6-api-plan.md (section 0, 4, 9 and 12), apps/api/src/routing/plan-solver.ts, plan.service.ts, plan-queue.ts, routing.module.ts, engine/route-planner.ts, the config schema, apps/api/Dockerfile and docker-compose.yml. Check that the working tree is clean; if not, STOP and tell me.
+
+  Build 3b is accepted, and both deviations are approved: write it in sdd-deviations.md. Add to the backlog, Phase 8: on a plan of a later day, the page says from which day the hours to stockout are counted. Log this as Entry 122 (append only).
+
+  DIRECT BUILD of Build 4 (P6-T6 and P6-T7), as in section 4 of the plan: the worker thread, the time limit, crash, no answer, shutdown, Docker, and the remaining tests. Keep a "Progress 4" section in the plan file, removed before the commit.
+
+  POINTS I WILL CHECK
+  - The engine files do not change. The clock exists only in the worker's entry file.
+  - The worker gives exactly the same plan as the engine called directly, on SC-01 to SC-04.
+  - Time limit: the best plan so far is stored, valid, with time_limited true. Tested with a short limit, not by waiting 8 s.
+  - Crash, no answer and a worker that cannot start: 500 ERR-SYS-01, logged, nothing stored, and the next request works. No worker is left running after any test.
+  - Shutdown while one plan is calculated and another waits: both requests get a clean answer, the app closes with code 0.
+  - The health check answers quickly while a long plan is calculated (give the time with and without the worker).
+  - The 3 settings are validated at start and are in .env.example and docker-compose.yml.
+  - The real Docker image: build it, start the stack, log in, generate a plan for 03 Nov, read it back, stop it. Give the memory used by the api container during a generation, against its 512 MB.
+  - Speed, measured and not asserted: NFR-19 (20 generations), NFR-02 (50 reads), NFR-24 (100 stations, through the worker). Give median, p95 and maximum, next to the target.
+  - The coverage gate includes routing. Say what coverage cannot see (the worker's entry file) and what tests it instead.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the full e2e, with nothing else running, and gitleaks on the staged files.
+  - If everything passes and every target is met: commit in logical commits (no AI attribution), push, then gh pr checks 24 --watch.
+  - If a target is missed, the plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, the speed and memory tables, test counts, coverage, commits, the CI result, and anything done differently. Do not start the phase review.
+  ```
+
+* What Claude Code gave back (1–2 lines): Plans are calculated in a new worker thread each, with a time limit, clean errors for a crash, no answer and a shutdown, and three checked settings. The same plan as the engine called directly on SC-01 to SC-04; the real Docker image makes the SC-01 plan. Found and fixed: the migrate image could not seed an empty database.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, the full e2e and gitleaks; perf:plans; the real Docker stack started, a plan generated and read back, and the container stopped while one plan was calculated and one waited (exit code 0).

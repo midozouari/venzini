@@ -286,3 +286,7 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 **Open for later (P6-T5, Entry 120).** A partly served fuel does not say why (stock or tanker size): the engine does not give the cause.
 
 **Open for the Phase 6 review (P6-T5, Entry 120).** `PATCH /trips/%00` and `PATCH /stations/%00` (a NUL character as the ID) answer 500 ERR-SYS-01 instead of 404, because PostgreSQL text cannot hold it. No data is touched. `GET /plans/:id` had the same fault and is fixed; best fixed once for every ID in the path.
+
+**Open for Phase 8 (P6-T5, Entry 122).** On a plan of a later day, the page says from which day the hours to stockout are counted: the plan ranks by the hours left on the delivery day, but shows the hours of API-09, counted from the first forecast day.
+
+**Open for later (P6-T6, Entry 122).** CI never builds the Docker images. The `migrate` image could not seed an empty database from P3-T2 until P6-T6 (the seed imports a file of `src` that the image deleted), and no check saw it. Add a CI job that builds the stack, waits for it and logs in.

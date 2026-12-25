@@ -1,6 +1,6 @@
 # Phase 6, last part: plan API, worker, tests
 
-Status: **approved on 25 Dec 2026** (prompt log, Entry 119), with the five recommendations of section 1 and the split 3a, 3b, 4. **Builds 3a and 3b are built**; 4 is not started.
+Status: **approved on 25 Dec 2026** (prompt log, Entry 119), with the five recommendations of section 1 and the split 3a, 3b, 4. **Builds 3a, 3b and 4 are built.**
 
 ## 0. Decisions (Entry 119)
 

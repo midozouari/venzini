@@ -276,6 +276,26 @@ Planner alone, without the API, 20 runs on the development computer.
 
 With the exchange move, measured on another day: seed median 166 ms, 95th percentile 195 ms, 15,411 evaluations; NFR-24 median 1,028 ms, 95th percentile 1,325 ms, median 76,685 evaluations, most 98,219; none stopped by a time limit. The speed of the computer changes too much from run to run (the search without the move took about 3 times longer that day) to compare the times: compare the evaluations.
 
+### Speed through the API and the worker thread (P6-T7, reported, not a gate)
+
+`pnpm --filter @venzini/api perf:plans`, with the compiled worker, on the development computer. One new worker per plan, its start included.
+
+| Target | Runs | Median | 95th percentile | Slowest | Limit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| NFR-19: generate a plan (API-11, SC-01) | 20 | 372 ms | 458 ms | 733 ms | 10 s |
+| NFR-02: read a plan, API part (API-P2) | 50 | 24 ms | 29 ms | 34 ms | 300 ms |
+| NFR-24: 100 stations, 10 warehouses, 30 tankers (worker) | 20 | 493 ms | 605 ms | 621 ms | 30 s |
+
+None was stopped by the time limit (25 s for NFR-24). NFR-24 measures the calculation, not the database reads and the saving, because the seed has 20 stations.
+
+| Health check | Median | 95th percentile | Slowest |
+| --- | ---: | ---: | ---: |
+| Nothing calculated | 3 ms | 4 ms | 15 ms |
+| During a 100-station plan, in the worker | 4 ms | 5 ms | 9 ms |
+| During the same plan, on the main thread | 341 ms | 401 ms | 401 ms |
+
+**Memory of the api container** (512 MB, real image, 5 generations in a row): 108 MB before, at most 192 MB, 182 MB after. The worker gets no memory limit of its own.
+
 ### Limits of the routing results
 
 - **Generated data.** Distances, orders and windows come from the generator, not from real deliveries.
