@@ -14,7 +14,7 @@ describe('RoutingModule', () => {
     expect(moduleRef.get<RoutePlanner>(ROUTE_PLANNER)).toBeInstanceOf(InsertionLocalSearchPlanner);
     expect(moduleRef.get<PlanValidator>(PLAN_VALIDATOR)).toBeInstanceOf(HardRulePlanValidator);
     expect(Reflect.getMetadata('exports', RoutingModule)).toEqual([ROUTE_PLANNER, PLAN_VALIDATOR]);
-  });
+  }, 30_000); // Nest loads its own files at the first compile: 2 s alone, over 5 s on a busy computer
 
   it('builds the planner with every feasibility rule (the binding never removes one)', () => {
     expect(plannerFactory.length).toBe(1); // the cost calculator only: no list of rules to remove
