@@ -188,9 +188,9 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Open for Phase 6 (P5-T7, FR-27, TC-AI-04c).** Every plan stop gets its reason (`stop.reason`, API-11), medium and low risk included: the TPL-RISK-H family (with H1, H0 and HE), TPL-RISK-M and TPL-RISK-L, with hours rounded down as in API-09, and the FR-27 generic reason (risk level and time to stockout only) when template data is missing. Then turn the todo in `apps/api/test/api/tc-ai-04c-coverage.e2e-spec.ts` ("every medium- and low-risk station has a reason") into a real test that counts stops without a reason (0). The API-09 contract stays as it is: today it gives a reason only for high-risk tanks (16 seeded stations, 5 medium and 11 low, have none).
 
-**Open for Phase 6, endpoints (P6-T2, Entry 107).** The plan contract (API-11 and API-12) has no field yet for three things the routing engine gives: the wait at each stop (`waitMin`, a deviation from FR-78, `docs/sdd-deviations.md`), the tankers left without a driver (FR-35 pairing in ID order) and the ERR-DATA-03 flag (cost not computed because the fuel price or a tanker's consumption is missing). Add them to `packages/contracts/src/plans.ts` and the mock fixtures with the endpoints.
+**Partly closed in P6-T5, Build 3a** (contract, sentences, columns, mock and fixtures; the API fills them in Build 3b). **Open for Phase 6, endpoints (P6-T2, Entry 107).** The plan contract (API-11 and API-12) has no field yet for three things the routing engine gives: the wait at each stop (`waitMin`, a deviation from FR-78, `docs/sdd-deviations.md`), the tankers left without a driver (FR-35 pairing in ID order) and the ERR-DATA-03 flag (cost not computed because the fuel price or a tanker's consumption is missing). Add them to `packages/contracts/src/plans.ts` and the mock fixtures with the endpoints.
 
-**Open for Phase 6, endpoints (P6-T2, Entry 107).** No warning is given when a driver of the day is still on an open trip of another plan (a planned trip with no return time). Decide with the endpoints whether plan generation warns about it.
+**Closed in P6-T5 (Entry 119): decided, no warning (`docs/sdd-deviations.md`).** No warning is given when a driver of the day is still on an open trip of another plan (a planned trip with no return time). Decide with the endpoints whether plan generation warns about it.
 
 **Open for Phase 6, endpoints (P6-T1, Entry 107).** Carry-over: it is not decided which plan of the previous day gives the stations that were left unserved (the carried-over flag of Equation 16). The quantities are not in question: each station's request is computed from its own tank.
 
@@ -209,6 +209,8 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 - `codePointAt` (S7758) and `Number.parseInt` (S7773): `packages/contracts/src/random.ts`. The sample data depends on this file, so its pinned hash must not change.
 
 **Open for Phase 9 (P6-T1, Entry 110).** When an order is larger than any tanker of its warehouse, the size cap fills the deciding fuel first, so the second fuel can get 0 L (listed unserved, reason `capacity`); look at this again with real data.
+
+**Open for Phase 8 (P6-T5, Entry 119).** The screens do not show the new plan fields yet: the wait at each stop, tankers without a driver, missing cost, data unavailable, another warehouse, partly served. The unserved list also needs a second sentence for a station that receives only one of its fuels: TPL-UNS-01 says "is not served today", which is not true for it.
 
 **Open for Phase 8 (P6-T3, Entry 107).** Distance totals are stored in hundredths of a km; the screens show them with 1 decimal ("123.4 km").
 

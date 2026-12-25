@@ -3776,5 +3776,87 @@ Entry 117 – P6 Build 2b: longer limit for one seed test, commit and push (P6-T
   ```
 
 * What Claude Code gave back (1–2 lines): The limit of that one seed step raised from 30 to 120 seconds, its checks unchanged; the exchange move committed in logical commits and pushed to phase-6-routing, then the checks of PR #24 watched.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted as reported; next, the plan of the last part of Phase 6 (Entry 118).
 * How I verified it (tests, manual trace, diff): test:api, then test:cov, run alone one after the other; gitleaks on the staged files; CI on PR #24.
+
+
+Entry 118 – P6 plan API, worker and tests: the plan (tracker T5 to T7; P6-T5 to P6-T7)
+
+* Prompt (exact):
+
+  ```text
+  Entry 117 is accepted. Phase 6, the last part: tracker T5 (plan API), T6 (worker and time limit) and T7 (tests). PLAN ONLY: write no code, then STOP. Log this as Entry 118. (These tracker numbers differ from your P6-T numbers; name both.)
+
+  READ FIRST: SDD 5.6.4 (API-11, API-12, API-P2, PlanView), 5.6.3 (API-07 side effect), 5.10.1 to 5.10.3, 5.11.2, SM-02, TBL-18 to TBL-21; SRS FR-11, FR-12, FR-25, FR-27, FR-29 to FR-42, FR-78, NFR-02, NFR-19, NFR-24, NFR-26; every "Open for Phase 6" line of docs/backlog.md; packages/contracts/src/plans.ts; the plan mock handlers; routing/, risk/, forecast/ and resources/ in apps/api/src.
+
+  WHAT MUST EXIST AT THE END
+  1. POST /plans, GET /plans/{id}, GET /plans?day= as in the SDD, manager only, 6 generations per minute, with ERR-PLAN-01, ERR-PLAN-02, ERR-VAL-04, ERR-SYS-02 and ERR-API-01.
+  2. Generation: read a consistent set of inputs, calculate with no database transaction open, then take the day lock only to write. Under the lock, check again that the day is not decided. A plan that breaks a rule is never stored or shown (ERR-SYS-02, logged as fatal).
+  3. If resources are saved during the calculation, the plan keeps the version it was built from and shows resources_changed: true.
+  4. The engine runs in a worker thread, one at a time, other requests wait their turn. The clock is outside the engine and stops the search through shouldStop() (8 s by config, 25 s for the NFR-24 profile), time_limited is stored. The API stays responsive meanwhile. Cover: worker crash, worker that never answers, app shutdown, the built Docker image as well as the tests.
+  5. stop.reason for every stop, medium and low risk included, and the FR-38 sentence for every unserved fuel. Turn the TC-AI-04c todo into a real test.
+  6. Contract and fixtures: wait at each stop, tankers without a driver, missing cost (ERR-DATA-03). Stored values keep their precision, shown totals equal the sum of the shown routes.
+
+  DECIDE AND PROPOSE (one recommendation each, with the reason, and the SDD or SRS line it comes from)
+  a. Carry-over: which plan of the previous day gives the stations left unserved. My preference: the current plan of the day before, only if it is decided; none otherwise.
+  b. Generating again when the current plan is edited, or partly decided with approvals already given: what the SDD and SRS allow, and what happens to those approvals. Do not lose an approval silently.
+  c. Two generations of the same day at the same moment, and a generation while the first is still waiting for the worker.
+  d. A driver of the day still on an open trip of another plan: warn or not, and where.
+  e. What fallback_forecast lists, and what happens with a station whose tank level is missing.
+  f. How the worker is loaded in tests, in development and in the built image, with no dependency on test or sample-data code.
+
+  THE PLAN GIVES
+  - The files to create or change, module by module, with no circular dependency.
+  - Any migration needed, or "none", with the reason.
+  - Two builds: Build 3 (API, saving, reasons, contract) and Build 4 (worker, time limit, remaining tests). Say if another split is safer.
+  - The tests: each error code, the role matrix, the lock and race cases with two real connections, state transitions of SM-02, mock against API parity, TC-FR-35 to TC-FR-39 through the API, TC-AI-04c, time budgets (NFR-02, NFR-19), and the flow of UC-05.
+  - Which backlog lines get closed, which stay open and why.
+  - Every place where the SDD, the SRS, the mock and the code disagree.
+  - Risks and your questions, the important ones first.
+
+  Not in this phase: edits, risk analysis of edits, approvals and history (Phase 7). Keep it as simple as the requirements allow.
+  ```
+
+  Then, while the plan was being prepared:
+
+  ```text
+  You are close to auto-compact. Write the plan now into docs/phase-6-api-plan.md, section by section as you decide, so nothing is lost. Do not commit it. Read more files only if a decision really depends on them. If the chat is compacted, read Entry 118 and that file again, then continue. When finished, STOP and give me the full plan here too.
+  ```
+
+* What Claude Code gave back (1–2 lines): A plan only, no code, in docs/phase-6-api-plan.md: Builds 3a and 3b (P6-T5: API-11, API-12 and API-P2, inputs, saving, reasons, contract, one small migration) and Build 4 (P6-T6 and P6-T7: worker, queue, time limit, remaining tests), one recommendation for each point a to f, the places where the SDD, the SRS, the mock and the code disagree, the risks and the questions.
+* What I accepted / rejected / changed: Approved with its five recommendations and the split 3a, 3b, 4; four decisions to write into the plan: generating again refused when partly decided, later delivery days allowed within the 7 forecast days, a strict schema for plan.notes, the rest as recommended (Entry 119).
+* How I verified it (tests, manual trace, diff): Read against the SDD (its diagrams SEQ-02, SM-01 and SM-02 included), the SRS, the backlog, the contract, the mock and the code; a throwaway script outside the project showed that a worker thread loads the engine compiled and through tsx, not with plain Node on the TypeScript files, and that a stuck worker can be stopped.
+
+
+Entry 119 – P6 Build 3a: plan contract, sentences, migration, seed, fixtures and mock (P6-T5)
+
+* Prompt (exact):
+
+  ```text
+  This is a new chat, continuing Phase 6 on branch phase-6-routing (last commit f5f13e5). Read CLAUDE.md, Entry 118 in docs/prompt_log.md and docs/phase-6-api-plan.md first. Expected uncommitted changes: only those two docs. If there is anything else, STOP and tell me.
+
+  The plan is approved, with its five recommendations and the split 3a, 3b, 4. Log this as Entry 119. DIRECT BUILD of 3a only: contract, sentences, migration, seed, fixtures, mock and the planner page condition. Do NOT start 3b (service, endpoints, queue) or 4 (worker).
+
+  DECISIONS TO WRITE INTO docs/phase-6-api-plan.md, so the next chats read them there:
+  1. Generating again when the plan is partly decided: refused (409), no approval touched. The button is hidden in that case.
+  2. Later delivery days: allowed, from the first forecast day up to the last of the 7 forecast days; any other day is refused with a validation error. Hours to stockout are counted from the start of the delivery day for the routing (already empty = already a stockout), while the hours shown stay the ones of API-09. Known limit to record: v1 never adds a delivery to a tank level, so a later plan can refill the same stations.
+  3. plan.notes has a strict Zod schema in contracts, checked when written and when read. It stores codes and values; the sentences are made when the plan is read. Unknown keys are refused.
+  4. The three extra contract fields, the carry-over rule, no driver warning and one new worker per plan: as you recommend.
+
+  BUILD 3a, as in sections 5, 6, 7 and 8 of the plan:
+  - The migration only adds the 3 columns, with defaults, and is tested on a database that already has plans. Decided plans stay protected by the triggers.
+  - The mock refuses a partly decided day and keeps every approval; hours are rounded down as in the API. Correct the mock where the plan's section 11 says it differs.
+  - The seed's pinned hash changes once: say exactly which values changed and why, and check that nothing else did.
+  - Every template has a test, including the fallback sentence when data is missing. TC-AI-04b must still find every number of every sentence in the data.
+  - Read only the files this step needs.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the full e2e, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), including docs/phase-6-api-plan.md, push, then gh pr checks 24 --watch.
+  - If anything fails and the cause is not clear and small, or if the approved plan has to change: STOP before committing and tell me.
+
+  Report: what changed in the seed hash, the new fields and sentences (list the sentences), test counts, coverage, the commits, the CI result, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): Build 3a only: the new plan fields and the strict PlanNotes schema, catalogue tpl-1.4.0 with a sentence for every stop and every unserved cause, one migration of 3 columns tested on a database with plans, the seed and fixtures regenerated, the mock refusing a partly decided day, and the planner button hidden in that case.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): The seed compared value by value before and after the hash change; lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the full e2e; gitleaks on the staged files; CI on PR #24.

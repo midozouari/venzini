@@ -83,7 +83,7 @@ Each worst series has only 26–28 days, so one series can sit above the network
 | Test | Phase 5 check | Where |
 | --- | --- | --- |
 | TC-AI-02 | SC-07: 23, 24, 72 and 73 h give high, medium, medium and low with the real engine and scorer, 100% correct. 69% is uncertain, 70% is not. | `test/backtest/risk-scenarios.seed.spec.ts`, `statistical-engine.spec.ts` |
-| TC-AI-04b | Every number, name and date in each forecast sentence, at 02 Nov and on 52 earlier Mondays, and in each alert sentence, comes from the data. | `test/backtest/forecast-sentences.seed.spec.ts`, `test/api/network.e2e-spec.ts` |
+| TC-AI-04b | Every number, name and date in each forecast sentence, at 02 Nov and on 52 earlier Mondays, and in each alert sentence, comes from the data, and so does each stop, unserved and notes sentence of the seeded 03 Nov plan (P6-T5). | `test/backtest/forecast-sentences.seed.spec.ts`, `test/api/network.e2e-spec.ts`, `test/backtest/plan-sentences.seed.spec.ts` |
 | TC-AI-04c | 0 of the 40 forecasts without an explanation; 0 high-risk tanks without a reason; 0 tanks without data and without a reason. | `test/api/tc-ai-04c-coverage.e2e-spec.ts` |
 | TC-AI-06 | SC-08: remote, low-volume ST018 is high risk at 12 h, ranks ahead of every medium- and low-risk station and gets its reason. | `test/backtest/risk-scenarios.seed.spec.ts` |
 
