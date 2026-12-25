@@ -52,6 +52,7 @@ function fromCode(
 function resolve(exception: unknown): Resolved {
   if (exception instanceof VenziniError) {
     return fromCode(exception.code, exception.params, {
+      message: exception.text,
       ...(exception.field ? { field: exception.field } : {}),
       ...(exception.details ? { details: exception.details } : {}),
     });

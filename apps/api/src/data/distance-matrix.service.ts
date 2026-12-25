@@ -39,8 +39,12 @@ export class DistanceMatrixService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Every distance_entry row, read from the database on first use only. */
-  entries(): Promise<DistanceEntryRow[]> {
+  /**
+   * Every distance_entry row, read from the database on first use only. With `tx` the rows of that
+   * transaction are read and the cache is left alone, so a plan sees the distances of its own snapshot.
+   */
+  entries(tx?: Prisma.TransactionClient): Promise<DistanceEntryRow[]> {
+    if (tx) return this.load(tx);
     if (!this.cache) {
       const loading = this.load();
       this.cache = loading;
@@ -156,8 +160,8 @@ export class DistanceMatrixService {
     return changes;
   }
 
-  private async load(): Promise<DistanceEntryRow[]> {
-    const rows = await this.prisma.distanceEntry.findMany();
+  private async load(db: Prisma.TransactionClient = this.prisma): Promise<DistanceEntryRow[]> {
+    const rows = await db.distanceEntry.findMany();
     return rows.map((r) => ({
       from_point_id: r.from_point_id,
       to_point_id: r.to_point_id,

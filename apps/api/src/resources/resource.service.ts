@@ -9,6 +9,7 @@ import { Clock } from '../core/clock/clock';
 import { VenziniError } from '../core/errors/venzini-error';
 import { isCheckViolation, lockDay } from '../core/prisma/day-lock';
 import type { SessionUser } from '../core/security/session-user';
+import type { Prisma } from '../generated/prisma/client';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
 import {
   type ActiveMasters,
@@ -129,10 +130,16 @@ export class ResourceService {
 
   /**
    * P5-T6 (API-09 KPIs): the day's latest version (FR-12), read only, or null when none was ever saved.
-   * RiskModule reads resources through this method alone (docs/sdd-deviations.md, P5-T6).
+   * RiskModule reads resources through this method alone (docs/sdd-deviations.md, P5-T6); a plan reads
+   * them in its own transaction (P6-T5).
    */
-  latestVersion(day: string): Promise<ResourceVersionRecord | null> {
-    return this.resources.latest(day);
+  latestVersion(day: string, db?: Prisma.TransactionClient): Promise<ResourceVersionRecord | null> {
+    return this.resources.latest(day, db);
+  }
+
+  /** The ID of the day's latest version, to tell a plan built on an older one (FR-11, FR-12). */
+  latestVersionId(day: string, db: Prisma.TransactionClient): Promise<string | null> {
+    return this.resources.latestId(day, db);
   }
 
   /**

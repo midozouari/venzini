@@ -38,12 +38,21 @@ import { FORECAST_ENGINE } from './forecast.tokens';
 /** ref_date may go back 364 days from the latest sales date: one year of reference dates (P5-T4). */
 export const REF_DATE_MAX_DAYS_BACK = 364;
 
-/** A tank's 7 forecast values in litres (day 1 first), or null when they cannot be made (ERR-DATA-01). */
-export interface TankForecast {
-  stationId: string;
-  fuelTypeId: string;
-  forecastL: readonly number[] | null;
-}
+/**
+ * A tank's 7 forecast values in litres (day 1 first) with what a plan notes about them, or forecastL null
+ * when they cannot be made (ERR-DATA-01).
+ */
+export type TankForecast = { stationId: string; fuelTypeId: string } & (
+  | {
+      forecastL: readonly number[];
+      forecastId: string;
+      modelVersion: string;
+      /** Overall confidence in % (BR-27). */
+      confidence: number;
+      baseline: StoredForecast['baseline'];
+    }
+  | { forecastL: null }
+);
 
 /** A tank whose forecast could not be made: no station has usable sales (ERR-DATA-01). */
 interface Unavailable {
@@ -215,7 +224,7 @@ export class ForecastService {
   }
 
   /**
-   * P5-T6 (API-09): the 7 forecast values of every tank of the given active stations at the default
+   * P5-T6 (API-09, and API-11 since P6-T5): the 7 forecast values of every tank of the given active stations at the default
    * reference date (the latest sales date), loaded and made in bulk per fuel, as API-19 does, so the same
    * stored rows are reused. Only the tanks `wanted` (by default all) are made; the others still count as
    * similar stations (FR-83), so the inputs equal those of API-10 and API-19. forecastL is null when the
@@ -237,11 +246,18 @@ export class ForecastService {
             forecastL: null,
           }));
         const results = await this.makeFuel(fuel, latest, stations, tanks);
-        return results.map((r) => ({
-          stationId: r.tank.stationId,
-          fuelTypeId: fuel.id,
-          forecastL: 'stored' in r ? r.stored.daily.map((d) => d.litres) : null,
-        }));
+        return results.map((r): TankForecast => {
+          const tank = { stationId: r.tank.stationId, fuelTypeId: fuel.id };
+          if (!('stored' in r)) return { ...tank, forecastL: null };
+          return {
+            ...tank,
+            forecastL: r.stored.daily.map((d) => d.litres),
+            forecastId: r.stored.forecast_id,
+            modelVersion: r.stored.model_version,
+            confidence: r.stored.overall_confidence,
+            baseline: r.stored.baseline,
+          };
+        });
       }),
     );
     return perFuel.flat();

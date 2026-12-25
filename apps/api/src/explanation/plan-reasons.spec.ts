@@ -2,7 +2,7 @@
 import { fillTemplate } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
 import type { UnservedCode, UnservedReason } from '../routing/engine/routing-types';
-import { costNote, unservedReason, warehouseFallbackReason } from './plan-reasons';
+import { costNote, missingForPlan, unservedReason, warehouseFallbackReason } from './plan-reasons';
 
 const warehouseId = 'WH-RIV';
 
@@ -87,5 +87,25 @@ describe('costNote (ERR-DATA-03)', () => {
     ],
   ] as [Parameters<typeof costNote>[0], string | null][])('%j', (missing, note) => {
     expect(costNote(missing)).toBe(note);
+  });
+});
+
+describe('missingForPlan: the {missing} of ERR-PLAN-01 (FR-39)', () => {
+  it.each([
+    [['tankers'], 'no tankers'],
+    [['drivers'], 'no drivers'],
+    [['tankers', 'drivers'], 'no tankers and no drivers'],
+    [['pairs'], 'no warehouse with both a tanker and a driver'],
+    [['stock'], 'no fuel stock at any warehouse'],
+    [['pair_and_stock'], 'no warehouse with a tanker, a driver and fuel stock'],
+  ] as const)('%s: %s', (missing, text) => {
+    expect(missingForPlan(missing, ['Petrol 95', 'Diesel'], ['WH-NOR', 'WH-RIV'])).toBe(text);
+  });
+
+  it('names the fuel when only one is needed, and the warehouse when there is only one', () => {
+    expect(missingForPlan(['stock'], ['Diesel'], ['WH-RIV'])).toBe('no Diesel stock at WH-RIV');
+    expect(missingForPlan(['stock'], ['Diesel'], ['WH-NOR', 'WH-RIV'])).toBe(
+      'no Diesel stock at any warehouse',
+    );
   });
 });

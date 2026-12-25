@@ -4,8 +4,9 @@ import { Clock } from '../core/clock/clock';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
 import { ForecastService } from '../forecast/forecast.service';
 import { ResourceService } from '../resources/resource.service';
-import type { RiskScorer, StationRiskInput } from './engine/risk-scorer';
+import type { RiskScorer } from './engine/risk-scorer';
 import { buildNetwork, tankKey } from './network-view';
+import { riskInputs } from './risk-inputs';
 import { PlanStatusRepository } from './plan-status.repository';
 import { RISK_SCORER } from './risk.tokens';
 
@@ -61,28 +62,10 @@ export class RiskService {
     const forecastOf = new Map(
       forecasts.map((f) => [tankKey(f.stationId, f.fuelTypeId), f.forecastL]),
     );
-    const input: StationRiskInput[] = stations
-      .map((s) => ({
-        stationId: s.station_id,
-        distanceKm: null,
-        carriedOver: false,
-        tanks: s.tanks.flatMap((t) => {
-          const key = tankKey(s.station_id, t.fuel_type_id);
-          const level = levelOf.get(key) ?? null;
-          const forecastL = forecastOf.get(key) ?? null;
-          if (level === null || forecastL === null) return [];
-          return [
-            {
-              fuelTypeId: t.fuel_type_id,
-              levelL: level,
-              capacityL: t.capacity_l,
-              safetyStockL: t.safety_stock_l,
-              forecastL,
-            },
-          ];
-        }),
-      }))
-      .filter((s) => s.tanks.length > 0);
+    const input = riskInputs(stations, (station, fuel) => {
+      const key = tankKey(station, fuel);
+      return { levelL: levelOf.get(key) ?? null, forecastL: forecastOf.get(key) ?? null };
+    });
 
     return buildNetwork({
       day,

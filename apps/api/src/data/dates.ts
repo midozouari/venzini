@@ -21,6 +21,19 @@ export function dayRange(from: string, to: string): string[] {
   return days;
 }
 
+/**
+ * The instant `minutes` after 00:00 Tunis time on a delivery day (SDD 6.5); a trip may end after midnight.
+ * Tunisia has used UTC+01:00 all year since 2009 (no daylight saving).
+ */
+export function tunisInstant(day: string, minutes: number): Date {
+  return new Date(toDbDate(day).getTime() + (minutes - 60) * 60_000);
+}
+
+/** Minutes after midnight of a local time "HH:MM". */
+export function minutesOf(time: string): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+}
+
 /** The "HH:MM" of a PostgreSQL `time` column (Prisma reads it as 1970-01-01T..Z). */
 export function fromDbTime(time: Date): string {
   return time.toISOString().slice(11, 16);

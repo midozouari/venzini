@@ -66,3 +66,27 @@ export function costNote(missing: PlanNotes['cost_missing']): string | null {
     missing: names.length === 1 ? last : `${names.slice(0, -1).join(', ')} and ${last}`,
   });
 }
+
+/** What a plan misses (FR-39): the shape of the routing engine's preflight codes. */
+export type MissingForPlan = 'tankers' | 'drivers' | 'pairs' | 'stock' | 'pair_and_stock';
+
+/**
+ * The {missing} of ERR-PLAN-01, every missing resource named. A missing stock names the fuel when only one
+ * is needed, and the warehouse when there is only one.
+ */
+export function missingForPlan(
+  missing: readonly MissingForPlan[],
+  neededFuels: readonly string[],
+  warehouseIds: readonly string[],
+): string {
+  const fuel = neededFuels.length === 1 ? neededFuels[0]! : 'fuel';
+  const place = warehouseIds.length === 1 ? warehouseIds[0]! : 'any warehouse';
+  const words: Record<MissingForPlan, string> = {
+    tankers: 'no tankers',
+    drivers: 'no drivers',
+    pairs: 'no warehouse with both a tanker and a driver',
+    stock: `no ${fuel} stock at ${place}`,
+    pair_and_stock: `no warehouse with a tanker, a driver and ${fuel} stock`,
+  };
+  return missing.map((m) => words[m]).join(' and ');
+}

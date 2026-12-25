@@ -57,7 +57,7 @@ export function toStation(s: StationRow): Station {
  * for the other modules. Read-only, except the distance matrix (DistanceMatrixService).
  * Phase 3: stations (API-05, StationService) and reference(); Phase 4: warehouses, tankers, drivers
  * (API-06); Phase 5: tanks, dataUnavailable (ALG-03, API-09), sales history and calendar (ALG-01);
- * Phase 6: tankers and parameters (ALG-04, ALG-05).
+ * Phase 6: tankers and parameters (ALG-04, ALG-05). A plan reads them in one transaction, given as `db`.
  */
 @Injectable()
 export class ReferenceDataRepository {
@@ -66,8 +66,11 @@ export class ReferenceDataRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Stations in ID order, each with its tanks in fuel display order. */
-  async stations(filter: StationFilter = {}): Promise<Station[]> {
-    const rows = await this.prisma.station.findMany({
+  async stations(
+    filter: StationFilter = {},
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<Station[]> {
+    const rows = await db.station.findMany({
       where: filter.status ? { status: filter.status } : {},
       include: STATION_WITH_TANKS,
       orderBy: { station_id: 'asc' },
@@ -116,8 +119,11 @@ export class ReferenceDataRepository {
     }));
   }
 
-  async warehouses(filter: StationFilter = {}): Promise<WarehouseRecord[]> {
-    const rows = await this.prisma.warehouse.findMany({
+  async warehouses(
+    filter: StationFilter = {},
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<WarehouseRecord[]> {
+    const rows = await db.warehouse.findMany({
       where: filter.status ? { status: filter.status } : {},
       orderBy: { warehouse_id: 'asc' },
     });
@@ -130,8 +136,11 @@ export class ReferenceDataRepository {
     }));
   }
 
-  async tankers(filter: StationFilter = {}): Promise<TankerRecord[]> {
-    const rows = await this.prisma.tanker.findMany({
+  async tankers(
+    filter: StationFilter = {},
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<TankerRecord[]> {
+    const rows = await db.tanker.findMany({
       where: filter.status ? { status: filter.status } : {},
       include: { compartments: { orderBy: { position: 'asc' } } },
       orderBy: { tanker_id: 'asc' },
@@ -146,8 +155,11 @@ export class ReferenceDataRepository {
     }));
   }
 
-  async drivers(filter: StationFilter = {}): Promise<DriverRecord[]> {
-    const rows = await this.prisma.driver.findMany({
+  async drivers(
+    filter: StationFilter = {},
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<DriverRecord[]> {
+    const rows = await db.driver.findMany({
       where: filter.status ? { status: filter.status } : {},
       orderBy: { driver_id: 'asc' },
     });
@@ -164,8 +176,8 @@ export class ReferenceDataRepository {
    * that defines it). API-09, API-10 and API-19 use it when no date is given; day 1 is the next day.
    * Null when there are no sales at all. Replaces the SDD's "today": docs/sdd-deviations.md, P5-T1.
    */
-  async latestSalesDate(): Promise<string | null> {
-    const { _max } = await this.prisma.salesHistory.aggregate({ _max: { sale_date: true } });
+  async latestSalesDate(db: Prisma.TransactionClient = this.prisma): Promise<string | null> {
+    const { _max } = await db.salesHistory.aggregate({ _max: { sale_date: true } });
     return _max.sale_date ? fromDbDate(_max.sale_date) : null;
   }
 
@@ -252,8 +264,12 @@ export class ReferenceDataRepository {
   }
 
   /** Several parameters at the same time, in the order asked (e.g. a plan's input versions). */
-  async parameters(keys: string[], at: Date): Promise<ParameterResult[]> {
-    const rows = await this.prisma.parameter.findMany({
+  async parameters(
+    keys: string[],
+    at: Date,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<ParameterResult[]> {
+    const rows = await db.parameter.findMany({
       where: { key: { in: keys }, valid_from: { lte: at } },
     });
     const plain = rows.map((r) => ({
@@ -265,10 +281,18 @@ export class ReferenceDataRepository {
     return keys.map((key) => parameterAt(plain, key, at));
   }
 
+  /** Every fuel type, in display order. */
+  async fuelTypes(db: Prisma.TransactionClient = this.prisma): Promise<Reference['fuel_types']> {
+    return db.fuelType.findMany({
+      select: { fuel_type_id: true, name: true, display_order: true },
+      orderBy: { display_order: 'asc' },
+    });
+  }
+
   /** Reference lists (API-P1, SDD 5.6.4): fuel types, active warehouses and the station regions. */
   async reference(): Promise<Reference> {
     const [fuelTypes, warehouses, regions] = await Promise.all([
-      this.prisma.fuelType.findMany({ orderBy: { display_order: 'asc' } }),
+      this.fuelTypes(),
       this.warehouses({ status: 'active' }),
       this.prisma.station.findMany({
         distinct: ['region'],
@@ -277,11 +301,7 @@ export class ReferenceDataRepository {
       }),
     ]);
     return {
-      fuel_types: fuelTypes.map((f) => ({
-        fuel_type_id: f.fuel_type_id,
-        name: f.name,
-        display_order: f.display_order,
-      })),
+      fuel_types: fuelTypes,
       warehouses: warehouses.map(({ warehouse_id, name, latitude, longitude }) => ({
         warehouse_id,
         name,
