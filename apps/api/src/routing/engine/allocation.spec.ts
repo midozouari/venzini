@@ -172,7 +172,10 @@ describe('Eq. 19: what is asked or what is left, in whole 100 L, in priority ord
     const r = plan(
       depot(8000, [oneFuel('S1', 5, 5000), oneFuel('S2', 6, 5000), oneFuel('S3', 7, 5000)]),
     );
-    expect(delivered(r).sort()).toEqual(['S1 P95 5000 W1', 'S2 P95 3000 W1']);
+    expect(delivered(r).toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'S1 P95 5000 W1',
+      'S2 P95 3000 W1',
+    ]);
     expect(unserved(r)).toEqual(['S3 P95 no_stock']);
   });
 });

@@ -11,7 +11,7 @@ import { shownHours, tankKey } from '../risk/network-view';
 import type { PlannedRoute, PlannedStop, RoutingResult } from './engine/routing-types';
 import type { PlanningInputs, PlanningProblem } from './planning-problem';
 
-export type StoredCompartment = Omit<z.infer<typeof Compartment>, 'size_l'>;
+type StoredCompartment = Omit<z.infer<typeof Compartment>, 'size_l'>;
 type RouteView = PlanView['routes'][number];
 type StopView = RouteView['stops'][number];
 

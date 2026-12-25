@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { planState } from '../../testing/plan-kit';
+import { planObjective, planState } from '../../testing/plan-kit';
 import { type KitProblem, type KitStation, kitProblem, oneDepot } from '../../testing/routing-kit';
 import { compareObjective, type Objective } from './objective';
-import type { PlanState } from './placement';
 
 const o = (stockouts: number, priorityLeft: number, cost: number): Objective => ({
   stockouts,
@@ -15,14 +14,13 @@ const at = (id: string, x: number, hours: number | null, litres = 1000): KitStat
   y: 0,
   fuels: [{ fuel: 'P95', litres, hours }],
 });
-const whole = ({ objective, construction }: PlanState): Objective =>
-  objective.ofPlan(construction.tankers, (t, trips) => construction.schedules(t, trips));
 /** The kit's order, with the ranks 1, 2, 3… of ALG-03. */
 const ranked = (k: KitProblem) => {
   const p = kitProblem(k);
   return { ...p, stations: p.stations.map((s, i) => ({ ...s, rank: i + 1 })) };
 };
-const value = (k: KitProblem, first: string[]) => whole(planState(ranked(k), { T1: [first, []] }));
+const value = (k: KitProblem, first: string[]) =>
+  planObjective(planState(ranked(k), { T1: [first, []] }));
 
 describe('Equation 23: compared key by key, lower is better', () => {
   it('each key decides alone when the ones before it are equal', () => {
@@ -70,7 +68,7 @@ describe('key 1: projected stockouts', () => {
       [{ ...stop, quantities: stop.quantities.filter((q) => q.fuelTypeId === 'P95') }],
       [],
     ];
-    expect(whole(plan).stockouts).toBe(1);
+    expect(planObjective(plan).stockouts).toBe(1);
   });
 });
 

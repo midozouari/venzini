@@ -191,7 +191,7 @@ function quantitiesAt(
 
 /** Rule a, Eq. 19 and the size cap for one station, in its priority turn. */
 export function allocate(ctx: AllocationContext, station: RoutingStation): AllocationOutcome {
-  const requested = station.fuels.filter((f) => f.requestedL > 0).sort(byUrgency);
+  const requested = station.fuels.filter((f) => f.requestedL > 0).toSorted(byUrgency);
   const decision = decide(ctx, station, requested);
   if (!decision)
     return {

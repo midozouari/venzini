@@ -39,7 +39,7 @@ export function pairTankers(net: Network): Pairing {
   // Tankers of a warehouse that is not in the problem have no driver either.
   const known = new Set(net.warehouses.map((w) => w.warehouseId));
   unpaired.push(...net.tankers.filter((t) => !known.has(t.homeWarehouseId)).map((t) => t.tankerId));
-  return { pairs, unpaired: unpaired.sort((a, b) => a.localeCompare(b)) };
+  return { pairs, unpaired: unpaired.toSorted((a, b) => a.localeCompare(b)) };
 }
 
 /** The fuels some station with distances asks for. */

@@ -46,7 +46,6 @@ export type TankForecast = { stationId: string; fuelTypeId: string } & (
   | {
       forecastL: readonly number[];
       forecastId: string;
-      modelVersion: string;
       /** Overall confidence in % (BR-27). */
       confidence: number;
       baseline: StoredForecast['baseline'];
@@ -224,9 +223,9 @@ export class ForecastService {
   }
 
   /**
-   * P5-T6 (API-09, and API-11 since P6-T5): the 7 forecast values of every tank of the given active stations at the default
-   * reference date (the latest sales date), loaded and made in bulk per fuel, as API-19 does, so the same
-   * stored rows are reused. Only the tanks `wanted` (by default all) are made; the others still count as
+   * P5-T6 (API-09, and API-11 since P6-T5): the 7 forecast values of every tank of the given active stations
+   * at the default reference date (the latest sales date), loaded and made in bulk per fuel, as API-19 does,
+   * so the same stored rows are reused. Only the tanks `wanted` (by default all) are made; the others still count as
    * similar stations (FR-83), so the inputs equal those of API-10 and API-19. forecastL is null when the
    * forecast cannot be made (no usable sales, ERR-DATA-01), for every tank when there are no sales at all.
    */
@@ -253,7 +252,6 @@ export class ForecastService {
             ...tank,
             forecastL: r.stored.daily.map((d) => d.litres),
             forecastId: r.stored.forecast_id,
-            modelVersion: r.stored.model_version,
             confidence: r.stored.overall_confidence,
             baseline: r.stored.baseline,
           };

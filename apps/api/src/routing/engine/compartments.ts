@@ -59,7 +59,8 @@ export class CompartmentCheck {
   private readonly cache = new Map<string, boolean>();
 
   fits(tanker: Tanker, load: Load): boolean {
-    const key = `${tanker.tankerId}|${load.map(([f, l]) => `${f}:${l}`).join(',')}`;
+    const fuels = load.map(([f, l]) => `${f}:${l}`).join(',');
+    const key = `${tanker.tankerId}|${fuels}`;
     let fit = this.cache.get(key);
     if (fit === undefined) {
       fit = assignCompartments(tanker.sizes, load) !== null;

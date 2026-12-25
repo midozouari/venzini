@@ -1,6 +1,6 @@
 // Inputs and outputs of the routing engine (MOD-ROUTE, ALG-04, SDD 5.9.4) and of the PlanValidator.
-// Plain JSON only (arrays and objects, no Map, class or function), so a worker thread can receive and return
-// them unchanged later (SDD 5.10.2).
+// Plain JSON only (arrays and objects, no Map, class or function), so the worker thread receives and returns
+// them unchanged (SDD 5.10.2).
 //
 // Units, chosen so every sum is exact whatever the order (NFR-13):
 // - times: whole minutes from 00:00 local time (Africa/Tunis) on the delivery day; the service turns them
@@ -77,7 +77,7 @@ export interface RoutingMatrix {
 
 /** TBL-26 parameters read when the plan is made (D-20). */
 export interface RoutingParams {
-  /** Eq. 21: unloading = base + perThousandL × litres ÷ 1000 minutes, rounded up. */
+  /** Eq. 21: unloading = unloadingBaseMin + unloadingMinPer1000L × litres ÷ 1000 minutes, rounded up. */
   unloadingBaseMin: number;
   unloadingMinPer1000L: number;
   /** Eq. 26; null when missing (ERR-DATA-03). */
@@ -153,7 +153,10 @@ export interface PlannedRoute {
   cost: Cost | null;
 }
 
-/** Why a fuel is off the plan, from the last try (FR-38, docs/sdd-deviations.md P6-T2); the sentence comes from MOD-EXPL (TPL-UNS-01). */
+/**
+ * Why a fuel is off the plan, from the last try (FR-38, docs/sdd-deviations.md P6-T2); the sentence comes from
+ * MOD-EXPL (TPL-UNS-01).
+ */
 export type UnservedReason =
   | { code: 'no_distance' }
   | { code: 'no_stock'; warehouseId: string | null }

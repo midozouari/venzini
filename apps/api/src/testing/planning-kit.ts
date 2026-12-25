@@ -103,7 +103,6 @@ export const tankForecasts = (inputs: PlanningInputs): TankForecast[] =>
       fuelTypeId: t.fuel_type_id,
       forecastL: FC,
       forecastId: `FC-${s.station_id}-${t.fuel_type_id}`,
-      modelVersion: 'fc-test',
       confidence: 90,
       baseline: 'own',
     })),

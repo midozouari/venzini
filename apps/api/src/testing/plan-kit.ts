@@ -4,7 +4,7 @@
 import { StockLedger } from '../routing/engine/allocation';
 import { Construction, type StopLoad } from '../routing/engine/construction';
 import { Network } from '../routing/engine/network';
-import { PlanObjective } from '../routing/engine/objective';
+import { addObjective, type Objective, PlanObjective, ZERO } from '../routing/engine/objective';
 import type { PlanState } from '../routing/engine/placement';
 import { pairTankers } from '../routing/engine/preflight';
 import { FEASIBILITY_CHECKS } from '../routing/engine/route-planner';
@@ -60,3 +60,16 @@ export const tripsOf = ({ construction }: PlanState): string[] =>
     (t) =>
       `${t.pair.tanker.tankerId}: ${t.trips.map((x) => x.map((s) => s.stationId).join(' ')).join(' | ')}`,
   );
+
+/** Equation 23 of a whole plan state: the parts the search adds up, one tanker or station at a time. */
+export function planObjective({ ctx, construction, objective }: PlanState): Objective {
+  const served = new Set(
+    construction.tankers.flatMap((t) => t.trips.flat().map((s) => s.stationId)),
+  );
+  return [
+    ...construction.tankers.map(({ pair: { tanker }, trips }) =>
+      objective.ofTrips(tanker, trips, construction.schedules(tanker, trips)),
+    ),
+    ...ctx.net.stations.filter((s) => !served.has(s.stationId)).map((s) => objective.ofUnserved(s)),
+  ].reduce((a, b) => addObjective(a, b), ZERO);
+}

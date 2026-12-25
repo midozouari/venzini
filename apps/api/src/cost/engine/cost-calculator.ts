@@ -76,6 +76,9 @@ const fromMilli = (milli: number): Cost => {
   return { milli, cents, storedUsd: milli / 1000, shownUsd: cents / 100 };
 };
 
+/** Stored with every plan (plan.model_versions, TBL-18): raise it when a change can give another cost. */
+export const ALG05_VERSION = 'alg05-1.0.0';
+
 export class Alg05CostCalculator implements CostCalculator {
   routeCost(
     kmHundredths: number,
@@ -89,7 +92,7 @@ export class Alg05CostCalculator implements CostCalculator {
   }
 
   planCost(routeCosts: readonly (Cost | null)[]): Cost | null {
-    if (routeCosts.some((c) => c === null)) return null;
+    if (routeCosts.includes(null)) return null;
     const costs = routeCosts as readonly Cost[];
     const milli = costs.reduce((a, c) => a + c.milli, 0);
     const cents = costs.reduce((a, c) => a + c.cents, 0);

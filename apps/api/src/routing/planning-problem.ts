@@ -166,6 +166,8 @@ export function planningProblem(
     ...inputs.stations.map((s) => s.station_id),
   ]);
   const km = new Map(inputs.distances.map((e) => [`${e.from_point_id}|${e.to_point_id}`, e.km]));
+  /** From the station's serving warehouse; null when unknown (ERR-DATA-02). */
+  const servingKm = (s: Station) => km.get(`${s.serving_warehouse_id}|${s.station_id}`) ?? null;
 
   const risk = scorer.score(
     riskInputs(
@@ -175,7 +177,7 @@ export function planningProblem(
         forecastL: forecastOf.get(tankKey(station, fuel)) ?? null,
       }),
       (s) => ({
-        distanceKm: km.get(`${s.serving_warehouse_id}|${s.station_id}`) ?? null,
+        distanceKm: servingKm(s),
         carriedOver: inputs.carriedOver.has(s.station_id),
       }),
     ),
@@ -187,12 +189,11 @@ export function planningProblem(
   const ranked = risk.ranking
     .map((shown) => {
       const hours = onDay(shown.hoursToStockout);
-      const s = stationOf.get(shown.stationId)!;
       return {
         shown,
         priority: { ...shown, hoursToStockout: hours, riskLevel: riskLevelFromHours(hours) },
         carriedOver: inputs.carriedOver.has(shown.stationId),
-        distanceKm: km.get(`${s.serving_warehouse_id}|${s.station_id}`) ?? null,
+        distanceKm: servingKm(stationOf.get(shown.stationId)!),
       };
     })
     .sort(comparePriority)

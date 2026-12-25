@@ -1,10 +1,11 @@
-// RiskScorer (MOD-RISK, ALG-03 in Phase 5, SDD 5.9.3): time to stockout, risk level, refill quantity and
+// RiskScorer (MOD-RISK, ALG-03, SDD 5.9.3): time to stockout, risk level, refill quantity and
 // the delivery priority of the stations that need fuel. Bound with the token RISK_SCORER (risk.tokens.ts)
 // to Alg03RiskScorer (alg03-risk-scorer.ts) in RiskModule. Synchronous: ALG-03 is a set of fixed rules,
 // not a trained model.
 //
 // Pure (SDD Appendix B, ADR-02): no NestJS, Prisma, clock, environment or random source
-// (engine-purity.spec.ts). Phase 6 adds warehouse stock allocation (Eq. 18–19) and sets `carriedOver`.
+// (engine-purity.spec.ts). The warehouse stock allocation of ALG-03 (Eq. 18–19) is part of the routing engine
+// (routing/engine/allocation.ts).
 //
 // Time to stockout (Eq. 13–14) is the shared pure function stockout() in packages/contracts/src/stockout.ts,
 // so ForecastModule (TPL-FC-07 run-out date) and this scorer use the same rule without depending on each
@@ -31,11 +32,11 @@ export interface StationRiskInput {
   stationId: string;
   /**
    * Road distance in km from its serving warehouse (Eq. 16, key 5). Null when it is unknown (ERR-DATA-02,
-   * scenario SC-06): the tanks are still scored and the station sorts last on this key; Phase 6 decides
-   * whether it can be delivered.
+   * scenario SC-06): the tanks are still scored and the station sorts last on this key; the routing
+   * engine lists a station without distances as unserved.
    */
   distanceKm: number | null;
-  /** Left unserved on the previous day (Eq. 16, key 2). Always false in Phase 5; Phase 6 sets it. */
+  /** Left unserved on the previous day (Eq. 16, key 2). Set for a plan (API-11); always false for API-09. */
   carriedOver: boolean;
   tanks: readonly TankRiskInput[];
 }

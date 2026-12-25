@@ -1,7 +1,7 @@
 // InsertionLocalSearchPlanner (SDD module table; ALG-04, SDD 5.9.4; AIC-03): the preflight, the pairs, the
-// cheapest-insertion construction, the local search (2-opt, relocate, whole trips, exchanges, shakes, retries of the
-// stations left without a stop), then the completed routes and their cost. The construction always runs to the end; the evaluation
-// budget and shouldStop() only stop the search, so a plan is always complete (point g).
+// cheapest-insertion construction, the local search (2-opt, relocate, whole trips, exchanges, shakes, retries
+// of the stations left without a stop), then the completed routes and their cost. The construction always runs
+// to the end; the evaluation budget and shouldStop() only stop the search, so a plan is always complete.
 //
 // Pure (SDD Appendix B, ADR-02): no NestJS, Prisma, clock or environment. The only randomness is the seeded
 // order of the moves (contracts/random.ts), so the same input and seed give the same plan (NFR-13).
@@ -24,10 +24,13 @@ import {
 } from './route-planner';
 import type { PlanOutcome, RoutingProblem } from './routing-types';
 
+/** Stored with every plan (plan.model_versions, TBL-18): raise it when a change can give another plan. */
+export const ALG04_VERSION = 'alg04-1.0.0';
+
 export interface PlannerOptions {
   /**
    * TESTS ONLY: rules switched off to prove that the PlanValidator catches each of them. The default is
-   * every rule, and RoutingModule never passes this option.
+   * every rule, and createPlanner() (plan-engine.ts) never passes this option.
    */
   withoutChecks?: readonly FeasibilityCheck[];
   /** TESTS ONLY: moves of the local search left out, to measure what one brings (eval:routing). */

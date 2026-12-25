@@ -7,7 +7,7 @@
 // Cost never outweighs key 1 or 2. Arrivals are those of the earliest departure: the final departure shift
 // (TimeEstimator.shifted) keeps every stockout status.
 import { nanoPerHundredthKm } from '../../cost/engine/cost-calculator';
-import type { Schedules, StopLoad, TankerTrips, Trips } from './construction';
+import type { Schedules, StopLoad, Trips } from './construction';
 import type { Network, Tanker } from './network';
 import type { RoutingStation } from './routing-types';
 
@@ -95,20 +95,5 @@ export class PlanObjective {
       priorityLeft: this.net.stations.length + 1 - station.rank,
       cost: 0,
     };
-  }
-
-  /** Equation 23 of a whole plan. */
-  ofPlan(
-    tankers: readonly TankerTrips[],
-    schedulesOf: (tanker: Tanker, trips: Trips) => Schedules,
-  ): Objective {
-    const served = new Set(tankers.flatMap((t) => t.trips.flat().map((s) => s.stationId)));
-    const parts = [
-      ...tankers.map((t) =>
-        this.ofTrips(t.pair.tanker, t.trips, schedulesOf(t.pair.tanker, t.trips)),
-      ),
-      ...this.net.stations.filter((s) => !served.has(s.stationId)).map((s) => this.ofUnserved(s)),
-    ];
-    return parts.reduce((a, b) => addObjective(a, b), ZERO);
   }
 }

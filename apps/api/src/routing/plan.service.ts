@@ -9,6 +9,7 @@ import { Clock } from '../core/clock/clock';
 import { VenziniError } from '../core/errors/venzini-error';
 import { isDayLocked, lockDay } from '../core/prisma/day-lock';
 import type { SessionUser } from '../core/security/session-user';
+import { ALG05_VERSION } from '../cost/engine/cost-calculator';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
 import { missingForPlan } from '../explanation/plan-reasons';
 import type { ForecastEngine } from '../forecast/engine/forecast-engine';
@@ -17,8 +18,11 @@ import { ForecastService } from '../forecast/forecast.service';
 import { FORECAST_ENGINE } from '../forecast/forecast.tokens';
 import type { Prisma } from '../generated/prisma/client';
 import { ResourceService } from '../resources/resource.service';
+import { ALG03_VERSION } from '../risk/engine/alg03-risk-scorer';
 import type { RiskScorer } from '../risk/engine/risk-scorer';
+import { tankKey } from '../risk/network-view';
 import { RISK_SCORER } from '../risk/risk.tokens';
+import { ALG04_VERSION } from './engine/insertion-local-search-planner';
 import type { PlanValidator } from './engine/plan-validator';
 import type { PlanOutcome, RoutingProblem, RoutingResult } from './engine/routing-types';
 import { PlanLog } from './plan-log';
@@ -38,7 +42,7 @@ import {
 import { PLAN_VALIDATOR } from './routing.tokens';
 
 /** plan.model_versions besides the forecast engine and the sentence catalogue (TBL-18). */
-const ENGINE_VERSIONS = { risk: 'alg03-1.0.0', routing: 'alg04-1.0.0', cost: 'alg05-1.0.0' };
+const ENGINE_VERSIONS = { risk: ALG03_VERSION, routing: ALG04_VERSION, cost: ALG05_VERSION };
 
 /** The local date in Tunis, as YYYY-MM-DD: only for a network without any sales. */
 const localDate = (at: Date) =>
@@ -116,9 +120,7 @@ export class PlanService {
   }
 
   /** API-12: any stored plan by ID, or 404 ERR-API-01. */
-  async byId(planId: string): Promise<PlanView> {
-    // PostgreSQL text cannot hold a NUL character, so no plan has such an ID (without this: a 500).
-    if (planId.includes('\0')) throw new VenziniError('ERR-API-01');
+  byId(planId: string): Promise<PlanView> {
     return this.plans.snapshot((tx) => this.view(planId, tx));
   }
 
@@ -148,13 +150,13 @@ export class PlanService {
       inputs.stations.flatMap((s) =>
         s.tanks
           .filter((t) => t.current_level_l !== null)
-          .map((t) => `${s.station_id}|${t.fuel_type_id}`),
+          .map((t) => tankKey(s.station_id, t.fuel_type_id)),
       ),
     );
     const forecasts = await this.forecasts.latestForecasts(
       inputs.stations,
       inputs.fuels.map((f) => ({ id: f.fuel_type_id, name: f.name })),
-      (station, fuel) => levels.has(`${station}|${fuel}`),
+      (station, fuel) => levels.has(tankKey(station, fuel)),
     );
     const planning = planningProblem(inputs, inputs.resources, forecasts, this.scorer);
 

@@ -3,6 +3,7 @@
 // (stops renumbered, values unchanged).
 import {
   EditRequest,
+  FORECAST_DAYS,
   formatNumber,
   GeneratePlanRequest,
   LimitsQuery,
@@ -35,7 +36,9 @@ import { displayDay } from './util';
 
 const DEMO_DAY = fixtures.demo.default_delivery_day;
 // A plan can be made for the 7 forecast days only (Entry 119): the demo day is the first one.
-const LAST_PLAN_DAY = new Date(Date.parse(DEMO_DAY) + 6 * 86_400_000).toISOString().slice(0, 10);
+const LAST_PLAN_DAY = new Date(Date.parse(DEMO_DAY) + (FORECAST_DAYS - 1) * 86_400_000)
+  .toISOString()
+  .slice(0, 10);
 const FIXTURE_PLAN_ID = fixtures.optimal.view.plan.plan_id;
 const NOT_DISPATCHED = 'Not dispatched: the manager rejected this delivery';
 const fuelName = (id: string) =>

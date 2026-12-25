@@ -316,7 +316,8 @@ describe('carry-over (Eq. 16, FR-25, FR-38) and SM-01', () => {
     await generate(next);
     const after = ranks();
     expect(after).not.toEqual(before);
-    expect([...after].sort()).toEqual([...before].sort());
+    const byId = (ids: string[]) => ids.toSorted((a, b) => a.localeCompare(b));
+    expect(byId(after)).toEqual(byId(before));
     const risk = new Map(solver.problem.stations.map((s) => [s.stationId, s.riskLevel]));
     // Within each risk level of that day, every carried-over station comes before the others.
     for (const level of ['high', 'medium', 'low']) {

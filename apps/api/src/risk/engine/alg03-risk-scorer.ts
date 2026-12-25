@@ -112,6 +112,9 @@ const byTank = (a: TankRisk, b: TankRisk) =>
   a.stationId.localeCompare(b.stationId) || a.fuelTypeId.localeCompare(b.fuelTypeId);
 
 /** ALG-03 in Phase 5: every tank's risk, and the ranking of the stations that need fuel. */
+/** Stored with every plan (plan.model_versions, TBL-18): raise it when a change can give another ranking. */
+export const ALG03_VERSION = 'alg03-1.0.0';
+
 export class Alg03RiskScorer implements RiskScorer {
   score(stations: readonly StationRiskInput[]): RiskResult {
     const ids = new Set<string>();
