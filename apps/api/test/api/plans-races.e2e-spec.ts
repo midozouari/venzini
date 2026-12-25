@@ -2,7 +2,8 @@
 // NFR-25), through HTTP and the seeded PostgreSQL. The WatchedSolver runs a step on a second connection while
 // the calculation is running, so each race is forced, never left to luck.
 import { CSRF_HEADER, CSRF_VALUE, formatMessage, PlanView } from '@venzini/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { PlanQueue } from '../../src/routing/plan-queue';
 import { DEMO_PASSWORD } from '../support/route-cases';
 import { dayLockWaiters, holdDayLock, until } from '../support/day-lock';
 import { DAY, usePlanSuite } from '../support/plan-suite';
@@ -113,14 +114,17 @@ describe('the queue', () => {
       started++;
       return Promise.resolve();
     };
+    const queued = vi.spyOn(suite.app.get(PlanQueue), 'run');
     solver.during = async () => {
+      solver.during = count; // before the second request, so its start is always seen
       second = post(DAY).then((r) => r.status);
-      await new Promise((r) => setTimeout(r, 300)); // time enough to start, if it did not wait
+      await until(() => Promise.resolve(queued.mock.calls.length === 2), 'the second to be queued');
+      await new Promise((r) => setTimeout(r, 500)); // time enough to start, if it did not wait
       expect(started).toBe(0);
-      solver.during = count;
     };
     await generate();
     expect(await second).toBe(201);
+    queued.mockRestore();
     expect(started).toBe(1);
     const { rows } = await suite.db.query(
       'SELECT count(*)::int AS n FROM plan WHERE delivery_day = $1 AND is_current',

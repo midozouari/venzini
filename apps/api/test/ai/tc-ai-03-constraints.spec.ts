@@ -43,8 +43,10 @@ describe('TC-AI-03: 0 violations over 100 generated plans, construction and loca
     expect(summary.plans).toBe(PLANS);
     expect(summary.violations).toEqual([]);
     expect(summary.worse).toBe(0);
-    expect(summary.better).toBeGreaterThan(0);
-    expect(summary.served).toBeGreaterThan(0);
+    // Near the recorded results (docs/ai-evaluation.md): 96 better, 1,281 served, 309 stockouts (409 before).
+    expect(summary.better).toBeGreaterThanOrEqual(90);
+    expect(summary.served).toBeGreaterThanOrEqual(1270);
+    expect(summary.stockouts).toBeLessThanOrEqual(320);
   }, 300_000); // 100 full searches: about 8 s, 45 s with coverage, more on CI
 
   it.each(SCENARIOS)('the %s plan itself has no violation', (sc) => {
