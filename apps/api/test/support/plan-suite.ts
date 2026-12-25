@@ -3,20 +3,19 @@
 // something while the calculation is running, change its result, and see the problem and result it had.
 import { CSRF_HEADER, CSRF_VALUE, PlanView } from '@venzini/contracts';
 import { expect } from 'vitest';
-import { Alg05CostCalculator } from '../../src/cost/engine/cost-calculator';
 import type {
   PlanOutcome,
   RoutingProblem,
   RoutingResult,
 } from '../../src/routing/engine/routing-types';
-import { plannerFactory } from '../../src/routing/plan-engine';
+import { createPlanner } from '../../src/routing/plan-engine';
 import { PlanSolver } from '../../src/routing/plan-solver';
 import { FixedClock } from '../../src/testing/fixed-clock';
 import { type ApiSuite, type Role, useApiSuite } from './api-suite';
 
 export const DAY = '2026-11-03';
 
-const engine = plannerFactory(new Alg05CostCalculator());
+const engine = createPlanner();
 
 export class WatchedSolver {
   /** Runs once, while the next calculation is running. */

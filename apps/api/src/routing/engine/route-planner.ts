@@ -1,7 +1,6 @@
 // RoutePlanner (MOD-ROUTE, ALG-04, SDD 5.9.4 and the module table): builds the day's delivery plan from the
-// ranked stations and the day's resources. Bound with the token ROUTE_PLANNER (routing.tokens.ts) to
-// InsertionLocalSearchPlanner in RoutingModule. Pure and synchronous: the plan service runs it outside any
-// database transaction (backlog P4-T3) and, later, in a worker thread (SDD 5.10.2).
+// ranked stations and the day's resources. plan-engine.ts chooses its class, InsertionLocalSearchPlanner. Pure
+// and synchronous: it runs in a worker thread (SDD 5.10.2), outside any database transaction.
 import type { PlanOutcome, RoutingProblem } from './routing-types';
 
 /** The stop rules of the local search (SDD 5.9.4, NFR-19). They never stop the construction. */

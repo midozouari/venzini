@@ -11,9 +11,8 @@ import { performance } from 'node:perf_hooks';
 import { Worker } from 'node:worker_threads';
 import { expect, it } from 'vitest';
 import type { AppConfig } from '../../src/core/config/config.schema';
-import { Alg05CostCalculator } from '../../src/cost/engine/cost-calculator';
 import { HardRulePlanValidator } from '../../src/routing/engine/plan-validator';
-import { type PlanJob, plannerFactory } from '../../src/routing/plan-engine';
+import { createPlanner, type PlanJob } from '../../src/routing/plan-engine';
 import { PlanSolver } from '../../src/routing/plan-solver';
 import { PlanWorkerStarter } from '../../src/routing/plan-worker-starter';
 import { FixedClock } from '../../src/testing/fixed-clock';
@@ -115,7 +114,7 @@ it('the health check during a long plan, with and without the worker', async () 
   report('health, a 100-station plan in the worker', null, during);
 
   const blocked: number[] = [];
-  const planner = plannerFactory(new Alg05CostCalculator());
+  const planner = createPlanner();
   for (let i = 0; i < 5; i++) {
     const answer = health();
     planner.solve(nfr24(i)); // on the main thread: nothing else can run
