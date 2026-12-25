@@ -8,6 +8,7 @@
 import type {
   FuelRequest,
   PlannedRoute,
+  PlannedStop,
   RoutingProblem,
   RoutingResult,
   RoutingStation,
@@ -132,7 +133,7 @@ function checkQuantity(
   report: Report,
 ) {
   const label = `${stopId} ${q.fuelTypeId}`;
-  const req = station ? station.fuels.find((f) => f.fuelTypeId === q.fuelTypeId) : undefined;
+  const req = station?.fuels.find((f) => f.fuelTypeId === q.fuelTypeId);
   if (!req || req.requestedL <= 0) return report('QTY', `${label} was not requested`);
   if (q.litres <= 0 || q.litres % STEP !== 0) report('QTY', `${label}: ${q.litres} L`);
   if (q.litres > req.requestedL) report('QTY', `${label} above its request`);
@@ -200,11 +201,9 @@ function checkLoad(v: View, r: PlannedRoute, report: Report) {
   checkCompartmentFuels(r, byFuel, report);
 }
 
-/** BR-25 and FR-78 for one route: Eq. 20 and 21 recomputed from its departure. */
-function checkTimes(v: View, r: PlannedRoute, report: Report) {
-  const points = [r.warehouseId, ...r.stops.map((s) => s.stationId), r.warehouseId];
-  if (points.some((p) => !v.has(p)))
-    return report('BR-25', `${r.tankerId} trip ${r.tripNo}: a point without distances`);
+/** BR-25: the segments are home → stops → home, with the matrix's km and minutes, and the km are their sum. */
+function checkSegments(v: View, r: PlannedRoute, points: readonly string[], report: Report) {
+  const label = `${r.tankerId} trip ${r.tripNo}`;
   const chain = points.slice(1).map((to, i) => ({ from: points[i]!, to }));
   const same =
     r.segments.length === chain.length &&
@@ -217,52 +216,67 @@ function checkTimes(v: View, r: PlannedRoute, report: Report) {
         g.minutes === v.min(c.from, c.to)
       );
     });
-  if (!same)
-    report('BR-25', `${r.tankerId} trip ${r.tripNo}: segments are not home → stops → home`);
+  if (!same) report('BR-25', `${label}: segments are not home → stops → home`);
   if (r.kmHundredths !== sum(chain.map((c) => v.km(c.from, c.to))))
-    report('BR-25', `${r.tankerId} trip ${r.tripNo}: km ≠ sum of its legs`);
-  const params = v.problem.params;
-  let clock = r.departureMin;
-  let at = r.warehouseId;
-  let spent = 0;
-  r.stops.forEach((stop, i) => {
-    const station = v.stations.get(stop.stationId);
-    const reached = clock + v.min(at, stop.stationId);
-    const arrival = Math.max(station?.windowOpenMin ?? 0, reached);
-    const unload = Math.ceil(
-      (params.unloadingBaseMin * 1000 +
-        params.unloadingMinPer1000L * sum(stop.quantities.map((q) => q.litres))) /
-        1000,
-    );
-    if (
-      stop.arrivalMin !== arrival ||
-      stop.waitMin !== arrival - reached ||
-      stop.unloadMin !== unload ||
-      stop.order !== i + 1
-    )
-      report(
-        'FR-78',
-        `${stop.stationId}: arrival, wait, unloading or order does not follow Eq. 20 and 21`,
-      );
-    if (
-      station &&
-      (stop.arrivalMin < station.windowOpenMin || stop.arrivalMin > station.windowCloseMin)
-    )
-      report(
-        'BR-07',
-        `${stop.stationId} reached at ${stop.arrivalMin}, window ${station.windowOpenMin}–${station.windowCloseMin}`,
-      );
-    spent += v.min(at, stop.stationId) + (arrival - reached) + unload;
-    clock = arrival + unload;
-    at = stop.stationId;
-  });
-  const ret = clock + v.min(at, r.warehouseId);
-  spent += v.min(at, r.warehouseId);
-  if (r.returnMin !== ret || r.minutes !== r.returnMin - r.departureMin || r.minutes !== spent)
+    report('BR-25', `${label}: km ≠ sum of its legs`);
+}
+
+/** Eq. 21: base + per 1,000 L, rounded up to the next minute. */
+function unloadingTime({ params }: RoutingProblem, stop: PlannedStop): number {
+  const litres = sum(stop.quantities.map((q) => q.litres));
+  return Math.ceil((params.unloadingBaseMin * 1000 + params.unloadingMinPer1000L * litres) / 1000);
+}
+
+/** BR-07: the stop is reached inside the station's window. */
+function checkWindow(
+  station: RoutingStation,
+  { stationId, arrivalMin }: PlannedStop,
+  report: Report,
+) {
+  const { windowOpenMin: open, windowCloseMin: close } = station;
+  if (arrivalMin < open || arrivalMin > close)
+    report('BR-07', `${stationId} reached at ${arrivalMin}, window ${open}–${close}`);
+}
+
+/** FR-78 and BR-07 for one stop that driving reaches at `reached`; returns when the tanker leaves it. */
+function checkStopTimes(
+  v: View,
+  stop: PlannedStop,
+  order: number,
+  reached: number,
+  report: Report,
+): number {
+  const station = v.stations.get(stop.stationId);
+  const arrival = Math.max(station?.windowOpenMin ?? 0, reached);
+  const unload = unloadingTime(v.problem, stop);
+  const follows =
+    stop.arrivalMin === arrival &&
+    stop.waitMin === arrival - reached &&
+    stop.unloadMin === unload &&
+    stop.order === order;
+  if (!follows)
     report(
       'FR-78',
-      `${r.tankerId} trip ${r.tripNo}: return ≠ departure + driving + unloading + waiting`,
+      `${stop.stationId}: arrival, wait, unloading or order does not follow Eq. 20 and 21`,
     );
+  if (station) checkWindow(station, stop, report);
+  return arrival + unload;
+}
+
+/** BR-25 and FR-78 for one route: Eq. 20 and 21 recomputed from its departure. */
+function checkTimes(v: View, r: PlannedRoute, report: Report) {
+  const label = `${r.tankerId} trip ${r.tripNo}`;
+  const points = [r.warehouseId, ...r.stops.map((s) => s.stationId), r.warehouseId];
+  if (points.some((p) => !v.has(p))) return report('BR-25', `${label}: a point without distances`);
+  checkSegments(v, r, points, report);
+  let clock = r.departureMin;
+  r.stops.forEach((stop, i) => {
+    clock = checkStopTimes(v, stop, i + 1, clock + v.min(points[i]!, stop.stationId), report);
+  });
+  // The clock has counted every minute since the departure: driving, waiting and unloading.
+  const back = clock + v.min(points.at(-2)!, r.warehouseId);
+  if (r.returnMin !== back || r.minutes !== back - r.departureMin)
+    report('FR-78', `${label}: return ≠ departure + driving + unloading + waiting`);
 }
 
 /** The validator's own FR-35 pairing: per warehouse, tankers and drivers in ID order. */
@@ -282,7 +296,7 @@ function expectedPairs(p: RoutingProblem): { pairs: Map<string, string>; unpaire
       });
   }
   unpaired.push(...tankers.filter((t) => !homes.has(t.homeWarehouseId)).map((t) => t.tankerId));
-  return { pairs, unpaired: unpaired.sort(text) };
+  return { pairs, unpaired: unpaired.toSorted(text) };
 }
 
 /** BR-18, BR-19, FR-35: home warehouse, available tanker, its paired driver. */
@@ -342,11 +356,29 @@ function checkStock(v: View, report: Report) {
         report('BR-08', `${w.warehouseId} ${fuel}: loads above stock`);
 }
 
-const urgency = (a: FuelRequest, b: FuelRequest) => {
+/** Most urgent first: fewest hours to stockout (null = lasts the week, last), then most litres, then ID. */
+function urgency(a: FuelRequest, b: FuelRequest): number {
   const ha = a.hoursToStockout ?? Infinity;
   const hb = b.hoursToStockout ?? Infinity;
-  return ha - hb || b.requestedL - a.requestedL || text(a.fuelTypeId, b.fuelTypeId);
-};
+  if (ha !== hb) return ha < hb ? -1 : 1;
+  return b.requestedL - a.requestedL || text(a.fuelTypeId, b.fuelTypeId);
+}
+
+/** BR-17: no fuel more urgent than the deciding one is left at any warehouse. */
+function checkMoreUrgent(v: View, stationId: string, urgent: FuelRequest[], report: Report) {
+  for (const { fuelTypeId } of urgent)
+    if (v.problem.warehouses.some((w) => v.remainingAtEnd(w.warehouseId, fuelTypeId) >= STEP))
+      report('BR-17', `${stationId}: ${fuelTypeId} is more urgent and still in stock`);
+}
+
+/** BR-17: no warehouse closer than the one used still has the deciding fuel. */
+function checkCloser(v: View, stationId: string, used: string, fuel: string, report: Report) {
+  const order = v.closestFirst(stationId);
+  const at = order.indexOf(used);
+  for (const w of at < 0 ? order : order.slice(0, at))
+    if (v.remainingAtEnd(w, fuel) >= STEP)
+      report('BR-17', `${stationId}: ${w} is closer and has ${fuel}`);
+}
 
 /**
  * BR-17 (rule a): the deciding fuel is the most urgent requested fuel delivered; every more urgent fuel had no
@@ -357,20 +389,13 @@ const urgency = (a: FuelRequest, b: FuelRequest) => {
 function checkClosest(v: View, report: Report) {
   for (const [stationId, stops] of v.deliveries()) {
     const station = v.stations.get(stationId);
-    const stop = stops[0]!;
     if (!station) continue;
-    const ordered = requested(station).sort(urgency);
-    const deciding = ordered.findIndex((f) => (stop.litres.get(f.fuelTypeId) ?? 0) > 0);
+    const { route, litres } = stops[0]!;
+    const ordered = requested(station).toSorted(urgency);
+    const deciding = ordered.findIndex((f) => (litres.get(f.fuelTypeId) ?? 0) > 0);
     if (deciding < 0) continue;
-    for (const f of ordered.slice(0, deciding))
-      if (v.problem.warehouses.some((w) => v.remainingAtEnd(w.warehouseId, f.fuelTypeId) >= STEP))
-        report('BR-17', `${stationId}: ${f.fuelTypeId} is more urgent and still in stock`);
-    const order = v.closestFirst(stationId);
-    const used = order.indexOf(stop.route.warehouseId);
-    const fuel = ordered[deciding]!.fuelTypeId;
-    for (const w of order.slice(0, used < 0 ? order.length : used))
-      if (v.remainingAtEnd(w, fuel) >= STEP)
-        report('BR-17', `${stationId}: ${w} is closer and has ${fuel}`);
+    checkMoreUrgent(v, stationId, ordered.slice(0, deciding), report);
+    checkCloser(v, stationId, route.warehouseId, ordered[deciding]!.fuelTypeId, report);
   }
 }
 
@@ -571,7 +596,7 @@ function checkRouteCosts(v: View, report: Report): boolean {
 function checkPlanCost(v: View, report: Report) {
   const { routes, cost } = v.result;
   const costs = routes.map((r) => r.cost);
-  if (costs.some((c) => c === null)) {
+  if (costs.includes(null)) {
     if (cost !== null) report('AC-16', 'plan cost without every route cost');
     return;
   }

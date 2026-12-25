@@ -158,6 +158,11 @@ describe('PlanValidator: one broken plan per rule (ERR-SYS-02 when any is found)
       (_, r) => (route(r, 'T2', 1).kmHundredths += 1),
     ],
     [
+      'BR-25 a route through a point without distances',
+      'BR-25',
+      (p) => ((p.matrix.points as string[])[p.matrix.points.indexOf('S4')] = 'S9'),
+    ],
+    [
       'BR-31 a compartment above its size',
       'BR-31',
       (_, r) => {
@@ -174,6 +179,17 @@ describe('PlanValidator: one broken plan per rule (ERR-SYS-02 when any is found)
       'BR-31 compartments that do not match the tanker',
       'BR-31',
       (_, r) => (route(r, 'T1', 1).compartments as unknown[]).pop(),
+    ],
+    [
+      'BR-31 litres in a compartment without a fuel',
+      'BR-31',
+      (_, r) => {
+        const c = route(r, 'T2', 1).compartments as unknown as {
+          litres: number;
+          fuelTypeId: string | null;
+        }[];
+        c.find((x) => x.fuelTypeId === null)!.litres = 100;
+      },
     ],
     [
       "FR-35 a driver who is not the tanker's pair",
@@ -251,6 +267,16 @@ describe('PlanValidator: one broken plan per rule (ERR-SYS-02 when any is found)
         }),
     ],
     [
+      'COMPLETE a fuel listed as unserved that was not requested',
+      'COMPLETE',
+      (_, r) =>
+        (r.unserved as unknown[]).push({
+          stationId: 'S2',
+          fuelTypeId: 'DIESEL',
+          reason: { code: 'no_distance' },
+        }),
+    ],
+    [
       'FR-38 a no_stock reason with no warehouse named, while one still has the fuel',
       'FR-38',
       // W1 has no Diesel left, W2 still has 26,000 L.
@@ -323,7 +349,8 @@ describe('PlanValidator: one broken plan per rule (ERR-SYS-02 when any is found)
       'COMPLETE',
       'TPL-FB-01',
     ];
-    expect([...new Set(cases.map((c) => c.at(1)))].sort()).toEqual([...rules].sort());
+    const inOrder = (xs: ViolationRule[]) => xs.toSorted((a, b) => a.localeCompare(b));
+    expect(inOrder([...new Set(cases.map(([, rule]) => rule))])).toEqual(inOrder(rules));
   });
 });
 
