@@ -384,7 +384,7 @@ describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 
   it('generates the optimal plan PL-2211 and refuses a day without resources', async () => {
     const plan = await generate();
     expect([plan.plan.plan_id, plan.routes.length, plan.comparison]).toEqual(['PL-2211', 6, null]);
-    expect(errorCode(await call('POST', '/plans', { delivery_day: '2026-11-02' }))).toBe(
+    expect(errorCode(await call('POST', '/plans', { delivery_day: '2026-11-04' }))).toBe(
       'ERR-PLAN-02',
     );
   });

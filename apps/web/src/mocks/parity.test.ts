@@ -1,13 +1,14 @@
 // @vitest-environment node
-// P4-T6: the mock side of the mock/API parity check for the Phase 4 endpoints (API-06, API-07, API-08,
-// API-P3). The cases are the shared table in @venzini/sample-data/parity, which the real API runs too
+// P4-T6, P6-T5: the mock side of the mock/API parity check for the endpoints of Phase 4 (API-06, API-07,
+// API-08, API-P3) and Phase 6 (API-11, API-12, API-P2). The cases are the shared tables in @venzini/sample-data/parity, which the real API runs too
 // (apps/api/test/api/mock-parity.e2e-spec.ts): same request, same status, error code and error field.
-// They run in order, once, from the fixtures.
+// Each table runs in order, once, from the fixtures.
 import { CSRF_HEADER, CSRF_VALUE } from '@venzini/contracts';
 import {
   expectedOf,
   outcomeOf,
   PHASE_4_CASES,
+  PHASE_6_CASES,
   type ParityCaller,
 } from '@venzini/sample-data/parity';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -17,10 +18,7 @@ import { store } from './store';
 const BASE = 'http://localhost/api/v1';
 const LOGINS = { manager: 'sara.m', dispatcher: 'karim.b', admin: 'nadia.a' } as const;
 
-beforeAll(() => {
-  server.listen({ onUnhandledFrame: 'error' });
-  store.reset();
-});
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterAll(() => server.close());
 
 async function send(method: string, path: string, body: unknown, csrf: boolean) {
@@ -46,10 +44,18 @@ async function actAs(as: ParityCaller) {
   expect(res.status, `login ${as}`).toBe(200);
 }
 
-describe('Phase 4 parity with the API: same status, code and field (shared table)', () => {
-  it.each(PHASE_4_CASES.map((c) => [`${c.endpoint} ${c.name}`, c] as const))('%s', async (_, c) => {
-    await actAs(c.as);
-    const res = await send(c.method, c.path, c.body, c.csrf !== false);
-    expect(outcomeOf(c, res.status, res.body), JSON.stringify(res.body)).toEqual(expectedOf(c));
-  });
-});
+describe.each([
+  ['Phase 4', PHASE_4_CASES],
+  ['Phase 6', PHASE_6_CASES],
+] as const)(
+  '%s parity with the API: same status, code and field (shared table)',
+  (_phase, cases) => {
+    beforeAll(() => store.reset());
+
+    it.each(cases.map((c) => [`${c.endpoint} ${c.name}`, c] as const))('%s', async (_, c) => {
+      await actAs(c.as);
+      const res = await send(c.method, c.path, c.body, c.csrf !== false);
+      expect(outcomeOf(c, res.status, res.body), JSON.stringify(res.body)).toEqual(expectedOf(c));
+    });
+  },
+);
