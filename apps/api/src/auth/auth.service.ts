@@ -78,7 +78,10 @@ export class AuthService {
    *    account is never shown to someone who does not know its password.
    * Every checked attempt is recorded in login_attempt; the 5th failure stores the lock on the account.
    */
-  async verifyCredentials(login: string, password: string, ip?: string): Promise<VerifiedUser> {
+  async verifyCredentials(typed: string, password: string, ip?: string): Promise<VerifiedUser> {
+    // PostgreSQL text cannot hold a NUL character, so no account has such a login (without this: a 500).
+    // Read as U+FFFD, it goes the way of any other login: same answer, same time, same lockout.
+    const login = typed.replaceAll('\0', '\uFFFD');
     const now = this.clock.now();
     const account = await this.attempts.findAccount(login);
     const recent = await this.attempts.recentAttempts(login, this.lockout.historyStart(now));

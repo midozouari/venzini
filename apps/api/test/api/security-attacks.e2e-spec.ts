@@ -104,9 +104,12 @@ async function as(caller: Caller): Promise<string | undefined> {
   return cookies.get(caller);
 }
 
-/** The caller allowed on a route (admin for everything built so far, manager otherwise). */
-const callerFor = (route: ScannedRoute): Caller =>
-  Array.isArray(route.access) && !route.access.includes('admin') ? 'manager' : 'admin';
+/** A caller allowed on a route: admin when it may, else manager, else dispatcher (trips, resources). */
+const callerFor = (route: ScannedRoute): Caller => {
+  const { access } = route;
+  if (!Array.isArray(access)) return 'admin';
+  return (['admin', 'manager', 'dispatcher'] as const).find((r) => access.includes(r))!;
+};
 
 /** Every string leaf of a body, with its path (e.g. ['tanks', 0, 'fuel_type_id']). */
 function stringPaths(value: unknown, path: (string | number)[] = []): (string | number)[][] {
@@ -159,6 +162,52 @@ describe('A03 SQL injection: path parameters', () => {
       expect(res.status, payload).toBeGreaterThanOrEqual(400);
     }
     await tablesStillThere();
+  });
+});
+
+describe('IDs in the path that PostgreSQL or Express cannot read (SEC-P6-01, SEC-P6-02)', () => {
+  const notFound = { error: { code: 'ERR-API-01', message: formatMessage('ERR-API-01') } };
+  /** The routes with a free-text ID; the `:day` paths are checked by a schema and answer 400. */
+  const withId = Object.entries(ROUTE_CASES)
+    .filter(([, make]) => {
+      const { params } = make({ userId: 'x', next: () => 0 });
+      return params && !('day' in params);
+    })
+    .map(([key]) => key);
+
+  it('covers every route with an ID', () => {
+    expect(withId.toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'PlansController.byId',
+      'StationsController.update',
+      'TripsController.update',
+      'UsersController.update',
+    ]);
+  });
+
+  it.each(withId)('%s: a NUL character in the ID → 404', async (key) => {
+    const route = routes.get(key)!;
+    const base = ROUTE_CASES[key]!(ctx);
+    for (const id of ['\0', 'ST001\0']) {
+      const params = Object.fromEntries(Object.keys(base.params!).map((k) => [k, id]));
+      const res = await send(app, route, { ...base, params }, await as(callerFor(route)));
+      expect([res.status, res.body], JSON.stringify(id)).toEqual([404, notFound]);
+      // The check runs after the session check: without a session it is still 401.
+      const anonymous = await send(app, route, { ...base, params }, undefined);
+      expect([anonymous.status, anonymous.body]).toEqual([401, UNAUTHENTICATED]);
+    }
+  });
+
+  it.each(withId)('%s: a badly encoded ID → 404, with and without a session', async (key) => {
+    const route = routes.get(key)!;
+    const method = route.method.toLowerCase() as 'get' | 'patch';
+    const path = route.path.replace(/:\w+/, '%FF');
+    const from = logLines.length;
+    for (const cookie of [undefined, await as(callerFor(route))]) {
+      const call = http()[method](path).set(CSRF);
+      const res = await (cookie ? call.set('Cookie', cookie) : call);
+      expect([res.status, res.body], path).toEqual([404, notFound]);
+    }
+    expect(logLines.slice(from).join('\n')).not.toMatch(/ERR-SYS-01|URIError/);
   });
 });
 
@@ -250,6 +299,32 @@ describe('A03 SQL injection: the login', () => {
       }
     },
   );
+});
+
+describe('a NUL character in the login or the password', () => {
+  it.each([
+    ['login', { login: 'sara.m\0', password: DEMO_PASSWORD }],
+    ['login, NUL only', { login: '\0\0\0', password: DEMO_PASSWORD }],
+    ['password', { login: 'leila.k', password: `${DEMO_PASSWORD}\0` }],
+  ])('in the %s → 401 ERR-AUTH-01, as any wrong login', async (_, body) => {
+    const res = await http().post('/api/v1/auth/login').set(CSRF).send(body);
+    expect([res.status, res.body]).toEqual([401, BAD_LOGIN]);
+    expect(res.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('counts as a failed login: the 6th try is refused by the lockout (ERR-AUTH-03)', async () => {
+    const statuses: unknown[] = [];
+    for (let i = 0; i < 6; i++) {
+      resetRateLimits(app);
+      const res = await http()
+        .post('/api/v1/auth/login')
+        .set(CSRF)
+        .send({ login: 'nul\0login', password: 'wrong-password' });
+      statuses.push(res.body.error.code);
+    }
+    expect(statuses.slice(0, 4)).toEqual(Array(4).fill('ERR-AUTH-01'));
+    expect(statuses[5]).toBe('ERR-AUTH-03');
+  });
 });
 
 describe('A03 XSS: stored payloads come back as plain JSON strings', () => {

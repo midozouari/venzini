@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, Patch, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateStationRequest,
@@ -12,6 +12,7 @@ import type { z } from 'zod';
 import { Roles } from '../core/security/roles.decorator';
 import { CurrentUser, type SessionUser } from '../core/security/session-user';
 import { ZodResponse } from '../core/swagger/zod-response';
+import { IdParam } from '../core/validation/id-param';
 import { ZodBody } from '../core/validation/zod-body';
 import { ApiZodQuery, ZodQuery } from '../core/validation/zod-query';
 import { StationService } from './station.service';
@@ -75,7 +76,7 @@ export class StationsController {
   @ZodResponse(200, Station, 'The station after the change')
   update(
     @CurrentUser() actor: SessionUser,
-    @Param('id') id: string,
+    @IdParam('id') id: string,
     @ZodBody(UpdateStationRequest) body: UpdateStationRequest,
   ): Promise<Station> {
     return this.stations.update(actor, id, body);

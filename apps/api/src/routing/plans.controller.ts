@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Post } from '@nestjs/common';
+import { Controller, Get, Post } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { GeneratePlanRequest, PlanDayQuery, PlanView } from '@venzini/contracts';
 import type { z } from 'zod';
@@ -6,6 +6,7 @@ import { RateLimit } from '../core/security/rate-limit';
 import { Roles } from '../core/security/roles.decorator';
 import { CurrentUser, type SessionUser } from '../core/security/session-user';
 import { ZodResponse } from '../core/swagger/zod-response';
+import { IdParam } from '../core/validation/id-param';
 import { ZodBody } from '../core/validation/zod-body';
 import { ApiZodQuery, ZodQuery } from '../core/validation/zod-query';
 import { PlanService } from './plan.service';
@@ -65,7 +66,7 @@ export class PlansController {
   })
   @ApiParam({ name: 'id', description: 'Plan ID', example: 'PL-2211' })
   @ZodResponse(200, PlanView, 'The plan')
-  async byId(@Param('id') id: string): Promise<PlanView> {
+  async byId(@IdParam('id') id: string): Promise<PlanView> {
     return PlanView.parse(await this.plans.byId(id));
   }
 }
