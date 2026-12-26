@@ -4016,5 +4016,87 @@ Entry 124 – P6: review findings fixed, end of Phase 6
   ```
 
 * What Claude Code gave back (1–2 lines): The 16 findings fixed without the parts marked later, the login and `%FF` faults confirmed by a test and fixed, the later items in the backlog. New item for later: a NUL character in a free-text body field answers 500 (SEC-P6-05).
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted. Phase 6 is merged: PR 24, merge commit 167e143, CI on main green. I then asked for the plan of Phase 7.
 * How I verified it (tests, manual trace, diff): each new test was seen failing without what it protects; every plan of the 4 scenarios, the 10 and the 20 known instances and TC-AI-03 is identical before and after; the old and new validator agree on 5,100 broken plans; lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, the full e2e and gitleaks.
+
+
+Entry 125 – P7: plan of the decisions phase (edits, risks, limits, decisions, history)
+
+* Prompt (exact):
+
+  ```text
+  New chat. Phase 7: edits, risks, limits, explanations, decisions and history (tracker P7-T1 to P7-T7). PLAN ONLY: write no code, then STOP. Follow rule 6 of CLAUDE.md.
+
+  START
+  - Update main, check it is at 167e143 with a clean tree, create the branch phase-7-decisions from it.
+  - Log this as Entry 125 (append only) and record the Phase 6 merge in Entry 124: PR 24, merge commit 167e143, CI on main green. Commit nothing yet.
+
+  READ, by searching first and only the needed lines: SDD 5.6.4 (API-13, API-14), 5.6.5 (API-15 to API-18), 5.9.6 to 5.9.8 (ALG-06, ALG-07, ALG-08), SEQ-03 to SEQ-06, SM-01, SM-02, TBL-18 to TBL-24, 5.10.3, NFR-01, NFR-14, NFR-26; SRS 6.11 to 6.14 (FR-55 to FR-82) and the business rules they name; the lines "Phase 7" of docs/backlog.md; the plan, decision and edit parts of packages/contracts and of the mock handlers; plan.service.ts, plan.repository.ts, planning-problem.ts and the triggers of the decision log migration.
+
+  WRITE THE PLAN in docs/phase-7-plan.md, section by section as you decide, so a compaction loses nothing. Keep it under 300 lines.
+
+  DECIDE AND PROPOSE (one recommendation each, with the reason and the SDD or SRS line)
+  a. An edited plan may break rules (overload, missed window) and must still be stored. What the validator checks then: the arithmetic must always be right, while the broken rules must be exactly those shown as risks.
+  b. Reorder and move: when the affected trips leave, what happens to the tanker's second trip, and how an emptied trip is handled.
+  c. A quantity edit builds a new optimal plan with fixed litres (FR-59). How the engine receives fixed litres without weakening its rules, what ERR-PLAN-03 names, and whether earlier edited quantities stay fixed at the next edit, at a reset and after a rejection.
+  d. A rejection makes a new plan without the station (FR-82). Where "rejected for this day" is remembered so that no later plan brings the station back, how approvals are kept or returned to pending (D-23), and what happens when several stations are rejected one after the other.
+  e. Which plan is the "optimal" one in the comparison after an edit, a quantity edit, a reset and a rejection.
+  f. A plan with no stops, and a day where everything is rejected: when is the day decided and locked.
+  g. What the decision log stores so that an entry can be understood years later without the other tables, and how a failed log write cancels the decision (ERR-SYS-04).
+  h. Which of these actions use the plan queue and the worker, which only take the row lock, and how NFR-01 (an edit within 1 s) is met. Check SEC-P6-03 again here.
+  i. The items of the backlog marked "Phase 7 (start)": which ones to do first, because the new code needs them, and which can wait.
+
+  THE PLAN ALSO GIVES
+  - The builds: at most 4, each small enough for one chat, in an order where each one can be tested alone. For each: files, migration if any, endpoints, tests.
+  - The tests: decision tables for approve and reject, every state transition of SM-01 and SM-02, the boundary values of the severities (60/61 minutes, 10% and 25%, overload by 1 L), each binding limit of ALG-07, version conflicts with two real connections, the immutable log, the role matrix, parity with the mock, the flows of UC-06, UC-07 and UC-08.
+  - Every place where the SDD, the SRS, the mock and the code disagree.
+  - Risks, and your questions, the important ones first.
+
+  Not in this phase: connecting the screens (Phase 8) and the machine learning model (Phase 9). Keep it as simple as the requirements allow.
+  ```
+
+* What Claude Code gave back (1–2 lines): docs/phase-7-plan.md: the nine decisions with one recommendation each, the builds, the tests, the disagreements between the documents and the code, the risks and the questions. No code, nothing committed.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): plan only: each point is traced to its line in the SDD, the SRS, the mock or the code.
+
+
+Entry 126 – Build 1 of Phase 7: groundwork and calculations
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-7-decisions (from main 167e143). Follow rule 6 of CLAUDE.md. Expected uncommitted changes: docs/phase-7-plan.md and docs/prompt_log.md only. If there is anything else, STOP and tell me. Read docs/phase-7-plan.md first; it is the reference for all of Phase 7.
+
+  The plan is approved, with "yes" to its seven questions. Write that at the top of the plan file (status, date, the seven answers). Log this as Entry 126 (append only).
+
+  The tracker tasks, to put in the plan: T1 Edits (API-13: reorder, move, quantity, reset); T2 ALG-06 Risk analysis (edit against optimal, overload blocks approval); T3 ALG-07 Limits (API-14: maximum quantity and binding limit); T4 ALG-08 Explanations (template catalogue filled with data values); T5 Decisions (API-15, API-16: one transaction with the log); T6 History (API-17, API-18); T7 Tests and CI (version conflicts, log immutability, decision tables, coverage).
+
+  DIRECT BUILD of Build 1 only: groundwork and calculations, no endpoint, as in sections 1 (a, b, i), 2 and 3 of the plan. Do NOT start Build 2.
+
+  ORDER
+  1. The four refactors, one at a time. After each one, every existing number stays identical: SC-01, SC-02, SC-03c, SC-04, the 10 and the 20 instances and TC-AI-03, compared as complete plans. If one changes, STOP.
+  2. The migration (inputs, constraints), tested on a database that already has plans, decided ones included. Generation saves the inputs. Measure their size for the seed and for 100 stations.
+  3. The recalculation of edited trips and the stored result, with the proof that rows → result → rows gives the same plan.
+  4. ALG-06 (risks) and ALG-07 (limits), pure, then the sentences (ALG-08).
+  5. The validator's groups for edited plans.
+
+  POINTS I WILL CHECK
+  - An edit followed by its opposite gives exactly the optimal numbers again.
+  - Every boundary value of the "Severities" row of the plan has a test.
+  - The two examples of SDD 5.9.7 (ST014: 8,000 L, tanker; ST010: 6,300 L, tank) are tests.
+  - Each risk removed and each false risk added is caught by the validator.
+  - Every number and name of each new sentence is found in the data (TC-AI-04b).
+  - The old and the new validator give the same answers on randomly broken plans.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip and build, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), the plan file included, push, open a draft pull request into main, and watch its checks.
+  - If a number changes, the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, the size of the inputs, the new sentences, test counts, coverage, commits, the CI result, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): Build 1 of Phase 7, without any endpoint: the four refactors, the migration (`plan.inputs`, `plan.constraints`), the recalculation of edited trips, the stored result, ALG-06 (seven risks), ALG-07 (four limits), their sentences (tpl-1.5.0) and the validator for edited plans. The plan of Phase 7 is approved and in `docs/phase-7-plan.md`.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): 160 complete plans the same before and after the refactors; 6,000 randomly broken plans with the same answers from the old and the new validator; 2,412 edits of 20 plans undone to exactly the optimal numbers, and checked by the validator with risks removed and added; rows → result → rows on the database; the pinned hash of the data set comes back when only the catalogue version and the empty `unserved_causes` are undone. Unit 1,512, API 1,051, coverage of the API 97.96% of statements; lint, format, typecheck, knip, build and gitleaks pass.

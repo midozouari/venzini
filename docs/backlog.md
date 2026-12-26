@@ -285,11 +285,11 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 
 **Open after the Phase 6 review (Entry 124).** Findings left for later; details in `docs/reviews/phase-6/`.
 
-- **Phase 7 (start), CQ-P6-02 (rest):** split `plan-validator.ts` by subject (loads, times, stock, costs). The new files keep the rule: only `routing-types` is imported.
+- ✅ **Phase 7 (start), CQ-P6-02 (rest), done in P7 Build 1:** split `plan-validator.ts` by subject (loads, times, stock, costs). The new files keep the rule: only `routing-types` is imported.
 - **Phase 7, QA-P6-05:** race tests with a second plan of version 1 made current during the calculation, and with only the resources locked.
-- **Phase 7, CQ-P6-05 and CQ-P6-08 (rest):** one `costFromStored` in the cost module for the shown costs of `plan-view.ts`; use `costFlag` in `notesOf`, or say that it exists for the validator.
-- **Phase 7, CQ-P6-06:** split `planningProblem` and `planRows`; the replans need parts of both.
-- **Phase 7, CQ-P6-16:** `VenziniError` takes `{ field, details, variant }` instead of five arguments in a row, at the first task that needs a second variant.
+- ✅ **Phase 7, CQ-P6-05 and CQ-P6-08 (rest), done in P7 Build 1:** one `costFromStored` in the cost module for the shown costs of `plan-view.ts`; use `costFlag` in `notesOf`, or say that it exists for the validator.
+- ✅ **Phase 7, CQ-P6-06, done in P7 Build 1:** split `planningProblem` and `planRows`; the replans need parts of both.
+- ✅ **Phase 7, CQ-P6-16, done in P7 Build 1:** `VenziniError` takes `{ field, details, variant }` instead of five arguments in a row, at the first task that needs a second variant.
 - **Phase 7, check again: SEC-P6-03**, when the replans use the queue.
 - **Phase 8, SEC-P6-03:** a limit on the plan queue (one generation per user, a small total) and a time limit on database queries. Needs a decision: no error code of the SRS or SDD fits a refused request.
 - **Phase 8, SEC-P6-04:** a memory limit for the routing worker (`resourceLimits`), from a measurement on 100 stations, with the final container sizes.
