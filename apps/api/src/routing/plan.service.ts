@@ -23,7 +23,7 @@ import type { RiskScorer } from '../risk/engine/risk-scorer';
 import { tankKey } from '../risk/network-view';
 import { RISK_SCORER } from '../risk/risk.tokens';
 import { ALG04_VERSION } from './engine/insertion-local-search-planner';
-import type { PlanValidator } from './engine/plan-validator';
+import type { PlanValidator } from './engine/validator/violation';
 import type { PlanOutcome, RoutingProblem, RoutingResult } from './engine/routing-types';
 import { PlanLog } from './plan-log';
 import { PlanQueue } from './plan-queue';
@@ -58,7 +58,7 @@ function checkRange(day: string, firstDay: string): void {
         field: 'Delivery day',
         rule: `must be between ${displayDay(firstDay)} and ${displayDay(last)}`,
       },
-      'delivery_day',
+      { field: 'delivery_day' },
     );
 }
 
@@ -67,7 +67,7 @@ function refuseDecided(day: string, current: CurrentPlan | null, locked: boolean
   const params = { day: displayDay(day) };
   if (locked || current?.status === 'decided') throw new VenziniError('ERR-VAL-04', params);
   if (current?.status === 'partly_decided')
-    throw new VenziniError('ERR-VAL-04', params, undefined, undefined, 'partly_decided');
+    throw new VenziniError('ERR-VAL-04', params, { variant: 'partly_decided' });
 }
 
 const samePlan = (a: CurrentPlan | null, b: CurrentPlan | null) =>
@@ -185,7 +185,12 @@ export class PlanService {
 
     const rows = planRows(inputs, planning, forecasts, outcome.result);
     const planId = await this.write(
-      { ...header, created_by: actor.id, created_at: this.clock.now() },
+      {
+        ...header,
+        created_by: actor.id,
+        created_at: this.clock.now(),
+        inputs: planning.problem,
+      },
       rows,
       inputs.current,
     );

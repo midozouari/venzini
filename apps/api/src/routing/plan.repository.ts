@@ -5,8 +5,10 @@ import { PrismaService } from '../core/prisma/prisma.service';
 import { fromDbDate, toDbDate } from '../data/dates';
 import type { Prisma } from '../generated/prisma/client';
 import type { NewPlan } from './plan-rows';
+import { PlanConstraints, PlanInputs } from './plan-inputs';
 import type { StoredPlan, StoredRoute, StoredStop } from './plan-view';
 import type { CurrentPlan } from './planning-problem';
+import type { RoutingProblem } from './engine/routing-types';
 
 const StoredCompartments = z.array(
   Route.shape.load.shape.compartments.element.omit({ size_l: true }),
@@ -22,6 +24,15 @@ export interface PlanHeader {
   model_versions: Record<string, string>;
   created_by: string;
   created_at: Date;
+  /** The problem the plan was calculated from (plan.inputs). */
+  inputs: RoutingProblem;
+}
+
+/** What an edit, a limit or a re-plan starts from, besides the rows of the plan. */
+export interface PlanBasis {
+  /** Null for a plan made before the column: it cannot be edited (docs/phase-7-plan.md, Q5). */
+  inputs: RoutingProblem | null;
+  constraints: PlanConstraints;
 }
 
 /** PlanRepository (MOD-ROUTE, SDD 5.2): the plan tables TBL-18 to TBL-21, and a read of TBL-22 risk. */
@@ -79,6 +90,7 @@ export class PlanRepository {
         status: 'draft',
         is_current: true,
         notes: PlanNotes.parse(plan.notes),
+        inputs: PlanInputs.parse(header.inputs),
       },
     });
     await tx.route.createMany({
@@ -104,9 +116,26 @@ export class PlanRepository {
     return plan_id;
   }
 
+  /** What the plan was calculated from and what the manager fixed; null when there is no such plan. */
+  async basis(planId: string, tx: Prisma.TransactionClient): Promise<PlanBasis | null> {
+    const plan = await tx.plan.findUnique({
+      where: { plan_id: planId },
+      select: { inputs: true, constraints: true },
+    });
+    if (!plan) return null;
+    return {
+      inputs: plan.inputs === null ? null : PlanInputs.parse(plan.inputs),
+      constraints: PlanConstraints.parse(plan.constraints),
+    };
+  }
+
   /** A plan with its routes (tanker, then trip), stops (in order), quantities and risks; or null. */
   async find(planId: string, tx: Prisma.TransactionClient): Promise<StoredPlan | null> {
-    const plan = await tx.plan.findUnique({ where: { plan_id: planId } });
+    // The inputs are large and only basis() needs them.
+    const plan = await tx.plan.findUnique({
+      where: { plan_id: planId },
+      omit: { inputs: true },
+    });
     if (!plan) return null;
     const stopsOf = await this.stops(planId, tx);
     const risks = await tx.risk.findMany({

@@ -528,6 +528,8 @@ model Plan {
   time_limited        Boolean    @default(false)
   unserved            Json       @default("[]")
   notes               Json       @default("{}")
+  inputs              Json?
+  constraints         Json       @default("{}")
   total_km            Decimal    @db.Decimal(9, 2)
   total_minutes       Int
   total_litres        Int
