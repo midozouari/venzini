@@ -4056,7 +4056,7 @@ Entry 125 – P7: plan of the decisions phase (edits, risks, limits, decisions, 
   ```
 
 * What Claude Code gave back (1–2 lines): docs/phase-7-plan.md: the nine decisions with one recommendation each, the builds, the tests, the disagreements between the documents and the code, the risks and the questions. No code, nothing committed.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: the plan, with "yes" to its seven questions.
 * How I verified it (tests, manual trace, diff): plan only: each point is traced to its line in the SDD, the SRS, the mock or the code.
 
 
@@ -4098,5 +4098,49 @@ Entry 126 – Build 1 of Phase 7: groundwork and calculations
   ```
 
 * What Claude Code gave back (1–2 lines): Build 1 of Phase 7, without any endpoint: the four refactors, the migration (`plan.inputs`, `plan.constraints`), the recalculation of edited trips, the stored result, ALG-06 (seven risks), ALG-07 (four limits), their sentences (tpl-1.5.0) and the validator for edited plans. The plan of Phase 7 is approved and in `docs/phase-7-plan.md`.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted, with everything listed under "done differently"; Build 2 follows.
 * How I verified it (tests, manual trace, diff): 160 complete plans the same before and after the refactors; 6,000 randomly broken plans with the same answers from the old and the new validator; 2,412 edits of 20 plans undone to exactly the optimal numbers, and checked by the validator with risks removed and added; rows → result → rows on the database; the pinned hash of the data set comes back when only the catalogue version and the empty `unserved_causes` are undone. Unit 1,512, API 1,051, coverage of the API 97.96% of statements; lint, format, typecheck, knip, build and gitleaks pass.
+
+
+Entry 127 – Build 2 of Phase 7: reorder, move, reset and limits
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-7-decisions (last commit b566bcf). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-7-plan.md first (sections 1 a, b, e, f, h, i; 2; 3 Build 2; 4; 5), then only the files Build 2 needs.
+
+  Build 1 is accepted, with everything listed under "done differently". Log this as Entry 127 (append only; you may also fill the "accepted" lines of Entries 125 and 126).
+
+  DIRECT BUILD of Build 2 only: API-13 for reorder, move and reset, and API-14, with the shared write path (locks, version, status rule, approvals kept), the comparison and risks in the plan view, the mock corrections and the parity table. Do NOT start Build 3: the quantity edit is refused as not available yet and is not announced in Swagger.
+
+  ORDER
+  1. plan-write: day lock, then row lock, then version, the status function and the "approval kept" function, each with unit tests.
+  2. The repository and the service of the edits (plan_edit, risk), then reset.
+  3. API-13 and API-14, roles, CSRF, error texts.
+  4. comparison, why, risks and approval_blocked in the plan view.
+  5. The mock and the parity table, then the UC-06 flow without quantities.
+
+  POINTS I WILL CHECK
+  - The first edit copies the plan and leaves the optimal one unchanged in the database, row by row. A reset brings back exactly that plan, with a higher version.
+  - An edit and a "Make a new plan" at the same moment: never a lost edit, tested with two real connections. The two race tests of QA-P6-05 are here too.
+  - The same version sent twice: one 200 and one 409.
+  - An overload by 1 L is accepted, gives RISK-01 and approval_blocked true; moving the station back removes it.
+  - An approved stop returns to pending when only its tanker or only its arrival changes, and stays approved otherwise. Approvals given on the edited plan survive a reset when nothing changed for them, and are never taken from an older plan.
+  - A dropped stop at its own place writes nothing.
+  - Any failure in the middle leaves every table unchanged, and the user gets a clear error.
+  - A plan without inputs (PL-2211) gives the clear message, never a 500.
+  - What the plan view shows (totals, comparison, risks, reasons) equals what the engine calculated, field by field.
+  - NFR-01: 100 scripted edits on the seed and on the 100-station network, median, p95 and maximum, against the 250 ms budget. Reported next to the target.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the e2e tests of the planner, with nothing else running, and gitleaks on the staged files.
+  - If everything passes and the speed target is met: commit in logical commits (no AI attribution), push, and watch the checks of PR 25.
+  - If the approved plan has to change, a target is missed, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, the speed table, test counts, coverage, commits, the CI result, new deviations, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): API-13 for reorder, move and reset, and API-14, with the shared write path (day lock, row lock, version, status rule, approvals kept), the comparison and the risks in the plan view, the corrected mock and the parity table of the edits. The quantity edit is refused until Build 3.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): The database compared row by row before and after a first edit and a reset; races with two real connections (edit against new plan, the same version twice); failures forced in the middle leave every table unchanged; the plan view compared field by field with the engine; the mock and the API give the same answers on the parity table. Speed of API-13, 100 edits each: 110 ms at the 95th percentile on the seed, 131 ms on 100 stations (budget 250 ms). Unit 1,606, API 1,150, planner e2e 111 in three browsers, coverage of the API 98.07% of statements; lint, format, typecheck, knip and build pass.

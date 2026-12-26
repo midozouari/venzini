@@ -269,7 +269,7 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 - Every prompt of the build, step by step: [prompt_log.md](prompt_log.md).
 - The path from the MVP to v1, slice by slice: SDD §7.4.
 
-**Open for Phase 7 (P6-T5, Entry 120).** `comparison` of API-11, API-12 and API-P2 is always null: fill it for an edited plan when the edits are built (API-13).
+✅ **Done in P7 Build 2 (P6-T5, Entry 120).** `comparison` of API-11, API-12 and API-P2 is always null: fill it for an edited plan when the edits are built (API-13).
 
 **Open for Phase 7 (P6-T5, Entry 120).** The mock/API parity table of the plans has no 409 case: the real API cannot decide a delivery yet. Add decided and partly decided days with API-15 and API-16.
 
@@ -286,7 +286,7 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 **Open after the Phase 6 review (Entry 124).** Findings left for later; details in `docs/reviews/phase-6/`.
 
 - ✅ **Phase 7 (start), CQ-P6-02 (rest), done in P7 Build 1:** split `plan-validator.ts` by subject (loads, times, stock, costs). The new files keep the rule: only `routing-types` is imported.
-- **Phase 7, QA-P6-05:** race tests with a second plan of version 1 made current during the calculation, and with only the resources locked.
+- ✅ **Phase 7, QA-P6-05, done in P7 Build 2:** race tests with a second plan of version 1 made current during the calculation, and with only the resources locked.
 - ✅ **Phase 7, CQ-P6-05 and CQ-P6-08 (rest), done in P7 Build 1:** one `costFromStored` in the cost module for the shown costs of `plan-view.ts`; use `costFlag` in `notesOf`, or say that it exists for the validator.
 - ✅ **Phase 7, CQ-P6-06, done in P7 Build 1:** split `planningProblem` and `planRows`; the replans need parts of both.
 - ✅ **Phase 7, CQ-P6-16, done in P7 Build 1:** `VenziniError` takes `{ field, details, variant }` instead of five arguments in a row, at the first task that needs a second variant.
