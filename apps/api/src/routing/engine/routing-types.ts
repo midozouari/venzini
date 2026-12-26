@@ -134,6 +134,12 @@ export interface PlannedCompartment {
   litres: number;
 }
 
+/** One trip of the plan: a tanker makes at most two (BR-23). */
+export interface TripRef {
+  tankerId: string;
+  tripNo: 1 | 2;
+}
+
 export interface PlannedRoute {
   tankerId: string;
   tripNo: 1 | 2;
@@ -183,7 +189,7 @@ export interface FallbackFuel {
 }
 
 export interface RoutingResult {
-  /** By tanker ID, then trip number. Empty trips are left out. */
+  /** By tanker ID, then trip number. A new plan has no empty trip; an edit can leave one (P7). */
   routes: readonly PlannedRoute[];
   /** One row per station and requested fuel that gets nothing, by station then fuel. */
   unserved: readonly UnservedFuel[];
@@ -193,7 +199,10 @@ export interface RoutingResult {
   totals: { kmHundredths: number; minutes: number; litres: number };
   /** Eq. 27; null when a route cost is missing. */
   cost: Cost | null;
-  /** ERR-DATA-03 when the price or the consumption of a planned tanker is missing (SDD 5.9.5). */
+  /**
+   * ERR-DATA-03 when the price or the consumption of a planned tanker is missing (SDD 5.9.5). For the
+   * PlanValidator, which finds it again by itself; plan.notes names what is missing.
+   */
   costFlag: 'ERR-DATA-03' | null;
   /**
    * Candidates checked (one insertion position, move or rebuild of a shake = one evaluation), and whether

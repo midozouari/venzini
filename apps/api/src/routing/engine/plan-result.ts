@@ -5,6 +5,7 @@ import type { CostCalculator } from '../../cost/engine/cost-calculator';
 import { compartmentPlan } from './compartments';
 import { type Construction, loadOf, type StopLoad, type TankerTrips, tripOf } from './construction';
 import { byText, type Network } from './network';
+import type { Pair } from './preflight';
 import type {
   FallbackFuel,
   PlannedRoute,
@@ -15,6 +16,7 @@ import type {
 import type { Schedule } from './time-estimator';
 
 function segmentsOf(net: Network, home: string, stops: readonly StopLoad[]): PlannedSegment[] {
+  if (stops.length === 0) return []; // a trip an edit emptied (P7): it does not leave
   const points = [home, ...stops.map((s) => s.stationId), home];
   return points.slice(1).map((to, i) => ({
     from: points[i]!,
@@ -24,22 +26,22 @@ function segmentsOf(net: Network, home: string, stops: readonly StopLoad[]): Pla
   }));
 }
 
-function routeOf(
+/** One trip with its times, legs, compartments and cost. */
+export function routeOf(
   net: Network,
   cost: CostCalculator,
-  t: TankerTrips,
+  { tanker, driverId }: Pair,
   tripNo: 1 | 2,
+  stops: readonly StopLoad[],
   schedule: Schedule,
 ): PlannedRoute {
-  const tanker = t.pair.tanker;
-  const stops = tripOf(t, tripNo);
   const segments = segmentsOf(net, tanker.homeWarehouseId, stops);
   const kmHundredths = segments.reduce((s, g) => s + g.kmHundredths, 0);
   const litres = stops.reduce((s, x) => s + x.litres, 0);
   return {
     tankerId: tanker.tankerId,
     tripNo,
-    driverId: t.pair.driverId,
+    driverId,
     warehouseId: tanker.homeWarehouseId,
     departureMin: schedule.departureMin,
     returnMin: schedule.returnMin,
@@ -78,9 +80,32 @@ function routesOf(
     const stops = tripOf(t, tripNo);
     if (stops.length === 0) continue;
     const earliest = schedules[tripNo - 1]!;
-    routes.push(routeOf(net, cost, t, tripNo, c.times.shifted(home, stops, earliest)));
+    routes.push(routeOf(net, cost, t.pair, tripNo, stops, c.times.shifted(home, stops, earliest)));
   }
   return routes;
+}
+
+/** The routes with their sums (AC-16, Eq. 27). */
+export function summedUp(
+  net: Network,
+  cost: CostCalculator,
+  routes: readonly PlannedRoute[],
+): Pick<RoutingResult, 'routes' | 'totals' | 'cost' | 'costFlag'> {
+  const missingCost =
+    net.problem.params.fuelPriceUsdPerL === null ||
+    routes.some(
+      (r) => net.tankers.find((t) => t.tankerId === r.tankerId)!.consumptionLPerKm === null,
+    );
+  return {
+    routes,
+    totals: {
+      kmHundredths: routes.reduce((s, r) => s + r.kmHundredths, 0),
+      minutes: routes.reduce((s, r) => s + r.minutes, 0),
+      litres: routes.reduce((s, r) => s + r.litres, 0),
+    },
+    cost: cost.planCost(routes.map((r) => r.cost)),
+    costFlag: missingCost ? 'ERR-DATA-03' : null,
+  };
 }
 
 const byStationFuel = (a: UnservedFuel | FallbackFuel, b: UnservedFuel | FallbackFuel) =>
@@ -95,23 +120,11 @@ export function planResult(
 ): RoutingResult {
   // c.tankers is in tanker ID order and each tanker gives trip 1 before trip 2.
   const routes = c.tankers.flatMap((t) => routesOf(net, cost, c, t));
-  const missingCost =
-    net.problem.params.fuelPriceUsdPerL === null ||
-    routes.some(
-      (r) => net.tankers.find((t) => t.tankerId === r.tankerId)!.consumptionLPerKm === null,
-    );
   return {
-    routes,
+    ...summedUp(net, cost, routes),
     unserved: [...lists.unserved].sort(byStationFuel),
     fallbacks: [...lists.fallbacks].sort(byStationFuel),
     unpairedTankers: lists.unpaired,
-    totals: {
-      kmHundredths: routes.reduce((s, r) => s + r.kmHundredths, 0),
-      minutes: routes.reduce((s, r) => s + r.minutes, 0),
-      litres: routes.reduce((s, r) => s + r.litres, 0),
-    },
-    cost: cost.planCost(routes.map((r) => r.cost)),
-    costFlag: missingCost ? 'ERR-DATA-03' : null,
     stats: { evaluations: c.evaluations, timeLimited },
   };
 }

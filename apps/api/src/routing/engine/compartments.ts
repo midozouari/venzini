@@ -54,6 +54,34 @@ export function assignCompartments(sizes: readonly number[], load: Load): Assign
   return best;
 }
 
+/**
+ * Eq. 35 (ALG-07): the most litres of one more fuel that fit beside `others`, which keep enough compartments of
+ * their own; 0 when the others alone do not fit.
+ */
+export function roomBeside(sizes: readonly number[], others: Load): number {
+  let most = 0;
+  for (const a of assignments(sizes.length, others.length)) {
+    if (!holds(sizes, a, others)) continue;
+    most = Math.max(
+      most,
+      sizes.reduce((sum, size, i) => (a[i]! < 0 ? sum + size : sum), 0),
+    );
+  }
+  return most;
+}
+
+/** Eq. 30: the fewest litres to take off a load so that it fits, per fuel; empty when it already fits. */
+export function fewestToRemove(sizes: readonly number[], load: Load): Load {
+  let best: number[] | null = null;
+  let fewest = Infinity;
+  for (const a of assignments(sizes.length, load.length)) {
+    const over = spaces(sizes, a, load.length).map((s, f) => Math.max(0, load[f]![1] - s));
+    const total = over.reduce((sum, l) => sum + l, 0);
+    if (total < fewest) [best, fewest] = [over, total];
+  }
+  return load.flatMap(([fuel], f) => (best![f]! > 0 ? [[fuel, best![f]!] as const] : []));
+}
+
 /** Memoised "does this load fit this tanker's compartments" (BR-31), for the many insertion candidates. */
 export class CompartmentCheck {
   private readonly cache = new Map<string, boolean>();
