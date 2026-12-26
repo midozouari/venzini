@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { Alg05CostCalculator, type Cost, divideHalfEven } from './cost-calculator';
+import {
+  Alg05CostCalculator,
+  type Cost,
+  divideHalfEven,
+  changePct,
+  costFromStored,
+} from './cost-calculator';
 
 const calc = new Alg05CostCalculator();
 /** A cost from its stored value in thousandths of a dollar, shown half-even with 2 decimals. */
@@ -85,6 +91,28 @@ describe('ALG-05 edited against optimal (Eq. 28 and 29, FR-43)', () => {
 
   it('has no percentage against a $0 optimal plan', () => {
     expect(calc.compare(cost(0), cost(1000)).diffPct).toBeNull();
+  });
+});
+
+describe('costFromStored', () => {
+  it('gives back the cost behind a stored value, whatever its floating-point error', () => {
+    for (const milli of [0, 5, 1005, 1015, 121_345, 388_100, 9_999_999])
+      expect(costFromStored(milli / 1000)).toEqual(cost(milli));
+    expect(costFromStored(0.1 + 0.2)).toEqual(cost(300));
+  });
+});
+
+describe('changePct (Eq. 29 and 34)', () => {
+  it.each([
+    [10_000, 10_994, 9.9],
+    [10_000, 10_995, 10],
+    [10_000, 12_504, 25],
+    [10_000, 12_510, 25.1],
+    [10_000, 9_000, -10],
+    [10_000, 10_000, 0],
+    [0, 500, null],
+  ])('from %i to %i: %s', (from, to, pct) => {
+    expect(changePct(from, to)).toBe(pct);
   });
 });
 

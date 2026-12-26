@@ -1,7 +1,7 @@
 // The PlanView of a stored plan (API-11, API-12, API-P2; SDD 5.6.4). Pure. Stored costs have 3 decimals and
 // shown ones 2; the shown total is the sum of the shown route costs, so the screen always adds up (AC-16).
 import type { PlanNotes, PlanView } from '@venzini/contracts';
-import { divideHalfEven } from '../cost/engine/cost-calculator';
+import { costFromStored } from '../cost/engine/cost-calculator';
 import { costNote, warehouseFallbackReason } from '../explanation/plan-reasons';
 import { dataUnavailableReason } from '../explanation/risk-reasons';
 import type { NewPlan, NewRoute, NewStop } from './plan-rows';
@@ -49,17 +49,17 @@ export interface ViewContext {
   latestResourceVersionId: string | null;
 }
 
-/** A stored cost in cents, half-even (SDD 5.9.5). */
-const centsOf = (usd: number) => Number(divideHalfEven(BigInt(Math.round(usd * 1000)), 10n));
+/** A stored cost as shown, with 2 decimals (SDD 5.9.5). */
+const shownUsd = (stored: number | null) =>
+  stored === null ? null : costFromStored(stored).shownUsd;
 
 /** The sum of the shown route costs; null when a route has none (ERR-DATA-03). */
 function shownTotal(plan: StoredPlan): number | null {
   // A plan kept only as a summary (the history of the sample data) has no routes to add up.
-  if (plan.routes.length === 0)
-    return plan.total_cost_usd === null ? null : centsOf(plan.total_cost_usd) / 100;
+  if (plan.routes.length === 0) return shownUsd(plan.total_cost_usd);
   const costs = plan.routes.map((r) => r.cost_usd);
   if (costs.some((c) => c === null)) return null;
-  return costs.reduce<number>((sum, c) => sum + centsOf(c!), 0) / 100;
+  return costs.reduce<number>((sum, c) => sum + costFromStored(c!).cents, 0) / 100;
 }
 
 function routeView(r: StoredRoute): RouteView {
@@ -76,7 +76,7 @@ function routeView(r: StoredRoute): RouteView {
       km: r.km,
       minutes: r.minutes,
       litres: r.litres,
-      cost_usd: r.cost_usd === null ? null : centsOf(r.cost_usd) / 100,
+      cost_usd: shownUsd(r.cost_usd),
     },
     load: {
       capacity_l: [...r.compartment_sizes.values()].reduce((a, b) => a + b, 0),

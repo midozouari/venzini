@@ -61,6 +61,16 @@ export function divideHalfEven(n: bigint, d: bigint): bigint {
   return negative ? -q : q;
 }
 
+/**
+ * Eq. 29 and 34: how much `to` is above `from` (whole numbers of the same unit), in percent with one decimal,
+ * half-even; null when `from` is 0.
+ */
+export function changePct(from: number, to: number): number | null {
+  if (from === 0) return null;
+  // diff ÷ from × 100 in tenths of a percent: diff × 1000 ÷ from.
+  return Number(divideHalfEven(BigInt(to - from) * 1000n, BigInt(from))) / 10;
+}
+
 /** A decimal value as a whole number of 10⁻ᵈ units (inputs carry at most d decimals). */
 const scaled = (value: number, decimals: number) => BigInt(Math.round(value * 10 ** decimals));
 
@@ -75,6 +85,9 @@ const fromMilli = (milli: number): Cost => {
   const cents = Number(divideHalfEven(BigInt(milli), 10n));
   return { milli, cents, storedUsd: milli / 1000, shownUsd: cents / 100 };
 };
+
+/** The cost behind a stored value (route.cost_usd or plan.total_cost_usd, 3 decimals): Eq. 26 read back. */
+export const costFromStored = (storedUsd: number): Cost => fromMilli(Math.round(storedUsd * 1000));
 
 /** Stored with every plan (plan.model_versions, TBL-18): raise it when a change can give another cost. */
 export const ALG05_VERSION = 'alg05-1.0.0';
@@ -105,11 +118,7 @@ export class Alg05CostCalculator implements CostCalculator {
       optimalUsd: optimal.shownUsd,
       editedUsd: edited.shownUsd,
       diffUsd: diffCents / 100,
-      // diff ÷ optimal × 100 in tenths of a percent: diff × 1000 ÷ optimal.
-      diffPct:
-        optimal.cents === 0
-          ? null
-          : Number(divideHalfEven(BigInt(diffCents) * 1000n, BigInt(optimal.cents))) / 10,
+      diffPct: changePct(optimal.cents, edited.cents),
     };
   }
 }
