@@ -106,6 +106,47 @@ describe('while the engine calculates', () => {
   });
 });
 
+describe('while the engine calculates, the cases of QA-P6-05', () => {
+  it('another plan of version 1 becomes the current one: 409 ERR-API-03, that plan stays', async () => {
+    const { plan } = await generate();
+    let rows: unknown;
+    solver.during = async () => {
+      await suite.db.query('UPDATE plan SET is_current = false WHERE plan_id = $1', [plan.plan_id]);
+      // Same day and same version as the plan that was read: only its ID tells them apart.
+      const { rows: made } = await suite.db.query<{ version: number }>(
+        `INSERT INTO plan SELECT (jsonb_populate_record(p, jsonb_build_object(
+             'plan_id', next_plan_id(), 'is_current', true))).*
+           FROM plan p WHERE plan_id = $1 RETURNING version`,
+        [plan.plan_id],
+      );
+      expect(made).toEqual([{ version: plan.version }]);
+      rows = await everyRow();
+    };
+    const res = await post(DAY);
+    expect([res.status, res.body.error.code]).toEqual([409, 'ERR-API-03']);
+    expect(await everyRow()).toEqual(rows);
+  });
+
+  it('only the resources are locked: 409 ERR-VAL-04, nothing stored', async () => {
+    const day = '2026-11-07';
+    await copyResources(day);
+    await generate(day);
+    let rows: unknown;
+    solver.during = async () => {
+      await suite.db.query('UPDATE resource_version SET locked = true WHERE delivery_day = $1', [
+        day,
+      ]);
+      rows = await everyRow();
+    };
+    const res = await post(day);
+    expect([res.status, res.body.error]).toEqual([
+      409,
+      { code: 'ERR-VAL-04', message: formatMessage('ERR-VAL-04', { day: '07 Nov 2026' }) },
+    ]);
+    expect(await everyRow()).toEqual(rows);
+  });
+});
+
 describe('the queue', () => {
   it('two generations at the same moment: one after the other, both 201, one current plan', async () => {
     let second: Promise<number> | undefined;

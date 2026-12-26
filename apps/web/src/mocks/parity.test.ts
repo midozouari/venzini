@@ -1,15 +1,16 @@
 // @vitest-environment node
 // P4-T6, P6-T5: the mock side of the mock/API parity check for the endpoints of Phase 4 (API-06, API-07,
-// API-08, API-P3) and Phase 6 (API-11, API-12, API-P2). The cases are the shared tables in
+// API-08, API-P3) and Phase 6 (API-11, API-12, API-P2), and Phase 7 (API-13, API-14). The cases are the shared tables in
 // @venzini/sample-data/parity, which the real API runs too (apps/api/test/api/mock-parity.e2e-spec.ts): same
 // request, same status, error code and error field.
 // Each table runs in order, once, from the fixtures.
-import { CSRF_HEADER, CSRF_VALUE } from '@venzini/contracts';
+import { CSRF_HEADER, CSRF_VALUE, PlanView } from '@venzini/contracts';
 import {
   expectedOf,
   outcomeOf,
   PHASE_4_CASES,
   PHASE_6_CASES,
+  PHASE_7_CASES,
   type ParityCaller,
 } from '@venzini/sample-data/parity';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -45,17 +46,24 @@ async function actAs(as: ParityCaller) {
   expect(res.status, `login ${as}`).toBe(200);
 }
 
+async function currentPlan(): Promise<PlanView> {
+  await actAs('manager');
+  return PlanView.parse((await send('GET', '/plans?day=2026-11-03', undefined, true)).body);
+}
+
 describe.each([
   ['Phase 4', PHASE_4_CASES],
   ['Phase 6', PHASE_6_CASES],
+  ['Phase 7', PHASE_7_CASES],
 ] as const)(
   '%s parity with the API: same status, code and field (shared table)',
   (_phase, cases) => {
     beforeAll(() => store.reset());
 
     it.each(cases.map((c) => [`${c.endpoint} ${c.name}`, c] as const))('%s', async (_, c) => {
+      const { path, body } = c.fromPlan ? c.fromPlan(await currentPlan()) : c;
       await actAs(c.as);
-      const res = await send(c.method, c.path, c.body, c.csrf !== false);
+      const res = await send(c.method, path, body, c.csrf !== false);
       expect(outcomeOf(c, res.status, res.body), JSON.stringify(res.body)).toEqual(expectedOf(c));
     });
   },

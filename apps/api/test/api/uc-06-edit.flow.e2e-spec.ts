@@ -1,0 +1,115 @@
+// P7 Build 2 flow test of UC-06 "Edit the plan" without the quantities, which come with Build 3 (Requirement
+// Elicitation 10, UC-06; SRS FR-55 to FR-57, FR-60 to FR-66, FR-75, FR-77; SDD SEQ-03, API-12 to API-14), step by
+// step through the real API and PostgreSQL. The steps build on each other.
+import { formatMessage, Limits, type PlanView } from '@venzini/contracts';
+import { describe, expect, it } from 'vitest';
+import { DAY, usePlanSuite } from '../support/plan-suite';
+
+const { generate, get, edit, postEdit } = usePlanSuite();
+
+type RouteView = PlanView['routes'][number];
+const at = (v: PlanView, station: string) => {
+  const route = v.routes.find((r) => r.stops.some((s) => s.station_id === station))!;
+  return { route, stop: route.stops.find((s) => s.station_id === station)! };
+};
+const tripIn = (v: PlanView, r: RouteView) =>
+  v.routes.find((x) => x.tanker_id === r.tanker_id && x.trip_no === r.trip_no)!;
+
+describe('UC-06 Edit the plan: overload, move back, reorder, reset', () => {
+  let optimal: PlanView;
+  let view: PlanView;
+  let station: string;
+  let from: RouteView;
+  let to: RouteView;
+
+  it('precondition: a draft plan, that only the manager can edit', async () => {
+    optimal = view = await generate();
+    const body = { kind: 'reset', expected_version: view.plan.version };
+    for (const role of ['dispatcher', 'admin'] as const)
+      expect((await postEdit(view.plan.plan_id, body, role)).status).toBe(403);
+    // A station whose load does not fit on another tanker of its warehouse.
+    const litres = (s: RouteView['stops'][number]) =>
+      s.quantities.reduce((sum, q) => sum + q.final_l, 0);
+    const found = view.routes
+      .flatMap((a) => view.routes.flatMap((b) => a.stops.map((s) => ({ a, b, s }))))
+      .find(
+        ({ a, b, s }) =>
+          a.tanker_id !== b.tanker_id &&
+          a.home_warehouse_id === b.home_warehouse_id &&
+          b.load.assigned_l + litres(s) > b.load.capacity_l,
+      )!;
+    station = found.s.station_id;
+    from = found.a;
+    to = found.b;
+  });
+
+  it('the manager moves the station: accepted, with the overload and the difference', async () => {
+    view = await edit(view, {
+      kind: 'move',
+      stop_id: at(view, station).stop.stop_id,
+      to_route_id: to.route_id,
+      position: 1,
+    });
+    expect(at(view, station).route.tanker_id).toBe(to.tanker_id);
+    expect(tripIn(view, to).stops.map((s) => s.stop_order)).toEqual(
+      tripIn(view, to).stops.map((_, i) => i + 1),
+    );
+    const overload = view.risks.find((r) => r.type === 'RISK-01')!;
+    expect(overload).toMatchObject({ severity: 'high', blocks_approval: true });
+    expect(overload.reason).toContain(`Tanker ${to.tanker_id} is overloaded`);
+    expect(view.approval_blocked).toBe(true);
+    expect(view.comparison!.cost_optimal).toBe(optimal.plan.totals.cost_usd);
+    expect(view.comparison!.cost_new).toBe(view.plan.totals.cost_usd);
+  });
+
+  it('the limit of the overloaded tanker is below what the station gets (FR-75)', async () => {
+    const { stop } = at(view, station);
+    const { fuel_type_id, final_l } = stop.quantities[0]!;
+    const res = await get(`/${view.plan.plan_id}/limits?stop=${stop.stop_id}&fuel=${fuel_type_id}`);
+    const limits = Limits.parse(res.body);
+    expect(limits.binding_limit).toBe('tanker');
+    expect(limits.max_l).toBeLessThan(final_l);
+  });
+
+  it('moved back: the overload is gone and the plan costs what the optimal one does', async () => {
+    view = await edit(view, {
+      kind: 'move',
+      stop_id: at(view, station).stop.stop_id,
+      to_route_id: tripIn(view, from).route_id,
+      position: at(optimal, station).stop.stop_order,
+    });
+    expect([view.risks, view.approval_blocked]).toEqual([[], false]);
+    expect(view.plan.totals).toEqual(optimal.plan.totals);
+    expect(view.comparison).toMatchObject({ cost_diff: 0, km_diff_pct: 0, why: null });
+  });
+
+  it('alternative flow: a tanker of another warehouse is refused, nothing changes', async () => {
+    const other = view.routes.find((r) => r.home_warehouse_id !== from.home_warehouse_id)!;
+    const res = await postEdit(view.plan.plan_id, {
+      kind: 'move',
+      expected_version: view.plan.version,
+      stop_id: at(view, station).stop.stop_id,
+      to_route_id: other.route_id,
+      position: 1,
+    });
+    expect([res.status, res.body.error]).toEqual([
+      422,
+      {
+        code: 'WARN-EDIT-01',
+        message: formatMessage('WARN-EDIT-01', { warehouse: from.home_warehouse_id }),
+      },
+    ]);
+    expect((await get(`?day=${DAY}`)).body).toEqual(view);
+  });
+
+  it('a reorder, then reset: exactly the recommended plan, with a higher version', async () => {
+    const route = view.routes.find((r) => r.stops.length > 1)!;
+    view = await edit(view, { kind: 'reorder', stop_id: route.stops[0]!.stop_id, position: 2 });
+    view = await edit(view, { kind: 'reset' });
+    expect(view).toEqual({
+      ...optimal,
+      plan: { ...optimal.plan, version: optimal.plan.version + 4 },
+    });
+    expect((await get(`?day=${DAY}`)).body).toEqual(view);
+  });
+});

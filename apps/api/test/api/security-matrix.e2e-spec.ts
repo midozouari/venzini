@@ -20,6 +20,7 @@ import {
   type CaseContext,
   cookieOf,
   DEMO_PASSWORD,
+  editablePlan,
   ROUTE_CASES,
   send,
 } from '../support/route-cases';
@@ -45,8 +46,9 @@ beforeAll(async () => {
   const { rows } = await db.query<{ id: string }>(
     "SELECT id FROM app_user WHERE login = 'youssef.t'",
   );
-  await db.end();
   ctx.userId = rows[0]!.id;
+  ctx.plan = await editablePlan(app, db);
+  await db.end();
 }, 120_000);
 
 afterAll(async () => {

@@ -23,6 +23,7 @@ import {
   type Caller,
   cookieOf,
   DEMO_PASSWORD,
+  editablePlan,
   newStation,
   ROUTE_CASES,
   type RouteCase,
@@ -82,6 +83,7 @@ beforeAll(async () => {
     "SELECT id FROM app_user WHERE login = 'youssef.t'",
   );
   ctx.userId = rows[0]!.id;
+  ctx.plan = await editablePlan(app, db);
 }, 120_000);
 
 afterAll(async () => {
@@ -177,6 +179,8 @@ describe('IDs in the path that PostgreSQL or Express cannot read (SEC-P6-01, SEC
 
   it('covers every route with an ID', () => {
     expect(withId.toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'EditsController.edit',
+      'EditsController.limits',
       'PlansController.byId',
       'StationsController.update',
       'TripsController.update',
@@ -199,7 +203,7 @@ describe('IDs in the path that PostgreSQL or Express cannot read (SEC-P6-01, SEC
 
   it.each(withId)('%s: a badly encoded ID → 404, with and without a session', async (key) => {
     const route = routes.get(key)!;
-    const method = route.method.toLowerCase() as 'get' | 'patch';
+    const method = route.method.toLowerCase() as 'get' | 'patch' | 'post';
     const path = route.path.replace(/:\w+/, '%FF');
     const from = logLines.length;
     for (const cookie of [undefined, await as(callerFor(route))]) {
@@ -218,13 +222,15 @@ describe('A03 SQL injection: query parameters', () => {
 
   it.each(withQuery)('%s: every payload in every parameter → 400, nothing leaked', async (key) => {
     const route = routes.get(key)!;
+    // The IDs of API-14 are free text: a payload is an unknown stop or fuel.
+    const status = key === 'EditsController.limits' ? 404 : 400;
     const base = ROUTE_CASES[key]!(ctx);
     for (const name of Object.keys(base.query!)) {
       for (const payload of SQL_PAYLOADS) {
         const req: RouteCase = { ...base, query: { ...base.query, [name]: payload } };
         const res = await send(app, route, req, await as(callerFor(route)));
         expectSafe(res, `${name}=${payload}`);
-        expect(res.status, `${name}=${payload}`).toBe(400);
+        expect(res.status, `${name}=${payload}`).toBe(status);
       }
     }
     await tablesStillThere();

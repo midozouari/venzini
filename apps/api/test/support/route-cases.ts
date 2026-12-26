@@ -3,8 +3,10 @@
 // case has no route, so a new route cannot be added without being tested for every role. The attack
 // tests (security-attacks.e2e-spec.ts) build their injection requests from the same cases.
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { CSRF_HEADER, CSRF_VALUE } from '@venzini/contracts';
+import { CSRF_HEADER, CSRF_VALUE, type PlanView } from '@venzini/contracts';
+import type { Client } from 'pg';
 import request from 'supertest';
+import { planCalls } from './plan-calls';
 import type { ScannedRoute } from './route-scan';
 
 /** The demo password of the seeded accounts in the API tests. */
@@ -17,6 +19,8 @@ export const CALLERS: readonly Caller[] = ['none', 'manager', 'dispatcher', 'adm
 export interface CaseContext {
   /** ID of a seeded account that only the matrix edits (youssef.t, a manager). */
   userId: string;
+  /** A plan that can be edited, on a day of its own; not set while the cases are only listed. */
+  plan?: PlanView;
   /** A new number on each call, for unique logins and station IDs. */
   next: () => number;
 }
@@ -43,6 +47,8 @@ export const newStation = (id: string) => ({
     { fuel_type_id: 'DIESEL', capacity_l: 40000, safety_stock_l: 8000, current_level_l: 14200 },
   ],
 });
+
+const firstStop = (c: CaseContext) => c.plan?.routes[0]?.stops[0];
 
 export const ROUTE_CASES: Record<string, (ctx: CaseContext) => RouteCase> = {
   'AuthController.login': () => ({ body: { login: 'sara.m', password: DEMO_PASSWORD } }),
@@ -92,10 +98,42 @@ export const ROUTE_CASES: Record<string, (ctx: CaseContext) => RouteCase> = {
   'PlansController.generate': () => ({ body: { delivery_day: '2026-11-03' } }),
   'PlansController.ofDay': () => ({ query: { day: '2026-11-03' } }),
   'PlansController.byId': () => ({ params: { id: 'PL-2211' } }),
+  // A stop dropped where it is: always valid, and it changes nothing, so the case can be sent again.
+  'EditsController.edit': (c) => {
+    const stop = firstStop(c);
+    return {
+      params: { id: c.plan?.plan.plan_id ?? 'x' },
+      body: {
+        kind: 'reorder',
+        expected_version: 1,
+        stop_id: stop?.stop_id ?? 'x',
+        position: stop?.stop_order ?? 1,
+      },
+    };
+  },
+  'EditsController.limits': (c) => ({
+    params: { id: c.plan?.plan.plan_id ?? 'x' },
+    query: {
+      stop: firstStop(c)?.stop_id ?? 'x',
+      fuel: firstStop(c)?.quantities[0]?.fuel_type_id ?? 'x',
+    },
+  }),
   'ForecastController.forecast': () => ({ query: { station: 'ST014', fuel: 'P95' } }),
   // Warehouse level, which both the manager and the dispatcher may read (D-17).
   'ForecastController.totals': () => ({ query: { level: 'warehouse', fuel: 'DIESEL' } }),
 };
+
+/** Makes `ctx.plan`, on a day no other case touches. */
+export async function editablePlan(app: NestExpressApplication, db: Client): Promise<PlanView> {
+  const day = '2026-11-04';
+  const calls = planCalls({
+    db,
+    http: () => request(app.getHttpServer()),
+    loginAs: async (role) => (await cookieOf(app, role))!,
+  });
+  await calls.copyResources(day);
+  return calls.generate(day);
+}
 
 /** The route's path with its `:params` filled in. */
 export function pathOf(route: ScannedRoute, params: Record<string, string> = {}): string {

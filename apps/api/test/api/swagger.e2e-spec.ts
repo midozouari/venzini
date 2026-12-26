@@ -1,6 +1,11 @@
 // Swagger docs (SDD 5.6, ADR-04): available outside production, a JSON 404 in production.
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { formatMessage, SaveResourcesRequest, UpdateTripRequest } from '@venzini/contracts';
+import {
+  formatMessage,
+  RouteEditRequest,
+  SaveResourcesRequest,
+  UpdateTripRequest,
+} from '@venzini/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestApp, TestSchema } from '../support/test-app';
@@ -115,6 +120,23 @@ describe('Swagger docs', () => {
       expect(examples(update)).toHaveLength(3);
       for (const value of examples(update))
         expect(UpdateTripRequest.safeParse(value).success).toBe(true);
+    });
+
+    it('documents API-13 and API-14, without the quantity edit of Build 3 (P7)', async () => {
+      const document = (await request(development.getHttpServer()).get('/api/docs-json')).body;
+      const edit = document.paths['/api/v1/plans/{id}/edits'].post;
+      const limits = document.paths['/api/v1/plans/{id}/limits'].get;
+      expect(edit.summary).toMatch(/^API-13 /);
+      expect(limits.summary).toMatch(/^API-14 /);
+      expect(Object.keys(edit.responses)).toContain('200');
+      const { schema, examples } = edit.requestBody.content['application/json'];
+      const { requestBody, summary, description } = edit;
+      const text = JSON.stringify({ requestBody, summary, description });
+      for (const kind of ['reorder', 'move', 'reset']) expect(text).toContain(`"${kind}"`);
+      expect(text).not.toMatch(/quantity|litres/);
+      expect(schema).toBeTruthy();
+      for (const { value } of Object.values(examples as Record<string, { value: unknown }>))
+        expect(RouteEditRequest.safeParse(value).success).toBe(true);
     });
 
     it('marks every operation with the vz_session cookie except the public ones (SDD 6.1.2)', async () => {
