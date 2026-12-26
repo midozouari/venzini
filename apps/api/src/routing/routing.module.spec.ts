@@ -10,7 +10,7 @@ describe('RoutingModule', () => {
     // Read from the module's metadata: since P6-T5 building the module needs the database (DataModule).
     const providers = Reflect.getMetadata('providers', RoutingModule) as unknown[];
     expect(providers).toContainEqual({ provide: PLAN_VALIDATOR, useClass: HardRulePlanValidator });
-    expect(Reflect.getMetadata('exports', RoutingModule)).toEqual([PLAN_VALIDATOR]);
+    expect(Reflect.getMetadata('exports', RoutingModule)).toContain(PLAN_VALIDATOR);
   });
 });
 

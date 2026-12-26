@@ -12,6 +12,7 @@ import type {
   RoutingResult,
   UnservedReason,
 } from './engine/routing-types';
+import type { NewPlan } from './plan-rows';
 import type { StoredPlan, StoredRoute, StoredStop } from './plan-view';
 
 type StoredCause = PlanNotes['unserved_causes'][number]['cause'];
@@ -121,4 +122,32 @@ function totalCost(storedUsd: number | null, routes: readonly PlannedRoute[]): C
   if (storedUsd === null) return null;
   const cents = routes.reduce((sum, r) => sum + (r.cost?.cents ?? 0), 0);
   return { ...costFromStored(storedUsd), cents, shownUsd: cents / 100 };
+}
+
+/** A stored plan as rows to write again: without its IDs, and without what is read from other tables. */
+export function storedRows(plan: StoredPlan): NewPlan {
+  const { time_limited, unserved, notes, total_km, total_minutes, total_litres, total_cost_usd } =
+    plan;
+  return {
+    time_limited,
+    unserved,
+    notes,
+    total_km,
+    total_minutes,
+    total_litres,
+    total_cost_usd,
+    routes: plan.routes.map(
+      ({
+        route_id: _route,
+        driver_name: _driver,
+        home_warehouse_id: _home,
+        compartment_sizes: _sizes,
+        stops,
+        ...route
+      }) => ({
+        ...route,
+        stops: stops.map(({ stop_id: _stop, station_name: _name, ...stop }) => stop),
+      }),
+    ),
+  };
 }

@@ -1,12 +1,14 @@
+import { isDeepStrictEqual } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { PlanNotes, PlanView, Route } from '@venzini/contracts';
 import { z } from 'zod';
 import { PrismaService } from '../core/prisma/prisma.service';
 import { fromDbDate, toDbDate } from '../data/dates';
 import type { Prisma } from '../generated/prisma/client';
-import type { NewPlan } from './plan-rows';
+import type { NewPlan, NewRoute, NewStop } from './plan-rows';
 import { PlanConstraints, PlanInputs } from './plan-inputs';
-import type { StoredPlan, StoredRoute, StoredStop } from './plan-view';
+import type { PlanSums, StoredPlan, StoredRoute, StoredStop } from './plan-view';
+import { storedRows } from './stored-result';
 import type { CurrentPlan } from './planning-problem';
 import type { RoutingProblem } from './engine/routing-types';
 
@@ -14,10 +16,14 @@ const StoredCompartments = z.array(
   Route.shape.load.shape.compartments.element.omit({ size_l: true }),
 );
 const RiskAffected = PlanView.shape.risks.element.shape.affected;
+const ModelVersions = z.record(z.string(), z.string());
 const RiskKind = PlanView.shape.risks.element.shape.type;
 
 /** What the service adds to the calculated rows (TBL-18). */
-export interface PlanHeader {
+export interface PlanHeader extends Pick<
+  StoredPlan,
+  'kind' | 'parent_plan_id' | 'status' | 'version'
+> {
   delivery_day: string;
   resource_version_id: string;
   data_version: string;
@@ -26,6 +32,7 @@ export interface PlanHeader {
   created_at: Date;
   /** The problem the plan was calculated from (plan.inputs). */
   inputs: RoutingProblem;
+  constraints: PlanConstraints;
 }
 
 /** What an edit, a limit or a re-plan starts from, besides the rows of the plan. */
@@ -33,7 +40,15 @@ export interface PlanBasis {
   /** Null for a plan made before the column: it cannot be edited (docs/phase-7-plan.md, Q5). */
   inputs: RoutingProblem | null;
   constraints: PlanConstraints;
+  data_version: string;
+  model_versions: Record<string, string>;
 }
+
+/** The unique key of a trip in its plan. */
+const tripKey = (r: Pick<NewRoute, 'tanker_id' | 'trip_no'>) => `${r.tanker_id}|${r.trip_no}`;
+
+/** IDs are a prefix and a number padded to a minimum width: the shorter one is the older one. */
+const byId = (a: string, b: string) => a.length - b.length || a.localeCompare(b);
 
 /** PlanRepository (MOD-ROUTE, SDD 5.2): the plan tables TBL-18 to TBL-21, and a read of TBL-22 risk. */
 @Injectable()
@@ -75,10 +90,7 @@ export class PlanRepository {
              ARRAY(SELECT next_stop_id() FROM generate_series(1, ${stops.length}::int)) AS stops`;
     const { plan_id, routes: routeIds, stops: stopIds } = ids!;
 
-    await tx.plan.updateMany({
-      where: { delivery_day, is_current: true },
-      data: { is_current: false },
-    });
+    await this.retireCurrent(header.delivery_day, tx);
     const { routes, ...rows } = plan;
     await tx.plan.create({
       data: {
@@ -86,11 +98,10 @@ export class PlanRepository {
         ...rows,
         delivery_day,
         plan_id,
-        kind: 'optimal',
-        status: 'draft',
         is_current: true,
         notes: PlanNotes.parse(plan.notes),
         inputs: PlanInputs.parse(header.inputs),
+        constraints: PlanConstraints.parse(header.constraints),
       },
     });
     await tx.route.createMany({
@@ -116,16 +127,106 @@ export class PlanRepository {
     return plan_id;
   }
 
+  /** The day's current plan stays stored, but is no longer the current one. */
+  async retireCurrent(day: string, tx: Prisma.TransactionClient): Promise<void> {
+    await tx.plan.updateMany({
+      where: { delivery_day: toDbDate(day), is_current: true },
+      data: { is_current: false },
+    });
+  }
+
+  /**
+   * Changes a stored plan in place to `rows`, with the same trips and stations, and makes it the current plan
+   * of its day. Only the trips and stops that differ are written; quantities never change here.
+   */
+  async update(
+    tx: Prisma.TransactionClient,
+    stored: StoredPlan,
+    rows: NewPlan,
+    header: Pick<StoredPlan, 'status' | 'version'>,
+  ): Promise<void> {
+    const { plan_id } = stored;
+    const { total_km, total_minutes, total_litres, total_cost_usd } = rows;
+    await tx.plan.updateMany({
+      where: { plan_id },
+      data: {
+        ...header,
+        is_current: true,
+        total_km,
+        total_minutes,
+        total_litres,
+        total_cost_usd,
+      },
+    });
+    const old = storedRows(stored);
+    const oldRoutes = new Map(old.routes.map((r) => [tripKey(r), r]));
+    const routeIds = new Map(stored.routes.map((r) => [tripKey(r), r.route_id]));
+    const oldStops = new Map(
+      stored.routes.flatMap((r, i) =>
+        r.stops.map((s, j) => [
+          s.station_id,
+          { stop_id: s.stop_id, trip: tripKey(r), row: old.routes[i]!.stops[j]! },
+        ]),
+      ),
+    );
+    for (const { stops, ...route } of rows.routes) {
+      const trip = tripKey(route);
+      const route_id = routeIds.get(trip)!;
+      const { stops: _stops, ...oldRoute } = oldRoutes.get(trip)!;
+      if (!isDeepStrictEqual(route, oldRoute))
+        await tx.route.updateMany({ where: { route_id }, data: route });
+      for (const stop of stops) {
+        const was = oldStops.get(stop.station_id)!;
+        if (was.trip !== trip || !isDeepStrictEqual(stop, was.row))
+          await this.moveStop(tx, was.stop_id, route_id, stop);
+      }
+    }
+  }
+
+  private async moveStop(
+    tx: Prisma.TransactionClient,
+    stop_id: string,
+    route_id: string,
+    { stop_order, est_arrival, wait_min, decision_status, decided_at }: NewStop,
+  ): Promise<void> {
+    await tx.stop.updateMany({
+      where: { stop_id },
+      data: { route_id, stop_order, est_arrival, wait_min, decision_status, decided_at },
+    });
+  }
+
+  /** The totals of a plan and its route costs, for the comparison with the plan edited from it. */
+  sums(planId: string, tx: Prisma.TransactionClient): Promise<PlanSums> {
+    return tx.plan
+      .findUniqueOrThrow({
+        where: { plan_id: planId },
+        select: {
+          total_km: true,
+          total_minutes: true,
+          total_cost_usd: true,
+          routes: { select: { cost_usd: true } },
+        },
+      })
+      .then((p) => ({
+        total_km: p.total_km.toNumber(),
+        total_minutes: p.total_minutes,
+        total_cost_usd: p.total_cost_usd?.toNumber() ?? null,
+        routes: p.routes.map((r) => ({ cost_usd: r.cost_usd?.toNumber() ?? null })),
+      }));
+  }
+
   /** What the plan was calculated from and what the manager fixed; null when there is no such plan. */
   async basis(planId: string, tx: Prisma.TransactionClient): Promise<PlanBasis | null> {
     const plan = await tx.plan.findUnique({
       where: { plan_id: planId },
-      select: { inputs: true, constraints: true },
+      select: { inputs: true, constraints: true, data_version: true, model_versions: true },
     });
     if (!plan) return null;
     return {
       inputs: plan.inputs === null ? null : PlanInputs.parse(plan.inputs),
       constraints: PlanConstraints.parse(plan.constraints),
+      data_version: plan.data_version,
+      model_versions: ModelVersions.parse(plan.model_versions),
     };
   }
 
@@ -138,10 +239,8 @@ export class PlanRepository {
     });
     if (!plan) return null;
     const stopsOf = await this.stops(planId, tx);
-    const risks = await tx.risk.findMany({
-      where: { plan_id: planId },
-      orderBy: { risk_id: 'asc' },
-    });
+    const risks = await tx.risk.findMany({ where: { plan_id: planId } });
+    risks.sort((a, b) => byId(a.risk_id, b.risk_id));
     return {
       plan_id: plan.plan_id,
       delivery_day: fromDbDate(plan.delivery_day),
@@ -242,6 +341,7 @@ export class PlanRepository {
             final_l,
           })),
         decision_status: s.decision_status,
+        decided_at: s.decided_at,
       };
       byRoute.set(s.route_id, [...(byRoute.get(s.route_id) ?? []), stop]);
     }

@@ -27,6 +27,14 @@ export class PlanLog {
     this.logger.info({ log: 'OBS-L5', ...line, validator: 'passed' }, 'plan generated');
   }
 
+  /** ERR-SYS-01 for an edit that fails the check of the PlanValidator: nothing was stored (FR-57). */
+  editWithheld(edit: { plan_id: string; kind: string }, violations: readonly Violation[]): void {
+    this.logger.error(
+      { log: 'OBS-L5', ...edit, validator: 'failed', violations },
+      'plan edit undone: its risks do not match its broken rules',
+    );
+  }
+
   /** ERR-SYS-02: the broken rules go to the log only, never to the client. */
   withheld(line: PlanningLine, violations: readonly Violation[]): void {
     this.logger.fatal(

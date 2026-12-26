@@ -9,7 +9,8 @@ import { Clock } from '../core/clock/clock';
 import { VenziniError } from '../core/errors/venzini-error';
 import { isDayLocked, lockDay } from '../core/prisma/day-lock';
 import type { SessionUser } from '../core/security/session-user';
-import { ALG05_VERSION } from '../cost/engine/cost-calculator';
+import { COST_CALCULATOR } from '../cost/cost.tokens';
+import { ALG05_VERSION, type CostCalculator } from '../cost/engine/cost-calculator';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
 import { missingForPlan } from '../explanation/plan-reasons';
 import type { ForecastEngine } from '../forecast/engine/forecast-engine';
@@ -43,6 +44,15 @@ import { PLAN_VALIDATOR } from './routing.tokens';
 
 /** plan.model_versions besides the forecast engine and the sentence catalogue (TBL-18). */
 const ENGINE_VERSIONS = { risk: ALG03_VERSION, routing: ALG04_VERSION, cost: ALG05_VERSION };
+
+/** A new optimal plan: no parent, nothing decided, nothing fixed by the manager. */
+const NEW_PLAN = {
+  kind: 'optimal',
+  parent_plan_id: null,
+  status: 'draft',
+  version: 1,
+  constraints: { fixed: [], rejected: [] },
+} as const satisfies Partial<PlanHeader>;
 
 /** The local date in Tunis, as YYYY-MM-DD: only for a network without any sales. */
 const localDate = (at: Date) =>
@@ -107,6 +117,7 @@ export class PlanService {
     @Inject(RISK_SCORER) private readonly scorer: RiskScorer,
     private readonly solver: PlanSolver,
     @Inject(PLAN_VALIDATOR) private readonly validator: PlanValidator,
+    @Inject(COST_CALCULATOR) private readonly cost: CostCalculator,
     private readonly resources: ResourceService,
     private readonly log: PlanLog,
     private readonly clock: Clock,
@@ -190,6 +201,7 @@ export class PlanService {
         created_by: actor.id,
         created_at: this.clock.now(),
         inputs: planning.problem,
+        ...NEW_PLAN,
       },
       rows,
       inputs.current,
@@ -215,11 +227,16 @@ export class PlanService {
     });
   }
 
-  private async view(planId: string, tx: Prisma.TransactionClient): Promise<PlanView> {
+  /** A plan as the client gets it, read in the caller's transaction; 404 ERR-API-01 for an unknown ID. */
+  async view(planId: string, tx: Prisma.TransactionClient): Promise<PlanView> {
     const plan = await this.plans.find(planId, tx);
     if (!plan) throw new VenziniError('ERR-API-01');
+    // The parent of an optimal plan is the plan it replaced (TBL-18), not a plan to compare with.
+    const optimalId = plan.kind === 'edited' ? plan.parent_plan_id : null;
     const fuels = await this.reference.fuelTypes(tx);
     return toPlanView(plan, {
+      optimal: optimalId === null ? null : await this.plans.sums(optimalId, tx),
+      compareCosts: (optimal, edited) => this.cost.compare(optimal, edited),
       fuelNames: new Map(fuels.map((f) => [f.fuel_type_id, f.name])),
       latestResourceVersionId: await this.resources.latestVersionId(plan.delivery_day, tx),
     });

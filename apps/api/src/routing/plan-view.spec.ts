@@ -9,7 +9,13 @@ import { inputsOf, station, tankForecasts } from '../testing/planning-kit';
 import type { RoutingResult } from './engine/routing-types';
 import { InsertionLocalSearchPlanner } from './engine/insertion-local-search-planner';
 import { planRows } from './plan-rows';
-import { type StoredPlan, type StoredRoute, toPlanView } from './plan-view';
+import {
+  type PlanSums,
+  type StoredPlan,
+  type StoredRoute,
+  toPlanView,
+  type ViewContext,
+} from './plan-view';
 import { type PlanningInputs, planningProblem } from './planning-problem';
 
 const cost = new Alg05CostCalculator();
@@ -54,13 +60,14 @@ function stored(over: Partial<StoredPlan> = {}): StoredPlan {
         ...s,
         stop_id: `S-${i}${j}`,
         station_name: `Station ${s.station_id}`,
-        decision_status: 'pending',
       })),
     })),
     ...over,
   };
 }
-const context = {
+const context: ViewContext = {
+  optimal: null,
+  compareCosts: (optimal, edited) => cost.compare(optimal, edited),
   fuelNames: new Map(inputs.fuels.map((f) => [f.fuel_type_id, f.name])),
   latestResourceVersionId: 'RV-1',
 };
@@ -233,5 +240,55 @@ describe('toPlanView', () => {
     });
     expect(view({ risks: [risk(false)] }).approval_blocked).toBe(false);
     expect(view({ risks: [risk(true)] }).approval_blocked).toBe(true);
+  });
+});
+
+describe('the comparison with the optimal plan (FR-43, FR-64, AC-16)', () => {
+  const sums = (km: number, minutes: number, costs: (number | null)[]): PlanSums => ({
+    total_km: km,
+    total_minutes: minutes,
+    total_cost_usd: costs.includes(null) ? null : costs.reduce<number>((a, c) => a + c!, 0),
+    routes: costs.map((cost_usd) => ({ cost_usd })),
+  });
+  const compared = (optimal: PlanSums | null, edited: PlanSums) => {
+    const [route] = stored().routes;
+    const routes = edited.routes.map((r) => ({ ...route!, ...r }));
+    return view({ ...edited, routes, kind: 'edited' }, { ...context, optimal }).comparison;
+  };
+
+  it('is null without an optimal plan to compare with', () => {
+    expect(compared(null, sums(10, 10, [1]))).toBeNull();
+  });
+
+  it('compares the shown costs: two routes of $1.005 are $2.00, not $2.01', () => {
+    expect(compared(sums(100, 200, [1.005, 1.005]), sums(110, 190, [1.005, 1.5]))).toEqual({
+      cost_optimal: 2,
+      cost_new: 2.5,
+      cost_diff: 0.5,
+      cost_diff_pct: 25,
+      km_diff_pct: 10,
+      minutes_diff_pct: -5,
+      why: 'The recommended plan was $0.50 cheaper and 10.0 km shorter.',
+    });
+  });
+
+  it.each([
+    ['cheaper but longer', sums(90, 200, [3])],
+    ['shorter but not cheaper', sums(110, 200, [2])],
+    ['the same', sums(100, 200, [2])],
+  ])('gives no reason when the recommended plan was %s', (_, edited) => {
+    expect(compared(sums(100, 200, [2]), edited)!.why).toBeNull();
+  });
+
+  it('leaves the cost fields empty when a cost is missing, and compares the rest (ERR-DATA-03)', () => {
+    expect(compared(sums(100, 200, [null, 1]), sums(110, 220, [null, 2]))).toEqual({
+      cost_optimal: null,
+      cost_new: null,
+      cost_diff: null,
+      cost_diff_pct: null,
+      km_diff_pct: 10,
+      minutes_diff_pct: 10,
+      why: null,
+    });
   });
 });

@@ -32,8 +32,10 @@ export interface NewStop extends Pick<
   | 'reason'
   | 'uncertain'
   | 'quantities'
+  | 'decision_status'
 > {
   est_arrival: Date;
+  decided_at: Date | null;
 }
 
 export interface NewRoute extends Pick<RouteView, 'tanker_id' | 'trip_no' | 'color' | 'segments'> {
@@ -135,6 +137,8 @@ function describer(
           fuelName: fuelName.get(risk.urgent.fuelTypeId) ?? null,
           levelL: risk.urgent.levelL,
         }),
+        decision_status: 'pending' as const,
+        decided_at: null,
         uncertain: deliveredForecasts(stop).some((f) => isUncertain(f.confidence)),
         quantities: [...stop.quantities]
           .sort((a, b) => fuelOrder.get(a.fuelTypeId)! - fuelOrder.get(b.fuelTypeId)!)

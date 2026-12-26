@@ -8,12 +8,12 @@ import { tankKey } from '../../src/risk/network-view';
 
 export const DAY = '2026-11-03';
 
-export function rowsOf(problem: RoutingProblem, result: RoutingResult): NewPlan {
+export function rowsOf(problem: RoutingProblem, result: RoutingResult, day = DAY): NewPlan {
   const fuels = [
     ...new Set(problem.stations.flatMap((s) => s.fuels.map((f) => f.fuelTypeId))),
   ].sort((a, b) => a.localeCompare(b));
   const inputs = {
-    day: DAY,
+    day,
     fuels: fuels.map((id) => ({ fuel_type_id: id, name: id })),
     tankers: problem.tankers.map((t) => ({ tanker_id: t.tankerId })),
   } as unknown as PlanningInputs;
@@ -66,7 +66,6 @@ export function asStored(plan: NewPlan, problem: RoutingProblem): StoredPlan {
           ...s,
           stop_id: `S-${i}-${j}`,
           station_name: s.station_id,
-          decision_status: 'pending',
         })),
       };
     }),

@@ -1,7 +1,13 @@
 // The PlanView of a stored plan (API-11, API-12, API-P2; SDD 5.6.4). Pure. Stored costs have 3 decimals and
 // shown ones 2; the shown total is the sum of the shown route costs, so the screen always adds up (AC-16).
 import type { PlanNotes, PlanView } from '@venzini/contracts';
-import { costFromStored } from '../cost/engine/cost-calculator';
+import {
+  changePct,
+  type Cost,
+  type CostCalculator,
+  costFromStored,
+} from '../cost/engine/cost-calculator';
+import { whyNotOptimal } from '../explanation/edit-reasons';
 import { costNote, warehouseFallbackReason } from '../explanation/plan-reasons';
 import { dataUnavailableReason } from '../explanation/risk-reasons';
 import type { NewPlan, NewRoute, NewStop } from './plan-rows';
@@ -10,7 +16,7 @@ type Header = PlanView['plan'];
 type RouteView = PlanView['routes'][number];
 type StopView = RouteView['stops'][number];
 
-export interface StoredStop extends NewStop, Pick<StopView, 'stop_id' | 'decision_status'> {
+export interface StoredStop extends NewStop, Pick<StopView, 'stop_id'> {
   station_name: string;
 }
 
@@ -41,8 +47,19 @@ export interface StoredPlan
   risks: PlanView['risks'];
 }
 
+/** What the comparison needs of a plan (FR-43). */
+export interface PlanSums extends Pick<
+  StoredPlan,
+  'total_km' | 'total_minutes' | 'total_cost_usd'
+> {
+  routes: readonly Pick<StoredRoute, 'cost_usd'>[];
+}
+
 /** What a plan needs besides its own rows. */
 export interface ViewContext {
+  /** The optimal plan an edited plan was copied from; null for any other plan. */
+  optimal: PlanSums | null;
+  compareCosts: CostCalculator['compare'];
   /** Fuel type ID → name. */
   fuelNames: ReadonlyMap<string, string>;
   /** The latest resource version of the plan's day; null when there is none. */
@@ -54,12 +71,42 @@ const shownUsd = (stored: number | null) =>
   stored === null ? null : costFromStored(stored).shownUsd;
 
 /** The sum of the shown route costs; null when a route has none (ERR-DATA-03). */
-function shownTotal(plan: StoredPlan): number | null {
+function shownTotal(plan: PlanSums): Cost | null {
+  const total = plan.total_cost_usd === null ? null : costFromStored(plan.total_cost_usd);
   // A plan kept only as a summary (the history of the sample data) has no routes to add up.
-  if (plan.routes.length === 0) return shownUsd(plan.total_cost_usd);
+  if (plan.routes.length === 0) return total;
   const costs = plan.routes.map((r) => r.cost_usd);
-  if (costs.some((c) => c === null)) return null;
-  return costs.reduce<number>((sum, c) => sum + costFromStored(c!).cents, 0) / 100;
+  if (total === null || costs.some((c) => c === null)) return null;
+  const cents = costs.reduce<number>((sum, c) => sum + costFromStored(c!).cents, 0);
+  return { ...total, cents, shownUsd: cents / 100 };
+}
+
+/** The cost part of the comparison: null where a cost is unknown (ERR-DATA-03). */
+function costsOf(from: Cost | null, to: Cost | null, compareCosts: CostCalculator['compare']) {
+  const known = {
+    cost_optimal: from?.shownUsd ?? null,
+    cost_new: to?.shownUsd ?? null,
+  };
+  if (!from || !to) return { ...known, cost_diff: null, cost_diff_pct: null };
+  const { diffUsd, diffPct } = compareCosts(from, to);
+  return { ...known, cost_diff: diffUsd, cost_diff_pct: diffPct };
+}
+
+/** FR-43, Eq. 28 and 29: the edited plan against its optimal plan, on the shown values. */
+function comparisonOf(
+  optimal: PlanSums,
+  edited: PlanSums,
+  compareCosts: CostCalculator['compare'],
+): PlanView['comparison'] {
+  const [from, to] = [shownTotal(optimal), shownTotal(edited)];
+  const km = (plan: PlanSums) => Math.round(plan.total_km * 100);
+  return {
+    ...costsOf(from, to, compareCosts),
+    // A plan of 0 km or 0 minutes has no stop, so there is nothing to edit in it.
+    km_diff_pct: changePct(km(optimal), km(edited)) ?? 0,
+    minutes_diff_pct: changePct(optimal.total_minutes, edited.total_minutes) ?? 0,
+    why: whyNotOptimal(from && to ? to.cents - from.cents : null, km(edited) - km(optimal)),
+  };
 }
 
 function routeView(r: StoredRoute): RouteView {
@@ -145,14 +192,14 @@ export function toPlanView(plan: StoredPlan, context: ViewContext): PlanView {
         km: plan.total_km,
         minutes: plan.total_minutes,
         litres: plan.total_litres,
-        cost_usd: shownTotal(plan),
+        cost_usd: shownTotal(plan)?.shownUsd ?? null,
       },
     },
     routes: plan.routes.map(routeView),
     unserved: plan.unserved,
     ...notesView(plan.notes, (fuel) => context.fuelNames.get(fuel) ?? fuel),
-    // The comparison of an edited plan comes with the edits (Phase 7); an optimal plan has none (FR-43).
-    comparison: null,
+    // An optimal plan has none (FR-43).
+    comparison: context.optimal && comparisonOf(context.optimal, plan, context.compareCosts),
     risks: plan.risks,
     approval_blocked: plan.risks.some((r) => r.blocks_approval),
   };

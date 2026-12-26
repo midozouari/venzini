@@ -33,6 +33,6 @@ import { PLAN_VALIDATOR } from './routing.tokens';
     PlanningInputRepository,
     PlanService,
   ],
-  exports: [PLAN_VALIDATOR],
+  exports: [PLAN_VALIDATOR, PlanLog, PlanRepository, PlanService],
 })
 export class RoutingModule {}

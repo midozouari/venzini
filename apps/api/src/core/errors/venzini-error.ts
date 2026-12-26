@@ -7,6 +7,8 @@ export interface VenziniErrorOptions<C extends ErrorCode> {
   details?: Record<string, unknown>;
   /** One of the code's other texts. */
   variant?: ErrorVariant<C>;
+  /** The unexpected error behind it: logged with its stack, never sent to the client. */
+  cause?: unknown;
 }
 
 /**
@@ -22,9 +24,9 @@ export class VenziniError<C extends ErrorCode = ErrorCode> extends Error {
   constructor(
     readonly code: C,
     readonly params: Record<string, string | number> = {},
-    { field, details, variant }: VenziniErrorOptions<C> = {},
+    { field, details, variant, cause }: VenziniErrorOptions<C> = {},
   ) {
-    super(code);
+    super(code, cause === undefined ? undefined : { cause });
     this.field = field;
     this.details = details;
     this.text = formatMessage(code, params, variant);
