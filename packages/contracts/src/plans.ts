@@ -152,6 +152,23 @@ const FallbackForecast = z.strictObject({
   confidence: z.number().int().min(0).max(100),
 });
 
+/** Why the routing engine left a fuel off the plan (FR-38): the values behind the sentence of `unserved`. */
+const UnservedCause = z.discriminatedUnion('code', [
+  z.strictObject({ code: z.literal('no_distance') }),
+  /** No warehouse named: none of them has the fuel. */
+  z.strictObject({ code: z.literal('no_stock'), warehouse_id: z.string().nullable() }),
+  z.strictObject({
+    code: z.literal('capacity'),
+    warehouse_id: z.string(),
+    need_l: z.number().int().min(0),
+    max_free_l: z.number().int().min(0),
+  }),
+  z.strictObject({
+    code: z.enum(['no_pair', 'compartments', 'window', 'depot_close']),
+    warehouse_id: z.string(),
+  }),
+]);
+
 /**
  * What a plan must remember and could not work out again later (column plan.notes, P6-T5). Codes and values
  * only: the sentences are made when the plan is read. Parsed when written and when read; an unknown key is
@@ -178,6 +195,12 @@ export const PlanNotes = z.strictObject({
   partly_served: z.array(PartlyServed).default([]),
   /** Available tankers without a driver of their warehouse (FR-35). */
   unpaired_tankers: z.array(z.string()).default([]),
+  /** One item per unserved fuel, so an edited plan can be checked again (P7). Empty in older plans. */
+  unserved_causes: z
+    .array(
+      z.strictObject({ station_id: z.string(), fuel_type_id: z.string(), cause: UnservedCause }),
+    )
+    .default([]),
   /** What is missing for the cost (ERR-DATA-03); empty when the cost is known. */
   cost_missing: z
     .array(

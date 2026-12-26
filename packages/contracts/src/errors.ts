@@ -42,6 +42,8 @@ export const ERRORS = {
     variants: {
       partly_decided:
         "Some deliveries for {day} are already decided, so a new plan can't be generated.",
+      // P7: approve all or reject all on a plan without any delivery.
+      nothing_to_decide: 'This plan has no delivery to decide.',
     },
   },
   'ERR-VAL-05a': {
@@ -78,12 +80,26 @@ export const ERRORS = {
     status: 422,
     level: 'warn',
     message: 'No feasible plan with these quantities: {constraint}.',
+    variants: {
+      // P7: an edit whose second trip would break BR-23; no risk type exists for it.
+      second_trip:
+        "This change can't be made: the second trip of tanker {tanker} would return after 22:00.",
+      // P7: the re-plan after a rejection (FR-82) is not possible; nothing was changed.
+      rejection: 'The delivery was not rejected: no plan can be made without it ({constraint}).',
+      // P7: a plan made before its inputs were kept.
+      no_inputs: "This plan can't be edited. Make a new plan first.",
+    },
   },
   'ERR-PLAN-04': {
     status: 409,
     level: 'warn',
     message:
       'Tanker {tanker} is overloaded: {load} L on a {capacity} L tanker. Remove {excess} L before approving.',
+    // P7: the total fits, its split into compartments does not (BR-31); {excess} is "1,000 L of Diesel".
+    variants: {
+      compartments:
+        'Tanker {tanker} is overloaded: its load does not fit its compartments. Remove {excess} before approving.',
+    },
   },
   'ERR-DATA-01': { status: 422, level: 'warn', message: 'Data unavailable for {station}.' },
   'ERR-DATA-02': {

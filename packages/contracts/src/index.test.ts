@@ -146,6 +146,18 @@ describe('PlanNotes: what a plan stores in plan.notes (P6-T5)', () => {
     ],
     unpaired_tankers: ['T-06'],
     cost_missing: [{ what: 'fuel_price' }, { what: 'consumption', tanker_id: 'T-03' }],
+    unserved_causes: [
+      {
+        station_id: 'ST005',
+        fuel_type_id: 'P95',
+        cause: { code: 'capacity', warehouse_id: 'WH-RIV', need_l: 9000, max_free_l: 4000 },
+      },
+      {
+        station_id: 'ST006',
+        fuel_type_id: 'DSL',
+        cause: { code: 'no_stock', warehouse_id: null },
+      },
+    ],
   };
 
   it('keeps the values as they are, and reads {} (a plan made before the column) as nothing noted', () => {
@@ -157,6 +169,7 @@ describe('PlanNotes: what a plan stores in plan.notes (P6-T5)', () => {
       partly_served: [],
       unpaired_tankers: [],
       cost_missing: [],
+      unserved_causes: [],
     });
   });
 
@@ -168,6 +181,7 @@ describe('PlanNotes: what a plan stores in plan.notes (P6-T5)', () => {
       'warehouse_fallbacks',
       'partly_served',
       'cost_missing',
+      'unserved_causes',
     ] as const;
     for (const key of lists) {
       const withExtra = { ...full, [key]: [{ ...full[key][0], reason: 'text' }] };
@@ -192,6 +206,14 @@ describe('PlanNotes: what a plan stores in plan.notes (P6-T5)', () => {
     [
       'a station with nothing missing',
       { data_unavailable: [{ ...full.data_unavailable[0], missing: [] }] },
+    ],
+    [
+      'a cause with a value of another cause',
+      {
+        unserved_causes: [
+          { ...full.unserved_causes[1], cause: { code: 'no_distance', warehouse_id: 'WH-RIV' } },
+        ],
+      },
     ],
     ['an unknown kind of missing cost', { cost_missing: [{ what: 'driver' }] }],
     [
