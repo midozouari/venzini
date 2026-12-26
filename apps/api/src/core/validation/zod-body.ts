@@ -20,7 +20,7 @@ export class ZodValidationPipe<S extends z.ZodType> implements PipeTransform<unk
     const result = this.schema.safeParse(value ?? {});
     if (result.success) return result.data;
     const failure = toValidationFailure(result.error);
-    throw new VenziniError(failure.code, failure.params, failure.field);
+    throw new VenziniError(failure.code, failure.params, { field: failure.field });
   }
 }
 

@@ -172,7 +172,7 @@ export class ForecastService {
       throw new VenziniError(
         'ERR-VAL-02',
         { field: 'Warehouse', rule: 'is only allowed at warehouse level' },
-        'warehouse',
+        { field: 'warehouse' },
       );
     const [latest, fuel, warehouses, stations] = await Promise.all([
       this.reference.latestSalesDate(),
@@ -374,7 +374,7 @@ export function referenceDate(asked: string | undefined, latest: string | null):
   if (asked === undefined || latest === null) return asked ?? latest;
   const earliest = addDays(latest, -REF_DATE_MAX_DAYS_BACK);
   const refuse = (rule: string) =>
-    new VenziniError('ERR-VAL-02', { field: 'Reference date', rule }, 'ref_date');
+    new VenziniError('ERR-VAL-02', { field: 'Reference date', rule }, { field: 'ref_date' });
   if (asked > latest) throw refuse(`can't be after ${displayDay(latest)}`);
   if (asked < earliest) throw refuse(`can't be before ${displayDay(earliest)}`);
   return asked;
