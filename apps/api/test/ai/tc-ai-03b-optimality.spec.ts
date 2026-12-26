@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { Alg05CostCalculator } from '../../src/cost/engine/cost-calculator';
 import { InsertionLocalSearchPlanner } from '../../src/routing/engine/insertion-local-search-planner';
-import { HardRulePlanValidator } from '../../src/routing/engine/plan-validator';
+import { HardRulePlanValidator } from '../../src/routing/engine/validator/plan-validator';
 import { compareKeys, type Keys, keysOf } from './result-objective';
 import type { RoutingProblem } from '../../src/routing/engine/routing-types';
 import {

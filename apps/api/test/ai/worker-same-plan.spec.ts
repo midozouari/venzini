@@ -2,7 +2,7 @@
 // TC-AI-03 (SC-03 as SC-03c, the variant that gives a plan). Copying to and from the thread loses nothing.
 import { afterAll, expect, it } from 'vitest';
 import type { AppConfig } from '../../src/core/config/config.schema';
-import { HardRulePlanValidator } from '../../src/routing/engine/plan-validator';
+import { HardRulePlanValidator } from '../../src/routing/engine/validator/plan-validator';
 import type { RoutingProblem } from '../../src/routing/engine/routing-types';
 import { createPlanner } from '../../src/routing/plan-engine';
 import { PlanSolver } from '../../src/routing/plan-solver';

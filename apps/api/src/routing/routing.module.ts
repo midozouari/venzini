@@ -4,7 +4,7 @@ import { DataModule } from '../data/data.module';
 import { ForecastModule } from '../forecast/forecast.module';
 import { ResourcesModule } from '../resources/resources.module';
 import { RiskModule } from '../risk/risk.module';
-import { HardRulePlanValidator } from './engine/plan-validator';
+import { HardRulePlanValidator } from './engine/validator/plan-validator';
 import { PlanLog } from './plan-log';
 import { PlanQueue } from './plan-queue';
 import { PlanRepository } from './plan.repository';

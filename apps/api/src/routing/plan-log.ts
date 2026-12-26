@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import type { Violation } from './engine/plan-validator';
+import type { Violation } from './engine/validator/violation';
 
 /** The planning line OBS-L5 (SDD 6.3): what a plan was made from and how it went; no user data. */
 export interface PlanningLine {

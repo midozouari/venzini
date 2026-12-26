@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { Alg05CostCalculator } from '../../cost/engine/cost-calculator';
 import { type KitProblem, type KitStation, kitProblem, oneDepot } from '../../testing/routing-kit';
 import { InsertionLocalSearchPlanner } from './insertion-local-search-planner';
-import { HardRulePlanValidator, type ViolationRule } from './plan-validator';
+import { HardRulePlanValidator } from './validator/plan-validator';
+import type { ViolationRule } from './validator/violation';
 import { FEASIBILITY_CHECKS, type FeasibilityCheck } from './route-planner';
 
 const st = (

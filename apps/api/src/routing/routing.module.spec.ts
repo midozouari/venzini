@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { kitProblem, oneDepot } from '../testing/routing-kit';
-import { HardRulePlanValidator } from './engine/plan-validator';
+import { HardRulePlanValidator } from './engine/validator/plan-validator';
 import { createPlanner } from './plan-engine';
 import { RoutingModule } from './routing.module';
 import { PLAN_VALIDATOR } from './routing.tokens';

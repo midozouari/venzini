@@ -6,7 +6,7 @@ import { performance } from 'node:perf_hooks';
 import { expect, it } from 'vitest';
 import { Alg05CostCalculator } from '../../src/cost/engine/cost-calculator';
 import { InsertionLocalSearchPlanner } from '../../src/routing/engine/insertion-local-search-planner';
-import { HardRulePlanValidator } from '../../src/routing/engine/plan-validator';
+import { HardRulePlanValidator } from '../../src/routing/engine/validator/plan-validator';
 import type { RoutingProblem } from '../../src/routing/engine/routing-types';
 import { problemOf, rawInstance } from '../ai/routing-instances';
 import { nfr24, quantile } from './routing-perf-kit';

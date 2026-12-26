@@ -1,11 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Alg05CostCalculator } from '../../cost/engine/cost-calculator';
-import { kitProblem } from '../../testing/routing-kit';
-import { InsertionLocalSearchPlanner } from './insertion-local-search-planner';
-import { HardRulePlanValidator, type ViolationRule } from './plan-validator';
-import type { PlannedRoute, RoutingProblem, RoutingResult } from './routing-types';
+import { Alg05CostCalculator } from '../../../cost/engine/cost-calculator';
+import { kitProblem } from '../../../testing/routing-kit';
+import { InsertionLocalSearchPlanner } from '../insertion-local-search-planner';
+import { HardRulePlanValidator } from './plan-validator';
+import type { ViolationRule } from './violation';
+import type { PlannedRoute, RoutingProblem, RoutingResult } from '../routing-types';
 
 // A plan with two warehouses, a second trip, two fuels and a fallback: W1 runs out of Diesel after S1, so
 // S3 gets its Diesel from W2 (TPL-FB-01); S4 does not fit T1's compartments with S1 and S2 and takes T1's
@@ -314,6 +315,16 @@ describe('PlanValidator: one broken plan per rule (ERR-SYS-02 when any is found)
     expect(broken(mutate)).toContain(rule);
   });
 
+  it.each(cases)('on an edited plan too, unless a risk shows it: %s', (name, rule, mutate) => {
+    const p = structuredClone(problem) as RoutingProblem;
+    const r = structuredClone(plan) as RoutingResult;
+    mutate(p, r);
+    const found = validator.checkEdited(p, plan, r, []).map((v) => v.rule);
+    // The load of a trip and a late arrival are what an edit may break: then the missing risk is reported.
+    const byEdit = rule === 'BR-06' || rule === 'BR-07';
+    expect(found, name).toContain(byEdit ? 'FR-62' : rule);
+  });
+
   it('FR-38 accepts a true no_stock reason: W1 has no Diesel left (99 L pass, 100 L do not)', () => {
     const named = (left: number) =>
       broken((p, r) => {
@@ -355,9 +366,14 @@ describe('PlanValidator: one broken plan per rule (ERR-SYS-02 when any is found)
 });
 
 describe('PlanValidator independence', () => {
-  it('imports only the shared types, never the planner code it checks', () => {
-    const source = readFileSync(join(__dirname, 'plan-validator.ts'), 'utf8');
-    const imports = [...source.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
-    expect(imports).toEqual(['./routing-types']);
+  it('imports only the shared types and its own files, never the planner code it checks', () => {
+    const files = readdirSync(__dirname).filter((f) => !f.endsWith('.spec.ts'));
+    expect(files.length).toBeGreaterThan(5);
+    const own = files.map((f) => `./${f.replace('.ts', '')}`);
+    for (const file of files) {
+      const source = readFileSync(join(__dirname, file), 'utf8');
+      const imports = [...source.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
+      expect(['../routing-types', ...own], file).toEqual(expect.arrayContaining(imports));
+    }
   });
 });
