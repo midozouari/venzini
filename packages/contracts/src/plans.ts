@@ -119,13 +119,16 @@ export const PlanRisk = z.object({
 });
 export type PlanRisk = z.infer<typeof PlanRisk>;
 
+/** The edited plan against its optimal plan (FR-43). The cost fields are null without a cost (ERR-DATA-03). */
 export const Comparison = z.object({
-  cost_optimal: Usd,
-  cost_new: Usd,
-  cost_diff: Usd,
-  cost_diff_pct: z.number(),
+  cost_optimal: Usd.nullable(),
+  cost_new: Usd.nullable(),
+  cost_diff: Usd.nullable(),
+  cost_diff_pct: z.number().nullable(),
   km_diff_pct: z.number(),
   minutes_diff_pct: z.number(),
+  /** FR-64, TPL-WHY-01: why the edited plan was not the recommended one; null when that is not true. */
+  why: z.string().nullable(),
 });
 
 /** A fuel that comes from another warehouse because the closest one has none left (FR-34). */
@@ -254,32 +257,53 @@ export const PlanDayQuery = z.object({ day: LocalDate });
 const ExpectedVersion = z.number().int().min(1);
 const Position = z.number().int().min(1);
 
+const ReorderRequest = z.strictObject({
+  kind: z.literal('reorder'),
+  expected_version: ExpectedVersion,
+  stop_id: z.string().min(1),
+  position: Position,
+});
+const MoveRequest = z.strictObject({
+  kind: z.literal('move'),
+  expected_version: ExpectedVersion,
+  stop_id: z.string().min(1),
+  to_route_id: z.string().min(1),
+  position: Position,
+});
+const QuantityRequest = z.strictObject({
+  kind: z.literal('quantity'),
+  expected_version: ExpectedVersion,
+  stop_id: z.string().min(1),
+  fuel_type_id: z.string().min(1),
+  litres: z.number().int('must be a whole number').min(0, 'must be 0 or more'),
+  confirm_replace_route_edits: z.boolean().optional(),
+});
+const ResetRequest = z.strictObject({
+  kind: z.literal('reset'),
+  expected_version: ExpectedVersion,
+});
+
 /** API-13 edit: the kind decides the schema (SDD 5.6.4). */
 export const EditRequest = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('reorder'),
-    expected_version: ExpectedVersion,
-    stop_id: z.string().min(1),
-    position: Position,
-  }),
-  z.strictObject({
-    kind: z.literal('move'),
-    expected_version: ExpectedVersion,
-    stop_id: z.string().min(1),
-    to_route_id: z.string().min(1),
-    position: Position,
-  }),
-  z.strictObject({
-    kind: z.literal('quantity'),
-    expected_version: ExpectedVersion,
-    stop_id: z.string().min(1),
-    fuel_type_id: z.string().min(1),
-    litres: z.number().int('must be a whole number').min(0, 'must be 0 or more'),
-    confirm_replace_route_edits: z.boolean().optional(),
-  }),
-  z.strictObject({ kind: z.literal('reset'), expected_version: ExpectedVersion }),
+  ReorderRequest,
+  MoveRequest,
+  QuantityRequest,
+  ResetRequest,
 ]);
 export type EditRequest = z.infer<typeof EditRequest>;
+
+/** The edits the API answers so far: the quantity edit comes with P7 Build 3. */
+export const RouteEditRequest = z.discriminatedUnion(
+  'kind',
+  [ReorderRequest, MoveRequest, ResetRequest],
+  {
+    error: ({ input }) =>
+      (input as { kind?: unknown } | undefined)?.kind === 'quantity'
+        ? 'quantity changes are not available yet'
+        : undefined,
+  },
+);
+export type RouteEditRequest = z.infer<typeof RouteEditRequest>;
 
 export const LimitsQuery = z.object({ stop: z.string().min(1), fuel: z.string().min(1) });
 

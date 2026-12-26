@@ -596,13 +596,23 @@ function fillCompartments(
 
 export function comparePlans(opt: PlanCalc, ed: PlanCalc): NonNullable<PlanView['comparison']> {
   const pct = (a: number, b: number) => round1(((a - b) / b) * 100);
+  const costDiff = roundHalfEven(ed.totals.cost - opt.totals.cost, 2); // Eq. (28)
+  const kmDiff = roundHalfEven(ed.totals.km - opt.totals.km, 2);
   return {
     cost_optimal: opt.totals.cost,
     cost_new: ed.totals.cost,
-    cost_diff: roundHalfEven(ed.totals.cost - opt.totals.cost, 2), // Eq. (28)
+    cost_diff: costDiff,
     cost_diff_pct: pct(ed.totals.cost, opt.totals.cost), // Eq. (29)
     km_diff_pct: pct(ed.totals.km, opt.totals.km),
     minutes_diff_pct: pct(ed.totals.minutes, opt.totals.minutes),
+    // FR-64: said only when it is true.
+    why:
+      costDiff > 0 && kmDiff > 0
+        ? fillTemplate('TPL-WHY-01', {
+            usd: formatUsd(costDiff),
+            km: kmDiff < 0.1 ? `${kmDiff.toFixed(2)} km` : `${round1(kmDiff).toFixed(1)} km`,
+          })
+        : null,
   };
 }
 

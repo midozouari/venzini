@@ -448,6 +448,37 @@ describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 
     ]);
   });
 
+  it('an edit keeps only the approvals it does not change; a reset too (D-23, P7)', async () => {
+    const plan = await generate();
+    let version = 1;
+    for (const station of ['ST012', 'ST009']) {
+      const res = await call(
+        'POST',
+        `/plans/PL-2211/stops/${stopOf(plan, station).stop_id}/decision`,
+        { decision: 'approve', expected_version: version },
+      );
+      version = StopDecisionResponse.parse(res.body).plan.version;
+    }
+    const moved = PlanView.parse(
+      (
+        await call('POST', '/plans/PL-2211/edits', {
+          kind: 'move',
+          expected_version: version,
+          stop_id: stopOf(plan, 'ST012').stop_id,
+          to_route_id: routeOf(plan, 'T-02').route_id,
+          position: 2,
+        })
+      ).body,
+    );
+    const decisions = (v: PlanView) => ['ST012', 'ST009'].map((s) => stopOf(v, s).decision_status);
+    expect(decisions(moved)).toEqual(['pending', 'approved']);
+    const reset = await call('POST', `/plans/${moved.plan.plan_id}/edits`, {
+      kind: 'reset',
+      expected_version: moved.plan.version,
+    });
+    expect(decisions(PlanView.parse(reset.body))).toEqual(['pending', 'approved']);
+  });
+
   it('reorder on T-03 → RISK-04 medium; reorder on T-01 → no risk; stale version → ERR-API-03', async () => {
     const plan = await generate();
     const t03 = await call('POST', `/plans/PL-2211/edits`, {

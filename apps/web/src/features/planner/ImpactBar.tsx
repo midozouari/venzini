@@ -21,6 +21,8 @@ import { cn } from '@/lib/utils';
 import { sortedRisks } from './edit';
 import { formatDuration } from './RouteList';
 
+/** A cost, or that it is unknown (ERR-DATA-03). */
+const usdText = (n: number | null) => (n === null ? 'Not available' : formatUsd(n));
 const signedUsd = (n: number) => `${n < 0 ? '−' : '+'}${formatUsd(Math.abs(n))}`;
 
 // eslint-disable-next-line complexity -- MVP baseline P2-T8 (11)
@@ -62,21 +64,21 @@ export function ImpactBar({
         {cmp ? (
           <>
             <p className="mt-0.5 flex items-baseline gap-2 whitespace-nowrap tabular-nums text-ink">
-              <span className="text-section">{formatUsd(cmp.cost_new)}</span>
-              <span className="text-body font-semibold">
-                {signedUsd(cmp.cost_diff)} ({formatSignedPct(cmp.cost_diff_pct)})
-              </span>
+              <span className="text-section">{usdText(cmp.cost_new)}</span>
+              {cmp.cost_diff !== null && cmp.cost_diff_pct !== null ? (
+                <span className="text-body font-semibold">
+                  {signedUsd(cmp.cost_diff)} ({formatSignedPct(cmp.cost_diff_pct)})
+                </span>
+              ) : null}
             </p>
             <p className="text-caption tabular-nums text-muted">
-              Optimal {formatUsd(cmp.cost_optimal)} · distance {formatSignedPct(cmp.km_diff_pct)} ·
+              Optimal {usdText(cmp.cost_optimal)} · distance {formatSignedPct(cmp.km_diff_pct)} ·
               time {formatSignedPct(cmp.minutes_diff_pct)}
             </p>
           </>
         ) : (
           <p className="mt-0.5 flex items-baseline gap-2 whitespace-nowrap tabular-nums text-ink">
-            <span className="text-section">
-              {totals.cost_usd !== null ? formatUsd(totals.cost_usd) : 'Not available'}
-            </span>
+            <span className="text-section">{usdText(totals.cost_usd)}</span>
             <span className="text-caption text-muted">Optimal plan, no changes</span>
           </p>
         )}
