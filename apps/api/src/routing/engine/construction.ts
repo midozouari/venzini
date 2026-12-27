@@ -52,7 +52,8 @@ export function loadOf(stops: readonly StopLoad[]): Load {
   for (const s of stops)
     for (const q of s.quantities)
       byFuel.set(q.fuelTypeId, (byFuel.get(q.fuelTypeId) ?? 0) + q.litres);
-  return [...byFuel.entries()].sort((a, b) => byText(a[0], b[0]));
+  // A fuel the manager set to 0 keeps its row at the stop and loads nothing.
+  return [...byFuel.entries()].filter(([, l]) => l > 0).sort((a, b) => byText(a[0], b[0]));
 }
 
 const totalOf = (load: Load) => load.reduce((s, [, l]) => s + l, 0);

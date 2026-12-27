@@ -5,6 +5,12 @@ import { http } from 'msw';
 import { api, fail, json, readQuery, route } from '../http';
 import { store } from '../store';
 
+/** The names of today, beside those of the entry: the search finds both, as the API does. */
+const namesToday = (stationId: string | null, managerId: string) => [
+  store.state.stations.find((s) => s.station_id === stationId)?.name ?? '',
+  store.state.users.find((u) => u.id === managerId)?.full_name ?? '',
+];
+
 const TUNIS_OFFSET_MS = 60 * 60_000;
 const localDate = (iso: string) =>
   new Date(Date.parse(iso) + TUNIS_OFFSET_MS).toISOString().slice(0, 10);
@@ -33,10 +39,20 @@ export const decisionHandlers = [
             [
               e.station_id ?? '',
               e.manager.full_name,
-              String(e.original_recommendation['station_name'] ?? ''),
+              'station_name' in e.original_recommendation
+                ? e.original_recommendation.station_name
+                : '',
+              ...namesToday(e.station_id, e.manager.id),
             ].some((v) => v.toLowerCase().includes(text)),
         )
-        .sort((a, b) => b.decided_at.localeCompare(a.decided_at)); // newest first (FR-73)
+        // Newest first (FR-73), then the plan entry, the station and the entry ID, as the API.
+        .sort(
+          (a, b) =>
+            b.decided_at.localeCompare(a.decided_at) ||
+            Number(b.scope === 'plan') - Number(a.scope === 'plan') ||
+            (a.station_id ?? '').localeCompare(b.station_id ?? '') ||
+            a.entry_id.localeCompare(b.entry_id),
+        );
 
       const items: DecisionListItem[] = entries
         .slice((q.page - 1) * q.page_size, q.page * q.page_size)

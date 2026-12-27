@@ -4016,5 +4016,320 @@ Entry 124 – P6: review findings fixed, end of Phase 6
   ```
 
 * What Claude Code gave back (1–2 lines): The 16 findings fixed without the parts marked later, the login and `%FF` faults confirmed by a test and fixed, the later items in the backlog. New item for later: a NUL character in a free-text body field answers 500 (SEC-P6-05).
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Accepted. Phase 6 is merged: PR 24, merge commit 167e143, CI on main green. I then asked for the plan of Phase 7.
 * How I verified it (tests, manual trace, diff): each new test was seen failing without what it protects; every plan of the 4 scenarios, the 10 and the 20 known instances and TC-AI-03 is identical before and after; the old and new validator agree on 5,100 broken plans; lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, the full e2e and gitleaks.
+
+
+Entry 125 – P7: plan of the decisions phase (edits, risks, limits, decisions, history)
+
+* Prompt (exact):
+
+  ```text
+  New chat. Phase 7: edits, risks, limits, explanations, decisions and history (tracker P7-T1 to P7-T7). PLAN ONLY: write no code, then STOP. Follow rule 6 of CLAUDE.md.
+
+  START
+  - Update main, check it is at 167e143 with a clean tree, create the branch phase-7-decisions from it.
+  - Log this as Entry 125 (append only) and record the Phase 6 merge in Entry 124: PR 24, merge commit 167e143, CI on main green. Commit nothing yet.
+
+  READ, by searching first and only the needed lines: SDD 5.6.4 (API-13, API-14), 5.6.5 (API-15 to API-18), 5.9.6 to 5.9.8 (ALG-06, ALG-07, ALG-08), SEQ-03 to SEQ-06, SM-01, SM-02, TBL-18 to TBL-24, 5.10.3, NFR-01, NFR-14, NFR-26; SRS 6.11 to 6.14 (FR-55 to FR-82) and the business rules they name; the lines "Phase 7" of docs/backlog.md; the plan, decision and edit parts of packages/contracts and of the mock handlers; plan.service.ts, plan.repository.ts, planning-problem.ts and the triggers of the decision log migration.
+
+  WRITE THE PLAN in docs/phase-7-plan.md, section by section as you decide, so a compaction loses nothing. Keep it under 300 lines.
+
+  DECIDE AND PROPOSE (one recommendation each, with the reason and the SDD or SRS line)
+  a. An edited plan may break rules (overload, missed window) and must still be stored. What the validator checks then: the arithmetic must always be right, while the broken rules must be exactly those shown as risks.
+  b. Reorder and move: when the affected trips leave, what happens to the tanker's second trip, and how an emptied trip is handled.
+  c. A quantity edit builds a new optimal plan with fixed litres (FR-59). How the engine receives fixed litres without weakening its rules, what ERR-PLAN-03 names, and whether earlier edited quantities stay fixed at the next edit, at a reset and after a rejection.
+  d. A rejection makes a new plan without the station (FR-82). Where "rejected for this day" is remembered so that no later plan brings the station back, how approvals are kept or returned to pending (D-23), and what happens when several stations are rejected one after the other.
+  e. Which plan is the "optimal" one in the comparison after an edit, a quantity edit, a reset and a rejection.
+  f. A plan with no stops, and a day where everything is rejected: when is the day decided and locked.
+  g. What the decision log stores so that an entry can be understood years later without the other tables, and how a failed log write cancels the decision (ERR-SYS-04).
+  h. Which of these actions use the plan queue and the worker, which only take the row lock, and how NFR-01 (an edit within 1 s) is met. Check SEC-P6-03 again here.
+  i. The items of the backlog marked "Phase 7 (start)": which ones to do first, because the new code needs them, and which can wait.
+
+  THE PLAN ALSO GIVES
+  - The builds: at most 4, each small enough for one chat, in an order where each one can be tested alone. For each: files, migration if any, endpoints, tests.
+  - The tests: decision tables for approve and reject, every state transition of SM-01 and SM-02, the boundary values of the severities (60/61 minutes, 10% and 25%, overload by 1 L), each binding limit of ALG-07, version conflicts with two real connections, the immutable log, the role matrix, parity with the mock, the flows of UC-06, UC-07 and UC-08.
+  - Every place where the SDD, the SRS, the mock and the code disagree.
+  - Risks, and your questions, the important ones first.
+
+  Not in this phase: connecting the screens (Phase 8) and the machine learning model (Phase 9). Keep it as simple as the requirements allow.
+  ```
+
+* What Claude Code gave back (1–2 lines): docs/phase-7-plan.md: the nine decisions with one recommendation each, the builds, the tests, the disagreements between the documents and the code, the risks and the questions. No code, nothing committed.
+* What I accepted / rejected / changed: the plan, with "yes" to its seven questions.
+* How I verified it (tests, manual trace, diff): plan only: each point is traced to its line in the SDD, the SRS, the mock or the code.
+
+
+Entry 126 – Build 1 of Phase 7: groundwork and calculations
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-7-decisions (from main 167e143). Follow rule 6 of CLAUDE.md. Expected uncommitted changes: docs/phase-7-plan.md and docs/prompt_log.md only. If there is anything else, STOP and tell me. Read docs/phase-7-plan.md first; it is the reference for all of Phase 7.
+
+  The plan is approved, with "yes" to its seven questions. Write that at the top of the plan file (status, date, the seven answers). Log this as Entry 126 (append only).
+
+  The tracker tasks, to put in the plan: T1 Edits (API-13: reorder, move, quantity, reset); T2 ALG-06 Risk analysis (edit against optimal, overload blocks approval); T3 ALG-07 Limits (API-14: maximum quantity and binding limit); T4 ALG-08 Explanations (template catalogue filled with data values); T5 Decisions (API-15, API-16: one transaction with the log); T6 History (API-17, API-18); T7 Tests and CI (version conflicts, log immutability, decision tables, coverage).
+
+  DIRECT BUILD of Build 1 only: groundwork and calculations, no endpoint, as in sections 1 (a, b, i), 2 and 3 of the plan. Do NOT start Build 2.
+
+  ORDER
+  1. The four refactors, one at a time. After each one, every existing number stays identical: SC-01, SC-02, SC-03c, SC-04, the 10 and the 20 instances and TC-AI-03, compared as complete plans. If one changes, STOP.
+  2. The migration (inputs, constraints), tested on a database that already has plans, decided ones included. Generation saves the inputs. Measure their size for the seed and for 100 stations.
+  3. The recalculation of edited trips and the stored result, with the proof that rows → result → rows gives the same plan.
+  4. ALG-06 (risks) and ALG-07 (limits), pure, then the sentences (ALG-08).
+  5. The validator's groups for edited plans.
+
+  POINTS I WILL CHECK
+  - An edit followed by its opposite gives exactly the optimal numbers again.
+  - Every boundary value of the "Severities" row of the plan has a test.
+  - The two examples of SDD 5.9.7 (ST014: 8,000 L, tanker; ST010: 6,300 L, tank) are tests.
+  - Each risk removed and each false risk added is caught by the validator.
+  - Every number and name of each new sentence is found in the data (TC-AI-04b).
+  - The old and the new validator give the same answers on randomly broken plans.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip and build, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), the plan file included, push, open a draft pull request into main, and watch its checks.
+  - If a number changes, the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, the size of the inputs, the new sentences, test counts, coverage, commits, the CI result, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): Build 1 of Phase 7, without any endpoint: the four refactors, the migration (`plan.inputs`, `plan.constraints`), the recalculation of edited trips, the stored result, ALG-06 (seven risks), ALG-07 (four limits), their sentences (tpl-1.5.0) and the validator for edited plans. The plan of Phase 7 is approved and in `docs/phase-7-plan.md`.
+* What I accepted / rejected / changed: accepted, with everything listed under "done differently"; Build 2 follows.
+* How I verified it (tests, manual trace, diff): 160 complete plans the same before and after the refactors; 6,000 randomly broken plans with the same answers from the old and the new validator; 2,412 edits of 20 plans undone to exactly the optimal numbers, and checked by the validator with risks removed and added; rows → result → rows on the database; the pinned hash of the data set comes back when only the catalogue version and the empty `unserved_causes` are undone. Unit 1,512, API 1,051, coverage of the API 97.96% of statements; lint, format, typecheck, knip, build and gitleaks pass.
+
+
+Entry 127 – Build 2 of Phase 7: reorder, move, reset and limits
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-7-decisions (last commit b566bcf). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-7-plan.md first (sections 1 a, b, e, f, h, i; 2; 3 Build 2; 4; 5), then only the files Build 2 needs.
+
+  Build 1 is accepted, with everything listed under "done differently". Log this as Entry 127 (append only; you may also fill the "accepted" lines of Entries 125 and 126).
+
+  DIRECT BUILD of Build 2 only: API-13 for reorder, move and reset, and API-14, with the shared write path (locks, version, status rule, approvals kept), the comparison and risks in the plan view, the mock corrections and the parity table. Do NOT start Build 3: the quantity edit is refused as not available yet and is not announced in Swagger.
+
+  ORDER
+  1. plan-write: day lock, then row lock, then version, the status function and the "approval kept" function, each with unit tests.
+  2. The repository and the service of the edits (plan_edit, risk), then reset.
+  3. API-13 and API-14, roles, CSRF, error texts.
+  4. comparison, why, risks and approval_blocked in the plan view.
+  5. The mock and the parity table, then the UC-06 flow without quantities.
+
+  POINTS I WILL CHECK
+  - The first edit copies the plan and leaves the optimal one unchanged in the database, row by row. A reset brings back exactly that plan, with a higher version.
+  - An edit and a "Make a new plan" at the same moment: never a lost edit, tested with two real connections. The two race tests of QA-P6-05 are here too.
+  - The same version sent twice: one 200 and one 409.
+  - An overload by 1 L is accepted, gives RISK-01 and approval_blocked true; moving the station back removes it.
+  - An approved stop returns to pending when only its tanker or only its arrival changes, and stays approved otherwise. Approvals given on the edited plan survive a reset when nothing changed for them, and are never taken from an older plan.
+  - A dropped stop at its own place writes nothing.
+  - Any failure in the middle leaves every table unchanged, and the user gets a clear error.
+  - A plan without inputs (PL-2211) gives the clear message, never a 500.
+  - What the plan view shows (totals, comparison, risks, reasons) equals what the engine calculated, field by field.
+  - NFR-01: 100 scripted edits on the seed and on the 100-station network, median, p95 and maximum, against the 250 ms budget. Reported next to the target.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the e2e tests of the planner, with nothing else running, and gitleaks on the staged files.
+  - If everything passes and the speed target is met: commit in logical commits (no AI attribution), push, and watch the checks of PR 25.
+  - If the approved plan has to change, a target is missed, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, the speed table, test counts, coverage, commits, the CI result, new deviations, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): API-13 for reorder, move and reset, and API-14, with the shared write path (day lock, row lock, version, status rule, approvals kept), the comparison and the risks in the plan view, the corrected mock and the parity table of the edits. The quantity edit is refused until Build 3.
+* What I accepted / rejected / changed: accepted, with its six own choices (now marked approved in `sdd-deviations.md`); Build 3 follows.
+* How I verified it (tests, manual trace, diff): The database compared row by row before and after a first edit and a reset; races with two real connections (edit against new plan, the same version twice); failures forced in the middle leave every table unchanged; the plan view compared field by field with the engine; the mock and the API give the same answers on the parity table. Speed of API-13, 100 edits each: 110 ms at the 95th percentile on the seed, 131 ms on 100 stations (budget 250 ms). Unit 1,606, API 1,150, planner e2e 111 in three browsers, coverage of the API 98.07% of statements; lint, format, typecheck, knip and build pass.
+
+
+Entry 128 – Build 3 of Phase 7: quantities, re-plans and queue limits
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-7-decisions (last commit fc761ac). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-7-plan.md first (sections 1 c, d, e, f, h; 2; 3 Build 3; 4; 5), then only the files Build 3 needs.
+
+  Build 2 is accepted, with its six own choices: mark them approved in sdd-deviations.md. Log this as Entry 128 (append only; fill the "accepted" line of Entry 127).
+
+  DIRECT BUILD of Build 3 only: the fixed litres in the engine, the quantity edit (API-13), the re-plan service for a rejected station (service level, no endpoint yet), and the queue limits. Do NOT start Build 4.
+
+  ORDER
+  1. Engine and validator: fixedL, the first key, the second try with fixed stations first (alg04-1.1.0). Then STOP CONDITION: without fixed litres, SC-01, SC-02, SC-03c, SC-04, the 10 and 20 instances and TC-AI-03 give exactly the same complete plans. If one changes, STOP and tell me.
+  2. plan.constraints: written, read and copied from plan to plan, with its strict schema.
+  3. replan(plan, constraints): newest resources, calculation outside any transaction, everything checked again under the locks, approvals kept or returned to pending.
+  4. The quantity edit through API-13, with the maximum checked again on the server, then the rejection re-plan at service level, then the carry-over change.
+  5. The queue limits: one job per user, at most 5 waiting, 429 beyond.
+  6. The mock, the parity table, Swagger, and the UC-06 flow with quantities.
+
+  POINTS I WILL CHECK
+  - A fixed fuel gets exactly its litres, or the edit is refused with ERR-PLAN-03 naming the station, the fuel, the litres and the reason. Never rounded, never reduced silently.
+  - Every stop of SC-01 to SC-04 set to its own maximum, one at a time: how many are refused although a plan exists. If there is one, use the fallback of the plan (start the search from the current routes) and measure again.
+  - Maximum accepted, maximum + 1 L refused by a direct API call, for each of the three limits.
+  - 0 litres for one fuel, then for both: the stop leaves the plan with its true reason, and the litres can be raised again when only one fuel was at 0.
+  - Fixed litres survive another quantity edit, a reorder, a reset and a rejection; "Make a new plan" clears them.
+  - Three rejections in a row (service level): no rejected station ever comes back, and none is carried over to the next day.
+  - After one rejection on SC-01 to SC-04: how many approvals are kept and how many return to pending. Report the numbers, do not tune anything.
+  - Route edits are replaced only with confirm_replace_route_edits.
+  - A failed or refused re-plan leaves every table unchanged, and the next request works.
+  - Two users at the same time, one user twice, and a sixth waiting job.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the e2e tests of the planner, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 25.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof and numbers, the time of a quantity edit, test counts, coverage, commits, the CI result, new deviations, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): the fixed litres in the engine and the validator (`alg04-1.1.0`), the quantity edit of API-13 with its re-plan, the re-plan after a rejection at service level (no endpoint yet), the carry-over change, the queue limits, the mock, the parity table, Swagger and the UC-06 flow with quantities.
+* What I accepted / rejected / changed: Build 3 accepted with its seven choices. One correction: a re-plan also lists the approved stations that are no longer served (`no_longer_served`), and the next day is tested after three rejections.
+* How I verified it (tests, manual trace, diff): 154 complete plans without fixed litres are the same before and after; each of the 106 delivered fuels of SC-01, SC-02, SC-03c and SC-04 set to its own maximum, none refused; maximum accepted and maximum + 1 L refused by the API for the tanker, the tank and the warehouse; every table compared before and after a refused or failed re-plan; two users, one user twice and a sixth waiting job over HTTP. Unit 1,676, API 1,199, e2e of the planner and related screens 75 in three browsers, coverage of the API 98.19% of statements; lint, format, typecheck, knip and build pass.
+
+
+Entry 129 – Build 4a of Phase 7: approve and reject, with the decision log
+
+* Prompt (exact):
+
+  ```text
+  We are on branch phase-7-decisions (last commit be1db05). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-7-plan.md first (sections 1 d, e, f, g, h; 2; 3 Build 4; 4 decision table, SM-01, SM-02, log; 5), then only the files this build needs.
+
+  Build 3 is accepted with its seven choices: mark them approved in sdd-deviations.md. Log this as Entry 129 (append only; fill the "accepted" line of Entry 128).
+
+  Build 4 is split in two chats. DIRECT BUILD of Build 4a only: API-15 and API-16 with the decision log. Do NOT start 4b (API-17, API-18, the UC-08 flow, the end of the phase). Write this split in the plan file.
+
+  ORDER
+  1. The strict snapshot schemas and the pure snapshots (original, final, edits in force, risks shown, input versions).
+  2. The append-only log repository (append only; reads come in 4b).
+  3. The decision service: approve one, reject one (with the re-plan of Build 3), approve all, reject all, the status rule and the day lock, in one transaction each.
+  4. The controller, roles, CSRF, the note (NUL character included), error texts.
+  5. The mock, the 409 cases of the parity table, then the UC-07 flow.
+
+  ONE CORRECTION OF BUILD 3
+  - replan gets a new list, no_longer_served: every station that was approved in the old plan and has no stop in the new one, with its risk level. An approved delivery must never disappear without the manager being told. Contract, API, mock and a deviation row.
+  - Test the next day after THREE rejections, not one.
+
+  POINTS I WILL CHECK
+  - Every column R1 to R9 of the decision table has a test, and every refusal leaves all tables unchanged.
+  - Every arrow of SM-01 and SM-02 has a test, the refused ones too.
+  - The log write is made to fail on the first, a middle and the last entry: nothing at all is stored, ERR-SYS-04, fatal log without personal data.
+  - Approve all on a 5-action plan: 5 approved, 6 entries, resources locked, the dispatcher can no longer change them, and the trips appear in API-P3.
+  - Everything rejected one by one, and reject all: the day is decided and locked, with no trips.
+  - An overload of 1 L blocks that tanker's two trips and approve all; the other tankers can be approved.
+  - No stop is ever approved without its log entry: checked with a query over the whole test database.
+  - An entry can be understood alone: rename the station, the driver and the manager afterwards, and the entry still says what was true.
+  - Two managers at the same moment: same stop, two different stops, approve against move, approve all against new resources (50 times). Exactly one wins, nothing is half written.
+  - UPDATE, DELETE and TRUNCATE on the log are refused, as venzini_app and as the owner.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the e2e tests of the recommendations page, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 25.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, test counts, coverage, commits, the CI result, new deviations, and anything done differently.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): API-15 and API-16 (approve or reject one delivery or all of them) with the append-only decision log, the lock of the day, the list `no_longer_served`, the mock, the 409 cases of the parity table and the UC-07 flow.
+* What I accepted / rejected / changed: Build 4a accepted with its seven choices. The first one (resources saved just before approve all) follows SDD 5.10.3: a clarification, not a deviation.
+* How I verified it (tests, manual trace, diff): every column R1 to R9 and every arrow of SM-01 and SM-02 through the API, the refused ones with all tables compared before and after; the log write made to fail on the first, a middle and the last entry; decisions at the same moment as other decisions, a move and a save of resources (50 rounds); a query over the whole test database finds no decision without its entry. Unit 1,728, API 1,340, e2e of the approvals page 18, all passing.
+
+
+Entry 130 – Build 4b of Phase 7: the decision history and the end of the build work
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-7-decisions (last commit 21dba09). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-7-plan.md first (section 3 Build 4, "History details" and the split; section 4), then SDD 5.6.5 API-17 and API-18 and FR-73 only, then only the files this build needs.
+
+  Build 4a is accepted with its seven choices: mark them approved in sdd-deviations.md. For the first one (resources saved just before approve all), write that it follows SDD 5.10.3, so it is a clarification and not a deviation. Log this as Entry 130 (append only; fill the "accepted" line of Entry 129).
+
+  DIRECT BUILD of Build 4b: API-17 and API-18, the UC-08 flow and the end of the build work of Phase 7. Do NOT run /phase-review: it gets its own chat.
+
+  ORDER
+  1. The reads of the log repository: list and get only. Still no method that changes or deletes an entry.
+  2. API-17: filters from, to, type, station, user, q, page and page_size, as the plan says.
+  3. API-18: the full entry, snapshots included.
+  4. The mock and the parity table of both, then the UC-08 flow.
+  5. The two speed measurements, then the documents.
+
+  POINTS I WILL CHECK
+  - Each filter alone, then combined; from = to; from after to is refused; the first and last minute of a Tunis day are in the right day.
+  - Pages never overlap and never lose an entry, also when many entries have the same second. A page after the last one is empty, with the right total.
+  - % and _ in the search are plain characters, a NUL character answers 400, and SQL injection attempts find nothing.
+  - A user or entry ID that is not a UUID gives an empty list or 404, never 500.
+  - The labels "as recommended", "modified" and "not dispatched" are right for: an approval without change, a moved delivery, a changed quantity, a rejection, and a plan entry. The type filter gives the same answer as the label.
+  - After renaming a station and a manager, tell me what the list, the search and the full entry show, and why.
+  - The three roles can read both; without a session, 401; PUT, PATCH and DELETE do not exist on these paths.
+  - The seeded entries and the new ones are both readable with the strict schemas of 4a.
+  - NFR-20: API-17 with 10,000 entries, median, p95 and maximum, limit 200 ms, without and with filters and search. If an index is missing, show the query plan before and after.
+  - NFR-19 for a rejection: 30 rejections over HTTP, median and maximum, limit 10 s.
+  - The 10,000 entries are removed after the test, without weakening the protection of the log in the product.
+
+  END OF THE BUILD WORK
+  - Go through every line of sections 3 and 4 of the plan (the four builds) and give me a table: done with its test, or missing. Build what is small and missing. Tell me the rest.
+  - Update the docs that Phase 7 changed.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the FULL e2e tests, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 25.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, the table of the plan, the speeds, test counts, coverage, commits, the CI result, new deviations, and anything done differently.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): API-17 (list with filters, search and pages) and API-18 (the full entry), read-only for the three roles, with the mock, the parity table and the UC-08 flow; both speeds measured; every line of the plan checked, three missing tests built (TC-AI-04 precision and recall, TC-FR-82, the blocked approval in the UC-06 flow); documents updated.
+* What I accepted / rejected / changed: Build 4b accepted with its six choices (now marked approved in `sdd-deviations.md`). The phase review follows, and 13 of its 22 findings are fixed before the merge.
+* How I verified it (tests, manual trace, diff): each filter alone, in pairs and together against the 30 sample entries; the first and last millisecond of a Tunis day; 250 entries in two seconds read by 7, 50 and 200 per page; SQL injection, NUL, `%` and `_`, IDs that are no UUID; the labels of real decisions compared with the type filter; a station and a manager renamed through the API. Two 500 answers prevented (a day in the year 0000, 1 Jan of the year 1). 30 rejections: median 696 ms, max 797 ms (limit 10 s). API-17 with 10,000 entries: slowest case median 80 ms, p95 98 ms, max 104 ms (limit 200 ms). API tests 1,456, e2e 263 in three browsers (1 skipped), coverage of the API 98.29% of statements; lint, format, typecheck, knip and build pass.
+
+
+Entry 131 – Phase 7 review: 13 findings fixed, and the merge
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-7-decisions (last commit 23f9e42). Follow rule 6 of CLAUDE.md. The tree must hold only the uncommitted files of the Phase 7 review (docs/reviews/phase-7/, docs/reviews/metrics.md, docs/report-notes.md); if there is anything else, STOP and tell me. Read docs/reviews/phase-7/phase-review.md first, then in the three other review files only the findings named below, then only the files they name.
+
+  Build 4b is accepted with its six choices: mark them approved in sdd-deviations.md, and add them in one short paragraph to the Phase 7 section of docs/report-notes.md. Log this as Entry 131 (append only; fill the "accepted" line of Entry 130). Commit the review files first, unchanged except for that paragraph.
+
+  DIRECT BUILD: fix these 13 findings, tests first, in this order.
+  1. QA-P7-01: a plan without a known cost: move, move back, approve, read the entry; also a quantity edit and a rejection.
+  2. QA-P7-02: the delivery window in the log: the plan's own window after the station changed, and today's for a plan without inputs. Break the code on purpose once, to prove the test fails, then put it back.
+  3. QA-P7-03: a note is trimmed; an empty one is stored as no note. API and mock, same rule.
+  4. QA-P7-04: the two missing causes of a refused rejection. For a day outside the 7 forecast days, the manager sent no day, so do not answer an error about a field "delivery day": answer 422 ERR-PLAN-03 with a reason they can understand. Same for a quantity edit. API-11 does not change. Write the deviation.
+  5. QA-P7-05: the three tests check what their name says.
+  6. CQ-P7-01: the reset dialog tells the truth about approvals.
+  7. CQ-P7-03: replan returns its result, no more outer variables, the edit ID is taken once. No change of behaviour: do it after 1 to 5 are green, and change no test for it, except calls to the changed function.
+  8. SEC-P7-02: plan_edit is append-only by database rights, with its role test. First check the seed, db:reset and the test helpers.
+  9. SEC-P7-03: a maximum length for the IDs.
+  10. SEC-P7-01: no code change; write the accepted risk in sdd-deviations.md, with the queue limits that already protect it.
+  11. CQ-P7-10, CQ-P7-11, CQ-P7-12: comments, unused exports, one deviation row for the names.
+
+  NOT NOW: put CQ-P7-02, 04, 05, 06, 07, 08, 09, 13 and 14 in the backlog for Phase 8, one line each, with their ID.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the FULL e2e tests, with nothing else running, and gitleaks on the staged files.
+  - If a test finds a real bug: fix it when it is small and clear, and tell me. Otherwise STOP before committing.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 25.
+
+  MERGE, only when every check of PR 25 is green on the last commit:
+  - Write the final description of the PR (what was built, the numbers, the review result), mark it ready, and merge it into main with a merge commit, like PR 24. No force push, no bypass of a check.
+  - Watch CI on main until the end. If it fails, STOP and tell me; do not repair main directly.
+  - Update the local main. Do not start Phase 8.
+
+  Report: a table with the 13 findings (what was done, its proof), any bug found, test counts, coverage, commits, the CI results of the PR and of main, the merge commit, and new deviations.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the 13 findings fixed: new tests for plans without a cost and for the delivery window in the log, a trimmed note, a clear refusal when the day of a plan is over, a true reset dialog, a simpler re-plan, `plan_edit` append-only by database rights, IDs of 40 characters at most; one accepted risk and the names of the SDD written down; nine findings in the backlog for Phase 8.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): each test written first and seen failing where the code was wrong; the window code broken on purpose in two ways (without the plan's own window, open and close swapped): 2 tests fail each time, then put back. The first full run had 2 failures in the SQL injection tests: a payload of more than 40 characters used as an ID now answers 400 instead of 404 or an empty list; the expectation was corrected, no bug. API tests 1,487, unit tests 1,790 (1,317 of the API), e2e 263 in three browsers (1 skipped), coverage of the API 98.33% of statements and 95.61% of branches; lint, format, typecheck, knip and build pass; gitleaks on each commit.

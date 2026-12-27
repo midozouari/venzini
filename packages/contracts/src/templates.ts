@@ -1,6 +1,6 @@
 // Fixed explanation sentences with typed blanks (ALG-08, D-11). No text is generated.
 
-export const TEMPLATE_CATALOG_VERSION = 'tpl-1.4.0';
+export const TEMPLATE_CATALOG_VERSION = 'tpl-1.6.0';
 
 export const TEMPLATES = {
   'TPL-FC-01': 'Recent {fuel} sales average {litres} per day on {weekday}s.',
@@ -67,12 +67,23 @@ export const TEMPLATES = {
   'TPL-UNS-COMPARTMENTS': 'the delivery does not fit the tanker compartments left at {warehouse}',
   'TPL-UNS-WINDOW': 'no tanker of {warehouse} can add it and keep every delivery on time',
   'TPL-UNS-DEPOT': 'no tanker of {warehouse} can add it and be back by the depot closing time',
+  // tpl-1.5.0 (P7): the {reason} of a station whose quantities the manager set to 0 (FR-58).
+  'TPL-UNS-ZERO': 'the manager set its quantity to 0',
+  // tpl-1.6.0 (P7): why litres set by the manager cannot be delivered, only in ERR-PLAN-03 (FR-59).
+  'TPL-UNS-SHORT': 'no warehouse has all of it left',
+  'TPL-UNS-TANK': 'the tank has only {free} of free space',
+  'TPL-UNS-DATA': 'no data is available for this tank',
+  // A full sentence of its own: a rejected delivery is not promised for tomorrow (FR-82).
+  'TPL-UNS-02': 'Not dispatched: the manager rejected this delivery.',
   'TPL-FB-01': '{station} gets {fuel} from {warehouse} today: {nearest} has none left.',
   'TPL-TRIP-01': 'Plan for {date} decided: {n} trips to record.',
   'TPL-TRIP-02': 'Tanker {tanker} makes a second trip, leaving at {time} after reloading.',
   'TPL-TRIP-03': 'Trip {trip} cancelled: {reason}.',
   'TPL-EDIT-01':
     'Tanker {tanker} is overloaded: {load} on a {capacity} tanker. Remove {excess} before approving.',
+  // tpl-1.5.0 (P7): the total fits but its split does not (BR-31), so {excess} names the fuel to reduce.
+  'TPL-EDIT-01C':
+    'Tanker {tanker} is overloaded: its load does not fit its compartments. Remove {excess} before approving.',
   'TPL-EDIT-02': '{station} may run out of {fuel} {minutes} min before the tanker arrives.',
   'TPL-EDIT-03': '{station} would be reached at {time}, outside its {open}–{close} window.',
   'TPL-EDIT-04': 'This change makes {station} arrive {minutes} min later than planned.',
@@ -80,7 +91,16 @@ export const TEMPLATES = {
   'TPL-EDIT-06': 'This change adds {amount} ({pct}) of time to the plan.',
   'TPL-EDIT-07': 'This change adds {amount} ({pct}) of cost to the plan.',
   'TPL-WHY-01': 'The recommended plan was {usd} cheaper and {km} shorter.',
-  'TPL-LIM-01': 'Max for this stop: {max}. {limit_detail}.',
+  // One text per binding limit (FR-75, SDD 5.9.8): tanker, tank, warehouse, tank level unknown.
+  'TPL-LIM-01':
+    'Max for this stop: {max}. Tanker {tanker} has {free} left for {fuel} ({capacity} capacity, {assigned} already assigned).',
+  'TPL-LIM-02': "Max for this stop: {max}. The station's tank has {free} of free space.",
+  'TPL-LIM-03': 'Max for this stop: {max}. {warehouse} has {free} of {fuel} left.',
+  'TPL-LIM-04': 'Max for this stop: not available. The tank level of {station} is unknown.',
+  // The edits of a decision in the history (FR-80).
+  'TPL-HIST-01': 'Moved {station} to stop {position} on tanker {tanker}.',
+  'TPL-HIST-02': 'Moved {station} to tanker {tanker}, stop {position}.',
+  'TPL-HIST-03': 'Set {station} {fuel} to {litres}.',
 } as const;
 
 export type TemplateId = keyof typeof TEMPLATES;

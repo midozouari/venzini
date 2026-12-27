@@ -3,6 +3,11 @@
 // Each group uses its own delivery day, so no test depends on another one's plans.
 import { formatMessage, PlanNotes, PlanView, Resources } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
+import { editedRows } from '../../src/routing/plan-rows';
+import { PlanRepository } from '../../src/routing/plan.repository';
+import { storedResult } from '../../src/routing/stored-result';
+import { readable } from '../ai/plan-rows-kit';
+import { engineFields, routeFields, tunisMin } from '../support/plan-fields';
 import { DAY, usePlanSuite } from '../support/plan-suite';
 
 const plans = usePlanSuite();
@@ -11,9 +16,6 @@ const { suite, solver, generate, post, get, copyResources, saveResources, decide
 
 const LAST_DAY = '2026-11-09';
 const stopsOf = (v: PlanView) => v.routes.flatMap((r) => r.stops);
-/** Minutes after 00:00 Tunis time (UTC+01:00) of the delivery day. */
-const tunisMin = (iso: string, day = DAY) =>
-  (Date.parse(iso) - Date.parse(`${day}T00:00:00+01:00`)) / 60_000;
 const sumCents = (v: PlanView) =>
   v.routes.reduce((sum, r) => sum + Math.round(r.totals.cost_usd! * 100), 0);
 /** A plan without what a new generation always changes: its IDs. */
@@ -26,6 +28,28 @@ const withoutIds = (v: PlanView) => ({
     stops: r.stops.map((s) => ({ ...s, stop_id: '' })),
   })),
 });
+
+/** P7: the stored rows give back the engine's result, and that result gives the same rows. */
+async function expectReadBack(planId: string): Promise<void> {
+  const repository = suite.app.get(PlanRepository);
+  const { plan, basis } = await repository.snapshot(async (tx) => ({
+    plan: (await repository.find(planId, tx))!,
+    basis: (await repository.basis(planId, tx))!,
+  }));
+  const result = storedResult(plan, basis.inputs!);
+  expect(readable(result)).toEqual(readable(solver.result));
+  const { time_limited, unserved, notes, routes } = plan;
+  expect(editedRows(plan.delivery_day, plan, result)).toEqual({
+    time_limited,
+    unserved,
+    notes,
+    total_km: plan.total_km,
+    total_minutes: plan.total_minutes,
+    total_litres: plan.total_litres,
+    total_cost_usd: plan.total_cost_usd,
+    routes,
+  });
+}
 
 describe('API-11 on SC-01 (03 Nov 2026)', () => {
   let made: PlanView;
@@ -52,8 +76,29 @@ describe('API-11 on SC-01 (03 Nov 2026)', () => {
     expect(made.comparison).toBeNull();
   });
 
+  it('rows → result → rows gives the same plan, from the database (P7)', async () => {
+    await expectReadBack(made.plan.plan_id);
+  });
+
   it('the shown total is the sum of the shown route costs (AC-16)', () => {
     expect(Math.round(made.plan.totals.cost_usd! * 100)).toBe(sumCents(made));
+  });
+
+  it('keeps the problem it was calculated from, exactly, and never shows it (P7)', async () => {
+    const plans = suite.app.get(PlanRepository);
+    const basis = await plans.snapshot((tx) => plans.basis(made.plan.plan_id, tx));
+    expect(basis).toMatchObject({ data_version: expect.stringMatching(/^dv-/) as string });
+    expect({ inputs: basis?.inputs, constraints: basis?.constraints }).toStrictEqual({
+      inputs: solver.problem,
+      constraints: { fixed: [], rejected: [] },
+    });
+    const body = (await get(`/${made.plan.plan_id}`)).body as object;
+    expect(Object.keys(body)).not.toContain('inputs');
+    expect(JSON.stringify(body)).not.toContain('kmHundredths');
+    expect(await plans.snapshot((tx) => plans.basis('PL-none', tx))).toBeNull();
+    // The seeded draft was made before the column: it has none (docs/phase-7-plan.md, Q5).
+    const seeded = await plans.snapshot((tx) => plans.basis('PL-2211', tx));
+    expect(seeded?.inputs).toBeNull();
   });
 
   it('what is read back equals what the engine calculated, field by field', async () => {
@@ -65,61 +110,7 @@ describe('API-11 on SC-01 (03 Nov 2026)', () => {
       minutes: result.totals.minutes,
       litres: result.totals.litres,
     });
-    expect(
-      read.routes.map((r) => ({
-        tankerId: r.tanker_id,
-        tripNo: r.trip_no,
-        driverId: r.driver.driver_id,
-        warehouseId: r.home_warehouse_id,
-        departureMin: tunisMin(r.est_departure),
-        returnMin: tunisMin(r.est_return),
-        kmHundredths: Math.round(r.totals.km * 100),
-        minutes: r.totals.minutes,
-        litres: r.totals.litres,
-        shownUsd: r.totals.cost_usd,
-        segments: r.segments.map((g) => ({ ...g, km: Math.round(g.km * 100) })),
-        compartments: r.load.compartments,
-        stops: r.stops.map((x) => ({
-          stationId: x.station_id,
-          order: x.stop_order,
-          arrivalMin: tunisMin(x.est_arrival),
-          waitMin: x.wait_min,
-          quantities: Object.fromEntries(x.quantities.map((q) => [q.fuel_type_id, q.final_l])),
-        })),
-      })),
-    ).toEqual(
-      result.routes.map((r) => ({
-        tankerId: r.tankerId,
-        tripNo: r.tripNo,
-        driverId: r.driverId,
-        warehouseId: r.warehouseId,
-        departureMin: r.departureMin,
-        returnMin: r.returnMin,
-        kmHundredths: r.kmHundredths,
-        minutes: r.minutes,
-        litres: r.litres,
-        shownUsd: r.cost!.shownUsd,
-        segments: r.segments.map((g) => ({
-          from: g.from,
-          to: g.to,
-          km: g.kmHundredths,
-          minutes: g.minutes,
-        })),
-        compartments: r.compartments.map((c) => ({
-          position: c.position,
-          size_l: c.sizeL,
-          fuel_type_id: c.fuelTypeId,
-          litres: c.litres,
-        })),
-        stops: r.stops.map((x) => ({
-          stationId: x.stationId,
-          order: x.order,
-          arrivalMin: x.arrivalMin,
-          waitMin: x.waitMin,
-          quantities: Object.fromEntries(x.quantities.map((q) => [q.fuelTypeId, q.litres])),
-        })),
-      })),
-    );
+    expect(routeFields(read)).toEqual(engineFields(result));
     const costs = await suite.db.query<{ cost_usd: string }>(
       'SELECT cost_usd FROM route WHERE plan_id = $1 ORDER BY tanker_id, trip_no',
       [made.plan.plan_id],
@@ -184,9 +175,9 @@ describe('API-11 on SC-01 (03 Nov 2026)', () => {
         model_versions: {
           forecast: 'fc-stat-1.0.0',
           risk: 'alg03-1.0.0',
-          routing: 'alg04-1.0.0',
+          routing: 'alg04-1.1.0',
           cost: 'alg05-1.0.0',
-          templates: 'tpl-1.4.0',
+          templates: 'tpl-1.6.0',
         },
         login: 'sara.m',
       },
@@ -402,6 +393,12 @@ describe('FR-11, FR-12: resources saved after the plan', () => {
     expect(plan.warehouse_fallbacks.map(({ reason: _reason, ...f }) => f)).toEqual(
       notes.warehouse_fallbacks,
     );
+    // The codes behind the sentences of the unserved fuels, for the checks of an edit (P7).
+    expect(notes.unserved_causes.map((u) => [u.station_id, u.fuel_type_id])).toEqual(
+      plan.unserved.map((u) => [u.station_id, u.fuel_type_id]),
+    );
+    expect(notes.unserved_causes.some((u) => u.cause.code === 'no_stock')).toBe(true);
+    await expectReadBack(plan.plan.plan_id);
   });
 });
 

@@ -4,8 +4,9 @@ import { DataModule } from '../data/data.module';
 import { ForecastModule } from '../forecast/forecast.module';
 import { ResourcesModule } from '../resources/resources.module';
 import { RiskModule } from '../risk/risk.module';
-import { HardRulePlanValidator } from './engine/plan-validator';
+import { HardRulePlanValidator } from './engine/validator/plan-validator';
 import { PlanLog } from './plan-log';
+import { PlanMaker } from './plan-maker';
 import { PlanQueue } from './plan-queue';
 import { PlanRepository } from './plan.repository';
 import { PlanService } from './plan.service';
@@ -13,6 +14,7 @@ import { PlanSolver } from './plan-solver';
 import { PlanWorkerStarter } from './plan-worker-starter';
 import { PlanningInputRepository } from './planning-input.repository';
 import { PlansController } from './plans.controller';
+import { ReplanService } from './replan.service';
 import { PLAN_VALIDATOR } from './routing.tokens';
 
 /**
@@ -31,8 +33,10 @@ import { PLAN_VALIDATOR } from './routing.tokens';
     PlanWorkerStarter,
     PlanRepository,
     PlanningInputRepository,
+    PlanMaker,
     PlanService,
+    ReplanService,
   ],
-  exports: [PLAN_VALIDATOR],
+  exports: [PLAN_VALIDATOR, PlanLog, PlanRepository, PlanService, ReplanService],
 })
 export class RoutingModule {}

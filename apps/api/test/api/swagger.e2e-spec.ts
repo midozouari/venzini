@@ -1,6 +1,13 @@
 // Swagger docs (SDD 5.6, ADR-04): available outside production, a JSON 404 in production.
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { formatMessage, SaveResourcesRequest, UpdateTripRequest } from '@venzini/contracts';
+import {
+  formatMessage,
+  EditRequest,
+  PlanDecisionRequest,
+  SaveResourcesRequest,
+  StopDecisionRequest,
+  UpdateTripRequest,
+} from '@venzini/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestApp, TestSchema } from '../support/test-app';
@@ -115,6 +122,60 @@ describe('Swagger docs', () => {
       expect(examples(update)).toHaveLength(3);
       for (const value of examples(update))
         expect(UpdateTripRequest.safeParse(value).success).toBe(true);
+    });
+
+    it('documents API-13, with its four kinds, and API-14 (P7)', async () => {
+      const document = (await request(development.getHttpServer()).get('/api/docs-json')).body;
+      const edit = document.paths['/api/v1/plans/{id}/edits'].post;
+      const limits = document.paths['/api/v1/plans/{id}/limits'].get;
+      expect(edit.summary).toMatch(/^API-13 /);
+      expect(limits.summary).toMatch(/^API-14 /);
+      expect(Object.keys(edit.responses)).toContain('200');
+      const { schema, examples } = edit.requestBody.content['application/json'];
+      const { requestBody, summary, description } = edit;
+      const text = JSON.stringify({ requestBody, summary, description });
+      for (const kind of ['reorder', 'move', 'quantity', 'reset'])
+        expect(text).toContain(`"${kind}"`);
+      expect(Object.keys(examples)).toHaveLength(4);
+      expect(schema).toBeTruthy();
+      for (const { value } of Object.values(examples as Record<string, { value: unknown }>))
+        expect(EditRequest.safeParse(value).success).toBe(true);
+    });
+
+    it('documents API-15 and API-16 with valid examples (P7)', async () => {
+      const { paths } = (await request(development.getHttpServer()).get('/api/docs-json')).body;
+      for (const [path, id, schema, names] of [
+        ['stops/{stopId}/decision', 'API-15', StopDecisionRequest, ['approve', 'reject']],
+        ['decision', 'API-16', PlanDecisionRequest, ['approve_all', 'reject_all']],
+      ] as const) {
+        const { post } = paths[`/api/v1/plans/{id}/${path}`];
+        expect(post.summary).toMatch(new RegExp(`^${id} `));
+        for (const code of ['ERR-PLAN-04', 'ERR-VAL-04', 'ERR-API-03', 'ERR-SYS-04'])
+          expect(post.description).toContain(code);
+        expect(Object.keys(post.responses)).toContain('200');
+        const { examples } = post.requestBody.content['application/json'];
+        expect(Object.keys(examples)).toEqual(names);
+        for (const { value } of Object.values(examples as Record<string, { value: unknown }>))
+          expect(schema.safeParse(value).success).toBe(true);
+      }
+    });
+
+    it('documents API-17 and API-18: every filter, and nothing but GET (P7)', async () => {
+      const { paths } = (await request(development.getHttpServer()).get('/api/docs-json')).body;
+      const list = paths['/api/v1/decisions'];
+      const one = paths['/api/v1/decisions/{id}'];
+      expect([Object.keys(list), Object.keys(one)]).toEqual([['get'], ['get']]);
+      expect(list.get.summary).toMatch(/^API-17 /);
+      expect(one.get.summary).toMatch(/^API-18 /);
+      type Parameter = { name: string; in: string; required: boolean };
+      const query = (list.get.parameters as Parameter[])
+        .filter((p) => p.in === 'query')
+        .map((p) => [p.name, p.required]);
+      expect(query.toSorted(([a], [b]) => String(a).localeCompare(String(b)))).toEqual(
+        ['from', 'page', 'page_size', 'q', 'station', 'to', 'type', 'user'].map((n) => [n, false]),
+      );
+      const { schema } = one.get.responses['200'].content['application/json'];
+      expect(JSON.stringify(schema.properties.final_version)).toContain('manager_name');
     });
 
     it('marks every operation with the vz_session cookie except the public ones (SDD 6.1.2)', async () => {

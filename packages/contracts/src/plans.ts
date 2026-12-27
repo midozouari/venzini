@@ -1,6 +1,6 @@
 // API-11 to API-16 and API-P2: plans, edits, limits and decisions (SDD 5.6.4, 5.6.5).
 import { z } from 'zod';
-import { DriverRef, IsoDateTime, LocalDate, RiskLevel, Severity, Usd } from './common';
+import { DriverRef, Id, IsoDateTime, LocalDate, noNul, RiskLevel, Severity, Usd } from './common';
 
 export const PlanKind = z.enum(['optimal', 'edited']);
 export const PlanStatus = z.enum(['draft', 'edited', 'partly_decided', 'decided']);
@@ -119,13 +119,16 @@ export const PlanRisk = z.object({
 });
 export type PlanRisk = z.infer<typeof PlanRisk>;
 
+/** The edited plan against its optimal plan (FR-43). The cost fields are null without a cost (ERR-DATA-03). */
 export const Comparison = z.object({
-  cost_optimal: Usd,
-  cost_new: Usd,
-  cost_diff: Usd,
-  cost_diff_pct: z.number(),
+  cost_optimal: Usd.nullable(),
+  cost_new: Usd.nullable(),
+  cost_diff: Usd.nullable(),
+  cost_diff_pct: z.number().nullable(),
   km_diff_pct: z.number(),
   minutes_diff_pct: z.number(),
+  /** FR-64, TPL-WHY-01: why the edited plan was not the recommended one; null when that is not true. */
+  why: z.string().nullable(),
 });
 
 /** A fuel that comes from another warehouse because the closest one has none left (FR-34). */
@@ -151,6 +154,25 @@ const FallbackForecast = z.strictObject({
   fuel_type_id: z.string(),
   confidence: z.number().int().min(0).max(100),
 });
+
+/** Why the routing engine left a fuel off the plan (FR-38): the values behind the sentence of `unserved`. */
+const UnservedCause = z.discriminatedUnion('code', [
+  z.strictObject({ code: z.literal('no_distance') }),
+  /** The manager set the litres to 0 (FR-58). */
+  z.strictObject({ code: z.literal('set_to_zero') }),
+  /** No warehouse named: none of them has the fuel. */
+  z.strictObject({ code: z.literal('no_stock'), warehouse_id: z.string().nullable() }),
+  z.strictObject({
+    code: z.literal('capacity'),
+    warehouse_id: z.string(),
+    need_l: z.number().int().min(0),
+    max_free_l: z.number().int().min(0),
+  }),
+  z.strictObject({
+    code: z.enum(['no_pair', 'compartments', 'window', 'depot_close']),
+    warehouse_id: z.string(),
+  }),
+]);
 
 /**
  * What a plan must remember and could not work out again later (column plan.notes, P6-T5). Codes and values
@@ -178,6 +200,12 @@ export const PlanNotes = z.strictObject({
   partly_served: z.array(PartlyServed).default([]),
   /** Available tankers without a driver of their warehouse (FR-35). */
   unpaired_tankers: z.array(z.string()).default([]),
+  /** One item per unserved fuel, so an edited plan can be checked again (P7). Empty in older plans. */
+  unserved_causes: z
+    .array(
+      z.strictObject({ station_id: z.string(), fuel_type_id: z.string(), cause: UnservedCause }),
+    )
+    .default([]),
   /** What is missing for the cost (ERR-DATA-03); empty when the cost is known. */
   cost_missing: z
     .array(
@@ -231,34 +259,42 @@ export const PlanDayQuery = z.object({ day: LocalDate });
 const ExpectedVersion = z.number().int().min(1);
 const Position = z.number().int().min(1);
 
+const ReorderRequest = z.strictObject({
+  kind: z.literal('reorder'),
+  expected_version: ExpectedVersion,
+  stop_id: Id,
+  position: Position,
+});
+const MoveRequest = z.strictObject({
+  kind: z.literal('move'),
+  expected_version: ExpectedVersion,
+  stop_id: Id,
+  to_route_id: Id,
+  position: Position,
+});
+const QuantityRequest = z.strictObject({
+  kind: z.literal('quantity'),
+  expected_version: ExpectedVersion,
+  stop_id: Id,
+  fuel_type_id: Id,
+  litres: z.number().int('must be a whole number').min(0, 'must be 0 or more'),
+  confirm_replace_route_edits: z.boolean().optional(),
+});
+const ResetRequest = z.strictObject({
+  kind: z.literal('reset'),
+  expected_version: ExpectedVersion,
+});
+
 /** API-13 edit: the kind decides the schema (SDD 5.6.4). */
 export const EditRequest = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('reorder'),
-    expected_version: ExpectedVersion,
-    stop_id: z.string().min(1),
-    position: Position,
-  }),
-  z.strictObject({
-    kind: z.literal('move'),
-    expected_version: ExpectedVersion,
-    stop_id: z.string().min(1),
-    to_route_id: z.string().min(1),
-    position: Position,
-  }),
-  z.strictObject({
-    kind: z.literal('quantity'),
-    expected_version: ExpectedVersion,
-    stop_id: z.string().min(1),
-    fuel_type_id: z.string().min(1),
-    litres: z.number().int('must be a whole number').min(0, 'must be 0 or more'),
-    confirm_replace_route_edits: z.boolean().optional(),
-  }),
-  z.strictObject({ kind: z.literal('reset'), expected_version: ExpectedVersion }),
+  ReorderRequest,
+  MoveRequest,
+  QuantityRequest,
+  ResetRequest,
 ]);
 export type EditRequest = z.infer<typeof EditRequest>;
 
-export const LimitsQuery = z.object({ stop: z.string().min(1), fuel: z.string().min(1) });
+export const LimitsQuery = z.object({ stop: Id, fuel: Id });
 
 export const BindingLimit = z.enum(['tanker', 'tank', 'warehouse', 'unknown']);
 
@@ -285,7 +321,8 @@ export type Limits = z.infer<typeof Limits>;
 export const StopDecisionRequest = z.strictObject({
   decision: z.enum(['approve', 'reject']),
   expected_version: ExpectedVersion,
-  note: z.string().max(500).optional(),
+  /** Without the spaces around it; an empty one is stored as no note. */
+  note: noNul(z.string().trim().max(500)).optional(),
 });
 export type StopDecisionRequest = z.infer<typeof StopDecisionRequest>;
 
@@ -302,6 +339,8 @@ export const StopDecisionResponse = z.object({
       kept_approved: z.array(z.string()),
       returned_to_pending: z.array(z.string()),
       newly_served: z.array(z.string()),
+      /** Approved deliveries without a stop in the new plan, with their risk: never dropped silently. */
+      no_longer_served: z.array(z.object({ station_id: z.string(), risk_level: RiskLevel })),
     })
     .nullable(),
   log_entry_ids: z.array(z.string()),

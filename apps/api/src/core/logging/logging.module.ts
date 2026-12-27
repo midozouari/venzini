@@ -40,6 +40,9 @@ export const REDACT_PATHS = [
   'headers.authorization',
   'headers.cookie',
   'headers["set-cookie"]',
+  // PostgreSQL quotes the refused row here ("Failing row contains (...)"): names, notes, password hashes (P7).
+  // The error code and the constraint name stay.
+  'err.meta.driverAdapterError.cause.detail',
 ];
 
 /** The matched route pattern (e.g. /api/v1/plans/:id), or the path for unknown routes; never the query. */

@@ -12,7 +12,13 @@
 // - A05 misconfiguration: an unexpected error in production mode returns the generic ERR-SYS-01 body,
 //   never a stack trace or database text (checklist item 20, debug off).
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { CSRF_HEADER, CSRF_VALUE, formatMessage, LoginRequest } from '@venzini/contracts';
+import {
+  CSRF_HEADER,
+  CSRF_VALUE,
+  formatMessage,
+  ID_MAX_LENGTH,
+  LoginRequest,
+} from '@venzini/contracts';
 import { SignJWT } from 'jose';
 import { Client } from 'pg';
 import request from 'supertest';
@@ -23,6 +29,7 @@ import {
   type Caller,
   cookieOf,
   DEMO_PASSWORD,
+  editablePlan,
   newStation,
   ROUTE_CASES,
   type RouteCase,
@@ -82,6 +89,7 @@ beforeAll(async () => {
     "SELECT id FROM app_user WHERE login = 'youssef.t'",
   );
   ctx.userId = rows[0]!.id;
+  ctx.plan = await editablePlan(app, db);
 }, 120_000);
 
 afterAll(async () => {
@@ -177,6 +185,11 @@ describe('IDs in the path that PostgreSQL or Express cannot read (SEC-P6-01, SEC
 
   it('covers every route with an ID', () => {
     expect(withId.toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'DecisionsController.decidePlan',
+      'DecisionsController.decideStop',
+      'EditsController.edit',
+      'EditsController.limits',
+      'HistoryController.get',
       'PlansController.byId',
       'StationsController.update',
       'TripsController.update',
@@ -199,7 +212,7 @@ describe('IDs in the path that PostgreSQL or Express cannot read (SEC-P6-01, SEC
 
   it.each(withId)('%s: a badly encoded ID → 404, with and without a session', async (key) => {
     const route = routes.get(key)!;
-    const method = route.method.toLowerCase() as 'get' | 'patch';
+    const method = route.method.toLowerCase() as 'get' | 'patch' | 'post';
     const path = route.path.replace(/:\w+/, '%FF');
     const from = logLines.length;
     for (const cookie of [undefined, await as(callerFor(route))]) {
@@ -216,19 +229,33 @@ describe('A03 SQL injection: query parameters', () => {
     .filter(([, make]) => make({ userId: 'x', next: () => 0 }).query)
     .map(([key]) => key);
 
-  it.each(withQuery)('%s: every payload in every parameter → 400, nothing leaked', async (key) => {
-    const route = routes.get(key)!;
-    const base = ROUTE_CASES[key]!(ctx);
-    for (const name of Object.keys(base.query!)) {
-      for (const payload of SQL_PAYLOADS) {
-        const req: RouteCase = { ...base, query: { ...base.query, [name]: payload } };
-        const res = await send(app, route, req, await as(callerFor(route)));
-        expectSafe(res, `${name}=${payload}`);
-        expect(res.status, `${name}=${payload}`).toBe(400);
+  it.each(withQuery)(
+    '%s: every payload in every parameter → refused or nothing found',
+    async (key) => {
+      const route = routes.get(key)!;
+      // The IDs of API-14 are free text: a payload is an unknown stop or fuel. In the history it is an unknown
+      // station or user, or a text that no entry holds: an empty list. An ID that is too long is refused before
+      // (SEC-P7-03).
+      const statusOf = (name: string, payload: string) => {
+        if (name !== 'q' && payload.length > ID_MAX_LENGTH) return 400;
+        if (key === 'EditsController.limits') return 404;
+        const freeText =
+          key === 'HistoryController.list' && ['station', 'user', 'q'].includes(name);
+        return freeText ? 200 : 400;
+      };
+      const base = ROUTE_CASES[key]!(ctx);
+      for (const name of Object.keys(base.query!)) {
+        for (const payload of SQL_PAYLOADS) {
+          const req: RouteCase = { ...base, query: { ...base.query, [name]: payload } };
+          const res = await send(app, route, req, await as(callerFor(route)));
+          expectSafe(res, `${name}=${payload}`);
+          expect(res.status, `${name}=${payload}`).toBe(statusOf(name, payload));
+          if (res.status === 200) expect(res.body).toMatchObject({ items: [], total: 0 });
+        }
       }
-    }
-    await tablesStillThere();
-  });
+      await tablesStillThere();
+    },
+  );
 });
 
 describe('A03 SQL injection: every string field of every write body (TC-SEC-08 fuzzing)', () => {

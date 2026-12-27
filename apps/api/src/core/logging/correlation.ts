@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import { CORRELATION_HEADER } from '@venzini/contracts';
 
 /**
@@ -18,3 +19,9 @@ export function correlationId(req: IncomingMessage, res: ServerResponse): string
   res.setHeader(CORRELATION_HEADER, id);
   return id;
 }
+
+/** The correlation ID of the request, for the decision log (SDD 5.5.5): `decide(@CorrelationId() id: string)`. */
+export const CorrelationId = createParamDecorator(
+  (_: unknown, context: ExecutionContext) =>
+    context.switchToHttp().getRequest<IncomingMessage & { id: string }>().id,
+);

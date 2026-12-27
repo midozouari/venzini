@@ -29,7 +29,7 @@ export interface SaveBase {
 const stockKey = (warehouseId: string, fuelTypeId: string) => `${warehouseId}|${fuelTypeId}`;
 
 function rowError(field: string, rule: string, path: string): VenziniError {
-  return new VenziniError('ERR-VAL-02', { field, rule }, path);
+  return new VenziniError('ERR-VAL-02', { field, rule }, { field: path });
 }
 
 /** Refuses an ID that is unknown or inactive, then an ID already used by an earlier row of its list. */

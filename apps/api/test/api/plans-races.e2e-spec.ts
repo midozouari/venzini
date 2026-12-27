@@ -9,8 +9,18 @@ import { dayLockWaiters, holdDayLock, until } from '../support/day-lock';
 import { DAY, usePlanSuite } from '../support/plan-suite';
 
 const logLines: string[] = [];
-const { suite, solver, generate, post, get, copyResources, saveResources, decide, everyRow } =
-  usePlanSuite({ logLines });
+const {
+  suite,
+  solver,
+  generate,
+  post,
+  get,
+  copyResources,
+  saveResources,
+  decide,
+  everyRow,
+  anotherManager,
+} = usePlanSuite({ logLines });
 
 interface Line {
   level: string;
@@ -106,8 +116,51 @@ describe('while the engine calculates', () => {
   });
 });
 
+describe('while the engine calculates, the cases of QA-P6-05', () => {
+  it('another plan of version 1 becomes the current one: 409 ERR-API-03, that plan stays', async () => {
+    const { plan } = await generate();
+    let rows: unknown;
+    solver.during = async () => {
+      await suite.db.query('UPDATE plan SET is_current = false WHERE plan_id = $1', [plan.plan_id]);
+      // Same day and same version as the plan that was read: only its ID tells them apart.
+      const { rows: made } = await suite.db.query<{ version: number }>(
+        `INSERT INTO plan SELECT (jsonb_populate_record(p, jsonb_build_object(
+             'plan_id', next_plan_id(), 'is_current', true))).*
+           FROM plan p WHERE plan_id = $1 RETURNING version`,
+        [plan.plan_id],
+      );
+      expect(made).toEqual([{ version: plan.version }]);
+      rows = await everyRow();
+    };
+    const res = await post(DAY);
+    expect([res.status, res.body.error.code]).toEqual([409, 'ERR-API-03']);
+    expect(await everyRow()).toEqual(rows);
+  });
+
+  it('only the resources are locked: 409 ERR-VAL-04, nothing stored', async () => {
+    const day = '2026-11-07';
+    await copyResources(day);
+    await generate(day);
+    let rows: unknown;
+    solver.during = async () => {
+      await suite.db.query('UPDATE resource_version SET locked = true WHERE delivery_day = $1', [
+        day,
+      ]);
+      rows = await everyRow();
+    };
+    const res = await post(day);
+    expect([res.status, res.body.error]).toEqual([
+      409,
+      { code: 'ERR-VAL-04', message: formatMessage('ERR-VAL-04', { day: '07 Nov 2026' }) },
+    ]);
+    expect(await everyRow()).toEqual(rows);
+  });
+});
+
 describe('the queue', () => {
-  it('two generations at the same moment: one after the other, both 201, one current plan', async () => {
+  it('two managers at the same moment: one after the other, both 201, one current plan', async () => {
+    // The same user twice is refused (P7 Build 3): plan-queue.
+    const other = await anotherManager('second-manager');
     let second: Promise<number> | undefined;
     let started = 0;
     const count = () => {
@@ -117,7 +170,7 @@ describe('the queue', () => {
     const queued = vi.spyOn(suite.app.get(PlanQueue), 'run');
     solver.during = async () => {
       solver.during = count; // before the second request, so its start is always seen
-      second = post(DAY).then((r) => r.status);
+      second = post(DAY, other).then((r) => r.status);
       await until(() => Promise.resolve(queued.mock.calls.length === 2), 'the second to be queued');
       await new Promise((r) => setTimeout(r, 500)); // time enough to start, if it did not wait
       expect(started).toBe(0);
@@ -165,7 +218,10 @@ describe('the queue', () => {
       }),
     ).rejects.toThrow();
     await calculating;
-    const next = await generate();
+    // Its user has to wait for it to end (P7 Build 3); another one waits in the queue.
+    const res = await post(DAY, await anotherManager('third-manager'));
+    expect(res.status).toBe(201);
+    const next = res.body as PlanView;
     const { rows } = await suite.db.query<{ plan_id: string }>(
       'SELECT plan_id FROM plan WHERE delivery_day = $1 AND plan_id > $2 ORDER BY plan_id',
       [DAY, before.plan.plan_id],

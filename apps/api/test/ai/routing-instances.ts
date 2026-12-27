@@ -15,7 +15,8 @@ import { statisticalForecast } from '../../src/forecast/engine/stat/statistical-
 import { Alg03RiskScorer } from '../../src/risk/engine/alg03-risk-scorer';
 import type { StationRiskInput } from '../../src/risk/engine/risk-scorer';
 import { InsertionLocalSearchPlanner } from '../../src/routing/engine/insertion-local-search-planner';
-import { HardRulePlanValidator, type Violation } from '../../src/routing/engine/plan-validator';
+import { HardRulePlanValidator } from '../../src/routing/engine/validator/plan-validator';
+import type { Violation } from '../../src/routing/engine/validator/violation';
 import type { RoutingProblem, RoutingStation } from '../../src/routing/engine/routing-types';
 import { inputFor, loadSampleData } from '../backtest/forecast-backtest';
 import { compareKeys, keysOf } from './result-objective';

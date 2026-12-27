@@ -448,6 +448,37 @@ describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 
     ]);
   });
 
+  it('an edit keeps only the approvals it does not change; a reset too (D-23, P7)', async () => {
+    const plan = await generate();
+    let version = 1;
+    for (const station of ['ST012', 'ST009']) {
+      const res = await call(
+        'POST',
+        `/plans/PL-2211/stops/${stopOf(plan, station).stop_id}/decision`,
+        { decision: 'approve', expected_version: version },
+      );
+      version = StopDecisionResponse.parse(res.body).plan.version;
+    }
+    const moved = PlanView.parse(
+      (
+        await call('POST', '/plans/PL-2211/edits', {
+          kind: 'move',
+          expected_version: version,
+          stop_id: stopOf(plan, 'ST012').stop_id,
+          to_route_id: routeOf(plan, 'T-02').route_id,
+          position: 2,
+        })
+      ).body,
+    );
+    const decisions = (v: PlanView) => ['ST012', 'ST009'].map((s) => stopOf(v, s).decision_status);
+    expect(decisions(moved)).toEqual(['pending', 'approved']);
+    const reset = await call('POST', `/plans/${moved.plan.plan_id}/edits`, {
+      kind: 'reset',
+      expected_version: moved.plan.version,
+    });
+    expect(decisions(PlanView.parse(reset.body))).toEqual(['pending', 'approved']);
+  });
+
   it('reorder on T-03 → RISK-04 medium; reorder on T-01 → no risk; stale version → ERR-API-03', async () => {
     const plan = await generate();
     const t03 = await call('POST', `/plans/PL-2211/edits`, {
@@ -545,6 +576,47 @@ describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 
     ).toBe(200);
   });
 
+  it('0 for every fuel lists the station with its reason, but never closes the day (FR-58, FR-71)', async () => {
+    let plan = await generate();
+    const zero = async (station: string) => {
+      const { stop_id, quantities } = stopOf(plan, station);
+      let last!: Awaited<ReturnType<typeof call>>;
+      for (const { fuel_type_id } of quantities) {
+        last = await call('POST', `/plans/${plan.plan.plan_id}/edits`, {
+          kind: 'quantity',
+          expected_version: plan.plan.version,
+          stop_id,
+          fuel_type_id,
+          litres: 0,
+        });
+        if (last.status === 200) plan = PlanView.parse(last.body);
+      }
+      return last;
+    };
+    const fuels = stopOf(plan, 'ST014').quantities.length;
+    expect((await zero('ST014')).status).toBe(200);
+    expect(plan.unserved.filter((u) => u.station_id === 'ST014').map((u) => u.reason)).toEqual(
+      Array.from({ length: fuels }, () => 'the manager set its quantity to 0'),
+    );
+
+    // Everything approved except one station.
+    const [last, ...others] = plan.routes.flatMap((r) => r.stops);
+    for (const s of others) {
+      const res = await call('POST', `/plans/${plan.plan.plan_id}/stops/${s.stop_id}/decision`, {
+        decision: 'approve',
+        expected_version: plan.plan.version,
+      });
+      expect(res.status).toBe(200);
+      plan.plan.version = res.body.plan.version;
+    }
+    const refused = await zero(last!.station_id);
+    expect([refused.status, errorCode(refused), refused.body.error.field]).toEqual([
+      400,
+      'ERR-VAL-02',
+      'litres',
+    ]);
+  });
+
   it('reject ST014 → re-plan serves ST019 and keeps unchanged approvals (FR-82, D-23)', async () => {
     const plan = await generate();
     const st009 = stopOf(plan, 'ST009');
@@ -574,6 +646,68 @@ describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 
     const now = PlanView.parse((await call('GET', `/plans?day=${DAY}`)).body);
     expect(stopOf(now, 'ST009').decision_status).toBe('approved');
     expect(rej.replan!.kept_approved).toEqual([stopOf(now, 'ST009').stop_id]);
+    expect(rej.replan!.no_longer_served).toEqual([]);
+  });
+
+  it('API-15: the note is trimmed; nothing left is no note, as in the API (P7)', async () => {
+    let plan = await generate();
+    for (const [station, decision, note, stored] of [
+      ['ST009', 'approve', '  Checked.\n', 'Checked.'],
+      ['ST014', 'approve', ' \t ', null],
+      ['ST012', 'reject', '   ', null],
+    ] as const) {
+      const { plan_id, version } = plan.plan;
+      const res = await call(
+        'POST',
+        `/plans/${plan_id}/stops/${stopOf(plan, station).stop_id}/decision`,
+        { decision, expected_version: version, note },
+      );
+      const [id] = StopDecisionResponse.parse(res.body).log_entry_ids;
+      const entry = DecisionEntry.parse((await call('GET', `/decisions/${id}`)).body);
+      expect(entry.note, station).toBe(stored);
+      plan = PlanView.parse((await call('GET', `/plans?day=${DAY}`)).body);
+    }
+  });
+
+  it('the log names every quantity edit in force, and the litres of the system (AI-07, P7)', async () => {
+    let plan = await generate();
+    const set = async (station: string, litres: number) => {
+      const { stop_id, quantities } = stopOf(plan, station);
+      const { fuel_type_id } = quantities[0]!;
+      const { version: expected_version, plan_id } = plan.plan;
+      const body = { kind: 'quantity', expected_version, stop_id, fuel_type_id, litres };
+      const res = await call('POST', `/plans/${plan_id}/edits`, body);
+      expect(res.status).toBe(200);
+      plan = PlanView.parse(res.body);
+    };
+    const recommended = stopOf(plan, 'ST009').quantities[0]!.final_l;
+    await set('ST009', 1_000);
+    await set('ST014', 1_000);
+    await set('ST009', 1_100); // replaces the first one
+    const approved = await call(
+      'POST',
+      `/plans/${plan.plan.plan_id}/stops/${stopOf(plan, 'ST009').stop_id}/decision`,
+      { decision: 'approve', expected_version: plan.plan.version, note: 'Checked.' },
+    );
+    const [id] = StopDecisionResponse.parse(approved.body).log_entry_ids;
+    const entry = DecisionEntry.parse((await call('GET', `/decisions/${id}`)).body);
+    expect([entry.was_edited, entry.plan_label, entry.note]).toEqual([
+      true,
+      'modified',
+      'Checked.',
+    ]);
+    expect(entry.edits.map((e) => e.summary)).toEqual([
+      expect.stringMatching(/^Set ST014 .* to 1,000 L\.$/),
+      expect.stringMatching(/^Set ST009 .* to 1,100 L\.$/),
+    ]);
+    expect(entry.original_recommendation).toMatchObject({
+      quantities: [
+        { litres: recommended },
+        ...stopOf(plan, 'ST009')
+          .quantities.slice(1)
+          .map(() => ({})),
+      ],
+    });
   });
 
   it('API-11: a new plan is refused once a delivery is decided, and every approval stays (SM-01, P6-T5)', async () => {
@@ -708,6 +842,22 @@ describe('history and administration (UC-08, UC-09, UC-11)', () => {
     expect(errorCode(await call('GET', '/decisions?from=2026-11-02&to=2026-11-01'))).toBe(
       'ERR-VAL-02',
     );
+  });
+
+  it('finds an entry by the name of its station at the decision and today, as the API (P7)', async () => {
+    await login('nadia.a');
+    const total = async (q: string) =>
+      DecisionList.parse((await call('GET', `/decisions?q=${encodeURIComponent(q)}`)).body).total;
+    const { items } = DecisionList.parse((await call('GET', '/decisions?type=modified')).body);
+    const { entry_id, station_id } = items[0]!;
+    const entry = DecisionEntry.parse((await call('GET', `/decisions/${entry_id}`)).body);
+    const { station_name } = entry.original_recommendation as { station_name: string };
+    const before = await total(station_name);
+    expect(before).toBeGreaterThan(0);
+    const renamed = await call('PATCH', `/stations/${station_id}`, { name: 'Renamed Corner' });
+    expect(renamed.status).toBe(200);
+    expect([await total(station_name), await total('renamed corner')]).toEqual([before, before]);
+    expect((await call('GET', `/decisions/${entry_id}`)).body).toEqual(entry);
   });
 
   it('creates a user who can then log in; refuses a duplicate login and self-deactivation', async () => {

@@ -48,7 +48,7 @@ function notChangeable(trip: TripRecord): VenziniError {
 
 function timeError(field: 'actual_departure' | 'actual_return', rule: string): VenziniError {
   const label = field === 'actual_departure' ? 'Actual departure' : 'Actual return';
-  return new VenziniError('ERR-VAL-02', { field: label, rule }, field);
+  return new VenziniError('ERR-VAL-02', { field: label, rule }, { field });
 }
 
 /**
@@ -104,7 +104,11 @@ function cancelled(trip: TripRecord, reason: string): TripChange {
  */
 function checkTimes(departure: Date | null, ret: Date | null, now: Date): Date {
   if (!departure)
-    throw new VenziniError('ERR-VAL-01', { field: 'Actual departure' }, 'actual_departure');
+    throw new VenziniError(
+      'ERR-VAL-01',
+      { field: 'Actual departure' },
+      { field: 'actual_departure' },
+    );
   if (departure > now) throw timeError('actual_departure', "can't be in the future");
   if (ret && ret <= departure) throw timeError('actual_return', 'must be after the departure');
   if (ret && ret > now) throw timeError('actual_return', "can't be in the future");

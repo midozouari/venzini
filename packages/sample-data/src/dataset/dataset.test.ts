@@ -13,7 +13,7 @@ import { HISTORY_END, HISTORY_RULES, HISTORY_START, HOLDOUT_DAYS, HOLDOUT_START 
 import type { Dataset } from './types';
 
 /** SHA-256 of the whole data set. Change it only on purpose, after reviewing the difference. */
-const PINNED_HASH = '6f63367dbb60faf18c3113137564e58681af649f2ed5e6875ba7acb8f9c697ce';
+const PINNED_HASH = '3dc0916b90d2920dfc4d770af74f9df85ae01b414bead05cdc633e955be3a6e5';
 
 let result: DatasetResult;
 let d: Dataset;
@@ -296,6 +296,7 @@ describe('database rules (apps/api/prisma/migrations)', () => {
       partly_served: [],
       unpaired_tankers: [],
       cost_missing: [],
+      unserved_causes: [],
     });
     for (const r of d.route) {
       const stops = d.stop

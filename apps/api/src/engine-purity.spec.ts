@@ -49,7 +49,7 @@ describe('engine purity', () => {
         'routing/engine/local-search.ts',
         'routing/engine/objective.ts',
         'routing/engine/placement.ts',
-        'routing/engine/plan-validator.ts',
+        'routing/engine/validator/plan-validator.ts',
         'cost/engine/cost-calculator.ts',
       ]),
     );

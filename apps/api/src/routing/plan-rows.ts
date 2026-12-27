@@ -4,11 +4,18 @@
 import { type Compartment, isUncertain, type PlanNotes, type PlanView } from '@venzini/contracts';
 import type { z } from 'zod';
 import { tunisInstant } from '../data/dates';
-import { unservedReason } from '../explanation/plan-reasons';
+import { notDispatchedReason, unservedReason } from '../explanation/plan-reasons';
 import { stopReason } from '../explanation/risk-reasons';
 import type { TankForecast } from '../forecast/forecast.service';
 import { shownHours, tankKey } from '../risk/network-view';
-import type { PlannedRoute, PlannedStop, RoutingResult } from './engine/routing-types';
+import type {
+  PlannedRoute,
+  PlannedStop,
+  RoutingResult,
+  UnservedFuel,
+  UnservedReason,
+} from './engine/routing-types';
+import type { PlanConstraints } from './plan-inputs';
 import type { PlanningInputs, PlanningProblem } from './planning-problem';
 
 type StoredCompartment = Omit<z.infer<typeof Compartment>, 'size_l'>;
@@ -26,8 +33,10 @@ export interface NewStop extends Pick<
   | 'reason'
   | 'uncertain'
   | 'quantities'
+  | 'decision_status'
 > {
   est_arrival: Date;
+  decided_at: Date | null;
 }
 
 export interface NewRoute extends Pick<RouteView, 'tanker_id' | 'trip_no' | 'color' | 'segments'> {
@@ -58,98 +67,180 @@ const COLORS = 8;
 
 const shown = (hours: number | null) => (hours === null ? null : shownHours(hours));
 
-export function planRows(
+/** What the engine calculated for a stop; the rest of its row describes the station. */
+const stopFigures = (day: string, stop: PlannedStop) => ({
+  stop_order: stop.order,
+  est_arrival: tunisInstant(day, stop.arrivalMin),
+  wait_min: stop.waitMin,
+});
+
+/** What the engine calculated for a trip, its stops left out. */
+const routeFigures = (day: string, r: PlannedRoute) => ({
+  compartment_plan: r.compartments.map((c) => ({
+    position: c.position,
+    fuel_type_id: c.fuelTypeId,
+    litres: c.litres,
+  })),
+  segments: r.segments.map((s) => ({
+    from: s.from,
+    to: s.to,
+    km: s.kmHundredths / 100,
+    minutes: s.minutes,
+  })),
+  est_departure: tunisInstant(day, r.departureMin),
+  est_return: tunisInstant(day, r.returnMin),
+  km: r.kmHundredths / 100,
+  minutes: r.minutes,
+  litres: r.litres,
+  cost_usd: r.cost?.storedUsd ?? null,
+});
+
+const planFigures = (result: RoutingResult) => ({
+  total_km: result.totals.kmHundredths / 100,
+  total_minutes: result.totals.minutes,
+  total_litres: result.totals.litres,
+  total_cost_usd: result.cost?.storedUsd ?? null,
+});
+
+/** The names, orders, colors and forecasts the rows of a new plan need. */
+function describer(
   inputs: PlanningInputs,
   planning: PlanningProblem,
   forecasts: readonly TankForecast[],
-  result: RoutingResult,
-): NewPlan {
-  const { day } = inputs;
+  constraints: PlanConstraints,
+) {
+  /** The system's own litres of the fuels the manager set, as they were before the first change (TBL-21). */
+  const recommended = new Map(
+    constraints.fixed.map((f) => [tankKey(f.station_id, f.fuel_type_id), f.recommended_l]),
+  );
   const fuelName = new Map(inputs.fuels.map((f) => [f.fuel_type_id, f.name]));
-  const nameOf = (fuel: string) => fuelName.get(fuel) ?? fuel;
   const fuelOrder = new Map(inputs.fuels.map((f, i) => [f.fuel_type_id, i]));
   const forecastOf = new Map(forecasts.map((f) => [tankKey(f.stationId, f.fuelTypeId), f]));
-  const colorOf = new Map(
+  const colors = new Map(
     inputs.tankers.map((t, i) => [t.tanker_id, `route-${(i % COLORS) + 1}` as RouteView['color']]),
   );
   /** The delivered fuels of a stop with their forecasts: every one was made, or it had no request. */
   const deliveredForecasts = (stop: PlannedStop) =>
     stop.quantities.flatMap((q) => {
+      if (q.litres === 0) return []; // set to 0 by the manager
       const f = forecastOf.get(tankKey(stop.stationId, q.fuelTypeId));
       return f?.forecastL ? [f] : [];
     });
-
-  const stopRow = (stop: PlannedStop): NewStop => {
-    const risk = planning.shown.get(stop.stationId)!;
-    return {
-      station_id: stop.stationId,
-      stop_order: stop.order,
-      est_arrival: tunisInstant(day, stop.arrivalMin),
-      wait_min: stop.waitMin,
-      priority_rank: risk.rank,
-      risk_level: risk.riskLevel,
-      hours_to_stockout: shown(risk.hoursToStockout),
-      reason: stopReason({
-        stationId: stop.stationId,
-        riskLevel: risk.riskLevel,
-        hours: risk.hoursToStockout,
-        fuelName: fuelName.get(risk.urgent.fuelTypeId) ?? null,
-        levelL: risk.urgent.levelL,
-      }),
-      uncertain: deliveredForecasts(stop).some((f) => isUncertain(f.confidence)),
-      quantities: [...stop.quantities]
-        .sort((a, b) => fuelOrder.get(a.fuelTypeId)! - fuelOrder.get(b.fuelTypeId)!)
-        .map((q) => ({
-          fuel_type_id: q.fuelTypeId,
-          recommended_l: q.litres,
-          final_l: q.litres,
-        })),
-    };
-  };
-
-  const routeRow = (r: PlannedRoute): NewRoute => ({
-    tanker_id: r.tankerId,
-    trip_no: r.tripNo,
-    driver_id: r.driverId,
-    color: colorOf.get(r.tankerId)!,
-    compartment_plan: r.compartments.map((c) => ({
-      position: c.position,
-      fuel_type_id: c.fuelTypeId,
-      litres: c.litres,
-    })),
-    segments: r.segments.map((s) => ({
-      from: s.from,
-      to: s.to,
-      km: s.kmHundredths / 100,
-      minutes: s.minutes,
-    })),
-    est_departure: tunisInstant(day, r.departureMin),
-    est_return: tunisInstant(day, r.returnMin),
-    km: r.kmHundredths / 100,
-    minutes: r.minutes,
-    litres: r.litres,
-    cost_usd: r.cost?.storedUsd ?? null,
-    stops: r.stops.map(stopRow),
-  });
-
   return {
-    time_limited: result.stats.timeLimited,
-    unserved: result.unserved.map((u) => {
-      const risk = planning.tankRisks.get(tankKey(u.stationId, u.fuelTypeId))!;
+    deliveredForecasts,
+    colorOf: (tankerId: string) => colors.get(tankerId)!,
+    /** Why the station is served, and what it gets. */
+    stop: (stop: PlannedStop) => {
+      const risk = planning.shown.get(stop.stationId)!;
       return {
-        station_id: u.stationId,
-        fuel_type_id: u.fuelTypeId,
+        station_id: stop.stationId,
+        priority_rank: risk.rank,
         risk_level: risk.riskLevel,
         hours_to_stockout: shown(risk.hoursToStockout),
-        reason: unservedReason(u.reason, nameOf(u.fuelTypeId)),
+        reason: stopReason({
+          stationId: stop.stationId,
+          riskLevel: risk.riskLevel,
+          hours: risk.hoursToStockout,
+          fuelName: fuelName.get(risk.urgent.fuelTypeId) ?? null,
+          levelL: risk.urgent.levelL,
+        }),
+        decision_status: 'pending' as const,
+        decided_at: null,
+        uncertain: deliveredForecasts(stop).some((f) => isUncertain(f.confidence)),
+        quantities: [...stop.quantities]
+          .sort((a, b) => fuelOrder.get(a.fuelTypeId)! - fuelOrder.get(b.fuelTypeId)!)
+          .map((q) => ({
+            fuel_type_id: q.fuelTypeId,
+            recommended_l: recommended.get(tankKey(stop.stationId, q.fuelTypeId)) ?? q.litres,
+            final_l: q.litres,
+          })),
       };
-    }),
-    notes: notesOf(planning, result, deliveredForecasts),
-    total_km: result.totals.kmHundredths / 100,
-    total_minutes: result.totals.minutes,
-    total_litres: result.totals.litres,
-    total_cost_usd: result.cost?.storedUsd ?? null,
-    routes: result.routes.map(routeRow),
+    },
+    unserved: ({ stationId, fuelTypeId, reason }: UnservedFuel) => {
+      const risk = planning.tankRisks.get(tankKey(stationId, fuelTypeId))!;
+      return {
+        station_id: stationId,
+        fuel_type_id: fuelTypeId,
+        risk_level: risk.riskLevel,
+        hours_to_stockout: shown(risk.hoursToStockout),
+        reason: unservedReason(reason, fuelName.get(fuelTypeId) ?? fuelTypeId),
+      };
+    },
+  };
+}
+
+/** FR-82: the rejected stations stay listed in every next plan, with their own sentence (TPL-UNS-02). */
+const rejectedRows = ({ rejected }: PlanConstraints): PlanView['unserved'] =>
+  rejected.flatMap(({ station_id, risk_level, hours_to_stockout, fuel_type_ids }) =>
+    fuel_type_ids.map((fuel_type_id) => ({
+      station_id,
+      fuel_type_id,
+      risk_level,
+      hours_to_stockout,
+      reason: notDispatchedReason(),
+    })),
+  );
+
+export function planRows(
+  inputs: PlanningInputs,
+  planning: PlanningProblem,
+  forecasts: readonly TankForecast[],
+  result: RoutingResult,
+  constraints: PlanConstraints = { fixed: [], rejected: [] },
+): NewPlan {
+  const { day } = inputs;
+  const describe = describer(inputs, planning, forecasts, constraints);
+  return {
+    time_limited: result.stats.timeLimited,
+    unserved: [...result.unserved.map(describe.unserved), ...rejectedRows(constraints)],
+    notes: notesOf(planning, result, describe.deliveredForecasts),
+    ...planFigures(result),
+    routes: result.routes.map((r) => ({
+      tanker_id: r.tankerId,
+      trip_no: r.tripNo,
+      driver_id: r.driverId,
+      color: describe.colorOf(r.tankerId),
+      ...routeFigures(day, r),
+      stops: r.stops.map((s) => ({ ...describe.stop(s), ...stopFigures(day, s) })),
+    })),
+  };
+}
+
+/**
+ * The rows of an edited plan: the figures of the recalculated trips on the rows of the plan it was edited
+ * from. A move changes no quantity, reason, driver or note (BR-12), so the rest is copied.
+ */
+export function editedRows(day: string, plan: NewPlan, edited: RoutingResult): NewPlan {
+  const stops = new Map(plan.routes.flatMap((r) => r.stops.map((s) => [s.station_id, s])));
+  const routes = new Map(plan.routes.map((r) => [`${r.tanker_id}|${r.trip_no}`, r]));
+  const { time_limited, unserved, notes } = plan;
+  return {
+    time_limited,
+    unserved,
+    notes,
+    ...planFigures(edited),
+    routes: edited.routes.map((r) => ({
+      ...routes.get(`${r.tankerId}|${r.tripNo}`)!,
+      ...routeFigures(day, r),
+      stops: r.stops.map((s) => ({ ...stops.get(s.stationId)!, ...stopFigures(day, s) })),
+    })),
+  };
+}
+
+type StoredCause = PlanNotes['unserved_causes'][number]['cause'];
+
+/** The engine's reason with the names of the database; PlanNotes checks it when it is written. */
+function storedCause(reason: UnservedReason): StoredCause {
+  if (reason.code === 'no_distance' || reason.code === 'set_to_zero') return { code: reason.code };
+  // A plan that leaves fixed litres out is refused, never stored.
+  if (reason.code === 'short_stock') throw new Error('Fixed litres are missing from the plan');
+  const { code, warehouseId: warehouse_id } = reason;
+  if (reason.code !== 'capacity') return { code, warehouse_id } as StoredCause;
+  return {
+    code: reason.code,
+    warehouse_id: reason.warehouseId,
+    need_l: reason.needL,
+    max_free_l: reason.maxFreeL,
   };
 }
 
@@ -163,6 +254,12 @@ function notesOf(
 ): PlanNotes {
   const stops = result.routes.flatMap((r) => r.stops);
   const consumption = new Map(problem.tankers.map((t) => [t.tankerId, t.consumptionLPerKm]));
+  // Litres the manager set are a choice, not a shortage (FR-33).
+  const fixed = new Set(
+    problem.stations.flatMap((s) =>
+      s.fuels.filter((f) => f.fixedL !== undefined).map((f) => tankKey(s.stationId, f.fuelTypeId)),
+    ),
+  );
   const planned = [...new Set(result.routes.map((r) => r.tankerId))];
   return {
     fallback_forecast: stops.flatMap((s) =>
@@ -183,7 +280,7 @@ function notesOf(
     })),
     partly_served: stops.flatMap((s) =>
       s.quantities
-        .filter((q) => q.litres < q.requestedL)
+        .filter((q) => q.litres < q.requestedL && !fixed.has(tankKey(s.stationId, q.fuelTypeId)))
         .map((q) => ({
           station_id: s.stationId,
           fuel_type_id: q.fuelTypeId,
@@ -192,6 +289,11 @@ function notesOf(
         })),
     ),
     unpaired_tankers: [...result.unpairedTankers],
+    unserved_causes: result.unserved.map((u) => ({
+      station_id: u.stationId,
+      fuel_type_id: u.fuelTypeId,
+      cause: storedCause(u.reason),
+    })),
     cost_missing: [
       ...(problem.params.fuelPriceUsdPerL === null ? [{ what: 'fuel_price' as const }] : []),
       ...planned

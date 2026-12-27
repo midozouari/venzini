@@ -18,7 +18,7 @@ interface Resolved {
   message: string;
   field?: string;
   details?: Record<string, unknown>;
-  /** Only for unexpected errors: logged with its stack, never sent to the client. */
+  /** The unexpected error behind it: logged with its stack, never sent to the client. */
   cause?: unknown;
 }
 
@@ -66,6 +66,7 @@ function resolve(exception: unknown): Resolved {
       message: exception.text,
       ...(exception.field ? { field: exception.field } : {}),
       ...(exception.details ? { details: exception.details } : {}),
+      ...(exception.cause === undefined ? {} : { cause: exception.cause }),
     });
   }
   const parserType = bodyParserType(exception);

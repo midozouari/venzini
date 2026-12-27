@@ -907,7 +907,8 @@
             "cost_diff": 5.54,
             "cost_diff_pct": 4.2,
             "km_diff_pct": 4.4,
-            "minutes_diff_pct": 0.9
+            "minutes_diff_pct": 0.9,
+            "why": "The recommended plan was $5.54 cheaper and 8.1 km shorter."
           },
           "risks": [
             {
@@ -2441,7 +2442,8 @@
             "cost_diff": 6.36,
             "cost_diff_pct": 4.9,
             "km_diff_pct": 5,
-            "minutes_diff_pct": -1.9
+            "minutes_diff_pct": -1.9,
+            "why": "The recommended plan was $6.36 cheaper and 9.3 km shorter."
           },
           "risks": [
             {
@@ -3942,7 +3944,8 @@
             "cost_diff": 6.56,
             "cost_diff_pct": 5,
             "km_diff_pct": 5.2,
-            "minutes_diff_pct": -5.2
+            "minutes_diff_pct": -5.2,
+            "why": "The recommended plan was $6.56 cheaper and 9.6 km shorter."
           },
           "risks": [
             {
@@ -5425,7 +5428,8 @@
             "cost_diff": 4.65,
             "cost_diff_pct": 3.6,
             "km_diff_pct": 3.7,
-            "minutes_diff_pct": -11.3
+            "minutes_diff_pct": -11.3,
+            "why": "The recommended plan was $4.65 cheaper and 6.8 km shorter."
           },
           "risks": [
             {
@@ -6892,7 +6896,8 @@
             "cost_diff": 0,
             "cost_diff_pct": 0,
             "km_diff_pct": 0,
-            "minutes_diff_pct": -5.5
+            "minutes_diff_pct": -5.5,
+            "why": null
           },
           "risks": [],
           "approval_blocked": false
@@ -8307,7 +8312,8 @@
             "cost_diff": 0,
             "cost_diff_pct": 0,
             "km_diff_pct": 0,
-            "minutes_diff_pct": -5.5
+            "minutes_diff_pct": -5.5,
+            "why": null
           },
           "risks": [],
           "approval_blocked": false
@@ -9722,7 +9728,8 @@
             "cost_diff": 1.51,
             "cost_diff_pct": 1.2,
             "km_diff_pct": 1.1,
-            "minutes_diff_pct": 0.3
+            "minutes_diff_pct": 0.3,
+            "why": "The recommended plan was $1.51 cheaper and 2.1 km shorter."
           },
           "risks": [
             {
@@ -11216,7 +11223,8 @@
             "cost_diff": -0.08,
             "cost_diff_pct": -0.1,
             "km_diff_pct": -0.1,
-            "minutes_diff_pct": 0
+            "minutes_diff_pct": 0,
+            "why": null
           },
           "risks": [
             {
@@ -12650,7 +12658,8 @@
             "cost_diff": 1.51,
             "cost_diff_pct": 1.2,
             "km_diff_pct": 1.1,
-            "minutes_diff_pct": 0.3
+            "minutes_diff_pct": 0.3,
+            "why": "The recommended plan was $1.51 cheaper and 2.1 km shorter."
           },
           "risks": [
             {
@@ -14144,7 +14153,8 @@
             "cost_diff": -0.08,
             "cost_diff_pct": -0.1,
             "km_diff_pct": -0.1,
-            "minutes_diff_pct": 0
+            "minutes_diff_pct": 0,
+            "why": null
           },
           "risks": [
             {
@@ -15578,7 +15588,8 @@
             "cost_diff": 1.51,
             "cost_diff_pct": 1.2,
             "km_diff_pct": 1.1,
-            "minutes_diff_pct": 0.3
+            "minutes_diff_pct": 0.3,
+            "why": "The recommended plan was $1.51 cheaper and 2.1 km shorter."
           },
           "risks": [
             {
@@ -17072,7 +17083,8 @@
             "cost_diff": -0.08,
             "cost_diff_pct": -0.1,
             "km_diff_pct": -0.1,
-            "minutes_diff_pct": 0
+            "minutes_diff_pct": 0,
+            "why": null
           },
           "risks": [
             {

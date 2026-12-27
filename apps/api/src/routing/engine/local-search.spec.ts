@@ -5,7 +5,7 @@ import { type KitProblem, type KitStation, kitProblem, oneDepot } from '../../te
 import { InsertionLocalSearchPlanner } from './insertion-local-search-planner';
 import { IDLE_EVALS, improve, type Move, type MoveKind, movesOf, tryMove } from './local-search';
 import type { PlanState } from './placement';
-import { HardRulePlanValidator } from './plan-validator';
+import { HardRulePlanValidator } from './validator/plan-validator';
 import type { SolveOptions } from './route-planner';
 import type { RoutingProblem, RoutingResult } from './routing-types';
 

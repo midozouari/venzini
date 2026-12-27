@@ -58,4 +58,5 @@ The test and quality plan of the Venzini v1 backend, used by the review agent **
 | P2      | Coverage gates, BVA on the database CHECK constraints                                 |
 | P3      | Security scanning; access-control, injection and XSS tests                            |
 | P4–P6   | Decision tables, state transitions, BVA on the engines, MAPE                          |
+| P7      | Decision table of the decisions, state transitions of plans and deliveries, races, TC-AI-04 |
 | P8      | Performance tests, full ZAP scan, final metrics and the ISO/IEC 25010 mapping         |

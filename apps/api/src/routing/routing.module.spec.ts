@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { kitProblem, oneDepot } from '../testing/routing-kit';
-import { HardRulePlanValidator } from './engine/plan-validator';
+import { HardRulePlanValidator } from './engine/validator/plan-validator';
 import { createPlanner } from './plan-engine';
 import { RoutingModule } from './routing.module';
 import { PLAN_VALIDATOR } from './routing.tokens';
@@ -10,7 +10,7 @@ describe('RoutingModule', () => {
     // Read from the module's metadata: since P6-T5 building the module needs the database (DataModule).
     const providers = Reflect.getMetadata('providers', RoutingModule) as unknown[];
     expect(providers).toContainEqual({ provide: PLAN_VALIDATOR, useClass: HardRulePlanValidator });
-    expect(Reflect.getMetadata('exports', RoutingModule)).toEqual([PLAN_VALIDATOR]);
+    expect(Reflect.getMetadata('exports', RoutingModule)).toContain(PLAN_VALIDATOR);
   });
 });
 

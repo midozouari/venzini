@@ -22,7 +22,7 @@ export class PasswordHasher {
     const result = NewPassword.safeParse({ password });
     if (result.success) return;
     const failure = toValidationFailure(result.error);
-    throw new VenziniError(failure.code, failure.params, failure.field);
+    throw new VenziniError(failure.code, failure.params, { field: failure.field });
   }
 
   /** Checks the rule, then hashes: a PHC string `$argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>`. */

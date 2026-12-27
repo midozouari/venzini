@@ -11,7 +11,7 @@ import { performance } from 'node:perf_hooks';
 import { Worker } from 'node:worker_threads';
 import { expect, it } from 'vitest';
 import type { AppConfig } from '../../src/core/config/config.schema';
-import { HardRulePlanValidator } from '../../src/routing/engine/plan-validator';
+import { HardRulePlanValidator } from '../../src/routing/engine/validator/plan-validator';
 import { createPlanner, type PlanJob } from '../../src/routing/plan-engine';
 import { PlanSolver } from '../../src/routing/plan-solver';
 import { PlanWorkerStarter } from '../../src/routing/plan-worker-starter';

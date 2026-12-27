@@ -269,9 +269,9 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 - Every prompt of the build, step by step: [prompt_log.md](prompt_log.md).
 - The path from the MVP to v1, slice by slice: SDD §7.4.
 
-**Open for Phase 7 (P6-T5, Entry 120).** `comparison` of API-11, API-12 and API-P2 is always null: fill it for an edited plan when the edits are built (API-13).
+✅ **Done in P7 Build 2 (P6-T5, Entry 120).** `comparison` of API-11, API-12 and API-P2 is always null: fill it for an edited plan when the edits are built (API-13).
 
-**Open for Phase 7 (P6-T5, Entry 120).** The mock/API parity table of the plans has no 409 case: the real API cannot decide a delivery yet. Add decided and partly decided days with API-15 and API-16.
+**Done in Phase 7 (P6-T5, Entry 120; Build 4a).** The mock/API parity table of the plans has the 409 cases of decided and partly decided days, with API-15 and API-16.
 
 **Open for Phase 8 (P6-T5, Entry 120).** Plans are calculated one at a time, so a request can wait for its turn. Set the proxy's waiting time above the longest wait expected.
 
@@ -285,15 +285,19 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 
 **Open after the Phase 6 review (Entry 124).** Findings left for later; details in `docs/reviews/phase-6/`.
 
-- **Phase 7 (start), CQ-P6-02 (rest):** split `plan-validator.ts` by subject (loads, times, stock, costs). The new files keep the rule: only `routing-types` is imported.
-- **Phase 7, QA-P6-05:** race tests with a second plan of version 1 made current during the calculation, and with only the resources locked.
-- **Phase 7, CQ-P6-05 and CQ-P6-08 (rest):** one `costFromStored` in the cost module for the shown costs of `plan-view.ts`; use `costFlag` in `notesOf`, or say that it exists for the validator.
-- **Phase 7, CQ-P6-06:** split `planningProblem` and `planRows`; the replans need parts of both.
-- **Phase 7, CQ-P6-16:** `VenziniError` takes `{ field, details, variant }` instead of five arguments in a row, at the first task that needs a second variant.
-- **Phase 7, check again: SEC-P6-03**, when the replans use the queue.
-- **Phase 8, SEC-P6-03:** a limit on the plan queue (one generation per user, a small total) and a time limit on database queries. Needs a decision: no error code of the SRS or SDD fits a refused request.
+- ✅ **Phase 7 (start), CQ-P6-02 (rest), done in P7 Build 1:** split `plan-validator.ts` by subject (loads, times, stock, costs). The new files keep the rule: only `routing-types` is imported.
+- ✅ **Phase 7, QA-P6-05, done in P7 Build 2:** race tests with a second plan of version 1 made current during the calculation, and with only the resources locked.
+- ✅ **Phase 7, CQ-P6-05 and CQ-P6-08 (rest), done in P7 Build 1:** one `costFromStored` in the cost module for the shown costs of `plan-view.ts`; use `costFlag` in `notesOf`, or say that it exists for the validator.
+- ✅ **Phase 7, CQ-P6-06, done in P7 Build 1:** split `planningProblem` and `planRows`; the replans need parts of both.
+- ✅ **Phase 7, CQ-P6-16, done in P7 Build 1:** `VenziniError` takes `{ field, details, variant }` instead of five arguments in a row, at the first task that needs a second variant.
+- **Done in Phase 7 (Build 3), SEC-P6-03, the queue:** one plan calculation per user, at most 5 waiting, 429 ERR-API-02 beyond, for a new plan and for the re-plans.
+- **Phase 8, SEC-P6-03:** a time limit on database queries.
+- **Phase 8, the reason of a rejected station:** the web shows every unserved station with TPL-UNS-01 around its reason, so a rejected one reads "… Not dispatched … It moves up in tomorrow's plan", which is not true. Show TPL-UNS-02 alone.
 - **Phase 8, SEC-P6-04:** a memory limit for the routing worker (`resourceLimits`), from a measurement on 100 stations, with the final container sizes.
-- **Phase 8, SEC-P6-05 (found while fixing SEC-P6-01):** a NUL character in a free-text body field (user name and new login, station name and region) answers 500 instead of 400. Admins and managers only; nothing is stored. Best fixed once in the contracts, for every text field.
+- **Phase 8, SEC-P6-05 (found while fixing SEC-P6-01):** a NUL character in a free-text body field (user name and new login, station name and region) answers 500 instead of 400. Admins and managers only; nothing is stored. Best fixed once in the contracts, for every text field. The note of a decision (API-15) already refuses it with 400 (Phase 7, Build 4a).
+- **Phase 8, approvals no longer served (Phase 7, Build 4a):** the approvals page (`replanSummary` in `apps/web/src/pages/approvals/ApprovalsPage.tsx`) must show the new list `no_longer_served` of API-15, with the risk level. A quantity edit (API-13) has no such list in its answer: say it there too, or decide that the unserved list is enough.
+- **Phase 8, the history page (Phase 7, Build 4b):** the full entry of the API has more than the mock's (window, driver, trip, warehouse, fuel names, every trip of a whole plan). Decide what `EntryPanel` shows, and check its reading of both shapes (`compareSnapshots` in `apps/web/src/features/history/history.ts`).
+- **Later, the search of the history (Phase 7, Build 4b):** its time grows with the log (80 ms at 10,000 entries, limit 200 ms). Measure again above 20,000 entries.
 - **Phase 8, CQ-P6-04 with CQ-P5-03:** one `firstForecastDay`, with `addDays` and `localDate`, in `apps/api/src/data/dates.ts`, for `PlanService` and `RiskService`.
 - **Phase 8, CQ-P6-11 (rest):** move the refusals of the mock's API-11 handler into one function, so its complexity exception shrinks.
 - **Phase 8, CQ-P6-17 (rest):** a compare function for the `.sort()` calls of older files, `apps/api/src/data/engine/select-matrix.ts` included.
@@ -301,3 +305,15 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 - **P8-T9, CQ-P6-10:** filter "requested litres above 0" once, in the `Network` constructor.
 - **With the file splits, CQ-P6-12:** clearer names for `Trip`, `pair()`, `View`, `Network` and the three test kits.
 - **Later, QA-P6-06 (rest):** a test for missing unloading times (`planning-input.repository.ts`): the seed always has them, and the result is a safe 500.
+
+**Open after the Phase 7 review (Entry 131).** Findings left for later; details in `docs/reviews/phase-7/code-quality.md`.
+
+- **Phase 8, CQ-P7-02:** split the mock's API-13 handler and the `ImpactBar` component, and correct the numbers in their complexity comments.
+- **Phase 8, CQ-P7-04:** move the building of the log entries out of `decision.service.ts`.
+- **Phase 8, CQ-P7-05:** look up the fuel names in one place instead of seven.
+- **Phase 8, CQ-P7-06:** write "the shown total is the sum of the shown route costs" once for `stored-result.ts` and `plan-view.ts`; the validator keeps its own copy.
+- **Phase 8, CQ-P7-07:** one `tripKey`, `tankKey` in `stored-result.ts`, and one exported `NO_CONSTRAINTS`.
+- **Phase 8, CQ-P7-08:** one `loadsOf`, one `excessText` and one `timeOf` instead of the copies in the edit code.
+- **Phase 8, CQ-P7-09:** the mock fills its edit sentences from the templates and finds an edit by its IDs, not by its text.
+- **Phase 8, CQ-P7-13:** clearer names for the fixed-litres rules of the engine, with P8-T9; run the evaluation again.
+- **Phase 8, CQ-P7-14:** split `plan-calls.ts` and `plan-edits.e2e-spec.ts`, and share the set-up of the migration tests.

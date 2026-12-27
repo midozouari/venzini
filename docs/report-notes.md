@@ -207,3 +207,43 @@ to merge, 0 blockers, 2 should fix).
 - Phase review: 0 blockers and 26 findings (4 should fix, 22 nice to have), verdict "Ready to merge"; at this commit no finding is fixed and the phase is not merged (`docs/reviews/phase-6/phase-review.md`).
 
 **Feeds:** routing and optimisation (ALG-04 construction, local search, Equation 23, distance to the optimum, known limits), allocation and cost (ALG-03 stock allocation, ALG-05), backend architecture (routing, cost and explanation modules, worker thread, queue, shutdown), API design and contracts (API-11, API-12, API-P2, PlanView fields, error codes), database design (the three plan columns, snapshot reads, day lock), explainability (tpl-1.4.0, stop reasons, unserved reasons, TC-AI-04c), testing and quality (TC-AI-03, TC-AI-03b, independent validator, race and worker failure tests), performance (NFR-02, NFR-19, NFR-24), SDD deviations and decisions, and the review process (Phase 6 verdict).
+
+## Phase 7 – Decisions (27 Dec 2026, 23f9e42)
+
+**Built:**
+
+- P7-T1: API-13 (`reorder`, `move`, `quantity`, `reset`) in the new edit module. A reorder or move recalculates only the tankers it touches; a quantity edit makes a new optimal plan with the manager's litres fixed (engine `alg04-1.1.0`, FR-58, FR-59). One migration adds `plan.inputs` and `plan.constraints`. All writes share one path: day lock, row lock, version check, status rule, approvals kept or returned to pending.
+- P7-T2: ALG-06 as a pure engine: the seven risk types RISK-01 to RISK-07, comparing the edited plan with the optimal one. The plan validator is split by subject and has a second entry, `checkEdited`, for edited plans.
+- P7-T3: ALG-07 and API-14: the maximum quantity and the limit that sets it (tanker, tank or warehouse). The maximum is checked again on the server at each quantity edit.
+- P7-T4: ALG-08 sentences for edits, limits, history and refused quantities (catalogues tpl-1.5.0 and tpl-1.6.0).
+- P7-T5: API-15 and API-16 (approve or reject one delivery or all) in the new decision module. The status, the append-only log entries, any new plan and the lock of the day (BR-30) are saved in one transaction. A rejection makes a new plan without that station (FR-82).
+- P7-T6: API-17 (list with filters, search and pages) and API-18 (full entry), read-only for the three roles (FR-73). Entries follow strict snapshot schemas.
+- P7-T7: tests of the API-15/API-16 decision table, every arrow of SM-01 and SM-02, races on real connections, failed log writes, the UC-06, UC-07 and UC-08 flows, mock/API parity with the 409 cases, and TC-AI-04 (precision and recall 100% for each risk type).
+
+**Decisions (final):**
+
+- An edited plan is compared with the inputs it was made from, not with today's prices, windows or levels. A plan without stored inputs (the seeded draft PL-2211) cannot be edited, but it can be decided.
+- Edited trips follow the time rule of the optimal plan, so an edit followed by its opposite gives exactly the optimal numbers again.
+- An overloading edit is accepted and shown as RISK-01 (FR-56, D-02). It blocks approvals for that tanker's trips and "Approve all"; deliveries of other tankers can still be approved.
+- An edit whose second trip would return after 22:00 is refused (422 ERR-PLAN-03), because no risk type covers it and a broken rule is never hidden.
+- A partly decided plan can be edited; a decided one cannot. An approval is kept only if the tanker, litres and arrival are unchanged (D-23, SM-02), because it covers only what the manager saw.
+- The first edit makes a new plan and leaves the optimal one unchanged, so the comparison and the reset stay exact.
+- Fixed litres are delivered exactly or the edit is refused with the station, fuel, litres and reason. They stay after other edits, a reset and a rejection; "Make a new plan" clears them.
+- A quantity edit that would leave nothing to decide is refused: only a decision closes the day.
+- A rejected station never comes back in a later plan of that day and is not carried over to the next day.
+- A new plan after a rejection lists the approved stations it no longer serves (`no_longer_served`), so an approved delivery never disappears without the manager being told.
+- Edits take the day lock before the row lock, so an edit and a new plan at the same moment cannot overwrite each other. New plans are calculated outside the transaction and checked again under the locks.
+- One plan calculation per user and at most 5 waiting, else 429 ERR-API-02. This also applies to API-11.
+- If the decision or its log entry cannot be written, nothing is stored and the answer is 500 ERR-SYS-04.
+- Log entries hold names as well as IDs, the delivery window and the edits in force, so an entry can be understood alone after a station, driver or manager is renamed.
+- The `detail` of a database error is hidden in the logs of every endpoint, because it could contain the manager's note.
+
+The six choices of the decision history (Build 4b) are approved. The list and the entry show the manager's name at the moment of the decision, and the search finds the old and the new names. The label describes the plan, so every approval on an edited plan is "modified". An entry whose snapshot has an unknown shape is withheld, never shown half. The filters by station find the deliveries, not the entries of a whole plan. A decision saved between two page requests can repeat a line but never lose one. The year 0000 is refused, because PostgreSQL has no such year.
+
+**Key numbers:**
+
+- API coverage: statements 98.29% (4,783/4,866), branches 95.28% (2,343/2,459); 2,772 API tests passed in 148 files (`docs/reviews/phase-7/phase-review.md`).
+- API speed, 95th percentile on the development computer: reorder or move 131 ms, and 193 ms on 100 stations (NFR-01, API budget 250 ms); rejection with its new plan 785 ms (NFR-19, limit 10 s); slowest history search on 10,000 entries 98 ms (NFR-20, limit 200 ms) (`docs/ai-evaluation.md`, "Speed of the edits, the decisions and the history").
+- Phase review: 0 blockers and 22 findings (5 should fix, 17 nice to have), verdict "Ready to merge"; at this commit no finding is fixed and the phase is not merged (`docs/reviews/phase-7/phase-review.md`).
+
+**Feeds:** human oversight and decision support (edits, risks, limits, approvals, D-23), routing and optimisation (fixed litres, new plans after a quantity edit or a rejection), backend architecture (edit and decision modules, shared write path, locks, queue limits), API design and contracts (API-13 to API-18, error codes, strict snapshots), database design (`plan.inputs`, `plan.constraints`, append-only decision log, one transaction per decision), explainability (tpl-1.5.0 and tpl-1.6.0, TPL-WHY-01), security and audit (roles, log immutability, no personal data in logs), testing and quality (decision table, state transitions, race and failure tests, TC-AI-04, flows, parity, coverage), performance (NFR-01, NFR-19, NFR-20), SDD deviations and decisions, and the review process (Phase 7 verdict).

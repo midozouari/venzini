@@ -143,6 +143,17 @@ export class ResourceService {
   }
 
   /**
+   * BR-30, SEQ-06: the day's plan is decided, so its latest version is locked, in the transaction of the
+   * decision, which holds the day lock: a save waits for it and is then refused.
+   */
+  async closeDay(day: string, tx: Prisma.TransactionClient): Promise<void> {
+    const id = await this.resources.latestId(day, tx);
+    // A plan is always made from a version of its day.
+    if (id === null) throw new Error(`No resources to lock for ${day}`);
+    await this.resources.lock(id, tx);
+  }
+
+  /**
    * API-06 (the day is already checked by the controller with the contract's LocalDate): the latest
    * version of the day with "last updated by" (FR-13); 404 ERR-API-01 when no
    * resources were ever saved for it (the UI shows "No resources uploaded for this day").

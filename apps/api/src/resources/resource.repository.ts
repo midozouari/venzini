@@ -113,6 +113,11 @@ export class ResourceRepository {
     return row?.resource_version_id ?? null;
   }
 
+  /** BR-30: locks a version. The database then refuses any change of the day's resources. */
+  async lock(resource_version_id: string, tx: Prisma.TransactionClient): Promise<void> {
+    await tx.resourceVersion.updateMany({ where: { resource_version_id }, data: { locked: true } });
+  }
+
   /** BR-30, asked of the database after a refused write (outside the rolled-back transaction). */
   isLocked(day: string): Promise<boolean> {
     return isDayLocked(this.prisma, day);

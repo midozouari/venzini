@@ -112,7 +112,8 @@ export class UserService {
         role: body.role,
       });
     } catch (error) {
-      if (isDuplicateLogin(error)) throw new VenziniError('ERR-VAL-03', { item: 'login' }, 'login');
+      if (isDuplicateLogin(error))
+        throw new VenziniError('ERR-VAL-03', { item: 'login' }, { field: 'login' });
       throw error;
     }
     this.changes.write('user.created', {
@@ -155,14 +156,14 @@ export class UserService {
     const diff = diffOf(current, body, passwordHash);
     if (Object.keys(diff.changes).length === 0) return { row: current, diff, revokedSessions: 0 };
     if (current.id === actor.id && diff.changes.status === 'inactive') {
-      throw new VenziniError('ERR-VAL-07', {}, 'status');
+      throw new VenziniError('ERR-VAL-07', {}, { field: 'status' });
     }
     if (
       removesActiveAdmin(current, diff.changes) &&
       (await this.users.countOtherActiveAdmins(current.id, tx)) === 0
     ) {
       // SRS 12: at least one active admin always remains (wording gap: docs/sdd-deviations.md).
-      throw new VenziniError('ERR-VAL-07', {}, diff.changes.status ? 'status' : 'role');
+      throw new VenziniError('ERR-VAL-07', {}, { field: diff.changes.status ? 'status' : 'role' });
     }
     const row = await this.users.update(id, diff.changes, tx);
     const revokedSessions = revokesSessions(diff.changes)

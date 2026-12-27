@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { kitTanker } from '../../testing/routing-kit';
-import { assignCompartments, CompartmentCheck, compartmentPlan, sizeCap } from './compartments';
+import {
+  assignCompartments,
+  CompartmentCheck,
+  compartmentPlan,
+  fewestToRemove,
+  type Load,
+  roomBeside,
+  sizeCap,
+} from './compartments';
 import type { Tanker } from './network';
 
 const tanker = (id: string, sizes: number[]): Tanker => ({
@@ -49,6 +57,77 @@ describe('BR-31 compartments: one fuel each, never above its size', () => {
     expect(check.fits(t, [['P95', 10_000]])).toBe(true);
     expect(check.fits(t, [['P95', 10_000]])).toBe(true);
     expect(check.fits(t, [['P95', 10_100]])).toBe(false);
+  });
+});
+
+describe('roomBeside (Eq. 35)', () => {
+  it.each([
+    [[10_000, 6000, 4000], [], 20_000],
+    [[10_000, 6000, 4000], [['D', 5000]], 14_000],
+    [[10_000, 6000, 4000], [['D', 4000]], 16_000],
+    [
+      [10_000, 6000, 4000],
+      [
+        ['D', 4001],
+        ['L', 4000],
+      ],
+      10_000,
+    ],
+    [[10_000, 6000, 4000], [['D', 20_000]], 0],
+    [[10_000, 6000, 4000], [['D', 20_001]], 0],
+  ] as [number[], Load, number][])('%j beside %j: %i L', (sizes, others, room) => {
+    expect(roomBeside(sizes, others)).toBe(room);
+  });
+});
+
+describe('fewestToRemove (Eq. 30)', () => {
+  it.each([
+    [
+      [6000, 6000],
+      [
+        ['D', 6000],
+        ['P', 6000],
+      ],
+      [],
+    ],
+    [
+      [6000, 6000],
+      [
+        ['D', 6000],
+        ['P', 6001],
+      ],
+      [['P', 1]],
+    ],
+    [
+      [6000, 6000],
+      [
+        ['D', 5000],
+        ['P', 7000],
+      ],
+      [['P', 1000]],
+    ],
+    [
+      [6000, 6000],
+      [
+        ['D', 7000],
+        ['P', 6500],
+      ],
+      [
+        ['D', 1000],
+        ['P', 500],
+      ],
+    ],
+    [
+      [10_000],
+      [
+        ['D', 4000],
+        ['P', 9000],
+      ],
+      [['D', 4000]],
+    ],
+    [[10_000], [], []],
+  ] as [number[], Load, Load][])('%j with %j: %j', (sizes, load, removed) => {
+    expect(fewestToRemove(sizes, load)).toEqual(removed);
   });
 });
 

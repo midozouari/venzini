@@ -3,6 +3,7 @@
 // (stops renumbered, values unchanged).
 import {
   EditRequest,
+  fillTemplate,
   FORECAST_DAYS,
   formatNumber,
   GeneratePlanRequest,
@@ -52,6 +53,12 @@ function findCurrent(planId: string): { day: string; dp: DayPlan } | null {
   return null;
 }
 
+/** The stop, if this fuel is delivered there (API-14). */
+function findDelivery(view: PlanView, stopId: string, fuel: string) {
+  const loc = findStop(view, stopId);
+  return loc?.stop.quantities.some((q) => q.fuel_type_id === fuel) ? loc : undefined;
+}
+
 function findStop(view: PlanView, stopId: string): { route: Route; stop: Stop } | null {
   for (const route of view.routes) {
     const stop = route.stops.find((s) => s.stop_id === stopId);
@@ -79,10 +86,30 @@ function present(view: PlanView, day: string): PlanView {
   };
 }
 
-/** Keeps each station's decision through a change of plan. */
-function carryDecisions(from: PlanView, to: PlanView): void {
-  const status = new Map(allStops(from).map((s) => [s.station_id, s.decision_status]));
-  for (const s of allStops(to)) s.decision_status = status.get(s.station_id) ?? 'pending';
+/**
+ * D-23, as the API (P7): an approved action stays approved only if its tanker, litres and arrival are unchanged;
+ * the others are pending. Returns the approvals kept and those returned to pending, by stop ID.
+ */
+function keepApprovals(from: PlanView, to: PlanView): { kept: string[]; returned: string[] } {
+  const before = new Map(
+    from.routes.flatMap((r) => r.stops.map((s) => [s.station_id, { r, s }] as const)),
+  );
+  const litres = (s: Stop) => JSON.stringify(s.quantities.map((q) => q.final_l));
+  const kept: string[] = [];
+  const returned: string[] = [];
+  for (const r of to.routes)
+    for (const s of r.stops) {
+      const old = before.get(s.station_id);
+      s.decision_status = 'pending';
+      if (old?.s.decision_status !== 'approved') continue;
+      const same =
+        old.r.tanker_id === r.tanker_id &&
+        old.s.est_arrival === s.est_arrival &&
+        litres(old.s) === litres(s);
+      if (same) s.decision_status = 'approved';
+      (same ? kept : returned).push(s.stop_id);
+    }
+  return { kept, returned };
 }
 
 function planStatus(view: PlanView, dp: DayPlan): PlanView['plan']['status'] {
@@ -94,9 +121,11 @@ function planStatus(view: PlanView, dp: DayPlan): PlanView['plan']['status'] {
   return view.plan.kind === 'edited' ? 'edited' : 'draft';
 }
 
-function overloads(view: PlanView, routeId?: string) {
+/** The overloads of the plan, or of one tanker: both its trips count (FR-77). */
+function overloads(view: PlanView, tankerId?: string) {
+  const routes = view.routes.filter((r) => r.tanker_id === tankerId).map((r) => r.route_id);
   return view.risks.filter(
-    (r) => r.type === 'RISK-01' && (!routeId || r.affected.routes.includes(routeId)),
+    (r) => r.type === 'RISK-01' && (!tankerId || r.affected.routes.some((x) => routes.includes(x))),
   );
 }
 
@@ -147,6 +176,10 @@ function edited(dp: DayPlan, view: PlanView): void {
   view.plan.delivery_day = cur.plan.delivery_day;
 }
 
+/** The quantity edits still in force; those of `except` (the start of their sentence) are replaced or gone. */
+const quantityEdits = (dp: DayPlan, except?: string): EditRecord[] =>
+  dp.edits.filter((e) => e.kind === 'quantity' && !(except && e.summary.startsWith(except)));
+
 function recordEdit(dp: DayPlan, kind: EditRecord['kind'], summary: string): void {
   dp.edits.push({ edit_id: store.nextEditId(), kind, at: nowIso(), summary });
 }
@@ -170,7 +203,11 @@ function planForDay(day: string): PlanRecord {
 
 const SEVERITY_ORDER: Severity[] = ['high', 'medium', 'low'];
 
-function snapshot(view: PlanView, routeStop: { route: Route; stop: Stop } | null) {
+function snapshot(
+  view: PlanView,
+  routeStop: { route: Route; stop: Stop } | null,
+  litres: 'recommended_l' | 'final_l' = 'final_l',
+) {
   // A whole-plan snapshot has the same shape as the sample history (UI-07 detail).
   if (!routeStop)
     return {
@@ -187,7 +224,7 @@ function snapshot(view: PlanView, routeStop: { route: Route; stop: Stop } | null
     tanker_id: route.tanker_id,
     stop_order: stop.stop_order,
     est_arrival: stop.est_arrival,
-    quantities: stop.quantities.map((q) => ({ fuel_type_id: q.fuel_type_id, litres: q.final_l })),
+    quantities: stop.quantities.map((q) => ({ fuel_type_id: q.fuel_type_id, litres: q[litres] })),
   };
 }
 
@@ -204,14 +241,15 @@ function logDecision(
   note?: string,
 ): string {
   const cmp = view.comparison;
-  const wasEdited = view.plan.kind === 'edited';
+  // AI-07: litres the manager set are a change too.
+  const wasEdited = view.plan.kind === 'edited' || quantityEdits(dp).length > 0;
   const original = stop
     ? (() => {
         for (const r of dp.baseline.view.routes) {
           const s = r.stops.find((x) => x.station_id === stop.stop.station_id);
-          if (s) return snapshot(dp.baseline.view, { route: r, stop: s });
+          if (s) return snapshot(dp.baseline.view, { route: r, stop: s }, 'recommended_l');
         }
-        return snapshot(view, stop);
+        return snapshot(view, stop, 'recommended_l');
       })()
     : snapshot(dp.baseline.view, null);
   const entry: DecisionEntry = {
@@ -223,8 +261,8 @@ function logDecision(
     station_id: stop?.stop.station_id ?? null,
     plan_label:
       decision === 'rejected' ? 'not dispatched' : wasEdited ? 'modified' : 'as recommended',
-    cost_diff_usd: decision === 'rejected' ? null : (cmp?.cost_diff ?? 0),
-    cost_diff_pct: decision === 'rejected' ? null : (cmp?.cost_diff_pct ?? 0),
+    cost_diff_usd: decision === 'rejected' ? null : cmp ? cmp.cost_diff : 0,
+    cost_diff_pct: decision === 'rejected' ? null : cmp ? cmp.cost_diff_pct : 0,
     risk_count: view.risks.length,
     max_severity: SEVERITY_ORDER.find((s) => view.risks.some((r) => r.severity === s)) ?? null,
     plan_id: view.plan.plan_id,
@@ -235,9 +273,9 @@ function logDecision(
     was_edited: wasEdited,
     edits: clone(dp.edits),
     risks_shown: view.risks.map((r) => ({ type: r.type, severity: r.severity, reason: r.reason })),
-    cost_optimal: cmp?.cost_optimal ?? view.plan.totals.cost_usd,
+    cost_optimal: cmp ? cmp.cost_optimal : view.plan.totals.cost_usd,
     cost_final: view.plan.totals.cost_usd,
-    note: note ?? null,
+    note: note || null,
     input_versions: {
       resource_version: view.plan.resource_version_id,
       forecast: fixtures.demo.model_versions['forecast'] ?? '',
@@ -367,8 +405,7 @@ export const planHandlers = [
       if ('error' in q) return q.error;
       const found = findCurrent(params.id);
       const view = found?.dp.current.view ?? store.state.planArchive.get(params.id);
-      if (!view) return fail('ERR-API-01');
-      const loc = findStop(view, q.data.stop);
+      const loc = view && findDelivery(view, q.data.stop, q.data.fuel);
       if (!loc) return fail('ERR-API-01');
       const key = `${loc.stop.station_id}|${q.data.fuel}`;
       const limits = found?.dp.current.limits[key] ?? found?.dp.baseline.limits[key];
@@ -389,11 +426,12 @@ export const planHandlers = [
       const cur = dp.current.view;
 
       if (edit.kind === 'reset') {
-        // FR-60: restore the optimal plan exactly.
+        // FR-60: restore the optimal plan exactly; without route edits there is nothing to reset.
+        if (cur.plan.kind === 'optimal') return json(present(cur, day));
         const view = clone(dp.baseline.view);
-        carryDecisions(cur, view);
+        keepApprovals(cur, view);
         view.plan.version = cur.plan.version + 1;
-        dp.edits = [];
+        dp.edits = quantityEdits(dp);
         dp.scriptBase =
           day === DEMO_DAY && view.plan.plan_id === FIXTURE_PLAN_ID && dp.rejected.size === 0;
         return json(present(commit(dp, { view, limits: dp.baseline.limits }), day));
@@ -421,13 +459,13 @@ export const planHandlers = [
             )
           : undefined;
         const view = scripted ? clone(scripted.outcome.view) : clone(cur);
-        if (scripted) carryDecisions(cur, view);
-        else {
+        if (!scripted) {
           const r = view.routes.find((x) => x.route_id === loc.route.route_id)!;
           const [moved] = r.stops.splice(loc.stop.stop_order - 1, 1);
           r.stops.splice(edit.position - 1, 0, moved!);
           renumber(r);
         }
+        keepApprovals(cur, view);
         const limits = scripted?.outcome.limits ?? dp.current.limits;
         if (!view.comparison) view.comparison = zeroComparison(dp);
         edited(dp, view);
@@ -466,8 +504,7 @@ export const planHandlers = [
             )
           : undefined;
         const view = scripted ? clone(scripted.outcome.view) : clone(cur);
-        if (scripted) carryDecisions(cur, view);
-        else {
+        if (!scripted) {
           const from = view.routes.find((x) => x.route_id === loc.route.route_id)!;
           const to = view.routes.find((x) => x.route_id === target.route_id)!;
           const [moved] = from.stops.splice(loc.stop.stop_order - 1, 1);
@@ -475,6 +512,7 @@ export const planHandlers = [
           renumber(from);
           renumber(to);
         }
+        keepApprovals(cur, view);
         const limits = scripted?.outcome.limits ?? dp.current.limits;
         if (!view.comparison) view.comparison = zeroComparison(dp);
         edited(dp, view);
@@ -522,7 +560,6 @@ export const planHandlers = [
         );
       }
       const view = clone(dp.baseline.view); // route edits are replaced (FR-59)
-      carryDecisions(cur, view);
       for (const r of view.routes) {
         const s = r.stops.find((x) => x.station_id === station);
         if (!s) continue;
@@ -531,8 +568,30 @@ export const planHandlers = [
         if (s.quantities.every((x) => x.final_l === 0)) {
           r.stops = r.stops.filter((x) => x !== s);
           renumber(r);
+          // FR-38, FR-58: the station is listed with its true reason.
+          view.unserved.push(
+            ...s.quantities.map((x) => ({
+              station_id: station,
+              fuel_type_id: x.fuel_type_id,
+              risk_level: s.risk_level,
+              hours_to_stockout: s.hours_to_stockout,
+              reason: fillTemplate('TPL-UNS-ZERO', {}),
+            })),
+          );
         }
       }
+      keepApprovals(cur, view);
+      // Only a decision closes the day (FR-71).
+      const pending = view.routes.some((r) => r.stops.some((s) => s.decision_status === 'pending'));
+      if (cur.plan.status === 'partly_decided' && !pending)
+        return fail(
+          'ERR-VAL-02',
+          {
+            field: 'Litres',
+            rule: 'nothing would be left to decide; reject the delivery instead',
+          },
+          { field: 'litres' },
+        );
       sumLitres(view);
       Object.assign(view.plan, {
         plan_id: store.nextPlanId(),
@@ -544,12 +603,9 @@ export const planHandlers = [
       view.risks = [];
       const record = { view, limits: dp.baseline.limits };
       dp.baseline = record;
-      dp.edits = [];
-      recordEdit(
-        dp,
-        'quantity',
-        `Set ${station} ${fuelName(edit.fuel_type_id)} to ${formatNumber(edit.litres)} L.`,
-      );
+      const setTo = `Set ${station} ${fuelName(edit.fuel_type_id)} to `;
+      dp.edits = quantityEdits(dp, setTo);
+      recordEdit(dp, 'quantity', `${setTo}${formatNumber(edit.litres)} L.`);
       dp.scriptBase = false;
       return json(present(commit(dp, record), day));
     }),
@@ -571,8 +627,8 @@ export const planHandlers = [
         return fail('ERR-VAL-04', { day: displayDay(day) });
 
       if (body.data.decision === 'approve') {
-        if (overloads(cur, loc.route.route_id).length > 0)
-          return overloadError(cur, loc.route.route_id); // FR-77
+        const overload = overloads(cur, loc.route.tanker_id)[0];
+        if (overload) return overloadError(cur, overload.affected.routes[0]!); // FR-77
         const view = clone(cur);
         findStop(view, loc.stop.stop_id)!.stop.decision_status = 'approved';
         view.plan.version = cur.plan.version + 1;
@@ -584,6 +640,7 @@ export const planHandlers = [
           'action',
           'approved',
           findStop(view, loc.stop.stop_id),
+          body.data.note,
         );
         const committed = commit(dp, { view, limits: dp.current.limits });
         onDecided(day, committed);
@@ -642,28 +699,9 @@ export const planHandlers = [
         sumLitres(next);
       }
 
-      // D-23: an approved action stays approved only if its tanker, litres and arrival are unchanged.
-      const before = new Map(
-        cur.routes.flatMap((r) => r.stops.map((s) => [s.station_id, { r, s }] as const)),
-      );
-      const kept: string[] = [];
-      const returned: string[] = [];
-      for (const r of next.routes)
-        for (const s of r.stops) {
-          const old = before.get(s.station_id);
-          s.decision_status = 'pending';
-          if (old?.s.decision_status !== 'approved') continue;
-          const same =
-            old.r.tanker_id === r.tanker_id &&
-            old.s.est_arrival === s.est_arrival &&
-            JSON.stringify(old.s.quantities.map((q) => q.final_l)) ===
-              JSON.stringify(s.quantities.map((q) => q.final_l));
-          if (same) {
-            s.decision_status = 'approved';
-            kept.push(s.stop_id);
-          } else returned.push(s.stop_id);
-        }
+      const { kept, returned } = keepApprovals(cur, next); // D-23
       const previousIds = new Set(allStops(cur).map((s) => s.station_id));
+      const servedIds = new Set(allStops(next).map((s) => s.station_id));
       Object.assign(next.plan, {
         plan_id: store.nextPlanId(),
         kind: 'optimal',
@@ -675,7 +713,8 @@ export const planHandlers = [
       next.risks = [];
       const record = { view: next, limits };
       dp.baseline = record;
-      dp.edits = [];
+      // The scripted plan does not know the litres set before it.
+      dp.edits = scripted ? [] : quantityEdits(dp, `Set ${station} `);
       dp.scriptBase = false;
       const committed = commit(dp, record);
       onDecided(day, committed);
@@ -694,6 +733,9 @@ export const planHandlers = [
           newly_served: allStops(committed)
             .map((s) => s.station_id)
             .filter((s) => !previousIds.has(s)),
+          no_longer_served: allStops(cur)
+            .filter((s) => s.decision_status === 'approved' && !servedIds.has(s.station_id))
+            .map(({ station_id, risk_level }) => ({ station_id, risk_level })),
         },
         log_entry_ids: [logId],
       };
@@ -713,7 +755,7 @@ export const planHandlers = [
       const cur = dp.current.view;
       const approve = body.data.decision === 'approve_all';
       const pendingCount = allStops(cur).filter((s) => s.decision_status === 'pending').length;
-      if (pendingCount === 0) return fail('ERR-VAL-04', { day: displayDay(day) });
+      if (pendingCount === 0) return fail('ERR-VAL-04', {}, { variant: 'nothing_to_decide' });
       const overloaded = overloads(cur)[0];
       if (approve && overloaded) return overloadError(cur, overloaded.affected.routes[0]!); // FR-77
 
@@ -750,13 +792,14 @@ export const planHandlers = [
 ];
 
 function zeroComparison(dp: DayPlan): NonNullable<PlanView['comparison']> {
-  const cost = dp.baseline.view.plan.totals.cost_usd ?? 0;
+  const cost = dp.baseline.view.plan.totals.cost_usd;
   return {
     cost_optimal: cost,
     cost_new: cost,
-    cost_diff: 0,
-    cost_diff_pct: 0,
+    cost_diff: cost === null ? null : 0,
+    cost_diff_pct: cost === null ? null : 0,
     km_diff_pct: 0,
     minutes_diff_pct: 0,
+    why: null,
   };
 }

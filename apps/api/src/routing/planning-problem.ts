@@ -23,7 +23,13 @@ import { comparePriority } from '../risk/engine/alg03-risk-scorer';
 import type { RiskScorer, StationPriority, TankRisk } from '../risk/engine/risk-scorer';
 import { tankKey } from '../risk/network-view';
 import { riskInputs } from '../risk/risk-inputs';
-import type { RoutingMatrix, RoutingParams, RoutingProblem } from './engine/routing-types';
+import type { PlanConstraints } from './plan-inputs';
+import type {
+  RoutingMatrix,
+  RoutingParams,
+  RoutingProblem,
+  RoutingStation,
+} from './engine/routing-types';
 
 /** The current plan of the delivery day when the inputs were read; checked again before writing. */
 export interface CurrentPlan {
@@ -146,105 +152,179 @@ function dayResources(
   };
 }
 
-export function planningProblem(
-  inputs: PlanningInputs,
-  version: ResourceVersionRecord,
-  forecasts: readonly TankForecast[],
-  scorer: RiskScorer,
-): PlanningProblem {
-  const forecastOf = new Map(
-    forecasts.map((f) => [tankKey(f.stationId, f.fuelTypeId), f.forecastL]),
-  );
-  const stationOf = new Map(inputs.stations.map((s) => [s.station_id, s]));
-  const tankOf = new Map(
-    inputs.stations.flatMap((s) =>
-      s.tanks.map((t) => [tankKey(s.station_id, t.fuel_type_id), t] as const),
-    ),
-  );
-  const matrix = matrixOf(inputs.distances, [
-    ...inputs.warehouses.map((w) => w.warehouse_id),
-    ...inputs.stations.map((s) => s.station_id),
-  ]);
-  const km = new Map(inputs.distances.map((e) => [`${e.from_point_id}|${e.to_point_id}`, e.km]));
+/** The inputs by station and by tank. */
+interface Lookups {
+  stationOf: ReadonlyMap<string, Station>;
+  /** By tankKey. */
+  tankOf: ReadonlyMap<string, Station['tanks'][number]>;
+  /** By tankKey: null when the tank has no forecast. */
+  forecastOf: ReadonlyMap<string, readonly number[] | null>;
   /** From the station's serving warehouse; null when unknown (ERR-DATA-02). */
-  const servingKm = (s: Station) => km.get(`${s.serving_warehouse_id}|${s.station_id}`) ?? null;
+  servingKm(s: Station): number | null;
+}
 
-  const risk = scorer.score(
+function lookupsOf(inputs: PlanningInputs, forecasts: readonly TankForecast[]): Lookups {
+  const km = new Map(inputs.distances.map((e) => [`${e.from_point_id}|${e.to_point_id}`, e.km]));
+  return {
+    stationOf: new Map(inputs.stations.map((s) => [s.station_id, s])),
+    tankOf: new Map(
+      inputs.stations.flatMap((s) =>
+        s.tanks.map((t) => [tankKey(s.station_id, t.fuel_type_id), t] as const),
+      ),
+    ),
+    forecastOf: new Map(forecasts.map((f) => [tankKey(f.stationId, f.fuelTypeId), f.forecastL])),
+    servingKm: (s) => km.get(`${s.serving_warehouse_id}|${s.station_id}`) ?? null,
+  };
+}
+
+/** ALG-03 on every active station, from the first forecast day. */
+function riskOf(inputs: PlanningInputs, at: Lookups, scorer: RiskScorer) {
+  return scorer.score(
     riskInputs(
       inputs.stations,
       (station, fuel) => ({
-        levelL: tankOf.get(tankKey(station, fuel))!.current_level_l,
-        forecastL: forecastOf.get(tankKey(station, fuel)) ?? null,
+        levelL: at.tankOf.get(tankKey(station, fuel))!.current_level_l,
+        forecastL: at.forecastOf.get(tankKey(station, fuel)) ?? null,
       }),
       (s) => ({
-        distanceKm: servingKm(s),
+        distanceKm: at.servingKm(s),
         carriedOver: inputs.carriedOver.has(s.station_id),
       }),
     ),
   );
+}
 
-  // The same order as ALG-03 on the first forecast day; on a later one, by the risk of that day (Eq. 16).
-  const before = hoursBefore(inputs);
-  const onDay = (hours: number | null) => (hours === null ? null : hours - before);
-  const ranked = risk.ranking
+/** A station of the ranking: its risk as shown, and as counted from the delivery day. */
+interface Ranked {
+  shown: StationPriority;
+  priority: StationPriority;
+  rank: number;
+}
+
+/**
+ * A station with litres the manager fixed, whose tanks need no fuel any more on the newest data: ALG-03 leaves it
+ * out (FR-25), but it still gets exactly those litres, or the true reason why not (FR-59).
+ */
+function fixedOnly(
+  risk: ReturnType<typeof riskOf>,
+  constraints: PlanConstraints,
+): StationPriority[] {
+  const ranked = new Set(risk.ranking.map((r) => r.stationId));
+  const wanted = new Set(constraints.fixed.filter((f) => f.litres > 0).map((f) => f.station_id));
+  return [...wanted]
+    .filter((id) => !ranked.has(id))
+    .flatMap((stationId, i) => {
+      const [urgent] = risk.tanks.filter((t) => t.stationId === stationId).sort(byHours);
+      if (!urgent) return []; // no level or no forecast
+      const { hoursToStockout, riskLevel } = urgent;
+      const rank = risk.ranking.length + i + 1;
+      return [{ stationId, hoursToStockout, riskLevel, refillL: 0, rank }];
+    });
+}
+
+/** The same order as ALG-03 on the first forecast day; on a later one, by the risk of that day (Eq. 16). */
+function rankedOnDay(
+  inputs: PlanningInputs,
+  at: Lookups,
+  ranking: readonly StationPriority[],
+  onDay: (hours: number | null) => number | null,
+): Ranked[] {
+  return ranking
     .map((shown) => {
       const hours = onDay(shown.hoursToStockout);
       return {
         shown,
         priority: { ...shown, hoursToStockout: hours, riskLevel: riskLevelFromHours(hours) },
         carriedOver: inputs.carriedOver.has(shown.stationId),
-        distanceKm: servingKm(stationOf.get(shown.stationId)!),
+        distanceKm: at.servingKm(at.stationOf.get(shown.stationId)!),
       };
     })
     .sort(comparePriority)
-    .map((c, i) => ({ ...c, rank: i + 1 }));
+    .map((c, i) => ({ shown: c.shown, priority: c.priority, rank: i + 1 }));
+}
 
-  const tanksOf = (stationId: string) => risk.tanks.filter((t) => t.stationId === stationId);
+/** One station of the routing problem, with the fuels it asks for (Eq. 17 above 0) or the manager set. */
+function routingStation(
+  { priority, rank }: Ranked,
+  tanks: readonly TankRisk[],
+  at: Lookups,
+  onDay: (hours: number | null) => number | null,
+  fixed: ReadonlyMap<string, number>,
+): RoutingStation {
+  const station = at.stationOf.get(priority.stationId)!;
   return {
-    problem: {
-      stations: ranked.map(({ priority, rank }) => {
-        const station = stationOf.get(priority.stationId)!;
+    stationId: priority.stationId,
+    rank,
+    riskLevel: priority.riskLevel,
+    hoursToStockout: priority.hoursToStockout,
+    stockoutMin: priority.hoursToStockout === null ? null : priority.hoursToStockout * 60,
+    windowOpenMin: minutesOf(station.window_open),
+    windowCloseMin: minutesOf(station.window_close),
+    fuels: tanks
+      .filter((t) => t.refillL > 0 || fixed.has(tankKey(t.stationId, t.fuelTypeId)))
+      .map((t) => {
+        const key = tankKey(t.stationId, t.fuelTypeId);
+        const tank = at.tankOf.get(key)!;
+        const hours = onDay(t.hoursToStockout);
         return {
-          stationId: priority.stationId,
-          rank,
-          riskLevel: priority.riskLevel,
-          hoursToStockout: priority.hoursToStockout,
-          stockoutMin: priority.hoursToStockout === null ? null : priority.hoursToStockout * 60,
-          windowOpenMin: minutesOf(station.window_open),
-          windowCloseMin: minutesOf(station.window_close),
-          fuels: tanksOf(priority.stationId)
-            .filter((t) => t.refillL > 0)
-            .map((t) => {
-              const key = tankKey(t.stationId, t.fuelTypeId);
-              const tank = tankOf.get(key)!;
-              const hours = onDay(t.hoursToStockout);
-              return {
-                fuelTypeId: t.fuelTypeId,
-                requestedL: t.refillL,
-                hoursToStockout: hours,
-                riskLevel: riskLevelFromHours(hours),
-                levelL: tank.current_level_l!,
-                capacityL: tank.capacity_l,
-                safetyStockL: tank.safety_stock_l,
-                forecastL: forecastOf.get(key)!,
-              };
-            }),
+          fuelTypeId: t.fuelTypeId,
+          requestedL: t.refillL,
+          ...(fixed.has(key) && { fixedL: fixed.get(key)! }),
+          hoursToStockout: hours,
+          riskLevel: riskLevelFromHours(hours),
+          levelL: tank.current_level_l!,
+          capacityL: tank.capacity_l,
+          safetyStockL: tank.safety_stock_l,
+          forecastL: at.forecastOf.get(key)!,
         };
       }),
+  };
+}
+
+/** The risk shown for a ranked station, with the tank that explains it. */
+function shownRisk({ shown, rank }: Ranked, tanks: readonly TankRisk[], at: Lookups): ShownRisk {
+  const { fuelTypeId } = [...tanks].sort(byHours)[0]!;
+  const levelL = at.tankOf.get(tankKey(shown.stationId, fuelTypeId))!.current_level_l!;
+  return { ...shown, rank, urgent: { fuelTypeId, levelL } };
+}
+
+/**
+ * `constraints`: what the manager fixed or rejected for the day (P7). A rejected station leaves the problem after
+ * the ranking, so the ranks of the others do not move.
+ */
+export function planningProblem(
+  inputs: PlanningInputs,
+  version: ResourceVersionRecord,
+  forecasts: readonly TankForecast[],
+  scorer: RiskScorer,
+  constraints: PlanConstraints = { fixed: [], rejected: [] },
+): PlanningProblem {
+  const at = lookupsOf(inputs, forecasts);
+  const risk = riskOf(inputs, at, scorer);
+  const before = hoursBefore(inputs);
+  const onDay = (hours: number | null) => (hours === null ? null : hours - before);
+  const ranking = [...risk.ranking, ...fixedOnly(risk, constraints)];
+  const ranked = rankedOnDay(inputs, at, ranking, onDay);
+  const fixed = new Map(
+    constraints.fixed.map((f) => [tankKey(f.station_id, f.fuel_type_id), f.litres]),
+  );
+  const rejected = new Set(constraints.rejected.map((r) => r.station_id));
+  const tanksOf = (r: Ranked) => risk.tanks.filter((t) => t.stationId === r.shown.stationId);
+  return {
+    problem: {
+      stations: ranked
+        .filter((r) => !rejected.has(r.shown.stationId))
+        .map((r) => routingStation(r, tanksOf(r), at, onDay, fixed)),
       ...dayResources(inputs, version),
-      matrix,
+      matrix: matrixOf(inputs.distances, [
+        ...inputs.warehouses.map((w) => w.warehouse_id),
+        ...inputs.stations.map((s) => s.station_id),
+      ]),
       params: inputs.params,
     },
-    shown: new Map(
-      ranked.map(({ shown, rank }) => {
-        const urgent = tanksOf(shown.stationId).sort(byHours)[0]!;
-        const { fuelTypeId } = urgent;
-        const levelL = tankOf.get(tankKey(shown.stationId, fuelTypeId))!.current_level_l!;
-        return [shown.stationId, { ...shown, rank, urgent: { fuelTypeId, levelL } }];
-      }),
-    ),
+    shown: new Map(ranked.map((r) => [r.shown.stationId, shownRisk(r, tanksOf(r), at)])),
     tankRisks: new Map(risk.tanks.map((t) => [tankKey(t.stationId, t.fuelTypeId), t])),
-    dataUnavailable: unavailable(inputs.stations, forecastOf),
+    dataUnavailable: unavailable(inputs.stations, at.forecastOf),
   };
 }
 

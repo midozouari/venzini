@@ -3,7 +3,7 @@ import { Alg05CostCalculator } from '../../cost/engine/cost-calculator';
 import { type KitProblem, type KitStation, kitProblem } from '../../testing/routing-kit';
 import { byUrgency } from './allocation';
 import { InsertionLocalSearchPlanner } from './insertion-local-search-planner';
-import { HardRulePlanValidator } from './plan-validator';
+import { HardRulePlanValidator } from './validator/plan-validator';
 import type { SolveOptions } from './route-planner';
 import type { FuelRequest, RoutingResult } from './routing-types';
 

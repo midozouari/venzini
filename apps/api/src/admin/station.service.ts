@@ -169,7 +169,7 @@ export class StationService {
         throw new VenziniError(
           'ERR-VAL-02',
           { field: 'Window close', rule: 'must be after the opening time' },
-          'window_close',
+          { field: 'window_close' },
         );
       }
       if (body.tanks) await this.checkFuelTypes(body.tanks, tx);
@@ -237,7 +237,7 @@ export class StationService {
       throw new VenziniError(
         'ERR-VAL-02',
         { field: 'Fuel type ID', rule: 'must be a known fuel type' },
-        `tanks[${i}].fuel_type_id`,
+        { field: `tanks[${i}].fuel_type_id` },
       );
     }
   }
@@ -250,5 +250,5 @@ export class StationService {
 }
 
 function duplicate(): VenziniError {
-  return new VenziniError('ERR-VAL-03', { item: 'station ID' }, 'station_id');
+  return new VenziniError('ERR-VAL-03', { item: 'station ID' }, { field: 'station_id' });
 }

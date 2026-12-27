@@ -1,17 +1,33 @@
 // The sentences of a plan besides its stops (MOD-EXPL, ALG-08; FR-34, FR-38, ERR-DATA-03), filled from codes
 // and values. No text is generated. Pure. Routing uses Explanation, never the opposite: this file declares
 // the facts its sentences need and imports nothing from routing/.
-import { fillTemplate, formatLitres, formatMessage, type PlanNotes } from '@venzini/contracts';
+import {
+  displayDay,
+  fillTemplate,
+  formatLitres,
+  formatMessage,
+  type PlanNotes,
+} from '@venzini/contracts';
 
 /** Why a fuel is off the plan: the shape of the routing engine's reason. */
 export type UnservedCause =
   | { code: 'no_distance' }
   | { code: 'no_stock'; warehouseId: string | null }
+  | { code: 'set_to_zero' }
+  | { code: 'short_stock' }
   | { code: 'no_pair'; warehouseId: string }
   | { code: 'capacity'; warehouseId: string; needL: number; maxFreeL: number }
   | { code: 'compartments'; warehouseId: string }
   | { code: 'window'; warehouseId: string }
   | { code: 'depot_close'; warehouseId: string };
+
+/** The texts that need the warehouse only. */
+const AT_WAREHOUSE = {
+  no_pair: 'TPL-UNS-PAIR',
+  compartments: 'TPL-UNS-COMPARTMENTS',
+  window: 'TPL-UNS-WINDOW',
+  depot_close: 'TPL-UNS-DEPOT',
+} as const;
 
 /**
  * The {reason} of TPL-UNS-01 (FR-38), only that part: the web puts it into the full sentence. The litres of
@@ -25,22 +41,61 @@ export function unservedReason(cause: UnservedCause, fuelName: string): string {
       return cause.warehouseId === null
         ? fillTemplate('TPL-UNS-STOCK-ALL', { fuel: fuelName })
         : fillTemplate('TPL-UNS-STOCK', { fuel: fuelName, warehouse: cause.warehouseId });
-    case 'no_pair':
-      return fillTemplate('TPL-UNS-PAIR', { warehouse: cause.warehouseId });
+    case 'set_to_zero':
+      return fillTemplate('TPL-UNS-ZERO', {});
+    case 'short_stock':
+      return fillTemplate('TPL-UNS-SHORT', {});
     case 'capacity':
       return fillTemplate('TPL-UNS-CAPACITY', {
         need: formatLitres(cause.needL),
         warehouse: cause.warehouseId,
         free: formatLitres(cause.maxFreeL),
       });
-    case 'compartments':
-      return fillTemplate('TPL-UNS-COMPARTMENTS', { warehouse: cause.warehouseId });
-    case 'window':
-      return fillTemplate('TPL-UNS-WINDOW', { warehouse: cause.warehouseId });
-    case 'depot_close':
-      return fillTemplate('TPL-UNS-DEPOT', { warehouse: cause.warehouseId });
+    default:
+      return fillTemplate(AT_WAREHOUSE[cause.code], { warehouse: cause.warehouseId });
   }
 }
+
+/** TPL-UNS-02: a delivery the manager rejected, a full sentence (FR-82). */
+export const notDispatchedReason = () => fillTemplate('TPL-UNS-02', {});
+
+/** Why litres set by the manager do not go into the tank: its free space, or null when it has no data. */
+export const tankRefusal = (freeL: number | null) =>
+  freeL === null
+    ? fillTemplate('TPL-UNS-DATA', {})
+    : fillTemplate('TPL-UNS-TANK', { free: formatLitres(freeL) });
+
+/** Litres set by the manager that no plan delivers. */
+export interface FixedRefusal {
+  stationId: string;
+  fuelTypeId: string;
+  fuel: string;
+  litres: number;
+  reason: string;
+}
+
+/**
+ * The {constraint} of ERR-PLAN-03 (FR-59): "ST014 Petrol 95 7,000 L: <reason>". The fuels of a station with the same
+ * reason share it.
+ */
+export function fixedRefusalText(left: readonly FixedRefusal[]): string {
+  const groups = new Map<string, FixedRefusal[]>();
+  for (const l of left) {
+    const key = `${l.stationId}|${l.reason}`;
+    groups.set(key, [...(groups.get(key) ?? []), l]);
+  }
+  return [...groups.values()]
+    .map((g) => {
+      const fuels = g.map((l) => `${l.fuel} ${formatLitres(l.litres)}`).join(' and ');
+      return `${g[0]!.stationId} ${fuels}: ${g[0]!.reason}`;
+    })
+    .join('; ');
+}
+
+/** The {constraint} of ERR-PLAN-03 for a plan whose day is not one of the 7 forecast days any more. */
+export const dayRefusal = (day: string, firstDay: string, lastDay: string) =>
+  `this plan is for ${displayDay(day)}; ` +
+  `a new plan can only be made for ${displayDay(firstDay)} to ${displayDay(lastDay)}`;
 
 /** TPL-FB-01: why another warehouse than the closest one serves this fuel (FR-34). */
 export function warehouseFallbackReason(

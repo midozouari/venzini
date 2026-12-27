@@ -4,6 +4,7 @@ import {
   canCall,
   capSimilarStationsConfidence,
   CreateStationRequest,
+  DecisionQuery,
   EditRequest,
   fillTemplate,
   formatMessage,
@@ -12,6 +13,7 @@ import {
   increaseSeverity,
   isUncertain,
   latenessSeverity,
+  LimitsQuery,
   MIN_SALES_DAYS,
   PlanNotes,
   riskLevelFromHours,
@@ -146,6 +148,18 @@ describe('PlanNotes: what a plan stores in plan.notes (P6-T5)', () => {
     ],
     unpaired_tankers: ['T-06'],
     cost_missing: [{ what: 'fuel_price' }, { what: 'consumption', tanker_id: 'T-03' }],
+    unserved_causes: [
+      {
+        station_id: 'ST005',
+        fuel_type_id: 'P95',
+        cause: { code: 'capacity', warehouse_id: 'WH-RIV', need_l: 9000, max_free_l: 4000 },
+      },
+      {
+        station_id: 'ST006',
+        fuel_type_id: 'DSL',
+        cause: { code: 'no_stock', warehouse_id: null },
+      },
+    ],
   };
 
   it('keeps the values as they are, and reads {} (a plan made before the column) as nothing noted', () => {
@@ -157,6 +171,7 @@ describe('PlanNotes: what a plan stores in plan.notes (P6-T5)', () => {
       partly_served: [],
       unpaired_tankers: [],
       cost_missing: [],
+      unserved_causes: [],
     });
   });
 
@@ -168,6 +183,7 @@ describe('PlanNotes: what a plan stores in plan.notes (P6-T5)', () => {
       'warehouse_fallbacks',
       'partly_served',
       'cost_missing',
+      'unserved_causes',
     ] as const;
     for (const key of lists) {
       const withExtra = { ...full, [key]: [{ ...full[key][0], reason: 'text' }] };
@@ -193,6 +209,14 @@ describe('PlanNotes: what a plan stores in plan.notes (P6-T5)', () => {
       'a station with nothing missing',
       { data_unavailable: [{ ...full.data_unavailable[0], missing: [] }] },
     ],
+    [
+      'a cause with a value of another cause',
+      {
+        unserved_causes: [
+          { ...full.unserved_causes[1], cause: { code: 'no_distance', warehouse_id: 'WH-RIV' } },
+        ],
+      },
+    ],
     ['an unknown kind of missing cost', { cost_missing: [{ what: 'driver' }] }],
     [
       'a confidence above 100',
@@ -212,6 +236,50 @@ describe('request schemas', () => {
     expect(EditRequest.safeParse({ kind: 'reset', expected_version: 4, extra: 1 }).success).toBe(
       false,
     );
+  });
+
+  it.each([
+    ['stop_id of a reorder', EditRequest, { kind: 'reorder', position: 1 }, 'stop_id'],
+    [
+      'to_route_id of a move',
+      EditRequest,
+      { kind: 'move', stop_id: 'S-01', position: 1 },
+      'to_route_id',
+    ],
+    [
+      'stop_id of a move',
+      EditRequest,
+      { kind: 'move', to_route_id: 'R-1', position: 1 },
+      'stop_id',
+    ],
+    [
+      'stop_id of a quantity',
+      EditRequest,
+      { kind: 'quantity', fuel_type_id: 'P95', litres: 1 },
+      'stop_id',
+    ],
+    [
+      'fuel_type_id of a quantity',
+      EditRequest,
+      { kind: 'quantity', stop_id: 'S-01', litres: 1 },
+      'fuel_type_id',
+    ],
+    ['stop of the limits', LimitsQuery, { fuel: 'P95' }, 'stop'],
+    ['fuel of the limits', LimitsQuery, { stop: 'S-01' }, 'fuel'],
+    ['station of the history', DecisionQuery, {}, 'station'],
+    ['user of the history', DecisionQuery, {}, 'user'],
+  ])('%s: 40 characters at most (SEC-P7-03, SDD 6.1.3)', (_, schema, rest, field) => {
+    const parse = (id: string) =>
+      schema.safeParse({
+        ...(schema === EditRequest ? { expected_version: 1 } : {}),
+        ...rest,
+        [field]: id,
+      });
+    expect(parse('x'.repeat(40)).success).toBe(true);
+    expect(parse('x'.repeat(41)).error?.issues[0]).toMatchObject({
+      code: 'too_big',
+      path: [field],
+    });
   });
 
   it('names the field when a safety stock is above capacity (FR-06)', () => {

@@ -18,7 +18,7 @@ const suite = useApiSuite({
   // The search is stopped at its first check of the clock; the construction always ends.
   routing: { seed: 42, maxEvals: 200_000, timeLimitMs: 1 },
 });
-const { post, get, generate, everyRow } = planCalls(suite);
+const { post, get, generate, everyRow, anotherManager } = planCalls(suite);
 
 const GENERAL_ERROR = {
   error: { code: 'ERR-SYS-01', message: formatMessage('ERR-SYS-01', {}, 'unexpected') },
@@ -93,10 +93,10 @@ describe('shutdown', () => {
     const app: NestExpressApplication = await createTestApp({ schema: suite.schema, clock });
     await app.listen(0);
     const url = `${await app.getUrl()}/api/v1/plans`;
-    const send = async () => {
+    const send = async (as = cookie) => {
       const res = await fetch(url, {
         method: 'POST',
-        headers: { cookie, [CSRF_HEADER]: CSRF_VALUE, 'content-type': 'application/json' },
+        headers: { cookie: as, [CSRF_HEADER]: CSRF_VALUE, 'content-type': 'application/json' },
         body: JSON.stringify({ delivery_day: DAY }),
       });
       return { status: res.status, body: (await res.json()) as unknown };
@@ -105,13 +105,14 @@ describe('shutdown', () => {
   }
 
   it('one plan calculated, one waiting: both get a clean answer, nothing is stored', async () => {
+    const other = await anotherManager('second-manager'); // one user has one place in the queue
     const rows = await everyRow();
     const { app, send, workers } = await startApp();
     workers.next = 'stuck';
     const online = new Promise<void>((r) => (workers.onStart = r));
     const running = send();
     await online;
-    const waiting = send();
+    const waiting = send(other.cookie);
     await new Promise((r) => setTimeout(r, 300)); // time for the second request to reach the queue
     await app.close();
     expect(await running).toEqual({ status: 500, body: GENERAL_ERROR });

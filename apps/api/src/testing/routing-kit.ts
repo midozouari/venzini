@@ -14,6 +14,8 @@ export interface KitFuel {
   litres: number;
   /** Hours to stockout of this tank; null = lasts the week. */
   hours?: number | null;
+  /** Litres set by the manager (P7). */
+  fixed?: number;
 }
 
 export interface KitStation {
@@ -70,6 +72,7 @@ export function kitStation(s: KitStation, rank: number): RoutingStation {
     fuels: s.fuels.map((f) => ({
       fuelTypeId: f.fuel,
       requestedL: f.litres,
+      ...(f.fixed !== undefined && { fixedL: f.fixed }),
       hoursToStockout: f.hours ?? null,
       riskLevel: riskOf(f.hours ?? null),
       levelL: 1000,

@@ -4,8 +4,8 @@
 // - it is no superuser, creates no database or role, cannot replicate or bypass row security, and is
 //   no member of venzini_owner;
 // - its table rights are exactly SELECT, INSERT, UPDATE, DELETE, except the decision log (SELECT and
-//   INSERT only, TC-SEC-07), the stored forecasts (SELECT and INSERT only, migration 20261223090000)
-//   and Prisma's migration history (none, migration 20261204120000).
+//   INSERT only, TC-SEC-07), the stored forecasts (the same, migration 20261223090000), the edits of a plan
+//   (the same, migration 20261227090000) and Prisma's migration history (none, migration 20261204120000).
 // The decision-log refusals of UPDATE, DELETE and TRUNCATE themselves (as venzini_app and as the
 // owner, trigger) are tested in decision-log-protection.e2e-spec.ts and not repeated here.
 import { Client } from 'pg';
@@ -36,6 +36,9 @@ async function errorCodeOf(sql: string): Promise<string | null> {
   }
 }
 
+/** The tables venzini_app can only read and add to. */
+const APPEND_ONLY = new Set(['decision_log_entry', 'forecast', 'plan_edit']);
+
 /** 42501 insufficient_privilege (also "must be owner of table"). */
 const DENIED = '42501';
 
@@ -63,6 +66,9 @@ describe('venzini_app cannot change the schema (decision table: statement → re
     ],
     ['DELETE a stored forecast', "DELETE FROM forecast WHERE forecast_id = 'none'"],
     ['TRUNCATE the stored forecasts', 'TRUNCATE forecast'],
+    ['UPDATE an edit', "UPDATE plan_edit SET kind = kind WHERE edit_id = 'none'"],
+    ['DELETE an edit', "DELETE FROM plan_edit WHERE edit_id = 'none'"],
+    ['TRUNCATE the edits', 'TRUNCATE plan_edit'],
     ['read the migration history', 'SELECT * FROM _prisma_migrations'],
     ['erase the migration history', 'DELETE FROM _prisma_migrations'],
     ['CREATE ROLE', 'CREATE ROLE evil'],
@@ -108,7 +114,7 @@ describe('venzini_app has only the rights it needs (gray box)', () => {
     expect(rows[0]).toEqual({ on_schema: false, on_database: false });
   });
 
-  it('exact table rights: SELECT, INSERT, UPDATE, DELETE; decision log and forecast SELECT, INSERT; migrations none', async () => {
+  it('exact table rights: SELECT, INSERT, UPDATE, DELETE; decision log, edits and forecast SELECT, INSERT; migrations none', async () => {
     const { rows } = await app.query<{ table: string; rights: string[] }>(
       `SELECT t.tablename AS table,
               ARRAY(SELECT p FROM unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE',
@@ -119,12 +125,11 @@ describe('venzini_app has only the rights it needs (gray box)', () => {
     );
     expect(rows.length).toBeGreaterThan(10);
     for (const { table, rights } of rows) {
-      const expected =
-        table === 'decision_log_entry' || table === 'forecast'
-          ? ['SELECT', 'INSERT']
-          : table === '_prisma_migrations'
-            ? []
-            : ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
+      const expected = APPEND_ONLY.has(table)
+        ? ['SELECT', 'INSERT']
+        : table === '_prisma_migrations'
+          ? []
+          : ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
       expect(rights, table).toEqual(expected);
     }
   });

@@ -1,6 +1,7 @@
 // The routing problem as the planner reads it: every list sorted by ID at the start, so the plan never
 // depends on the order of the input (NFR-13), and the distance matrix indexed by point ID.
 import type {
+  FuelRequest,
   RoutingDriver,
   RoutingProblem,
   RoutingStation,
@@ -16,6 +17,12 @@ export const RELOAD_MIN = 30;
 export const LITRE_STEP = 100;
 
 export const byText = (a: string, b: string) => a.localeCompare(b);
+
+/** The litres to deliver: those the manager fixed (P7), or else the request of Eq. 17. */
+export const wantedL = (f: FuelRequest) => f.fixedL ?? f.requestedL;
+
+/** The fuels whose litres the manager fixed above 0: delivered whole or not at all. */
+export const fixedFuels = (s: RoutingStation) => s.fuels.filter((f) => (f.fixedL ?? 0) > 0);
 
 /** Rounds litres down to whole 100 L. */
 export const floorStep = (litres: number) => Math.floor(litres / LITRE_STEP) * LITRE_STEP;

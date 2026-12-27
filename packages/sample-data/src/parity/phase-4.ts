@@ -9,9 +9,20 @@
 //
 // To add an endpoint or a status, add its cases here and its statuses to PARITY_STATUSES; the guard test
 // (phase-4.test.ts) fails while any endpoint lacks a case for a status it can return.
+import type { PlanView } from '@venzini/contracts';
 
 type Phase4Endpoint = 'API-06' | 'API-07' | 'API-08' | 'API-P3';
-export type ParityEndpoint = Phase4Endpoint | 'API-11' | 'API-12' | 'API-P2';
+export type ParityEndpoint =
+  | Phase4Endpoint
+  | 'API-11'
+  | 'API-12'
+  | 'API-13'
+  | 'API-14'
+  | 'API-15'
+  | 'API-16'
+  | 'API-17'
+  | 'API-18'
+  | 'API-P2';
 export type ParityCaller = 'none' | 'manager' | 'dispatcher' | 'admin';
 
 export interface ParityCase {
@@ -22,6 +33,11 @@ export interface ParityCase {
   /** The path under /api/v1, query included. */
   path: string;
   body?: unknown;
+  /**
+   * Instead of `path` and `body`, for a request about the plan of the day: the two sides have other plans, with
+   * other IDs. The runner reads the current plan of 03 Nov as the manager and passes it here (P7).
+   */
+  fromPlan?: (view: PlanView) => { path: string; body?: unknown };
   /** False to leave out the CSRF header X-Requested-With (sent by default). */
   csrf?: boolean;
   /** The request changes data on success. */

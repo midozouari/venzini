@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Alg05CostCalculator } from '../../cost/engine/cost-calculator';
 import { type KitProblem, type KitStation, kitProblem, oneDepot } from '../../testing/routing-kit';
 import { InsertionLocalSearchPlanner, type PlannerOptions } from './insertion-local-search-planner';
-import { HardRulePlanValidator } from './plan-validator';
+import { HardRulePlanValidator } from './validator/plan-validator';
 import type { SolveOptions } from './route-planner';
 import type { RoutingProblem, RoutingResult } from './routing-types';
 

@@ -133,9 +133,15 @@ export class AuthService {
       retry_after_min: state.retryAfterMin,
     });
     this.alerts.recordFailure(ip, login);
-    throw new VenziniError('ERR-AUTH-03', { n: state.retryAfterMin }, undefined, {
-      retry_after_min: state.retryAfterMin,
-    });
+    throw new VenziniError(
+      'ERR-AUTH-03',
+      { n: state.retryAfterMin },
+      {
+        details: {
+          retry_after_min: state.retryAfterMin,
+        },
+      },
+    );
   }
 
   /** Verifies against the stored hash, or against the dummy hash for an unknown login. */

@@ -2,6 +2,7 @@
 // requests waiting for it, wait for a condition. Shared by resources-lock (saves wait) and trips-update
 // (API-08 never waits).
 import { Client } from 'pg';
+import type { ApiSuite } from './api-suite';
 
 /** Polls `check` every 20 ms until it is true; fails after `ms` with "timed out waiting for <what>". */
 export async function until(
@@ -54,4 +55,26 @@ export async function dayLockWaiters(
     [`day:${day}`, applicationName],
   );
   return r.rows[0]!.n;
+}
+
+/** Sends the requests one after the other while the day is locked, then lets them go: they run in this order. */
+export async function sendInOrder<T>(
+  suite: Pick<ApiSuite, 'db' | 'schema'>,
+  day: string,
+  requests: readonly (() => Promise<T>)[],
+): Promise<T[]> {
+  const lock = await holdDayLock(suite.schema.ownerUrl, day);
+  const answers: Promise<T>[] = [];
+  try {
+    for (const send of requests) {
+      answers.push(send());
+      await until(
+        async () => (await dayLockWaiters(suite.db, day, suite.schema.name)) === answers.length,
+        `request ${answers.length} to wait for the day lock`,
+      );
+    }
+  } finally {
+    await lock.release();
+  }
+  return Promise.all(answers);
 }

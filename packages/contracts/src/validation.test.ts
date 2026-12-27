@@ -137,6 +137,7 @@ describe('LocalDate (SDD 5.3.2): YYYY-MM-DD and a real calendar day', () => {
     '2026-00-10',
     '2026-11-00',
     '2026-11-3',
+    '0000-01-01',
     '03/11/2026',
     '2026-11-03T00:00',
     'tomorrow',

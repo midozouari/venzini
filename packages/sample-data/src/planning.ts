@@ -596,13 +596,23 @@ function fillCompartments(
 
 export function comparePlans(opt: PlanCalc, ed: PlanCalc): NonNullable<PlanView['comparison']> {
   const pct = (a: number, b: number) => round1(((a - b) / b) * 100);
+  const costDiff = roundHalfEven(ed.totals.cost - opt.totals.cost, 2); // Eq. (28)
+  const kmDiff = roundHalfEven(ed.totals.km - opt.totals.km, 2);
   return {
     cost_optimal: opt.totals.cost,
     cost_new: ed.totals.cost,
-    cost_diff: roundHalfEven(ed.totals.cost - opt.totals.cost, 2), // Eq. (28)
+    cost_diff: costDiff,
     cost_diff_pct: pct(ed.totals.cost, opt.totals.cost), // Eq. (29)
     km_diff_pct: pct(ed.totals.km, opt.totals.km),
     minutes_diff_pct: pct(ed.totals.minutes, opt.totals.minutes),
+    // FR-64: said only when it is true.
+    why:
+      costDiff > 0 && kmDiff > 0
+        ? fillTemplate('TPL-WHY-01', {
+            usd: formatUsd(costDiff),
+            km: kmDiff < 0.1 ? `${kmDiff.toFixed(2)} km` : `${round1(kmDiff).toFixed(1)} km`,
+          })
+        : null,
   };
 }
 
@@ -798,22 +808,33 @@ export function quantityLimits(
       max_l: null,
       binding_limit: 'unknown',
       limits,
-      hint: `Max for this stop: not available. The tank level of ${stationId} is unknown.`,
+      hint: fillTemplate('TPL-LIM-04', { station: stationId }),
     };
 
   const max = Math.max(0, Math.min(tankerFree, tankFree, whFree)); // Eq. (38)
   const binding =
     tankerFree <= Math.min(tankFree, whFree) ? 'tanker' : tankFree <= whFree ? 'tank' : 'warehouse';
-  const detail = {
-    tanker: `Tanker ${t.id} has ${formatLitres(Math.max(0, tankerFree))} left for ${fuelName(fuel)} (${formatLitres(sum(t.compartments))} capacity, ${formatLitres(assignedOther)} already assigned)`,
-    tank: `The station's tank has ${formatLitres(tankFree)} of free space`,
-    warehouse: `${wh} has ${formatLitres(Math.max(0, whFree))} of ${fuelName(fuel)} left`,
+  const texts = { max: formatLitres(max), fuel: fuelName(fuel) };
+  const hint = {
+    tanker: fillTemplate('TPL-LIM-01', {
+      ...texts,
+      tanker: t.id,
+      free: formatLitres(Math.max(0, tankerFree)),
+      capacity: formatLitres(sum(t.compartments)),
+      assigned: formatLitres(assignedOther),
+    }),
+    tank: fillTemplate('TPL-LIM-02', { ...texts, free: formatLitres(tankFree) }),
+    warehouse: fillTemplate('TPL-LIM-03', {
+      ...texts,
+      warehouse: wh,
+      free: formatLitres(Math.max(0, whFree)),
+    }),
   }[binding];
   return {
     max_l: max,
     binding_limit: binding,
     limits,
-    hint: fillTemplate('TPL-LIM-01', { max: formatLitres(max), limit_detail: detail }),
+    hint,
   };
 }
 
