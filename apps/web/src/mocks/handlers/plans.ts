@@ -3,6 +3,7 @@
 // (stops renumbered, values unchanged).
 import {
   EditRequest,
+  fillTemplate,
   FORECAST_DAYS,
   formatNumber,
   GeneratePlanRequest,
@@ -558,9 +559,30 @@ export const planHandlers = [
         if (s.quantities.every((x) => x.final_l === 0)) {
           r.stops = r.stops.filter((x) => x !== s);
           renumber(r);
+          // FR-38, FR-58: the station is listed with its true reason.
+          view.unserved.push(
+            ...s.quantities.map((x) => ({
+              station_id: station,
+              fuel_type_id: x.fuel_type_id,
+              risk_level: s.risk_level,
+              hours_to_stockout: s.hours_to_stockout,
+              reason: fillTemplate('TPL-UNS-ZERO', {}),
+            })),
+          );
         }
       }
       keepApprovals(cur, view);
+      // Only a decision closes the day (FR-71).
+      const pending = view.routes.some((r) => r.stops.some((s) => s.decision_status === 'pending'));
+      if (cur.plan.status === 'partly_decided' && !pending)
+        return fail(
+          'ERR-VAL-02',
+          {
+            field: 'Litres',
+            rule: 'nothing would be left to decide; reject the delivery instead',
+          },
+          { field: 'litres' },
+        );
       sumLitres(view);
       Object.assign(view.plan, {
         plan_id: store.nextPlanId(),

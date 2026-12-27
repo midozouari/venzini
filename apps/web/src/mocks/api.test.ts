@@ -576,6 +576,47 @@ describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 
     ).toBe(200);
   });
 
+  it('0 for every fuel lists the station with its reason, but never closes the day (FR-58, FR-71)', async () => {
+    let plan = await generate();
+    const zero = async (station: string) => {
+      const { stop_id, quantities } = stopOf(plan, station);
+      let last!: Awaited<ReturnType<typeof call>>;
+      for (const { fuel_type_id } of quantities) {
+        last = await call('POST', `/plans/${plan.plan.plan_id}/edits`, {
+          kind: 'quantity',
+          expected_version: plan.plan.version,
+          stop_id,
+          fuel_type_id,
+          litres: 0,
+        });
+        if (last.status === 200) plan = PlanView.parse(last.body);
+      }
+      return last;
+    };
+    const fuels = stopOf(plan, 'ST014').quantities.length;
+    expect((await zero('ST014')).status).toBe(200);
+    expect(plan.unserved.filter((u) => u.station_id === 'ST014').map((u) => u.reason)).toEqual(
+      Array.from({ length: fuels }, () => 'the manager set its quantity to 0'),
+    );
+
+    // Everything approved except one station.
+    const [last, ...others] = plan.routes.flatMap((r) => r.stops);
+    for (const s of others) {
+      const res = await call('POST', `/plans/${plan.plan.plan_id}/stops/${s.stop_id}/decision`, {
+        decision: 'approve',
+        expected_version: plan.plan.version,
+      });
+      expect(res.status).toBe(200);
+      plan.plan.version = res.body.plan.version;
+    }
+    const refused = await zero(last!.station_id);
+    expect([refused.status, errorCode(refused), refused.body.error.field]).toEqual([
+      400,
+      'ERR-VAL-02',
+      'litres',
+    ]);
+  });
+
   it('reject ST014 → re-plan serves ST019 and keeps unchanged approvals (FR-82, D-23)', async () => {
     const plan = await generate();
     const st009 = stopOf(plan, 'ST009');

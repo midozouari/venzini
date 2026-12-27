@@ -158,6 +158,8 @@ const FallbackForecast = z.strictObject({
 /** Why the routing engine left a fuel off the plan (FR-38): the values behind the sentence of `unserved`. */
 const UnservedCause = z.discriminatedUnion('code', [
   z.strictObject({ code: z.literal('no_distance') }),
+  /** The manager set the litres to 0 (FR-58). */
+  z.strictObject({ code: z.literal('set_to_zero') }),
   /** No warehouse named: none of them has the fuel. */
   z.strictObject({ code: z.literal('no_stock'), warehouse_id: z.string().nullable() }),
   z.strictObject({
@@ -291,19 +293,6 @@ export const EditRequest = z.discriminatedUnion('kind', [
   ResetRequest,
 ]);
 export type EditRequest = z.infer<typeof EditRequest>;
-
-/** The edits the API answers so far: the quantity edit comes with P7 Build 3. */
-export const RouteEditRequest = z.discriminatedUnion(
-  'kind',
-  [ReorderRequest, MoveRequest, ResetRequest],
-  {
-    error: ({ input }) =>
-      (input as { kind?: unknown } | undefined)?.kind === 'quantity'
-        ? 'quantity changes are not available yet'
-        : undefined,
-  },
-);
-export type RouteEditRequest = z.infer<typeof RouteEditRequest>;
 
 export const LimitsQuery = z.object({ stop: z.string().min(1), fuel: z.string().min(1) });
 

@@ -1,6 +1,6 @@
 // Fixed explanation sentences with typed blanks (ALG-08, D-11). No text is generated.
 
-export const TEMPLATE_CATALOG_VERSION = 'tpl-1.5.0';
+export const TEMPLATE_CATALOG_VERSION = 'tpl-1.6.0';
 
 export const TEMPLATES = {
   'TPL-FC-01': 'Recent {fuel} sales average {litres} per day on {weekday}s.',
@@ -69,6 +69,10 @@ export const TEMPLATES = {
   'TPL-UNS-DEPOT': 'no tanker of {warehouse} can add it and be back by the depot closing time',
   // tpl-1.5.0 (P7): the {reason} of a station whose quantities the manager set to 0 (FR-58).
   'TPL-UNS-ZERO': 'the manager set its quantity to 0',
+  // tpl-1.6.0 (P7): why litres set by the manager cannot be delivered, only in ERR-PLAN-03 (FR-59).
+  'TPL-UNS-SHORT': 'no warehouse has all of it left',
+  'TPL-UNS-TANK': 'the tank has only {free} of free space',
+  'TPL-UNS-DATA': 'no data is available for this tank',
   // A full sentence of its own: a rejected delivery is not promised for tomorrow (FR-82).
   'TPL-UNS-02': 'Not dispatched: the manager rejected this delivery.',
   'TPL-FB-01': '{station} gets {fuel} from {warehouse} today: {nearest} has none left.',

@@ -1,12 +1,11 @@
-// P7 Build 2: the parity table of the edits (API-13 reorder, move, reset) and the limits (API-14), run by the mock
+// P7: the parity table of the edits (API-13 reorder, move, quantity, reset) and the limits (API-14), run by the mock
 // (apps/web/src/mocks/parity.test.ts) and by the real API (apps/api/test/api/mock-parity.e2e-spec.ts): same status,
 // error code and field, in this order, once, from fresh data.
 //
 // The two sides make different plans, so a case finds its stops and routes in the current plan (`fromPlan`).
 //
-// Not in the table: the quantity edit (the API has it with Build 3); 409 for a decided plan (with API-15 and API-16,
-// Build 4); 422 ERR-PLAN-03, which the mock cannot reach: it does not calculate trips, and its plans can always
-// be edited; 429 and 500.
+// Not in the table: 409 for a decided plan (with API-15 and API-16, Build 4); 422 ERR-PLAN-03, which the mock cannot
+// reach: it does not calculate trips, and its plans can always be edited; 429 and 500.
 import type { PlanView } from '@venzini/contracts';
 import type { ParityCaller, ParityCase } from './phase-4';
 
@@ -87,6 +86,19 @@ const moveTo =
       stop_id: trips.from.stops[0]!.stop_id,
       to_route_id: to(trips),
       position: 1,
+      ...over,
+    };
+  };
+
+const quantity =
+  (litres: number, over: EditBody = {}) =>
+  (view: PlanView): EditBody => {
+    const stop = tripsOf(view).from.stops[0]!;
+    return {
+      kind: 'quantity',
+      stop_id: stop.stop_id,
+      fuel_type_id: stop.quantities[0]!.fuel_type_id,
+      litres,
       ...over,
     };
   };
@@ -213,4 +225,33 @@ export const PHASE_7_CASES: readonly ParityCase[] = [
     }),
     changed,
   ),
+
+  edit('a quantity by a dispatcher', 'dispatcher', quantity(1_000), forbidden),
+  edit('no litres', 'manager', quantity(0, { litres: undefined }), missing('litres')),
+  edit('litres below 0', 'manager', quantity(-1), invalid('litres')),
+  edit('litres that are no whole number', 'manager', quantity(10.5), invalid('litres')),
+  edit('a quantity at an unknown stop', 'manager', quantity(1, { stop_id: 'S-9999' }), notFound),
+  edit(
+    'a quantity of a fuel not delivered at the stop',
+    'manager',
+    quantity(1_000, { fuel_type_id: 'NONE' }),
+    invalid('fuel_type_id'),
+  ),
+  edit('a quantity on another version', 'manager', quantity(1, { expected_version: 99 }), changed),
+  edit('a quantity', 'manager', quantity(1_001), ok, { writes: true }),
+  edit('a reorder of the new plan', 'manager', reorder(), ok, { writes: true }),
+  edit(
+    'a quantity that would replace route edits',
+    'manager',
+    quantity(1_002),
+    missing('confirm_replace_route_edits'),
+  ),
+  edit(
+    'a quantity that replaces them, confirmed',
+    'manager',
+    quantity(1_002, { confirm_replace_route_edits: true }),
+    ok,
+    { writes: true },
+  ),
+  edit('a quantity of 0', 'manager', quantity(0), ok, { writes: true }),
 ];
