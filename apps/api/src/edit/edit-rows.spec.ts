@@ -1,6 +1,6 @@
 // P7 Build 2: a request against the plan (API-13), the risk rows, the snapshots of plan_edit and the answer of
 // API-14, without the database. The plan: T1 (trips 1 and 2) and T2 load at W1, T3 at W2.
-import { Limits, type RouteEditRequest } from '@venzini/contracts';
+import { Limits } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
 import { VenziniError } from '../core/errors/venzini-error';
 import type { RoutingProblem } from '../routing/engine/routing-types';
@@ -108,7 +108,7 @@ describe('requestedMove', () => {
   ] as const)('refuses %s', (_, edit, code, field, text) => {
     let error: unknown;
     try {
-      requestedMove(plan, problem, edit as Exclude<RouteEditRequest, { kind: 'reset' }>);
+      requestedMove(plan, problem, edit as MoveEdit);
     } catch (e) {
       error = e;
     }

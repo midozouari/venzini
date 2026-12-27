@@ -1,12 +1,16 @@
-// The checks of a reorder or a move against the plan (API-13; FR-55, FR-56, BR-18), after the schema: from the IDs
-// of the request to a move of the engine. Pure. Same refusals, in the same order, as the mock.
-import type { RouteEditRequest } from '@venzini/contracts';
+// The checks of an edit against the plan (API-13; FR-55, FR-56, FR-58, FR-59, BR-18, BR-28), after the schema: from the IDs
+// of the request to a move of the engine, or to litres the next plan must deliver. Pure. Same refusals, in the same order, as the mock.
+import { type EditRequest, formatNumber } from '@venzini/contracts';
 import { VenziniError } from '../core/errors/venzini-error';
 import type { StopMove } from '../routing/engine/recalculate';
 import type { RoutingProblem, TripRef } from '../routing/engine/routing-types';
+import type { EditablePlan } from '../routing/plan.service';
 import type { StoredPlan, StoredRoute } from '../routing/plan-view';
+import { storedResult } from '../routing/stored-result';
+import { quantityLimit } from './engine/quantity-limit';
 
-export type MoveEdit = Exclude<RouteEditRequest, { kind: 'reset' }>;
+export type MoveEdit = Extract<EditRequest, { kind: 'reorder' | 'move' }>;
+export type QuantityEdit = Extract<EditRequest, { kind: 'quantity' }>;
 
 const outOfRange = (last: number) =>
   new VenziniError(
@@ -56,4 +60,52 @@ export function requestedMove(
     to: { tankerId: to.tanker_id, tripNo: to.trip_no as TripRef['tripNo'] },
     position: edit.position,
   };
+}
+
+const wrong = (field: string, name: string, rule: string) =>
+  new VenziniError('ERR-VAL-02', { field: name, rule }, { field });
+
+/** The litres the manager sets, and what the system had recommended there. */
+export interface RequestedQuantity {
+  station_id: string;
+  fuel_type_id: string;
+  litres: number;
+  recommended_l: number;
+}
+
+/**
+ * FR-58, FR-59: the litres to fix in the next plan, at most the maximum of the plan being edited (BR-28), which is
+ * calculated here again: the one the screen showed is never trusted. Route edits are replaced only when the
+ * manager confirmed it.
+ */
+export function requestedQuantity(
+  { plan, inputs }: Pick<EditablePlan, 'plan' | 'inputs'>,
+  edit: QuantityEdit,
+  fuelName: (id: string) => string,
+): RequestedQuantity {
+  const stop = plan.routes.flatMap((r) => r.stops).find((s) => s.stop_id === edit.stop_id);
+  if (!stop) throw new VenziniError('ERR-API-01');
+  const { fuel_type_id, litres } = edit;
+  const quantity = stop.quantities.find((q) => q.fuel_type_id === fuel_type_id);
+  if (!quantity) throw wrong('fuel_type_id', 'Fuel type ID', 'is not delivered at this stop');
+  if (plan.kind === 'edited' && edit.confirm_replace_route_edits !== true)
+    throw new VenziniError(
+      'ERR-VAL-01',
+      { field: 'Confirm replace route edits' },
+      { field: 'confirm_replace_route_edits' },
+    );
+  const { station_id } = stop;
+  const limit = quantityLimit(inputs, storedResult(plan, inputs), station_id, fuel_type_id);
+  if (limit.maxL === null)
+    throw wrong('litres', 'Litres', 'the maximum for this stop is not known');
+  if (litres > limit.maxL) {
+    const max = formatNumber(limit.maxL);
+    const at = { field: 'litres' };
+    if (limit.binding === 'tanker')
+      throw new VenziniError('ERR-VAL-05a', { tanker: limit.tanker.tankerId, max }, at);
+    if (limit.binding === 'tank') throw new VenziniError('ERR-VAL-05b', { max }, at);
+    const { warehouseId: warehouse } = limit.warehouse;
+    throw new VenziniError('ERR-VAL-05c', { fuel: fuelName(fuel_type_id), warehouse, max }, at);
+  }
+  return { station_id, fuel_type_id, litres, recommended_l: quantity.recommended_l };
 }

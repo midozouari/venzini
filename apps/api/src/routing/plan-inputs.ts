@@ -11,6 +11,7 @@ const Hours = z.number().nullable();
 const Fuel = z.strictObject({
   fuelTypeId: z.string(),
   requestedL: Litres,
+  fixedL: Litres.optional(),
   hoursToStockout: Hours,
   riskLevel: RiskLevel,
   levelL: Litres,

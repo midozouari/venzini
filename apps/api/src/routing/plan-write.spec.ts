@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Prisma } from '../generated/prisma/client';
 import { VenziniError } from '../core/errors/venzini-error';
 import type { NewPlan, NewRoute, NewStop } from './plan-rows';
-import { keepApprovals, lockPlan, planStatus } from './plan-write';
+import { checkPlan, keepApprovals, lockPlan, planStatus } from './plan-write';
 
 interface Row {
   status: string;
@@ -29,12 +29,14 @@ function fakeTx({
       asked.push(sql.join('?').includes('pg_advisory_xact_lock') ? 'day lock' : 'other');
       return Promise.resolve(1);
     },
-    $queryRaw: (sql: TemplateStringsArray) => {
+    $queryRaw: (sql: TemplateStringsArray, ...values: unknown[]) => {
       if (sql.join('?').includes('resource_day_is_locked')) {
         asked.push('resources');
         return Promise.resolve([{ locked }]);
       }
-      asked.push(sql.join('?').includes('FOR UPDATE') ? 'row lock' : 'other');
+      // The lock is a piece of SQL among the values: none for a check without locks.
+      const locks = values.some((v) => (v as { sql?: string }).sql === 'FOR UPDATE');
+      asked.push(locks ? 'row lock' : 'row');
       return Promise.resolve(current ? [current] : []);
     },
   };
@@ -57,6 +59,13 @@ describe('lockPlan', () => {
       code: null,
       asked: ['day', 'day lock', 'row lock', 'resources'],
     });
+  });
+
+  it('checkPlan asks the same without any lock (before the queue)', async () => {
+    const { tx, asked } = fakeTx();
+    await checkPlan(tx, 'PL-1', 4);
+    expect(asked).toEqual(['day', 'row', 'resources']);
+    await expect(checkPlan(tx, 'PL-1', 3)).rejects.toMatchObject({ code: 'ERR-API-03' });
   });
 
   it.each([

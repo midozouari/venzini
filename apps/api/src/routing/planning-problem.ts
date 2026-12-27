@@ -23,6 +23,7 @@ import { comparePriority } from '../risk/engine/alg03-risk-scorer';
 import type { RiskScorer, StationPriority, TankRisk } from '../risk/engine/risk-scorer';
 import { tankKey } from '../risk/network-view';
 import { riskInputs } from '../risk/risk-inputs';
+import type { PlanConstraints } from './plan-inputs';
 import type {
   RoutingMatrix,
   RoutingParams,
@@ -200,6 +201,27 @@ interface Ranked {
   rank: number;
 }
 
+/**
+ * A station with litres the manager fixed, whose tanks need no fuel any more on the newest data: ALG-03 leaves it
+ * out (FR-25), but it still gets exactly those litres, or the true reason why not (FR-59).
+ */
+function fixedOnly(
+  risk: ReturnType<typeof riskOf>,
+  constraints: PlanConstraints,
+): StationPriority[] {
+  const ranked = new Set(risk.ranking.map((r) => r.stationId));
+  const wanted = new Set(constraints.fixed.filter((f) => f.litres > 0).map((f) => f.station_id));
+  return [...wanted]
+    .filter((id) => !ranked.has(id))
+    .flatMap((stationId, i) => {
+      const [urgent] = risk.tanks.filter((t) => t.stationId === stationId).sort(byHours);
+      if (!urgent) return []; // no level or no forecast
+      const { hoursToStockout, riskLevel } = urgent;
+      const rank = risk.ranking.length + i + 1;
+      return [{ stationId, hoursToStockout, riskLevel, refillL: 0, rank }];
+    });
+}
+
 /** The same order as ALG-03 on the first forecast day; on a later one, by the risk of that day (Eq. 16). */
 function rankedOnDay(
   inputs: PlanningInputs,
@@ -221,12 +243,13 @@ function rankedOnDay(
     .map((c, i) => ({ shown: c.shown, priority: c.priority, rank: i + 1 }));
 }
 
-/** One station of the routing problem, with the fuels it asks for (Eq. 17 above 0). */
+/** One station of the routing problem, with the fuels it asks for (Eq. 17 above 0) or the manager set. */
 function routingStation(
   { priority, rank }: Ranked,
   tanks: readonly TankRisk[],
   at: Lookups,
   onDay: (hours: number | null) => number | null,
+  fixed: ReadonlyMap<string, number>,
 ): RoutingStation {
   const station = at.stationOf.get(priority.stationId)!;
   return {
@@ -238,7 +261,7 @@ function routingStation(
     windowOpenMin: minutesOf(station.window_open),
     windowCloseMin: minutesOf(station.window_close),
     fuels: tanks
-      .filter((t) => t.refillL > 0)
+      .filter((t) => t.refillL > 0 || fixed.has(tankKey(t.stationId, t.fuelTypeId)))
       .map((t) => {
         const key = tankKey(t.stationId, t.fuelTypeId);
         const tank = at.tankOf.get(key)!;
@@ -246,6 +269,7 @@ function routingStation(
         return {
           fuelTypeId: t.fuelTypeId,
           requestedL: t.refillL,
+          ...(fixed.has(key) && { fixedL: fixed.get(key)! }),
           hoursToStockout: hours,
           riskLevel: riskLevelFromHours(hours),
           levelL: tank.current_level_l!,
@@ -264,21 +288,33 @@ function shownRisk({ shown, rank }: Ranked, tanks: readonly TankRisk[], at: Look
   return { ...shown, rank, urgent: { fuelTypeId, levelL } };
 }
 
+/**
+ * `constraints`: what the manager fixed or rejected for the day (P7). A rejected station leaves the problem after
+ * the ranking, so the ranks of the others do not move.
+ */
 export function planningProblem(
   inputs: PlanningInputs,
   version: ResourceVersionRecord,
   forecasts: readonly TankForecast[],
   scorer: RiskScorer,
+  constraints: PlanConstraints = { fixed: [], rejected: [] },
 ): PlanningProblem {
   const at = lookupsOf(inputs, forecasts);
   const risk = riskOf(inputs, at, scorer);
   const before = hoursBefore(inputs);
   const onDay = (hours: number | null) => (hours === null ? null : hours - before);
-  const ranked = rankedOnDay(inputs, at, risk.ranking, onDay);
+  const ranking = [...risk.ranking, ...fixedOnly(risk, constraints)];
+  const ranked = rankedOnDay(inputs, at, ranking, onDay);
+  const fixed = new Map(
+    constraints.fixed.map((f) => [tankKey(f.station_id, f.fuel_type_id), f.litres]),
+  );
+  const rejected = new Set(constraints.rejected.map((r) => r.station_id));
   const tanksOf = (r: Ranked) => risk.tanks.filter((t) => t.stationId === r.shown.stationId);
   return {
     problem: {
-      stations: ranked.map((r) => routingStation(r, tanksOf(r), at, onDay)),
+      stations: ranked
+        .filter((r) => !rejected.has(r.shown.stationId))
+        .map((r) => routingStation(r, tanksOf(r), at, onDay, fixed)),
       ...dayResources(inputs, version),
       matrix: matrixOf(inputs.distances, [
         ...inputs.warehouses.map((w) => w.warehouse_id),

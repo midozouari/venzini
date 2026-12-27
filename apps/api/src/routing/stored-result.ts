@@ -21,7 +21,7 @@ const hundredths = (km: number) => Math.round(km * 100);
 
 /** The database's names as the engine's (plan-rows.ts, storedCause). */
 function reasonOf(cause: StoredCause): UnservedReason {
-  if (cause.code === 'no_distance') return cause;
+  if (cause.code === 'no_distance' || cause.code === 'set_to_zero') return cause;
   const { code, warehouse_id: warehouseId } = cause;
   if (cause.code !== 'capacity') return { code, warehouseId } as UnservedReason;
   return {

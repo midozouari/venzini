@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { RouteEditRequest } from '@venzini/contracts';
+import type { EditRequest } from '@venzini/contracts';
 import type { Prisma } from '../generated/prisma/client';
 import { EditSnapshot, type RiskRow } from './edit-rows';
 
@@ -16,12 +16,20 @@ export class EditRepository {
     if (risks.length > 0) await tx.risk.createMany({ data: risks.map((r) => ({ ...r, plan_id })) });
   }
 
+  /** An ID for an edit that is stored later. */
+  async nextId(tx: Prisma.TransactionClient): Promise<string> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`SELECT next_plan_edit_id() AS id`;
+    return rows[0]!.id;
+  }
+
   async append(
     tx: Prisma.TransactionClient,
     edit: {
       plan_id: string;
       user_id: string;
-      kind: RouteEditRequest['kind'];
+      /** Given for a quantity edit, whose plan names it (plan.constraints). */
+      edit_id?: string;
+      kind: EditRequest['kind'];
       created_at: Date;
       before: EditSnapshot;
       after: EditSnapshot;

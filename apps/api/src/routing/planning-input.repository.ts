@@ -9,6 +9,7 @@ import { addDays } from '../forecast/engine/stat/days';
 import type { Prisma } from '../generated/prisma/client';
 import { ResourceService } from '../resources/resource.service';
 import type { RoutingParams } from './engine/routing-types';
+import { PlanConstraints } from './plan-inputs';
 import { PlanRepository } from './plan.repository';
 import type { PlanningInputs } from './planning-problem';
 
@@ -67,7 +68,8 @@ export class PlanningInputRepository {
   /**
    * Eq. 16, FR-25: the stations the day before left unserved. Only from its current plan, and only when it
    * is decided: a draft was never carried out (BR-01). A station that received one of its two fuels was
-   * visited, so it is not carried over (Entry 119).
+   * visited, so it is not carried over (Entry 119), nor is one the manager rejected (P7: TPL-UNS-02 promises
+   * nothing for the next day, unlike TPL-UNS-01).
    */
   private async carriedOver(
     dayBefore: string,
@@ -75,15 +77,16 @@ export class PlanningInputRepository {
   ): Promise<ReadonlySet<string>> {
     const plan = await tx.plan.findFirst({
       where: { delivery_day: toDbDate(dayBefore), is_current: true, status: 'decided' },
-      select: { unserved: true, stops: { select: { station_id: true } } },
+      select: { unserved: true, constraints: true, stops: { select: { station_id: true } } },
     });
     if (!plan) return new Set();
-    const visited = new Set(plan.stops.map((s) => s.station_id));
+    const { rejected } = PlanConstraints.parse(plan.constraints);
+    const settled = new Set([...plan.stops, ...rejected].map((s) => s.station_id));
     return new Set(
       PlanView.shape.unserved
         .parse(plan.unserved)
         .map((u) => u.station_id)
-        .filter((id) => !visited.has(id)),
+        .filter((id) => !settled.has(id)),
     );
   }
 }

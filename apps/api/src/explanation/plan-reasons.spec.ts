@@ -2,7 +2,15 @@
 import { fillTemplate } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
 import type { UnservedCode, UnservedReason } from '../routing/engine/routing-types';
-import { costNote, missingForPlan, unservedReason, warehouseFallbackReason } from './plan-reasons';
+import {
+  costNote,
+  fixedRefusalText,
+  missingForPlan,
+  notDispatchedReason,
+  tankRefusal,
+  unservedReason,
+  warehouseFallbackReason,
+} from './plan-reasons';
 
 const warehouseId = 'WH-RIV';
 
@@ -13,6 +21,8 @@ const CAUSES: Record<UnservedCode, [UnservedReason, string][]> = {
     [{ code: 'no_stock', warehouseId }, 'no Petrol 95 stock left at WH-RIV'],
     [{ code: 'no_stock', warehouseId: null }, 'no Petrol 95 stock left at any warehouse'],
   ],
+  set_to_zero: [[{ code: 'set_to_zero' }, 'the manager set its quantity to 0']],
+  short_stock: [[{ code: 'short_stock' }, 'no warehouse has all of it left']],
   no_pair: [[{ code: 'no_pair', warehouseId }, 'no tanker with a driver is available at WH-RIV']],
   capacity: [
     [
@@ -107,5 +117,37 @@ describe('missingForPlan: the {missing} of ERR-PLAN-01 (FR-39)', () => {
     expect(missingForPlan(['stock'], ['Diesel'], ['WH-NOR', 'WH-RIV'])).toBe(
       'no Diesel stock at any warehouse',
     );
+  });
+});
+
+describe('litres set by the manager (P7, FR-59, ERR-PLAN-03)', () => {
+  const left = (stationId: string, fuel: string, litres: number, reason: string) => ({
+    stationId,
+    fuelTypeId: fuel,
+    fuel,
+    litres,
+    reason,
+  });
+
+  it('names the station, the fuel, the litres and the reason', () => {
+    expect(fixedRefusalText([left('ST014', 'Petrol 95', 7_001, tankRefusal(3_000))])).toBe(
+      'ST014 Petrol 95 7,001 L: the tank has only 3,000 L of free space',
+    );
+    expect(tankRefusal(null)).toBe('no data is available for this tank');
+  });
+
+  it('the fuels of a station with the same reason share it; another station has its own', () => {
+    const reason = 'no warehouse has all of it left';
+    expect(
+      fixedRefusalText([
+        left('ST014', 'Petrol 95', 7_000, reason),
+        left('ST014', 'Diesel', 500, reason),
+        left('ST002', 'Diesel', 100, 'other'),
+      ]),
+    ).toBe(`ST014 Petrol 95 7,000 L and Diesel 500 L: ${reason}; ST002 Diesel 100 L: other`);
+  });
+
+  it('a rejected delivery has its own full sentence (TPL-UNS-02)', () => {
+    expect(notDispatchedReason()).toBe('Not dispatched: the manager rejected this delivery.');
   });
 });

@@ -1,6 +1,6 @@
 import { Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { Limits, LimitsQuery, PlanView, RouteEditRequest } from '@venzini/contracts';
+import { EditRequest, Limits, LimitsQuery, PlanView } from '@venzini/contracts';
 import type { z } from 'zod';
 import { Roles } from '../core/security/roles.decorator';
 import { CurrentUser, type SessionUser } from '../core/security/session-user';
@@ -10,7 +10,7 @@ import { ZodBody } from '../core/validation/zod-body';
 import { ApiZodQuery, ZodQuery } from '../core/validation/zod-query';
 import { EditService } from './edit.service';
 
-/** API-13 and API-14 Plan edits (SDD 5.6.4, FR-55 to FR-57, FR-60 to FR-66, FR-75, UC-06). Manager only. */
+/** API-13 and API-14 Plan edits (SDD 5.6.4, FR-55 to FR-66, FR-75, UC-06). Manager only. */
 @ApiTags('Plans')
 @Controller('plans/:id')
 export class EditsController {
@@ -20,12 +20,19 @@ export class EditsController {
   @Post('edits')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'API-13 Reorder a stop, move it to another tanker, or reset the plan (manager)',
+    summary: 'API-13 Reorder a stop, move it, set its litres, or reset the plan (manager)',
     description:
-      'The trips it touches are calculated again and compared with the optimal plan; nothing is optimised. ' +
+      'Reorder and move: the trips they touch are calculated again and compared with the optimal plan; ' +
+      'nothing is optimised. ' +
       'The first edit copies the optimal plan: the answer has a new plan ID. An overload is accepted, with ' +
       'RISK-01 and approval_blocked true. A stop dropped where it was changes nothing. An approved delivery ' +
-      'whose tanker or arrival changes is pending again. Reset brings the optimal plan back. 404 ERR-API-01 ' +
+      'whose tanker or arrival changes is pending again. Reset brings the optimal plan back. ' +
+      'Quantity: a new optimal plan from the newest resources that delivers exactly these litres and every ' +
+      'other quantity the manager set; 0 for every fuel takes the station off the plan. Above the maximum of ' +
+      'API-14: 400 ERR-VAL-05a (tanker), 05b (tank) or 05c (warehouse). Without confirm_replace_route_edits ' +
+      'on a plan with route edits: 400 ERR-VAL-01. No plan with these litres: 422 ERR-PLAN-03 naming the ' +
+      'station, the fuel, the litres and the reason. A second plan calculation of the same user, or a full ' +
+      'queue: 429 ERR-API-02. 404 ERR-API-01 ' +
       'for an unknown plan, stop or route; 409 ERR-API-03 when the plan changed since it was read, 409 ' +
       'ERR-VAL-04 when it is decided; 422 WARN-EDIT-01 for a tanker of another warehouse, 422 ERR-PLAN-03 ' +
       'when a second trip would return after 22:00 or the plan is too old to be edited; 500 ERR-SYS-01 when ' +
@@ -36,7 +43,7 @@ export class EditsController {
   async edit(
     @IdParam('id') id: string,
     @CurrentUser() actor: SessionUser,
-    @ZodBody(RouteEditRequest, {
+    @ZodBody(EditRequest, {
       reorder: {
         summary: 'Reorder a stop inside its trip',
         value: { kind: 'reorder', expected_version: 1, stop_id: 'S-07', position: 3 },
@@ -51,12 +58,22 @@ export class EditsController {
           position: 2,
         },
       },
+      quantity: {
+        summary: 'Set the litres of a fuel at a stop',
+        value: {
+          kind: 'quantity',
+          expected_version: 1,
+          stop_id: 'S-07',
+          fuel_type_id: 'P95',
+          litres: 7000,
+        },
+      },
       reset: {
         summary: 'Back to the optimal plan',
         value: { kind: 'reset', expected_version: 2 },
       },
     })
-    body: RouteEditRequest,
+    body: EditRequest,
   ): Promise<PlanView> {
     // Parsed with the contract, so only its fields ever leave the API.
     return PlanView.parse(await this.edits.edit(id, body, actor));

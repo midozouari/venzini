@@ -172,3 +172,83 @@ describe('dataVersion (TBL-18)', () => {
     expect(dataVersion({ ...inputs, resources: null }, forecasts)).toBe(v);
   });
 });
+
+describe('planningProblem: what the manager fixed or rejected (P7)', () => {
+  const inputs = inputsOf({
+    stations: [
+      station('A', { P95: 5000 }),
+      station('B', { P95: 1000, DIESEL: 30_000 }),
+      station('C', { P95: 9000 }),
+    ],
+  });
+  const fixed = (station_id: string, fuel_type_id: string, litres: number) => ({
+    station_id,
+    fuel_type_id,
+    litres,
+    recommended_l: 0,
+    edit_id: 'E-1',
+  });
+  const withConstraints = (constraints: Parameters<typeof planningProblem>[4]) =>
+    planningProblem(
+      inputs,
+      inputs.resources!,
+      tankForecasts(inputs),
+      new Alg03RiskScorer(),
+      constraints,
+    );
+
+  it('fixes litres beside the request, also for a full tank that asks for nothing', () => {
+    const { problem } = withConstraints({
+      fixed: [fixed('B', 'P95', 7001), fixed('B', 'DIESEL', 0)],
+      rejected: [],
+    });
+    const b = problem.stations.find((s) => s.stationId === 'B')!;
+    expect(b.fuels.map((f) => [f.fuelTypeId, f.requestedL, f.fixedL])).toEqual([
+      ['DIESEL', expect.any(Number), 0],
+      ['P95', 17_800, 7001],
+    ]);
+    // Nothing else changes, and no other fuel has the key at all.
+    const plain = build(inputs).problem;
+    const others = (p: typeof problem) => p.stations.filter((s) => s.stationId !== 'B');
+    expect(others(problem)).toStrictEqual(others(plain));
+  });
+
+  it('keeps a station that needs no fuel any more, for its fixed litres only', () => {
+    const full = inputsOf({
+      stations: [station('A', { P95: 5000 }), station('B', { P95: 21_000 })],
+    });
+    const problemOf = (constraints: Parameters<typeof planningProblem>[4]) =>
+      planningProblem(
+        full,
+        full.resources!,
+        tankForecasts(full),
+        new Alg03RiskScorer(),
+        constraints,
+      ).problem.stations;
+    const ids = (litres: number) =>
+      problemOf({ fixed: [fixed('B', 'P95', litres)], rejected: [] }).map((s) => s.stationId);
+    expect(problemOf({ fixed: [], rejected: [] }).map((s) => s.stationId)).toEqual(['A']);
+    expect(ids(0)).toEqual(['A']);
+    expect(ids(500)).toEqual(['A', 'B']);
+    const [, b] = problemOf({ fixed: [fixed('B', 'P95', 500)], rejected: [] });
+    expect(b).toMatchObject({ rank: 2, fuels: [{ requestedL: 0, fixedL: 500, levelL: 21_000 }] });
+    // Without a level or a forecast nothing can be said about the tank.
+    expect(problemOf({ fixed: [fixed('X', 'P95', 500)], rejected: [] })).toHaveLength(1);
+  });
+
+  it('a rejected station leaves after the ranking: the other ranks do not move', () => {
+    const rejected = [
+      {
+        station_id: 'A',
+        risk_level: 'medium' as const,
+        hours_to_stockout: 50,
+        fuel_type_ids: ['P95'],
+      },
+    ];
+    const { problem } = withConstraints({ fixed: [], rejected });
+    expect(problem.stations.map((s) => [s.stationId, s.rank])).toEqual([
+      ['B', 1],
+      ['C', 3],
+    ]);
+  });
+});

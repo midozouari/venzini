@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Limits, PlanView, RouteEditRequest } from '@venzini/contracts';
+import type { EditRequest, Limits, PlanView } from '@venzini/contracts';
 import { Clock } from '../core/clock/clock';
 import { VenziniError } from '../core/errors/venzini-error';
 import type { SessionUser } from '../core/security/session-user';
@@ -12,33 +12,30 @@ import type { RoutingProblem, RoutingResult } from '../routing/engine/routing-ty
 import type { PlanValidator } from '../routing/engine/validator/violation';
 import { PlanLog } from '../routing/plan-log';
 import { editedRows } from '../routing/plan-rows';
-import { PlanService } from '../routing/plan.service';
-import { type PlanBasis, PlanRepository } from '../routing/plan.repository';
+import { type EditablePlan, PlanService } from '../routing/plan.service';
+import { ReplanService } from '../routing/replan.service';
+import { PlanRepository } from '../routing/plan.repository';
 import type { StoredPlan } from '../routing/plan-view';
 import { keepApprovals, lockPlan, planStatus } from '../routing/plan-write';
 import { PLAN_VALIDATOR } from '../routing/routing.tokens';
 import { storedResult, storedRows } from '../routing/stored-result';
 import { editSnapshots, limitsView, riskRows } from './edit-rows';
-import { type MoveEdit, requestedMove } from './edit-request';
+import { type MoveEdit, type QuantityEdit, requestedMove, requestedQuantity } from './edit-request';
 import { EditRepository } from './edit.repository';
 import { analyseEdit, type EditRisk } from './engine/edit-analyzer';
 import { quantityLimit } from './engine/quantity-limit';
 
-/** A plan and what it was calculated from. */
-interface Editable extends PlanBasis {
-  plan: StoredPlan;
-  inputs: RoutingProblem;
-}
-
 /**
- * EditService (MOD-EDIT, SDD 5.2, SEQ-03): API-13 reorder, move and reset, and API-14. An edit is one short
- * transaction under the day lock: it is calculated, checked and stored whole, or not at all (FR-57, NFR-26).
+ * EditService (MOD-EDIT, SDD 5.2, SEQ-03, SEQ-04): API-13 and API-14. A reorder, a move or a reset is one short
+ * transaction under the day lock: it is calculated, checked and stored whole, or not at all (FR-57, NFR-26). A
+ * quantity edit makes a new optimal plan (ReplanService).
  */
 @Injectable()
 export class EditService {
   constructor(
     private readonly plans: PlanRepository,
     private readonly planService: PlanService,
+    private readonly replans: ReplanService,
     private readonly edits: EditRepository,
     private readonly reference: ReferenceDataRepository,
     @Inject(COST_CALCULATOR) private readonly cost: CostCalculator,
@@ -48,11 +45,12 @@ export class EditService {
   ) {}
 
   /** API-13. An unexpected failure is ERR-SYS-01 with the text of an edit: nothing was stored. */
-  async edit(planId: string, edit: RouteEditRequest, actor: SessionUser): Promise<PlanView> {
+  async edit(planId: string, edit: EditRequest, actor: SessionUser): Promise<PlanView> {
     try {
+      if (edit.kind === 'quantity') return await this.quantity(planId, edit, actor);
       return await this.plans.transaction(async (tx) => {
         await lockPlan(tx, planId, edit.expected_version);
-        const editable = await this.editable(planId, tx);
+        const editable = await this.planService.editable(planId, tx);
         const changedId =
           edit.kind === 'reset'
             ? await this.reset(editable, actor, tx)
@@ -68,7 +66,7 @@ export class EditService {
   /** API-14: the most litres of a fuel at a stop of any stored plan, on the plan as it is (FR-75). */
   limits(planId: string, stopId: string, fuelTypeId: string): Promise<Limits> {
     return this.plans.snapshot(async (tx) => {
-      const { plan, inputs } = await this.editable(planId, tx);
+      const { plan, inputs } = await this.planService.editable(planId, tx);
       const stop = plan.routes.flatMap((r) => r.stops).find((s) => s.stop_id === stopId);
       if (!stop?.quantities.some((q) => q.fuel_type_id === fuelTypeId))
         throw new VenziniError('ERR-API-01');
@@ -78,18 +76,59 @@ export class EditService {
     });
   }
 
-  /** The plan with its inputs; one made before they were kept cannot be edited (422, Q5). */
-  private async editable(planId: string, tx: Prisma.TransactionClient): Promise<Editable> {
-    const basis = await this.plans.basis(planId, tx);
-    if (!basis) throw new VenziniError('ERR-API-01');
-    const { inputs } = basis;
-    if (!inputs) throw new VenziniError('ERR-PLAN-03', {}, { variant: 'no_inputs' });
-    return { ...basis, inputs, plan: (await this.plans.find(planId, tx))! };
+  /**
+   * FR-58, FR-59: a new optimal plan with these litres and every other one the manager set, or 422 ERR-PLAN-03. 0
+   * for every fuel takes the station off the plan. It never closes the day: that is a decision (FR-71).
+   */
+  private async quantity(
+    planId: string,
+    edit: QuantityEdit,
+    actor: SessionUser,
+  ): Promise<PlanView> {
+    let editId: string | undefined;
+    let stationId: string | undefined;
+    const newId = await this.replans.replan({
+      planId,
+      expectedVersion: edit.expected_version,
+      actor,
+      purpose: 'quantity',
+      constraints: async (current, tx) => {
+        const set = requestedQuantity(current, edit, await this.fuelNames(tx));
+        stationId = set.station_id;
+        editId ??= await this.edits.nextId(tx);
+        const { fixed, rejected } = current.constraints;
+        const others = fixed.filter(
+          (f) => f.station_id !== set.station_id || f.fuel_type_id !== set.fuel_type_id,
+        );
+        return { fixed: [...others, { ...set, edit_id: editId }], rejected };
+      },
+      versionAfter: (current) => current.version + 1,
+      store: async (tx, before, after) => {
+        if (after.status === 'decided')
+          throw new VenziniError(
+            'ERR-VAL-02',
+            {
+              field: 'Litres',
+              rule: 'nothing would be left to decide; reject the delivery instead',
+            },
+            { field: 'litres' },
+          );
+        await this.edits.append(tx, {
+          edit_id: editId!,
+          plan_id: after.plan_id,
+          user_id: actor.id,
+          kind: 'quantity',
+          created_at: this.clock.now(),
+          ...editSnapshots(before, after, stationId!),
+        });
+      },
+    });
+    return this.planService.byId(newId);
   }
 
   /** FR-55, FR-56: the ID of the edited plan, or of the same plan when nothing moves. */
   private async move(
-    { plan, inputs, ...basis }: Editable,
+    { plan, inputs, ...basis }: EditablePlan,
     edit: MoveEdit,
     actor: SessionUser,
     tx: Prisma.TransactionClient,
@@ -178,7 +217,7 @@ export class EditService {
    * keeps the reset as its last edit. A plan without route edits has nothing to reset: no change.
    */
   private async reset(
-    { plan, constraints }: Editable,
+    { plan, constraints }: EditablePlan,
     actor: SessionUser,
     tx: Prisma.TransactionClient,
   ): Promise<string> {

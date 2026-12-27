@@ -92,10 +92,13 @@ export class PlanRepository {
 
     await this.retireCurrent(header.delivery_day, tx);
     const { routes, ...rows } = plan;
+    // The database refuses new rows in a decided plan (P2-T4), so that status comes last.
+    const decided = header.status === 'decided';
     await tx.plan.create({
       data: {
         ...header,
         ...rows,
+        status: decided ? 'partly_decided' : header.status,
         delivery_day,
         plan_id,
         is_current: true,
@@ -124,7 +127,22 @@ export class PlanRepository {
         stop.quantities.map((q) => ({ ...q, stop_id: stopIds[s]! })),
       ),
     });
+    if (decided) await tx.plan.updateMany({ where: { plan_id }, data: { status: 'decided' } });
     return plan_id;
+  }
+
+  /** FR-82: the rejected stop stays in the plan it was rejected in, which is never decided afterwards. */
+  async markRejected(
+    tx: Prisma.TransactionClient,
+    plan_id: string,
+    stop_id: string,
+    decided_at: Date,
+  ): Promise<void> {
+    await tx.stop.updateMany({
+      where: { stop_id, plan_id },
+      data: { decision_status: 'rejected', decided_at },
+    });
+    await tx.plan.updateMany({ where: { plan_id }, data: { status: 'partly_decided' } });
   }
 
   /** The day's current plan stays stored, but is no longer the current one. */
