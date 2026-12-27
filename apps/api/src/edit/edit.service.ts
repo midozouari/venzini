@@ -12,7 +12,7 @@ import type { RoutingProblem, RoutingResult } from '../routing/engine/routing-ty
 import type { PlanValidator } from '../routing/engine/validator/violation';
 import { PlanLog } from '../routing/plan-log';
 import { editedRows } from '../routing/plan-rows';
-import { type EditablePlan, PlanService } from '../routing/plan.service';
+import { editablePlan, type EditablePlan, PlanService } from '../routing/plan.service';
 import { ReplanService } from '../routing/replan.service';
 import { PlanRepository } from '../routing/plan.repository';
 import type { StoredPlan } from '../routing/plan-view';
@@ -93,7 +93,7 @@ export class EditService {
       actor,
       purpose: 'quantity',
       constraints: async (current, tx) => {
-        const set = requestedQuantity(current, edit, await this.fuelNames(tx));
+        const set = requestedQuantity(editablePlan(current), edit, await this.fuelNames(tx));
         stationId = set.station_id;
         editId ??= await this.edits.nextId(tx);
         const { fixed, rejected } = current.constraints;

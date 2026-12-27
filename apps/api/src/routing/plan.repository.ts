@@ -48,7 +48,7 @@ export interface PlanBasis {
 const tripKey = (r: Pick<NewRoute, 'tanker_id' | 'trip_no'>) => `${r.tanker_id}|${r.trip_no}`;
 
 /** IDs are a prefix and a number padded to a minimum width: the shorter one is the older one. */
-const byId = (a: string, b: string) => a.length - b.length || a.localeCompare(b);
+export const byId = (a: string, b: string) => a.length - b.length || a.localeCompare(b);
 
 /** PlanRepository (MOD-ROUTE, SDD 5.2): the plan tables TBL-18 to TBL-21, and a read of TBL-22 risk. */
 @Injectable()
@@ -131,18 +131,27 @@ export class PlanRepository {
     return plan_id;
   }
 
-  /** FR-82: the rejected stop stays in the plan it was rejected in, which is never decided afterwards. */
-  async markRejected(
+  /** SM-02: the manager's decision on stops of the plan (API-15, API-16). */
+  async decideStops(
     tx: Prisma.TransactionClient,
     plan_id: string,
-    stop_id: string,
+    stopIds: readonly string[],
+    decision_status: 'approved' | 'rejected',
     decided_at: Date,
   ): Promise<void> {
     await tx.stop.updateMany({
-      where: { stop_id, plan_id },
-      data: { decision_status: 'rejected', decided_at },
+      where: { plan_id, stop_id: { in: [...stopIds] } },
+      data: { decision_status, decided_at },
     });
-    await tx.plan.updateMany({ where: { plan_id }, data: { status: 'partly_decided' } });
+  }
+
+  /** SM-01. After `decided` the database refuses any other change of the plan, so this comes last. */
+  async setStatus(
+    tx: Prisma.TransactionClient,
+    plan_id: string,
+    header: Partial<Pick<StoredPlan, 'status' | 'version'>>,
+  ): Promise<void> {
+    await tx.plan.updateMany({ where: { plan_id }, data: header });
   }
 
   /** The day's current plan stays stored, but is no longer the current one. */

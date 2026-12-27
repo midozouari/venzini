@@ -39,10 +39,21 @@ function refuseDecided(day: string, current: CurrentPlan | null, locked: boolean
 const samePlan = (a: CurrentPlan | null, b: CurrentPlan | null) =>
   a?.plan_id === b?.plan_id && a?.version === b?.version;
 
-/** A stored plan and what it was calculated from. */
-export interface EditablePlan extends PlanBasis {
+/** A stored plan with its constraints and versions; without inputs when it is older than them. */
+export interface BasedPlan extends PlanBasis {
   plan: StoredPlan;
+}
+
+/** A stored plan and what it was calculated from. */
+export interface EditablePlan extends BasedPlan {
   inputs: RoutingProblem;
+}
+
+/** A plan made before its inputs were kept cannot be edited (422, Q5); it can still be decided. */
+export function editablePlan(plan: BasedPlan): EditablePlan {
+  const { inputs } = plan;
+  if (!inputs) throw new VenziniError('ERR-PLAN-03', {}, { variant: 'no_inputs' });
+  return { ...plan, inputs };
 }
 
 /**
@@ -83,13 +94,16 @@ export class PlanService {
     });
   }
 
-  /** The plan with its inputs; one made before they were kept cannot be edited (422, Q5). */
-  async editable(planId: string, tx: Prisma.TransactionClient): Promise<EditablePlan> {
+  /** The plan with its constraints and versions, or 404 ERR-API-01. */
+  async based(planId: string, tx: Prisma.TransactionClient): Promise<BasedPlan> {
     const basis = await this.plans.basis(planId, tx);
     if (!basis) throw new VenziniError('ERR-API-01');
-    const { inputs } = basis;
-    if (!inputs) throw new VenziniError('ERR-PLAN-03', {}, { variant: 'no_inputs' });
-    return { ...basis, inputs, plan: (await this.plans.find(planId, tx))! };
+    return { ...basis, plan: (await this.plans.find(planId, tx))! };
+  }
+
+  /** The plan with its inputs, for an edit or a limit. */
+  async editable(planId: string, tx: Prisma.TransactionClient): Promise<EditablePlan> {
+    return editablePlan(await this.based(planId, tx));
   }
 
   /** One generation, alone in the queue. The manager's constraints are not kept: a fresh start (Q4). */

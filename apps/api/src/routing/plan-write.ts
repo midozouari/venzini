@@ -47,6 +47,13 @@ export const lockPlan = (tx: Prisma.TransactionClient, planId: string, expectedV
   checkPlan(tx, planId, expectedVersion, { lock: true });
 
 /**
+ * FR-71: why a decision could not be written: a refusal as it is, anything unexpected as ERR-SYS-04 with its cause.
+ * Only for a failed transaction, so "Nothing was changed" is true.
+ */
+export const decisionFailure = (error: unknown): VenziniError =>
+  error instanceof VenziniError ? error : new VenziniError('ERR-SYS-04', {}, { cause: error });
+
+/**
  * SM-01, the one status rule of every write: decided when nothing is pending and something was decided,
  * partly decided when something was, otherwise the state of its kind. A plan with no stop and no rejection
  * stays a draft: without a manager's decision nothing is final (BR-01).

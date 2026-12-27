@@ -58,12 +58,14 @@ describe('rejectStation', () => {
 });
 
 describe('replanSummary', () => {
-  it('names the approvals kept and lost by their new stop IDs, and the stations served anew', () => {
+  it('names the approvals kept and lost by their new stop IDs, the stations served anew and the approved ones lost', () => {
     const before = planOf('PL-1', [
       stop('A', 'old'),
       stop('B', 'old', 'approved'),
       stop('C', 'old', 'approved'),
       stop('D', 'old'),
+      stop('F', 'old', 'approved'),
+      stop('G', 'old'),
     ]);
     const after = planOf('PL-2', [
       stop('B', 'new', 'approved'),
@@ -77,6 +79,8 @@ describe('replanSummary', () => {
       kept_approved: ['new-B'],
       returned_to_pending: ['new-C'],
       newly_served: ['E'],
+      // F was approved; G was only recommended.
+      no_longer_served: [{ station_id: 'F', risk_level: 'high' }],
     });
   });
 });

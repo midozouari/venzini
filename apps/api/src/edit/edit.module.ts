@@ -11,5 +11,6 @@ import { EditsController } from './edits.controller';
   imports: [CostModule, DataModule, RoutingModule],
   controllers: [EditsController],
   providers: [EditRepository, EditService],
+  exports: [EditRepository],
 })
 export class EditModule {}

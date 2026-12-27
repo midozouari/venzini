@@ -27,7 +27,7 @@ export function rejectStation(
   };
 }
 
-/** The `replan` of API-15: approvals by the stop IDs of the new plan, new deliveries by station. */
+/** The `replan` of API-15: approvals by the stop IDs of the new plan; new and lost deliveries by station. */
 export function replanSummary(
   before: StoredPlan,
   after: StoredPlan,
@@ -38,6 +38,7 @@ export function replanSummary(
   const wasApproved = stopsOf(after).filter(
     (s) => old.get(s.station_id)?.decision_status === 'approved',
   );
+  const served = new Set(stopsOf(after).map((s) => s.station_id));
   const now = (status: string) =>
     wasApproved.filter((s) => s.decision_status === status).map((s) => s.stop_id);
   return {
@@ -48,5 +49,8 @@ export function replanSummary(
     newly_served: stopsOf(after)
       .map((s) => s.station_id)
       .filter((id) => !old.has(id)),
+    no_longer_served: stopsOf(before)
+      .filter((s) => s.decision_status === 'approved' && !served.has(s.station_id))
+      .map((s) => ({ station_id: s.station_id, risk_level: s.risk_level })),
   };
 }
