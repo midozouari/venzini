@@ -321,7 +321,12 @@ export type Limits = z.infer<typeof Limits>;
 export const StopDecisionRequest = z.strictObject({
   decision: z.enum(['approve', 'reject']),
   expected_version: ExpectedVersion,
-  note: z.string().max(500).optional(),
+  // PostgreSQL text cannot hold a NUL character (SEC-P6-05).
+  note: z
+    .string()
+    .max(500)
+    .refine((text) => !text.includes('\0'), 'contains a character that is not allowed')
+    .optional(),
 });
 export type StopDecisionRequest = z.infer<typeof StopDecisionRequest>;
 
@@ -338,6 +343,8 @@ export const StopDecisionResponse = z.object({
       kept_approved: z.array(z.string()),
       returned_to_pending: z.array(z.string()),
       newly_served: z.array(z.string()),
+      /** Approved deliveries without a stop in the new plan, with their risk: never dropped silently. */
+      no_longer_served: z.array(z.object({ station_id: z.string(), risk_level: RiskLevel })),
     })
     .nullable(),
   log_entry_ids: z.array(z.string()),

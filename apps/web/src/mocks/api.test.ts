@@ -646,6 +646,48 @@ describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 
     const now = PlanView.parse((await call('GET', `/plans?day=${DAY}`)).body);
     expect(stopOf(now, 'ST009').decision_status).toBe('approved');
     expect(rej.replan!.kept_approved).toEqual([stopOf(now, 'ST009').stop_id]);
+    expect(rej.replan!.no_longer_served).toEqual([]);
+  });
+
+  it('the log names every quantity edit in force, and the litres of the system (AI-07, P7)', async () => {
+    let plan = await generate();
+    const set = async (station: string, litres: number) => {
+      const { stop_id, quantities } = stopOf(plan, station);
+      const { fuel_type_id } = quantities[0]!;
+      const { version: expected_version, plan_id } = plan.plan;
+      const body = { kind: 'quantity', expected_version, stop_id, fuel_type_id, litres };
+      const res = await call('POST', `/plans/${plan_id}/edits`, body);
+      expect(res.status).toBe(200);
+      plan = PlanView.parse(res.body);
+    };
+    const recommended = stopOf(plan, 'ST009').quantities[0]!.final_l;
+    await set('ST009', 1_000);
+    await set('ST014', 1_000);
+    await set('ST009', 1_100); // replaces the first one
+    const approved = await call(
+      'POST',
+      `/plans/${plan.plan.plan_id}/stops/${stopOf(plan, 'ST009').stop_id}/decision`,
+      { decision: 'approve', expected_version: plan.plan.version, note: 'Checked.' },
+    );
+    const [id] = StopDecisionResponse.parse(approved.body).log_entry_ids;
+    const entry = DecisionEntry.parse((await call('GET', `/decisions/${id}`)).body);
+    expect([entry.was_edited, entry.plan_label, entry.note]).toEqual([
+      true,
+      'modified',
+      'Checked.',
+    ]);
+    expect(entry.edits.map((e) => e.summary)).toEqual([
+      expect.stringMatching(/^Set ST014 .* to 1,000 L\.$/),
+      expect.stringMatching(/^Set ST009 .* to 1,100 L\.$/),
+    ]);
+    expect(entry.original_recommendation).toMatchObject({
+      quantities: [
+        { litres: recommended },
+        ...stopOf(plan, 'ST009')
+          .quantities.slice(1)
+          .map(() => ({})),
+      ],
+    });
   });
 
   it('API-11: a new plan is refused once a delivery is decided, and every approval stays (SM-01, P6-T5)', async () => {

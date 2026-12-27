@@ -1,19 +1,24 @@
-// P7: the parity table of the edits (API-13 reorder, move, quantity, reset) and the limits (API-14), run by the mock
+// P7: the parity table of the edits (API-13 reorder, move, quantity, reset), the limits (API-14) and the decisions
+// (API-15, API-16), with the 409 answers of a partly decided and of a decided day, run by the mock
 // (apps/web/src/mocks/parity.test.ts) and by the real API (apps/api/test/api/mock-parity.e2e-spec.ts): same status,
 // error code and field, in this order, once, from fresh data.
 //
 // The two sides make different plans, so a case finds its stops and routes in the current plan (`fromPlan`).
 //
-// Not in the table: 409 for a decided plan (with API-15 and API-16, Build 4); 422 ERR-PLAN-03, which the mock cannot
-// reach: it does not calculate trips, and its plans can always be edited; 429 and 500.
+// Not in the table: 422 ERR-PLAN-03, which the mock cannot reach: it does not calculate trips, and its plans can
+// always be edited; 409 ERR-PLAN-04, because the mock knows the overloads of its scripted moves only (both sides
+// have their own test); 429 and 500.
 import type { PlanView } from '@venzini/contracts';
 import type { ParityCaller, ParityCase } from './phase-4';
 
-/** The statuses both sides can return. API-11 is here only to make the plan. */
+/** The statuses both sides can return. API-07 and API-11 are here only to make the plan and once it is decided. */
 export const PHASE_7_STATUSES = {
-  'API-11': [201],
+  'API-07': [409],
+  'API-11': [201, 409],
   'API-13': [200, 400, 401, 403, 404, 409, 422],
   'API-14': [200, 400, 401, 403, 404],
+  'API-15': [200, 400, 401, 403, 404, 409],
+  'API-16': [200, 400, 401, 403, 404, 409],
 } as const;
 
 const ok = { status: 200 };
@@ -21,6 +26,8 @@ const unauthenticated = { status: 401, code: 'ERR-AUTH-05' };
 const forbidden = { status: 403, code: 'ERR-AUTH-04' };
 const notFound = { status: 404, code: 'ERR-API-01' };
 const changed = { status: 409, code: 'ERR-API-03' };
+const decided = { status: 409, code: 'ERR-VAL-04' };
+const noCsrf = { status: 403, code: 'ERR-AUTH-06' };
 const invalid = (field: string, message?: string) => ({
   status: 400,
   code: 'ERR-VAL-02',
@@ -125,6 +132,72 @@ const firstStop = (view: PlanView) => tripsOf(view).from.stops[0]!;
 const stopAndFuel = (view: PlanView) =>
   `?stop=${firstStop(view).stop_id}&fuel=${firstStop(view).quantities[0]!.fuel_type_id}`;
 
+const stopsOf = (view: PlanView) => view.routes.flatMap((r) => r.stops);
+/** A delivery with this status; the first one when there is none. */
+const stopWith = (view: PlanView, status: string) =>
+  (stopsOf(view).find((s) => s.decision_status === status) ?? stopsOf(view)[0]!).stop_id;
+
+type DecisionExtra = Partial<ParityCase> & {
+  over?: EditBody;
+  planId?: (view: PlanView) => string;
+  stopId?: (view: PlanView) => string;
+};
+
+/** API-15 on the first pending delivery, or API-16 with `approve_all` and `reject_all`. */
+const decide = (
+  name: string,
+  as: ParityCaller,
+  decision: 'approve' | 'reject' | 'approve_all' | 'reject_all',
+  expect: ParityCase['expect'],
+  {
+    over = {},
+    planId = (view) => view.plan.plan_id,
+    stopId = (view) => stopWith(view, 'pending'),
+    ...rest
+  }: DecisionExtra = {},
+): ParityCase => {
+  const whole = decision.endsWith('_all');
+  return {
+    name: `${decision}: ${name}`,
+    endpoint: whole ? 'API-16' : 'API-15',
+    as,
+    method: 'POST',
+    path: whole ? '/plans/{id}/decision' : '/plans/{id}/stops/{stopId}/decision',
+    fromPlan: (view) => ({
+      path: `/plans/${planId(view)}/${whole ? '' : `stops/${stopId(view)}/`}decision`,
+      body: { decision, expected_version: view.plan.version, ...over },
+    }),
+    expect,
+    ...rest,
+  };
+};
+
+/** What both decisions refuse in the same way. */
+const refusedDecisions = (decision: 'approve' | 'approve_all'): ParityCase[] => [
+  decide('no session', 'none', decision, unauthenticated),
+  decide('dispatcher', 'dispatcher', decision, forbidden),
+  decide('admin', 'admin', decision, forbidden),
+  decide('no CSRF header', 'manager', decision, noCsrf, { csrf: false }),
+  decide('no version', 'manager', decision, missing('expected_version'), {
+    over: { expected_version: undefined },
+  }),
+  decide('an unknown decision', 'manager', decision, invalid('decision'), {
+    over: { decision: 'postpone' },
+  }),
+  decide('an unknown plan', 'manager', decision, notFound, { planId: () => 'PL-9999' }),
+  decide('another version', 'manager', decision, changed, { over: { expected_version: 99 } }),
+];
+
+const generate = (name: string, expect: ParityCase['expect']): ParityCase => ({
+  name,
+  endpoint: 'API-11',
+  as: 'manager',
+  method: 'POST',
+  path: '/plans',
+  body: { delivery_day: '2026-11-03' },
+  expect,
+});
+
 export const PHASE_7_CASES: readonly ParityCase[] = [
   {
     name: 'makes the plan',
@@ -155,13 +228,7 @@ export const PHASE_7_CASES: readonly ParityCase[] = [
   edit('no session', 'none', reorder(), unauthenticated),
   edit('dispatcher', 'dispatcher', reorder(), forbidden),
   edit('admin', 'admin', reorder(), forbidden),
-  edit(
-    'no CSRF header',
-    'manager',
-    reorder(),
-    { status: 403, code: 'ERR-AUTH-06' },
-    { csrf: false },
-  ),
+  edit('no CSRF header', 'manager', reorder(), noCsrf, { csrf: false }),
   edit('no stop', 'manager', reorder({ stop_id: undefined }), missing('stop_id')),
   edit(
     'no version',
@@ -254,4 +321,58 @@ export const PHASE_7_CASES: readonly ParityCase[] = [
     { writes: true },
   ),
   edit('a quantity of 0', 'manager', quantity(0), ok, { writes: true }),
+
+  ...refusedDecisions('approve'),
+  ...refusedDecisions('approve_all'),
+  decide('an unknown delivery', 'manager', 'approve', notFound, { stopId: () => 'S-9999' }),
+  decide('a note of 501 characters', 'manager', 'reject', invalid('note'), {
+    over: { note: 'x'.repeat(501) },
+  }),
+  decide('a NUL character in the note', 'manager', 'reject', invalid('note'), {
+    over: { note: 'closed\0' },
+  }),
+  decide('a note on the whole plan', 'manager', 'approve_all', invalid('note'), {
+    over: { note: 'x' },
+  }),
+  decide('one delivery', 'manager', 'approve', ok, { writes: true }),
+  decide('the same delivery again', 'manager', 'approve', decided, {
+    stopId: (view) => stopWith(view, 'approved'),
+  }),
+  decide('an approved delivery', 'manager', 'reject', decided, {
+    stopId: (view) => stopWith(view, 'approved'),
+  }),
+  generate('a new plan when a delivery is decided', decided),
+  decide('one delivery', 'manager', 'reject', ok, { writes: true }),
+  decide('on the plan replaced by the rejection', 'manager', 'approve', changed, {
+    planId: (view) => view.plan.parent_plan_id!,
+  }),
+  decide('on the plan replaced by the rejection', 'manager', 'approve_all', changed, {
+    planId: (view) => view.plan.parent_plan_id!,
+  }),
+  decide('the pending deliveries', 'manager', 'approve_all', ok, { writes: true }),
+  ...(['approve', 'reject', 'approve_all', 'reject_all'] as const).map((d) =>
+    decide('on a decided plan', 'manager', d, decided),
+  ),
+  edit('a reset of a decided plan', 'manager', reset, decided),
+  edit(
+    'a quantity on a decided plan',
+    'manager',
+    (view) => ({
+      kind: 'quantity',
+      stop_id: stopsOf(view)[0]!.stop_id,
+      fuel_type_id: stopsOf(view)[0]!.quantities[0]!.fuel_type_id,
+      litres: 1,
+    }),
+    decided,
+  ),
+  generate('a new plan for a decided day', decided),
+  {
+    name: 'resources of a decided day',
+    endpoint: 'API-07',
+    as: 'dispatcher',
+    method: 'PUT',
+    path: '/resources/2026-11-03',
+    body: { tankers: [{ tanker_id: 'T-01', available: false }], drivers: [], stock: [] },
+    expect: decided,
+  },
 ];
