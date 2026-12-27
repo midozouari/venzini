@@ -3,7 +3,7 @@ import { VenziniError } from '../core/errors/venzini-error';
 import { closingError } from './plan-solver';
 
 /** Jobs that may wait behind the running one (docs/phase-7-plan.md, Q6). */
-export const MAX_WAITING = 5;
+const MAX_WAITING = 5;
 
 /**
  * One plan calculation at a time, first come, first served (SDD 5.10.3: "requests queue"): new plans and

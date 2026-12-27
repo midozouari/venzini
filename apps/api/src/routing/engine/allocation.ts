@@ -9,8 +9,8 @@
 // - The other fuels come from the same warehouse, on the same tanker (BR-24); below 100 L there: no_stock.
 // Each fuel gets what it asked for or what is left, in whole 100 L (Eq. 19, TBL-21), then the size cap
 // (point c). Litres fixed by the manager (P7) are never rounded, reduced or capped: the station's warehouse must
-// have all of them left, and one tanker must be able to hold them. Stock is taken only when the station is placed on a trip (point b): a station that fits no trip
-// gives it back before the next station's turn.
+// have all of them left, and one tanker must be able to hold them. Stock is taken only when the station is placed on
+// a trip (point b): a station that fits no trip gives it back before the next station's turn.
 import { sizeCap, type Load } from './compartments';
 import { byText, fixedFuels, floorStep, LITRE_STEP, type Network, wantedL } from './network';
 import type { Pairing } from './preflight';

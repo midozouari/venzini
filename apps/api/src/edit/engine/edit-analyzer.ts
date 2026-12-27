@@ -17,14 +17,14 @@ import type {
 } from '../../routing/engine/routing-types';
 
 /** What a risk touches (FR-65); a segment is the leg that arrives at the stop, counted from 0. */
-export interface Affected {
+interface Affected {
   trips: readonly TripRef[];
   stations: readonly string[];
   segments: readonly (TripRef & { index: number })[];
 }
 
 /** The values behind each risk; each one is in the data of the two plans or of the problem. */
-export type RiskFacts =
+type RiskFacts =
   /** BR-06 (`capacity`) or BR-31 (`compartments`: the total fits, its split does not); blocks approval. */
   | {
       type: 'RISK-01';

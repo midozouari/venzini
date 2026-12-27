@@ -2,8 +2,8 @@
 // mock (apps/web/src/mocks/parity.test.ts) and by the real API (apps/api/test/api/mock-parity.e2e-spec.ts):
 // same status, error code and field, in this order, once, from fresh data.
 //
-// Not in the table, because one side cannot reach them with requests alone: 409 (the API has no approvals
-// before Phase 7; a race needs a second connection), 429 (the mock has no rate limit) and 500.
+// Not in the table, because one side cannot reach them with requests alone: 429 (the mock has no rate limit) and
+// 500. The 409 answers of a partly decided and of a decided day need a decision first: they are in phase-7.ts.
 import type { ParityCaller, ParityCase } from './phase-4';
 
 /** The statuses both sides can return. API-07 is here only to prepare the ERR-PLAN-01 case. */

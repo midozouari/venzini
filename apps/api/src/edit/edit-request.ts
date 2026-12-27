@@ -1,5 +1,6 @@
-// The checks of an edit against the plan (API-13; FR-55, FR-56, FR-58, FR-59, BR-18, BR-28), after the schema: from the IDs
-// of the request to a move of the engine, or to litres the next plan must deliver. Pure. Same refusals, in the same order, as the mock.
+// The checks of an edit against the plan (API-13; FR-55, FR-56, FR-58, FR-59, BR-18, BR-28), after the schema:
+// from the IDs of the request to a move of the engine, or to litres the next plan must deliver. Pure. Same
+// refusals, in the same order, as the mock.
 import { type EditRequest, formatNumber } from '@venzini/contracts';
 import { VenziniError } from '../core/errors/venzini-error';
 import type { StopMove } from '../routing/engine/recalculate';
@@ -66,7 +67,7 @@ const wrong = (field: string, name: string, rule: string) =>
   new VenziniError('ERR-VAL-02', { field: name, rule }, { field });
 
 /** The litres the manager sets, and what the system had recommended there. */
-export interface RequestedQuantity {
+interface RequestedQuantity {
   station_id: string;
   fuel_type_id: string;
   litres: number;

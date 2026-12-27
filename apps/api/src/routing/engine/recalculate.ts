@@ -22,10 +22,10 @@ export interface StopMove {
   position: number;
 }
 
-export type Recalculated =
+type Recalculated =
   | { kind: 'plan'; result: RoutingResult }
   /** The second trip would end after 22:00: no risk type exists for it, so the edit is refused (Q2). */
-  | { kind: 'late_second_trip'; tankerId: string; returnMin: number };
+  | { kind: 'late_second_trip'; tankerId: string };
 
 const sameTrip = (a: TripRef, b: TripRef) => a.tankerId === b.tankerId && a.tripNo === b.tripNo;
 
@@ -92,7 +92,7 @@ export function moveStop(
   const late = again.find(
     (r) => r.tripNo === 2 && r.stops.length > 0 && r.returnMin > DEPOT_CLOSE_MIN,
   );
-  if (late) return { kind: 'late_second_trip', tankerId: late.tankerId, returnMin: late.returnMin };
+  if (late) return { kind: 'late_second_trip', tankerId: late.tankerId };
   const routes = plan.routes.map((r) => again.find((a) => sameTrip(a, r)) ?? r);
   return { kind: 'plan', result: { ...plan, ...summedUp(net, cost, routes) } };
 }

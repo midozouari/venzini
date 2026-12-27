@@ -1,5 +1,5 @@
-// P7 Build 3: litres fixed by the manager (FR-58, FR-59; docs/phase-7-plan.md, point c), on hand-made problems: delivered
-// exactly or not at all, and the validator that proves it. The seeded scenarios are in test/ai/fixed-litres.spec.ts.
+// P7 Build 3: litres fixed by the manager (FR-58, FR-59; docs/phase-7-plan.md, point c), on hand-made problems:
+// delivered exactly or not at all, and the validator that proves it. The seeded scenarios are in test/ai/fixed-litres.spec.ts.
 import { describe, expect, it } from 'vitest';
 import { Alg05CostCalculator } from '../../cost/engine/cost-calculator';
 import { type KitProblem, type KitStation, kitProblem, oneDepot } from '../../testing/routing-kit';

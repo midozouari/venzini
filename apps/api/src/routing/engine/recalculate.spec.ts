@@ -150,7 +150,6 @@ describe('the second trip and 22:00 (BR-23)', () => {
     expect(toSecond(withC(5100))).toEqual({
       kind: 'late_second_trip',
       tankerId: 'T1',
-      returnMin: 1321,
     });
   });
 

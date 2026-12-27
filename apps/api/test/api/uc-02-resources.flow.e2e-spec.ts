@@ -147,7 +147,8 @@ describe('UC-02 Upload resources: the dispatcher records and changes the resourc
   });
 
   it('exception "plan already decided" (FR-11, BR-30, AS-05): the save is refused with 409 ERR-VAL-04; nothing written; still readable', async () => {
-    // The decision locks the day's latest version (a later phase; here in SQL, as resources-lock does).
+    // The decision locks the day's latest version (ResourceService.closeDay); here in SQL, because this flow makes
+    // no plan. The lock through API-15 and API-16 is in decisions.e2e-spec.ts.
     await suite.db.query(
       `UPDATE resource_version SET locked = true WHERE resource_version_id =
          (SELECT resource_version_id FROM resource_version WHERE delivery_day = $1

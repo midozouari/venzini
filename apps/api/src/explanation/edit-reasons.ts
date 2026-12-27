@@ -105,7 +105,7 @@ function overloadReason(
 }
 
 /** The limit of a quantity: the shape of ALG-07's answer. */
-export interface LimitFacts {
+interface LimitFacts {
   maxL: number | null;
   binding: 'tanker' | 'tank' | 'warehouse' | 'unknown';
   tanker: { tankerId: string; capacityL: number; assignedOtherL: number; freeL: number };
@@ -137,7 +137,7 @@ export function limitHint(limit: LimitFacts, stationId: string, fuel: string): s
 }
 
 /** An edit of the history (TBL-23), with its values after the change. */
-export type EditFacts =
+type EditFacts =
   | { kind: 'reorder' | 'move'; stationId: string; tankerId: string; position: number }
   | { kind: 'quantity'; stationId: string; fuel: string; litres: number };
 

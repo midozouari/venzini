@@ -27,9 +27,9 @@ export class PlansController {
       'at a time. The previous current plan stays stored. The day must be one of the 7 forecast days (400 ' +
       'ERR-VAL-02). 422 ERR-PLAN-02 when no resources were saved for it, 422 ERR-PLAN-01 naming what is ' +
       'missing. Litres set by the manager are not kept. 429 ERR-API-02 while another plan of the same user is ' +
-      'being calculated, or when 5 already wait. 409 ERR-VAL-04 when deliveries of the day are already decided, 409 ERR-API-03 when its ' +
-      'plan changed during the calculation. 500 ERR-SYS-02 when the plan breaks a hard rule: it is ' +
-      'neither stored nor shown.',
+      'being calculated, or when 5 already wait. 409 ERR-VAL-04 when deliveries of the day are already ' +
+      'decided, 409 ERR-API-03 when its plan changed during the calculation. 500 ERR-SYS-02 when the plan ' +
+      'breaks a hard rule: it is neither stored nor shown.',
   })
   @ZodResponse(201, PlanView, 'The new plan')
   async generate(
