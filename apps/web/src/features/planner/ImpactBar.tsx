@@ -211,7 +211,8 @@ export function ResetButton({ disabled, onReset }: { disabled: boolean; onReset:
           <DialogTitle>Reset to the optimal plan?</DialogTitle>
           <DialogDescription>
             Your reorders and moves are undone and the recommended plan comes back exactly as it
-            was. Decisions already made are kept.
+            was. An approval is kept only when the tanker, litres and arrival of the delivery do not
+            change; the others are pending again.
           </DialogDescription>
           <DialogActions>
             <DialogClose asChild>

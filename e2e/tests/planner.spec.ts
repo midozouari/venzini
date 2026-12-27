@@ -60,6 +60,10 @@ test('demo 1: dragging ST012 onto T-02 overloads it and blocks approval; Reset r
 
   await page.getByRole('button', { name: 'Reset to optimal' }).click();
   const dialog = page.getByRole('dialog', { name: 'Reset to the optimal plan?' });
+  // D-23, SM-02: the dialog says what happens to the approvals.
+  await expect(dialog).toContainText(
+    'An approval is kept only when the tanker, litres and arrival of the delivery do not change; the others are pending again.',
+  );
   await dialog.getByRole('button', { name: 'Reset to optimal' }).click();
   await expect(banner).toHaveCount(0);
   await expect(impact(page)).toContainText('Optimal plan, no changes');
