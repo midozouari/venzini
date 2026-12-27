@@ -4237,5 +4237,56 @@ Entry 129 – Build 4a of Phase 7: approve and reject, with the decision log
   ```
 
 * What Claude Code gave back (1–2 lines): API-15 and API-16 (approve or reject one delivery or all of them) with the append-only decision log, the lock of the day, the list `no_longer_served`, the mock, the 409 cases of the parity table and the UC-07 flow.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Build 4a accepted with its seven choices. The first one (resources saved just before approve all) follows SDD 5.10.3: a clarification, not a deviation.
 * How I verified it (tests, manual trace, diff): every column R1 to R9 and every arrow of SM-01 and SM-02 through the API, the refused ones with all tables compared before and after; the log write made to fail on the first, a middle and the last entry; decisions at the same moment as other decisions, a move and a save of resources (50 rounds); a query over the whole test database finds no decision without its entry. Unit 1,728, API 1,340, e2e of the approvals page 18, all passing.
+
+
+Entry 130 – Build 4b of Phase 7: the decision history and the end of the build work
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-7-decisions (last commit 21dba09). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-7-plan.md first (section 3 Build 4, "History details" and the split; section 4), then SDD 5.6.5 API-17 and API-18 and FR-73 only, then only the files this build needs.
+
+  Build 4a is accepted with its seven choices: mark them approved in sdd-deviations.md. For the first one (resources saved just before approve all), write that it follows SDD 5.10.3, so it is a clarification and not a deviation. Log this as Entry 130 (append only; fill the "accepted" line of Entry 129).
+
+  DIRECT BUILD of Build 4b: API-17 and API-18, the UC-08 flow and the end of the build work of Phase 7. Do NOT run /phase-review: it gets its own chat.
+
+  ORDER
+  1. The reads of the log repository: list and get only. Still no method that changes or deletes an entry.
+  2. API-17: filters from, to, type, station, user, q, page and page_size, as the plan says.
+  3. API-18: the full entry, snapshots included.
+  4. The mock and the parity table of both, then the UC-08 flow.
+  5. The two speed measurements, then the documents.
+
+  POINTS I WILL CHECK
+  - Each filter alone, then combined; from = to; from after to is refused; the first and last minute of a Tunis day are in the right day.
+  - Pages never overlap and never lose an entry, also when many entries have the same second. A page after the last one is empty, with the right total.
+  - % and _ in the search are plain characters, a NUL character answers 400, and SQL injection attempts find nothing.
+  - A user or entry ID that is not a UUID gives an empty list or 404, never 500.
+  - The labels "as recommended", "modified" and "not dispatched" are right for: an approval without change, a moved delivery, a changed quantity, a rejection, and a plan entry. The type filter gives the same answer as the label.
+  - After renaming a station and a manager, tell me what the list, the search and the full entry show, and why.
+  - The three roles can read both; without a session, 401; PUT, PATCH and DELETE do not exist on these paths.
+  - The seeded entries and the new ones are both readable with the strict schemas of 4a.
+  - NFR-20: API-17 with 10,000 entries, median, p95 and maximum, limit 200 ms, without and with filters and search. If an index is missing, show the query plan before and after.
+  - NFR-19 for a rejection: 30 rejections over HTTP, median and maximum, limit 10 s.
+  - The 10,000 entries are removed after the test, without weakening the protection of the log in the product.
+
+  END OF THE BUILD WORK
+  - Go through every line of sections 3 and 4 of the plan (the four builds) and give me a table: done with its test, or missing. Build what is small and missing. Tell me the rest.
+  - Update the docs that Phase 7 changed.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the FULL e2e tests, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 25.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, the table of the plan, the speeds, test counts, coverage, commits, the CI result, new deviations, and anything done differently.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): API-17 (list with filters, search and pages) and API-18 (the full entry), read-only for the three roles, with the mock, the parity table and the UC-08 flow; both speeds measured; every line of the plan checked, three missing tests built (TC-AI-04 precision and recall, TC-FR-82, the blocked approval in the UC-06 flow); documents updated.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): each filter alone, in pairs and together against the 30 sample entries; the first and last millisecond of a Tunis day; 250 entries in two seconds read by 7, 50 and 200 per page; SQL injection, NUL, `%` and `_`, IDs that are no UUID; the labels of real decisions compared with the type filter; a station and a manager renamed through the API. Two 500 answers prevented (a day in the year 0000, 1 Jan of the year 1). 30 rejections: median 696 ms, max 797 ms (limit 10 s). API-17 with 10,000 entries: slowest case median 80 ms, p95 98 ms, max 104 ms (limit 200 ms). API tests 1,456, e2e 263 in three browsers (1 skipped), coverage of the API 98.29% of statements; lint, format, typecheck, knip and build pass.

@@ -172,7 +172,7 @@ The same checks run automatically on GitHub on every pull request into `main` an
 
 ## 7. Backend (v1 API, in progress)
 
-`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phases 1 to 6 are done: the foundation (configuration, logging, error handling, health check, Swagger, Docker, tests), the database, login and security, the data endpoints, the forecasts and risks, and the delivery plans with their routes and costs. Editing and approving plans come next (Phase 7). The web app still uses the mock API; it is connected to the server in a later phase.
+`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phases 1 to 6 are done: the foundation (configuration, logging, error handling, health check, Swagger, Docker, tests), the database, login and security, the data endpoints, the forecasts and risks, and the delivery plans with their routes and costs. Phase 7 (editing and approving plans, the decision history) is built and waits for its review. The web app still uses the mock API; it is connected to the server in the next phase.
 
 ### What you need first
 
@@ -206,6 +206,10 @@ Changing it later logs everyone out. `SESSION_IDLE_MIN` (default 30) is how many
 **Managing users (admin only).** Logged in as `nadia.a`, `GET /api/v1/users` lists the accounts (`page` and `page_size`, 50 by default, 200 at most), `POST /api/v1/users` creates one and `PATCH /api/v1/users/{id}` changes its name, role, status or password. Accounts are never deleted, only deactivated. An admin cannot deactivate their own account, and the last active admin cannot be deactivated or given another role (`400`, ERR-VAL-07). Deactivating an account, changing its role or resetting its password logs that person out at once.
 
 **Delivery plans (manager only).** `POST /api/v1/plans` with `{"delivery_day": "2026-11-03"}` calculates the plan of a day: routes, quantities, times, costs, a reason for every stop, and a reason for every station left out. The day must be one of the 7 forecast days and its resources must be saved. `GET /api/v1/plans?day=2026-11-03` reads the current plan of a day and `GET /api/v1/plans/{id}` any stored plan.
+
+**Editing and deciding (manager only).** `POST /api/v1/plans/{id}/edits` reorders a route, moves a station to another tanker, changes a quantity or resets the route edits; `GET /api/v1/plans/{id}/limits` gives the largest quantity a stop can get, and why. `POST /api/v1/plans/{id}/stops/{stopId}/decision` approves or rejects one delivery, and `POST /api/v1/plans/{id}/decision` all the pending ones. Each of these requests carries the version of the plan on screen; if somebody changed the plan in between, the answer is `409` (ERR-API-03) and nothing is saved. After the last decision the day is closed and its resources are locked.
+
+**Decision history (every role, read-only).** `GET /api/v1/decisions` lists the decisions, newest first, with filters (`from`, `to`, `type`, `station`, `user`) and a search (`q`); `GET /api/v1/decisions/{id}` shows one in full. An entry can never be changed or deleted, by the API or in the database.
 
 ### Commands
 

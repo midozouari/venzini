@@ -1,5 +1,7 @@
 # Phase 7: edits, risks, limits, decisions and history
 
+Build work: **done on 27 Dec 2026** (Builds 1 to 4b, Entries 126 to 130); the phase review is next.
+
 Status: **approved on 26 Dec 2026** (prompt log, Entry 126; proposed in Entry 125), with "yes" to the seven questions of section 7:
 
 1. The manager can still edit once some deliveries are decided; an approved delivery changed by the edit returns to pending.

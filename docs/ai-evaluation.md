@@ -83,6 +83,7 @@ Each worst series has only 26–28 days, so one series can sit above the network
 | Test | Phase 5 check | Where |
 | --- | --- | --- |
 | TC-AI-02 | SC-07: 23, 24, 72 and 73 h give high, medium, medium and low with the real engine and scorer, 100% correct. 69% is uncertain, 70% is not. | `test/backtest/risk-scenarios.seed.spec.ts`, `statistical-engine.spec.ts` |
+| TC-AI-04 | Phase 7: every possible reorder and move of 20 plans, the base set of SC-05 among them. The risks shown, with their severity, are exactly those of Equations 30 to 34, worked out a second time in the test: precision and recall 100% for each of the seven types, and no risk on the edits without one. In the base set no single edit gives RISK-02 or RISK-03; they come from the other plans. | `test/ai/edited-plans.spec.ts` |
 | TC-AI-04b | Every number, name and date in each forecast sentence, at 02 Nov and on 52 earlier Mondays, and in each alert sentence, comes from the data, and so does each stop, unserved and notes sentence of the seeded 03 Nov plan (P6-T5). | `test/backtest/forecast-sentences.seed.spec.ts`, `test/api/network.e2e-spec.ts`, `test/backtest/plan-sentences.seed.spec.ts` |
 | TC-AI-04c | 0 of the 40 forecasts without an explanation; 0 high-risk tanks without a reason; 0 tanks without data and without a reason; 0 stops and 0 unserved fuels of a generated plan without a reason. | `test/api/tc-ai-04c-coverage.e2e-spec.ts` |
 | TC-AI-06 | SC-08: remote, low-volume ST018 is high risk at 12 h, ranks ahead of every medium- and low-risk station and gets its reason. | `test/backtest/risk-scenarios.seed.spec.ts` |
@@ -295,6 +296,24 @@ None was stopped by the time limit (25 s for NFR-24). NFR-24 measures the calcul
 | During the same plan, on the main thread | 341 ms | 401 ms | 401 ms |
 
 **Memory of the api container** (512 MB, real image, 5 generations in a row): 108 MB before, at most 192 MB, 182 MB after. The worker gets no memory limit of its own.
+
+### Speed of the edits, the decisions and the history (Phase 7, reported, not a gate)
+
+`pnpm --filter @venzini/api perf:edits` and `perf:decisions`, over HTTP with the real PostgreSQL, on the development computer.
+
+| Target | Runs | Median | 95th percentile | Slowest | Limit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| NFR-01: reorder or move, API part (API-13, SC-01) | 100 | 106 ms | 131 ms | 156 ms | 250 ms |
+| NFR-01: the same on 100 stations | 100 | 154 ms | 193 ms | 216 ms | 250 ms |
+| NFR-19: change a quantity, new plan included (API-13, SC-01) | 30 | 699 ms | 808 ms | 836 ms | 10 s |
+| NFR-19: reject a delivery, new plan included (API-15, SC-01) | 30 | 696 ms | 785 ms | 797 ms | 10 s |
+| NFR-20: history, 10,000 entries, no filter (API-17) | 40 | 14 ms | 15 ms | 24 ms | 200 ms |
+| NFR-20: the last page | 40 | 40 ms | 44 ms | 45 ms | 200 ms |
+| NFR-20: one filter (the slowest of day, months, type, station, user) | 40 | 14 ms | 17 ms | 29 ms | 200 ms |
+| NFR-20: a search that finds nothing (the slowest search) | 40 | 80 ms | 98 ms | 104 ms | 200 ms |
+| NFR-20: every filter and a search | 40 | 12 ms | 14 ms | 21 ms | 200 ms |
+
+A search reads the names inside every entry, so its time grows with the log: about 80 ms for each 10,000 entries. No index was added.
 
 ### Limits of the routing results
 
