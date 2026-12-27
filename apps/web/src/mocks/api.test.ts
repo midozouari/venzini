@@ -824,6 +824,22 @@ describe('history and administration (UC-08, UC-09, UC-11)', () => {
     );
   });
 
+  it('finds an entry by the name of its station at the decision and today, as the API (P7)', async () => {
+    await login('nadia.a');
+    const total = async (q: string) =>
+      DecisionList.parse((await call('GET', `/decisions?q=${encodeURIComponent(q)}`)).body).total;
+    const { items } = DecisionList.parse((await call('GET', '/decisions?type=modified')).body);
+    const { entry_id, station_id } = items[0]!;
+    const entry = DecisionEntry.parse((await call('GET', `/decisions/${entry_id}`)).body);
+    const { station_name } = entry.original_recommendation as { station_name: string };
+    const before = await total(station_name);
+    expect(before).toBeGreaterThan(0);
+    const renamed = await call('PATCH', `/stations/${station_id}`, { name: 'Renamed Corner' });
+    expect(renamed.status).toBe(200);
+    expect([await total(station_name), await total('renamed corner')]).toEqual([before, before]);
+    expect((await call('GET', `/decisions/${entry_id}`)).body).toEqual(entry);
+  });
+
   it('creates a user who can then log in; refuses a duplicate login and self-deactivation', async () => {
     const admin = await login('nadia.a');
     const created = await call('POST', '/users', {

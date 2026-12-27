@@ -2,8 +2,12 @@ import { z } from 'zod';
 
 const DATE_RULE = 'must be a date (YYYY-MM-DD)';
 
-/** True when "YYYY-MM-DD" names a real calendar day (no 31 Nov, no 29 Feb outside leap years). */
+/**
+ * True when "YYYY-MM-DD" names a real calendar day (no 31 Nov, no 29 Feb outside leap years). There is no year
+ * 0000: PostgreSQL refuses it, so it would be a 500 instead of a 400.
+ */
 function isCalendarDay(value: string): boolean {
+  if (value.startsWith('0000')) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
@@ -46,6 +50,10 @@ export const Litres = z.number().int().min(0);
 export const Usd = z.number();
 
 export const Id = z.string().min(1).max(40);
+
+/** Text that PostgreSQL can hold or compare: without the NUL character, which it refuses (SEC-P6-05). */
+export const noNul = (text: z.ZodString) =>
+  text.refine((v) => !v.includes('\0'), 'contains a character that is not allowed');
 
 export const UserRef = z.object({ id: z.string(), full_name: z.string() });
 export type UserRef = z.infer<typeof UserRef>;

@@ -5,6 +5,7 @@ import {
   Litres,
   LocalDate,
   LocalTime,
+  noNul,
   paginated,
   PageQuery,
   RiskLevel,
@@ -22,13 +23,14 @@ export const DecisionQuery = PageQuery.extend({
   from: LocalDate.optional(),
   to: LocalDate.optional(),
   type: DecisionTypeFilter.optional(),
-  station: z.string().optional(),
+  station: noNul(z.string()).optional(),
   user: z.string().optional(),
-  q: z.string().max(80).optional(),
+  q: noNul(z.string().max(80)).optional(),
 }).refine((v) => !v.from || !v.to || v.from <= v.to, {
   path: ['to'],
   message: 'must be on or after the start date',
 });
+export type DecisionQuery = z.infer<typeof DecisionQuery>;
 
 export const DecisionListItem = z.object({
   entry_id: z.string(),
@@ -48,12 +50,8 @@ export type DecisionListItem = z.infer<typeof DecisionListItem>;
 export const DecisionList = paginated(DecisionListItem);
 export type DecisionList = z.infer<typeof DecisionList>;
 
-/** A frozen copy of the action or plan at decision time (FR-72). */
-export const DecisionSnapshot = z.record(z.string(), z.unknown());
-
 // What v1 writes in a snapshot (P7): IDs with their names, so an entry can be read alone after a station, a
-// driver or a manager is renamed. Strict: an unknown or missing key is never stored. The older sample entries
-// have fewer keys, so the history is read with DecisionSnapshot.
+// driver or a manager is renamed. Strict: an unknown or missing key is never stored.
 const SnapshotFuel = z.strictObject({
   fuel_type_id: z.string(),
   fuel_name: z.string(),
@@ -128,14 +126,35 @@ export const DecidedPlanSnapshot = PlanSnapshot.extend({
 });
 export type DecidedPlanSnapshot = z.infer<typeof DecidedPlanSnapshot>;
 
+/** One delivery in the sample history and in the MVP mock: fewer keys, as strict. */
+const SampleActionSnapshot = z.strictObject({
+  plan_id: z.string(),
+  station_id: z.string(),
+  station_name: z.string(),
+  tanker_id: z.string(),
+  stop_order: z.number().int().min(1).optional(),
+  est_arrival: IsoDateTime,
+  quantities: z.array(z.strictObject({ fuel_type_id: z.string(), litres: Litres })),
+});
+/** The whole plan in the sample history and in the MVP mock: its totals only. */
+const SamplePlanSnapshot = z.strictObject({
+  plan_id: z.string(),
+  routes: z.number().int().min(0),
+  stops: z.number().int().min(0),
+  total_litres: Litres,
+});
+
+/** A side of an edit: the changed stops only. */
+const EditSide = z.record(z.string(), z.unknown());
+
 export const DecisionEdit = z.object({
   edit_id: z.string(),
   kind: z.enum(['reorder', 'move', 'quantity', 'reset']),
   at: IsoDateTime,
   summary: z.string(),
   /** The changed stops before and after the edit (TBL-23); the sample entries have none. */
-  before: DecisionSnapshot.optional(),
-  after: DecisionSnapshot.optional(),
+  before: EditSide.optional(),
+  after: EditSide.optional(),
 });
 
 export const DecisionRisk = z.object({
@@ -149,8 +168,18 @@ export const DecisionEntry = DecisionListItem.extend({
   plan_id: z.string(),
   stop_id: z.string().nullable(),
   delivery_day: LocalDate,
-  original_recommendation: DecisionSnapshot,
-  final_version: DecisionSnapshot,
+  original_recommendation: z.union([
+    ActionSnapshot,
+    PlanSnapshot,
+    SampleActionSnapshot,
+    SamplePlanSnapshot,
+  ]),
+  final_version: z.union([
+    DecidedActionSnapshot,
+    DecidedPlanSnapshot,
+    SampleActionSnapshot,
+    SamplePlanSnapshot,
+  ]),
   was_edited: z.boolean(),
   edits: z.array(DecisionEdit),
   risks_shown: z.array(DecisionRisk),

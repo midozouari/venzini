@@ -13,7 +13,16 @@ import type { PlanView } from '@venzini/contracts';
 
 type Phase4Endpoint = 'API-06' | 'API-07' | 'API-08' | 'API-P3';
 export type ParityEndpoint =
-  Phase4Endpoint | 'API-11' | 'API-12' | 'API-13' | 'API-14' | 'API-15' | 'API-16' | 'API-P2';
+  | Phase4Endpoint
+  | 'API-11'
+  | 'API-12'
+  | 'API-13'
+  | 'API-14'
+  | 'API-15'
+  | 'API-16'
+  | 'API-17'
+  | 'API-18'
+  | 'API-P2';
 export type ParityCaller = 'none' | 'manager' | 'dispatcher' | 'admin';
 
 export interface ParityCase {

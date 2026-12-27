@@ -1,6 +1,6 @@
 // @vitest-environment node
 // P4-T6, P6-T5: the mock side of the mock/API parity check for the endpoints of Phase 4 (API-06, API-07,
-// API-08, API-P3) and Phase 6 (API-11, API-12, API-P2), and Phase 7 (API-13, API-14). The cases are the shared tables in
+// API-08, API-P3) and Phase 6 (API-11, API-12, API-P2), and Phase 7 (API-13 to API-18). The cases are the shared tables in
 // @venzini/sample-data/parity, which the real API runs too (apps/api/test/api/mock-parity.e2e-spec.ts): same
 // request, same status, error code and error field.
 // Each table runs in order, once, from the fixtures.

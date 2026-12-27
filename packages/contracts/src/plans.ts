@@ -1,6 +1,6 @@
 // API-11 to API-16 and API-P2: plans, edits, limits and decisions (SDD 5.6.4, 5.6.5).
 import { z } from 'zod';
-import { DriverRef, IsoDateTime, LocalDate, RiskLevel, Severity, Usd } from './common';
+import { DriverRef, IsoDateTime, LocalDate, noNul, RiskLevel, Severity, Usd } from './common';
 
 export const PlanKind = z.enum(['optimal', 'edited']);
 export const PlanStatus = z.enum(['draft', 'edited', 'partly_decided', 'decided']);
@@ -321,12 +321,7 @@ export type Limits = z.infer<typeof Limits>;
 export const StopDecisionRequest = z.strictObject({
   decision: z.enum(['approve', 'reject']),
   expected_version: ExpectedVersion,
-  // PostgreSQL text cannot hold a NUL character (SEC-P6-05).
-  note: z
-    .string()
-    .max(500)
-    .refine((text) => !text.includes('\0'), 'contains a character that is not allowed')
-    .optional(),
+  note: noNul(z.string().max(500)).optional(),
 });
 export type StopDecisionRequest = z.infer<typeof StopDecisionRequest>;
 

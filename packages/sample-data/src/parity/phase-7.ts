@@ -1,5 +1,5 @@
-// P7: the parity table of the edits (API-13 reorder, move, quantity, reset), the limits (API-14) and the decisions
-// (API-15, API-16), with the 409 answers of a partly decided and of a decided day, run by the mock
+// P7: the parity table of the edits (API-13 reorder, move, quantity, reset), the limits (API-14), the decisions
+// (API-15, API-16) and their history (API-17, API-18), with the 409 answers of a partly decided and of a decided day, run by the mock
 // (apps/web/src/mocks/parity.test.ts) and by the real API (apps/api/test/api/mock-parity.e2e-spec.ts): same status,
 // error code and field, in this order, once, from fresh data.
 //
@@ -19,6 +19,8 @@ export const PHASE_7_STATUSES = {
   'API-14': [200, 400, 401, 403, 404],
   'API-15': [200, 400, 401, 403, 404, 409],
   'API-16': [200, 400, 401, 403, 404, 409],
+  'API-17': [200, 400, 401],
+  'API-18': [200, 401, 404],
 } as const;
 
 const ok = { status: 200 };
@@ -187,6 +189,29 @@ const refusedDecisions = (decision: 'approve' | 'approve_all'): ParityCase[] => 
   decide('an unknown plan', 'manager', decision, notFound, { planId: () => 'PL-9999' }),
   decide('another version', 'manager', decision, changed, { over: { expected_version: 99 } }),
 ];
+
+const history = (
+  name: string,
+  query: string,
+  expect: ParityCase['expect'] = ok,
+  as: ParityCaller = 'manager',
+): ParityCase => ({
+  name,
+  endpoint: 'API-17',
+  as,
+  method: 'GET',
+  path: `/decisions${query}`,
+  expect,
+});
+
+/** The newest entry of the sample history: the same on both sides. */
+const SAMPLE_ENTRY = '1b4e0361-207a-4e42-b04a-5c3954f967f1';
+const entry = (
+  name: string,
+  id: string,
+  expect: ParityCase['expect'] = ok,
+  as: ParityCaller = 'manager',
+): ParityCase => ({ ...history(name, `/${id}`, expect, as), endpoint: 'API-18' });
 
 const generate = (name: string, expect: ParityCase['expect']): ParityCase => ({
   name,
@@ -375,4 +400,38 @@ export const PHASE_7_CASES: readonly ParityCase[] = [
     body: { tankers: [{ tanker_id: 'T-01', available: false }], drivers: [], stock: [] },
     expect: decided,
   },
+
+  history('no session', '', unauthenticated, 'none'),
+  history('manager', ''),
+  history('dispatcher', '', ok, 'dispatcher'),
+  history('admin', '', ok, 'admin'),
+  history(
+    'every filter',
+    '?from=2026-10-01&to=2026-11-03&type=modified&station=ST001&user=x&q=sara&page=1&page_size=5',
+  ),
+  history('empty filters', '?station=&user=&q='),
+  history('one day', '?from=2026-10-31&to=2026-10-31'),
+  history(
+    'to before from',
+    '?from=2026-10-31&to=2026-10-30',
+    invalid('to', 'To: must be on or after the start date'),
+  ),
+  history('a day that is not real', '?from=2026-11-31', invalid('from')),
+  history('the year 0000', '?to=0000-01-01', invalid('to')),
+  history('an unknown type', '?type=draft', invalid('type')),
+  history('page 0', '?page=0', invalid('page')),
+  history('201 entries on a page', '?page_size=201', invalid('page_size')),
+  history('a page after the last', '?page=9007199254740991&page_size=200'),
+  history('a search of 80 characters', `?q=${'x'.repeat(80)}`),
+  history('a search of 81 characters', `?q=${'x'.repeat(81)}`, invalid('q')),
+  history('a NUL character in the search', '?q=%00', invalid('q')),
+  history('a NUL character in the station', '?station=ST001%00', invalid('station')),
+  history('a user that is no UUID', '?user=%00'),
+
+  entry('no session', SAMPLE_ENTRY, unauthenticated, 'none'),
+  entry('manager', SAMPLE_ENTRY),
+  entry('dispatcher', SAMPLE_ENTRY, ok, 'dispatcher'),
+  entry('admin', SAMPLE_ENTRY, ok, 'admin'),
+  entry('an unknown entry', '00000000-0000-4000-8000-000000000000', notFound),
+  entry('an ID that is no UUID', 'LOG-1', notFound),
 ];
