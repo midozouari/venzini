@@ -14,6 +14,7 @@ const {
   planOf,
   get,
   byId,
+  everyRow,
   postEdit,
   postDecision,
   anotherManager,
@@ -146,19 +147,23 @@ describe('a decision and an edit', () => {
 
 describe('a rejection, whose new plan is calculated outside the transaction', () => {
   it.each([
-    ['an approval', () => stop(plan, 1, 'approve', other)],
-    ['a move', () => move(plan)],
-    ['approve all', () => all(plan, 'approve_all', other)],
+    ['an approval', () => stop(plan, 1, 'approve', other), CHANGED],
+    ['a move', () => move(plan), CHANGED],
+    ['approve all', () => all(plan, 'approve_all', other), DECIDED],
   ])(
     '%s saved during the calculation: the rejection is refused, nothing is lost',
-    async (_, by) => {
+    async (_, by, refusal) => {
       let first: Answer | undefined;
+      let rows: object | undefined;
       solver.during = async () => {
         first = await by()();
+        rows = await everyRow();
       };
       const late = await stop(plan, 0, 'reject')();
       expect(outcome(first!)).toEqual(OK);
-      expect(late.status).toBe(409);
+      expect(outcome(late)).toEqual(refusal);
+      // What was saved meanwhile, its log entries included, is as it was; the rejection left nothing.
+      expect(await everyRow()).toEqual(rows);
       const old = await byId(plan.plan.plan_id);
       expect(stopAt(old, stopsOf(plan)[0]!.station_id)!.decision_status).not.toBe('rejected');
     },

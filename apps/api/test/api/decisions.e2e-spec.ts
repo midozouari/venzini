@@ -3,6 +3,8 @@
 // and the lock of the day. The states are in decision-states.e2e-spec.ts, the log entries in decision-log.e2e-spec.ts.
 import { formatMessage, type PlanView } from '@venzini/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { Clock } from '../../src/core/clock/clock';
+import type { FixedClock } from '../../src/testing/fixed-clock';
 import { quantityOf, reorderOf, stopAt, stopsOf } from '../support/plan-bodies';
 import { DAY, usePlanSuite } from '../support/plan-suite';
 
@@ -165,10 +167,31 @@ describe('decision table: the decisions', () => {
 
   it('R9 approve all after some decisions: only the pending ones, the others keep their moment', async () => {
     const five = await planOf(FIVE);
-    const { view: one } = await decide15(five, FIVE[0]!, 'approve');
-    const { answer } = await decide16(one, 'approve_all');
-    expect([answer.decided_actions, answer.log_entry_ids.length]).toEqual([4, 5]);
-    expect(await entries(five.plan.plan_id)).toHaveLength(6);
+    const { answer: first, view: one } = await decide15(five, FIVE[0]!, 'approve');
+    const clock = suite.app.get<FixedClock>(Clock);
+    const start = clock.now();
+    clock.advance(5);
+    try {
+      const { answer } = await decide16(one, 'approve_all');
+      expect([answer.decided_actions, answer.log_entry_ids.length]).toEqual([4, 5]);
+      const later = clock.now();
+      const { rows } = await suite.db.query<{ station_id: string; decided_at: Date }>(
+        'SELECT station_id, decided_at FROM stop WHERE plan_id = $1 ORDER BY station_id',
+        [five.plan.plan_id],
+      );
+      expect(rows).toEqual(
+        FIVE.map((station_id, i) => ({ station_id, decided_at: i === 0 ? start : later })),
+      );
+      const logged = await entries(five.plan.plan_id);
+      expect(new Map(logged.map((e) => [e.entry_id, e.decided_at]))).toEqual(
+        new Map([
+          [first.log_entry_ids[0], start],
+          ...answer.log_entry_ids.map((id) => [id, later] as const),
+        ]),
+      );
+    } finally {
+      clock.set(start);
+    }
   });
 
   it('R9 reject all: decided and locked, no new plan, no trips', async () => {

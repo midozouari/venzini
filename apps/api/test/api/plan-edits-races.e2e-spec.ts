@@ -150,12 +150,19 @@ describe('other writes of the day', () => {
     }
   });
 
-  it('there is always exactly one current plan for the day', async () => {
-    await Promise.all([
+  it('a new plan and two edits at once: one current plan, the last one saved; the others are told', async () => {
+    const [generated, ...edits] = await Promise.all([
       post(DAY),
       postEdit(plan.plan.plan_id, reorderOf(plan)),
       postEdit(plan.plan.plan_id, moveOf(plan)),
     ]);
+    const saved = edits.filter((e) => e.status === 200);
+    for (const answer of [generated, ...edits].filter((a) => a.status >= 300))
+      expect(outcome(answer)).toEqual(REFUSED);
+    // An edit after the new plan is refused, so a saved new plan is the last write; without it one edit won.
+    expect(saved.length).toBeLessThanOrEqual(1);
+    const last = generated.status === 201 ? generated : saved[0];
+    expect(await current()).toEqual(last!.body);
     expect(await countOf(`plan WHERE is_current AND delivery_day = '${DAY}'`)).toBe(1);
   });
 });

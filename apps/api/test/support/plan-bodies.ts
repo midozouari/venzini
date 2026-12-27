@@ -23,3 +23,13 @@ export const quantityOf = (v: PlanView) => {
     confirm_replace_route_edits: true,
   } as const;
 };
+
+/** The first stop of a trip goes first on another trip of the same warehouse. */
+export const moveOf = (v: PlanView) => {
+  const isNear = (from: PlanView['routes'][number]) => (to: PlanView['routes'][number]) =>
+    to !== from && to.home_warehouse_id === from.home_warehouse_id;
+  const from = v.routes.find((r) => v.routes.some(isNear(r)))!;
+  const { route_id } = v.routes.find(isNear(from))!;
+  const { stop_id } = from.stops[0]!;
+  return { kind: 'move', stop_id, to_route_id: route_id, position: 1 } as const;
+};
