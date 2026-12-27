@@ -179,6 +179,8 @@ describe('IDs in the path that PostgreSQL or Express cannot read (SEC-P6-01, SEC
 
   it('covers every route with an ID', () => {
     expect(withId.toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'DecisionsController.decidePlan',
+      'DecisionsController.decideStop',
       'EditsController.edit',
       'EditsController.limits',
       'PlansController.byId',

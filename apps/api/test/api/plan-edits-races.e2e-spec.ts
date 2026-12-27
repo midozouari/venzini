@@ -4,7 +4,7 @@
 // the plan is being calculated.
 import type { PlanView } from '@venzini/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { dayLockWaiters, holdDayLock, until } from '../support/day-lock';
+import { holdDayLock, sendInOrder } from '../support/day-lock';
 import { DAY, usePlanSuite } from '../support/plan-suite';
 
 const { suite, solver, startAgain, post, get, edit, postEdit, saveResources } = usePlanSuite({
@@ -47,23 +47,7 @@ const current = async () => (await get(`?day=${DAY}`)).body as PlanView;
 const countOf = async (sql: string) =>
   (await suite.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${sql}`)).rows[0]!.n;
 
-/** Sends the requests one after the other while the day is locked, then lets them go. */
-async function inOrder(...requests: (() => Promise<Answer>)[]): Promise<Answer[]> {
-  const lock = await holdDayLock(suite.schema.ownerUrl, DAY);
-  const answers: Promise<Answer>[] = [];
-  try {
-    for (const send of requests) {
-      answers.push(send());
-      await until(
-        async () => (await dayLockWaiters(suite.db, DAY, suite.schema.name)) === answers.length,
-        `request ${answers.length} to wait for the day lock`,
-      );
-    }
-  } finally {
-    await lock.release();
-  }
-  return Promise.all(answers);
-}
+const inOrder = (...requests: (() => Promise<Answer>)[]) => sendInOrder(suite, DAY, requests);
 
 describe('the same version sent twice: one 200 and one 409', () => {
   it.each([

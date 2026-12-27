@@ -3,7 +3,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   formatMessage,
   EditRequest,
+  PlanDecisionRequest,
   SaveResourcesRequest,
+  StopDecisionRequest,
   UpdateTripRequest,
 } from '@venzini/contracts';
 import request from 'supertest';
@@ -138,6 +140,24 @@ describe('Swagger docs', () => {
       expect(schema).toBeTruthy();
       for (const { value } of Object.values(examples as Record<string, { value: unknown }>))
         expect(EditRequest.safeParse(value).success).toBe(true);
+    });
+
+    it('documents API-15 and API-16 with valid examples (P7)', async () => {
+      const { paths } = (await request(development.getHttpServer()).get('/api/docs-json')).body;
+      for (const [path, id, schema, names] of [
+        ['stops/{stopId}/decision', 'API-15', StopDecisionRequest, ['approve', 'reject']],
+        ['decision', 'API-16', PlanDecisionRequest, ['approve_all', 'reject_all']],
+      ] as const) {
+        const { post } = paths[`/api/v1/plans/{id}/${path}`];
+        expect(post.summary).toMatch(new RegExp(`^${id} `));
+        for (const code of ['ERR-PLAN-04', 'ERR-VAL-04', 'ERR-API-03', 'ERR-SYS-04'])
+          expect(post.description).toContain(code);
+        expect(Object.keys(post.responses)).toContain('200');
+        const { examples } = post.requestBody.content['application/json'];
+        expect(Object.keys(examples)).toEqual(names);
+        for (const { value } of Object.values(examples as Record<string, { value: unknown }>))
+          expect(schema.safeParse(value).success).toBe(true);
+      }
     });
 
     it('marks every operation with the vz_session cookie except the public ones (SDD 6.1.2)', async () => {

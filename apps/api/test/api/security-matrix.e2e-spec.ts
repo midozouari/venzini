@@ -48,6 +48,7 @@ beforeAll(async () => {
   );
   ctx.userId = rows[0]!.id;
   ctx.plan = await editablePlan(app, db);
+  ctx.toDecide = await editablePlan(app, db, '2026-11-05');
   await db.end();
 }, 120_000);
 

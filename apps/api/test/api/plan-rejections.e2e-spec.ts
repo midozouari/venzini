@@ -1,11 +1,9 @@
-// P7 Build 3: the re-plan after a rejected delivery (FR-82, D-23, SEQ-05) at service level, on the seeded PostgreSQL:
-// its endpoint, its log entry and the lock of the resources come with Build 4.
+// P7: the re-plan after a rejected delivery (FR-82, D-23, SEQ-05) through API-15 and PostgreSQL. The decision table,
+// the log entries and the lock of the resources are in decisions.e2e-spec.ts and decision-log.e2e-spec.ts.
 import { PlanView } from '@venzini/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { SessionUser } from '../../src/core/security/session-user';
 import { PlanConstraints } from '../../src/routing/plan-inputs';
 import { PlanningInputRepository } from '../../src/routing/planning-input.repository';
-import { ReplanService } from '../../src/routing/replan.service';
 import { DAY, usePlanSuite } from '../support/plan-suite';
 
 const {
@@ -21,6 +19,9 @@ const {
   copyResources,
   saveResources,
   onlyTwoStations,
+  decide15,
+  decide16,
+  postDecision,
 } = usePlanSuite({ reuse: true });
 
 const stopsOf = (v: PlanView) => v.routes.flatMap((r) => r.stops);
@@ -28,23 +29,14 @@ const stopAt = (v: PlanView, station: string) => stopsOf(v).find((s) => s.statio
 const NOT_DISPATCHED = 'Not dispatched: the manager rejected this delivery.';
 
 let plan: PlanView;
-let sara: SessionUser;
 beforeEach(async () => {
   plan = await startAgain();
-  const { rows } = await suite.db.query(`SELECT * FROM app_user WHERE login = 'sara.m'`);
-  sara = rows[0];
 });
 
-const reject = (v: PlanView, station: string, store?: Parameters<ReplanService['reject']>[2]) =>
-  suite.app.get(ReplanService).reject(
-    {
-      planId: v.plan.plan_id,
-      stopId: stopAt(v, station)!.stop_id,
-      expectedVersion: v.plan.version,
-    },
-    sara,
-    store,
-  );
+const reject = async (v: PlanView, station: string) => {
+  const { answer, view } = await decide15(v, station, 'reject');
+  return { view, replan: answer.replan! };
+};
 const rowOf = async (planId: string) =>
   (await suite.db.query('SELECT * FROM plan WHERE plan_id = $1', [planId])).rows[0];
 
@@ -75,7 +67,7 @@ describe('a rejected delivery (FR-82)', () => {
     // The other ranks do not move.
     for (const s of stopsOf(view))
       expect(s.priority_rank).toBe(stopAt(plan, s.station_id)?.priority_rank ?? s.priority_rank);
-    expect((await get(`?day=${DAY}`)).body).toEqual(PlanView.parse(view));
+    expect((await get(`?day=${DAY}`)).body).toEqual(view);
 
     const old = (await get(`/${plan.plan.plan_id}`)).body as PlanView;
     expect(old.plan.status).toBe('partly_decided');
@@ -176,76 +168,104 @@ describe('a rejected delivery (FR-82)', () => {
 });
 
 describe('the next day (FR-25, FR-38)', () => {
-  it('a rejected station is not carried over; one without a tanker is', async () => {
+  it('after three rejections, none of them is carried over; one without a tanker is', async () => {
     const [day, next] = ['2026-11-04', '2026-11-05'] as const;
     await copyResources(day);
     await copyResources(next);
     await saveResources(day, {
       drivers: ['D-01', 'D-02'].map((driver_id) => ({ driver_id, available: false })),
     });
-    const made = await generate(day);
-    const { view } = await reject(made, stopsOf(made)[0]!.station_id);
+    let view = await generate(day);
+    const gone: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      gone.push(stopsOf(view)[0]!.station_id);
+      ({ view } = await reject(view, gone[i]!));
+    }
     const served = new Set(stopsOf(view).map((s) => s.station_id));
-    const of = (isRejected: boolean) => [
-      ...new Set(
+    const byId = (ids: Iterable<string>) => [...new Set(ids)].sort((a, b) => a.localeCompare(b));
+    const of = (isRejected: boolean) =>
+      byId(
         view.unserved
           .filter((u) => (u.reason === NOT_DISPATCHED) === isRejected && !served.has(u.station_id))
           .map((u) => u.station_id),
-      ),
-    ];
-    expect(of(true)).toHaveLength(1);
+      );
+    expect(of(true)).toEqual(byId(gone));
     expect(of(false).length).toBeGreaterThan(0);
-    await suite.db.query(`UPDATE plan SET status = 'decided' WHERE plan_id = $1`, [
-      view.plan.plan_id,
-    ]);
+    // Closed by the manager, as the day would be.
+    ({ view } = await decide16(view, 'approve_all'));
+    expect(view.plan.status).toBe('decided');
     const inputs = await suite.app
       .get(PlanningInputRepository)
       .read(next, DAY, new Date('2026-11-02T07:00:00.000Z'));
-    const byId = (ids: Iterable<string>) => [...ids].sort((a, b) => a.localeCompare(b));
-    expect(byId(inputs.carriedOver)).toEqual(byId(of(false)));
+    expect(byId(inputs.carriedOver)).toEqual(of(false));
+  });
+});
+
+describe('an approved delivery the new plan no longer serves', () => {
+  it('is named with its risk, never dropped silently', async () => {
+    const [rejected, ...others] = stopsOf(plan);
+    let view = plan;
+    for (const s of others) ({ view } = await decide15(view, s.station_id, 'approve'));
+    // The newest resources leave one driver: most approved deliveries no longer fit.
+    const { rows } = await suite.db.query('SELECT driver_id FROM driver ORDER BY driver_id');
+    const drivers = (available: boolean) =>
+      saveResources(DAY, {
+        drivers: rows.slice(1).map(({ driver_id }) => ({ driver_id, available })),
+      });
+    await drivers(false);
+    const { view: after, replan } = await reject(view, rejected!.station_id);
+    const lost = others.filter((s) => !stopAt(after, s.station_id));
+    expect(lost.length).toBeGreaterThan(0);
+    expect(replan.no_longer_served).toEqual(
+      lost.map(({ station_id, risk_level }) => ({ station_id, risk_level })),
+    );
+    // Every approval is in exactly one list.
+    const { kept_approved, returned_to_pending, no_longer_served } = replan;
+    expect(kept_approved.length + returned_to_pending.length + no_longer_served.length).toBe(
+      others.length,
+    );
+    await drivers(true);
   });
 });
 
 describe('a refused or failed rejection leaves every table as it was', () => {
-  const unchanged = async (work: () => Promise<unknown>, error: object) => {
+  const refused = async (v: PlanView, stopId: string, status: number, error: object) => {
     const rows = await everyRow();
-    await expect(work()).rejects.toMatchObject(error);
+    const body = { decision: 'reject', expected_version: v.plan.version };
+    const res = await postDecision(v.plan.plan_id, stopId, body);
+    expect([res.status, res.body.error]).toMatchObject([status, error]);
     expect(await everyRow()).toEqual(rows);
   };
 
   it('another version, an approved delivery, an unknown stop', async () => {
     const [first, second] = stopsOf(plan);
     const old = { ...plan, plan: { ...plan.plan, version: 99 } };
-    await unchanged(() => reject(old, first!.station_id), { code: 'ERR-API-03' });
+    await refused(old, first!.stop_id, 409, { code: 'ERR-API-03' });
     await approve(plan.plan.plan_id, [second!.station_id]);
-    await unchanged(() => reject(plan, second!.station_id), { code: 'ERR-VAL-04' });
-    const service = suite.app.get(ReplanService);
-    const ids = { planId: plan.plan.plan_id, stopId: 'S-none', expectedVersion: 1 };
-    await unchanged(() => service.reject(ids, sara), { code: 'ERR-API-01' });
+    await refused(plan, second!.stop_id, 409, { code: 'ERR-VAL-04' });
+    await refused(plan, 'S-none', 404, { code: 'ERR-API-01' });
   });
 
   it('no plan possible: ERR-PLAN-03 with the text of a rejection', async () => {
     const { rows } = await suite.db.query('SELECT driver_id FROM driver');
-    const all = (available: boolean) =>
-      saveResources(DAY, { drivers: rows.map(({ driver_id }) => ({ driver_id, available })) });
     const { rows: before } = await suite.db.query(
       'SELECT driver_id, available FROM driver_availability WHERE resource_version_id = $1',
       [plan.plan.resource_version_id],
     );
-    await all(false);
-    await unchanged(() => reject(plan, stopsOf(plan)[0]!.station_id), {
+    await saveResources(DAY, {
+      drivers: rows.map(({ driver_id }) => ({ driver_id, available: false })),
+    });
+    await refused(plan, stopsOf(plan)[0]!.stop_id, 422, {
       code: 'ERR-PLAN-03',
-      text: 'The delivery was not rejected: no plan can be made without it (no drivers).',
+      message: 'The delivery was not rejected: no plan can be made without it (no drivers).',
     });
     await saveResources(DAY, { drivers: before });
   });
 
-  it('a crash of the engine, and a failure of the last write; the next one works', async () => {
-    const { station_id } = stopsOf(plan)[0]!;
+  it('a crash of the engine: ERR-SYS-01, not ERR-SYS-04; the next one works', async () => {
+    const [first] = stopsOf(plan);
     solver.during = () => Promise.reject(new Error('engine crashed'));
-    await unchanged(() => reject(plan, station_id), { message: 'engine crashed' });
-    const fail = () => Promise.reject(new Error('the log is full'));
-    await unchanged(() => reject(plan, station_id, fail), { message: 'the log is full' });
-    expect((await reject(plan, station_id)).view.plan.status).toBe('partly_decided');
+    await refused(plan, first!.stop_id, 500, { code: 'ERR-SYS-01' });
+    expect((await reject(plan, first!.station_id)).view.plan.status).toBe('partly_decided');
   });
 });

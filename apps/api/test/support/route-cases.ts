@@ -21,6 +21,8 @@ export interface CaseContext {
   userId: string;
   /** A plan that can be edited, on a day of its own; not set while the cases are only listed. */
   plan?: PlanView;
+  /** A plan to decide, on another day of its own. */
+  toDecide?: PlanView;
   /** A new number on each call, for unique logins and station IDs. */
   next: () => number;
 }
@@ -118,14 +120,29 @@ export const ROUTE_CASES: Record<string, (ctx: CaseContext) => RouteCase> = {
       fuel: firstStop(c)?.quantities[0]?.fuel_type_id ?? 'x',
     },
   }),
+  // Each is valid once: the manager approves one delivery, then all the others.
+  'DecisionsController.decideStop': (c) => ({
+    params: {
+      id: c.toDecide?.plan.plan_id ?? 'x',
+      stopId: c.toDecide?.routes[0]?.stops[0]?.stop_id ?? 'x',
+    },
+    body: { decision: 'approve', expected_version: 1 },
+  }),
+  'DecisionsController.decidePlan': (c) => ({
+    params: { id: c.toDecide?.plan.plan_id ?? 'x' },
+    body: { decision: 'approve_all', expected_version: 2 },
+  }),
   'ForecastController.forecast': () => ({ query: { station: 'ST014', fuel: 'P95' } }),
   // Warehouse level, which both the manager and the dispatcher may read (D-17).
   'ForecastController.totals': () => ({ query: { level: 'warehouse', fuel: 'DIESEL' } }),
 };
 
-/** Makes `ctx.plan`, on a day no other case touches. */
-export async function editablePlan(app: NestExpressApplication, db: Client): Promise<PlanView> {
-  const day = '2026-11-04';
+/** Makes `ctx.plan` or `ctx.toDecide`, on a day no other case touches. */
+export async function editablePlan(
+  app: NestExpressApplication,
+  db: Client,
+  day = '2026-11-04',
+): Promise<PlanView> {
   const calls = planCalls({
     db,
     http: () => request(app.getHttpServer()),

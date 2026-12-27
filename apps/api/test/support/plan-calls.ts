@@ -1,5 +1,13 @@
 // The plan calls of the API tests (P6-T5, P7): requests as a role, and the SQL that prepares a day.
-import { CSRF_HEADER, CSRF_VALUE, PlanView, type EditRequest } from '@venzini/contracts';
+import {
+  CSRF_HEADER,
+  CSRF_VALUE,
+  type EditRequest,
+  type PlanDecisionRequest,
+  PlanDecisionResponse,
+  PlanView,
+  StopDecisionResponse,
+} from '@venzini/contracts';
 import { expect } from 'vitest';
 import type { ApiSuite, Role } from './api-suite';
 import { DEMO_PASSWORD } from './route-cases';
@@ -30,14 +38,18 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
       .get(`/api/v1/plans${path}`)
       .set('Cookie', await suite.loginAs('manager'));
 
-  /** API-07: saves rows of a day through the API as the dispatcher. */
-  const saveResources = async (day: string, body: object): Promise<void> => {
-    const res = await suite
+  /** API-07 as the dispatcher, with any rows. */
+  const putResources = async (day: string, body: object) =>
+    suite
       .http()
       .put(`/api/v1/resources/${day}`)
       .set(CSRF_HEADER, CSRF_VALUE)
       .set('Cookie', await suite.loginAs('dispatcher'))
       .send({ tankers: [], drivers: [], stock: [], ...body });
+
+  /** The same; must succeed. */
+  const saveResources = async (day: string, body: object): Promise<void> => {
+    const res = await putResources(day, body);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
   };
 
@@ -58,11 +70,160 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
     return PlanView.parse(res.body);
   };
 
+  /** API-15 (with a stop ID) or API-16, with any body. */
+  const postDecision = async (
+    planId: string,
+    stopId: string | null,
+    body: object,
+    as: As = 'manager',
+  ) =>
+    suite
+      .http()
+      .post(`/api/v1/plans/${planId}/${stopId === null ? '' : `stops/${stopId}/`}decision`)
+      .set(CSRF_HEADER, CSRF_VALUE)
+      .set('Cookie', await cookieOf(as))
+      .send(body);
+
+  const byId = async (planId: string) => PlanView.parse((await get(`/${planId}`)).body);
+
+  /** The stations `planOf` made inactive, until the next plan starts. */
+  const putAside: string[] = [];
+
+  /**
+   * In SQL: the day has no current plan and its resources can change again, whatever was decided. Only a test can do
+   * this: the owner switches the triggers off for this one transaction. The decision log is not touched.
+   */
+  const reopen = async (day: string): Promise<void> => {
+    await suite.db.query(`UPDATE station SET status = 'active' WHERE station_id = ANY($1)`, [
+      putAside.splice(0),
+    ]);
+    await suite.db.query('BEGIN');
+    await suite.db.query('SET LOCAL session_replication_role = replica');
+    await suite.db.query('UPDATE plan SET is_current = false WHERE delivery_day = $1', [day]);
+    await suite.db.query('UPDATE resource_version SET locked = false WHERE delivery_day = $1', [
+      day,
+    ]);
+    await suite.db.query('COMMIT');
+  };
+
+  /** Every stored row of the planning and resource tables, to prove that nothing changed. */
+  const everyRow = async (): Promise<Record<string, unknown>> => {
+    const out: Record<string, unknown> = {};
+    for (const table of [
+      'plan',
+      'route',
+      'stop',
+      'stop_quantity',
+      'risk',
+      'plan_edit',
+      'decision_log_entry',
+      'resource_version',
+      'tanker_availability',
+      'driver_availability',
+      'warehouse_stock',
+    ])
+      out[table] = (
+        await suite.db.query(`SELECT to_jsonb(t) AS row FROM ${table} t ORDER BY to_jsonb(t)::text`)
+      ).rows;
+    return out;
+  };
+
+  /**
+   * FR-71, over the whole database: the decided stops without a log entry of the same decision, moment, tanker,
+   * arrival and litres. A kept approval has a new stop ID in each new plan, so the station is compared.
+   */
+  const decidedWithoutEntry = async (): Promise<string[]> => {
+    const { rows } = await suite.db.query<{ stop_id: string }>(
+      `SELECT s.stop_id FROM stop s JOIN plan p USING (plan_id) JOIN route r USING (route_id)
+        WHERE s.decision_status <> 'pending' AND NOT EXISTS (
+          SELECT 1 FROM decision_log_entry e
+           WHERE e.scope = 'action' AND e.station_id = s.station_id
+             AND e.delivery_day = p.delivery_day AND e.decided_at = s.decided_at
+             AND e.decision::text = s.decision_status::text
+             AND e.final_version->>'tanker_id' = r.tanker_id
+             AND (e.final_version->>'est_arrival')::timestamptz = s.est_arrival
+             AND (SELECT sum((q->>'litres')::int)
+                    FROM jsonb_array_elements(e.final_version->'quantities') q)
+               = (SELECT sum(final_l) FROM stop_quantity WHERE stop_id = s.stop_id))
+        ORDER BY s.stop_id`,
+    );
+    return rows.map((r) => r.stop_id);
+  };
+
+  /** API-15 or API-16 as the manager, by default on the first delivery and the version of the plan. */
+  const send = (
+    v: PlanView,
+    decision: 'approve' | 'reject' | 'approve_all' | 'reject_all',
+    stopId = v.routes[0]?.stops[0]?.stop_id ?? 'S-none',
+    expected_version = v.plan.version,
+  ) =>
+    postDecision(v.plan.plan_id, decision.endsWith('_all') ? null : stopId, {
+      decision,
+      expected_version,
+    });
+
+  /** The request is refused and no table changed. */
+  const refused = async (
+    request: () => Promise<{ status: number; body: { error?: { code: string; message: string } } }>,
+    status: number,
+    code: string,
+    message?: string,
+  ): Promise<void> => {
+    const rows = await everyRow();
+    const res = await request();
+    expect([res.status, res.body.error?.code]).toEqual([status, code]);
+    if (message) expect(res.body.error!.message).toBe(message);
+    expect(await everyRow()).toEqual(rows);
+  };
+
+  /** BR-30: is the latest version of the day's resources locked? */
+  const dayLocked = async (day = DAY): Promise<boolean> =>
+    (
+      await suite.db.query<{ locked: boolean }>(
+        'SELECT locked FROM resource_version WHERE delivery_day = $1 ORDER BY version_no DESC LIMIT 1',
+        [day],
+      )
+    ).rows[0]!.locked;
+
   return {
     post,
     get,
+    byId,
     postEdit,
+    postDecision,
+    putResources,
     saveResources,
+    everyRow,
+    decidedWithoutEntry,
+    send,
+    refused,
+    dayLocked,
+
+    /** API-15 on the delivery of a station; must succeed. The answer, and the current plan after it. */
+    async decide15(
+      plan: PlanView,
+      station: string,
+      decision: 'approve' | 'reject',
+      note?: string,
+    ): Promise<{ answer: StopDecisionResponse; view: PlanView }> {
+      const stop = plan.routes.flatMap((r) => r.stops).find((s) => s.station_id === station)!;
+      const { plan_id, version: expected_version } = plan.plan;
+      const res = await postDecision(plan_id, stop.stop_id, { decision, expected_version, note });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const answer = StopDecisionResponse.parse(res.body);
+      return { answer, view: await byId(answer.plan.plan_id) };
+    },
+
+    /** API-16; must succeed. */
+    async decide16(
+      plan: PlanView,
+      decision: PlanDecisionRequest['decision'],
+    ): Promise<{ answer: PlanDecisionResponse; view: PlanView }> {
+      const { plan_id, version: expected_version } = plan.plan;
+      const res = await postDecision(plan_id, null, { decision, expected_version });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return { answer: PlanDecisionResponse.parse(res.body), view: await byId(plan_id) };
+    },
 
     /** Another manager, copied from the demo one, logged in. */
     async anotherManager(login: string): Promise<{ cookie: string; id: string }> {
@@ -85,7 +246,7 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
 
     edit,
 
-    /** Approves deliveries in SQL, as API-15 will (P7 Build 4). */
+    /** Approves deliveries in SQL, where a test only needs approvals to start from (no log entry, same version). */
     async approve(planId: string, stations: readonly string[]): Promise<void> {
       await suite.db.query(
         `UPDATE stop SET decision_status = 'approved', decided_at = '2026-11-02T06:30:00Z'
@@ -139,9 +300,9 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
       return PlanView.parse(res.body);
     },
 
-    /** A new plan whatever was decided on the one before: in SQL, the day has no current plan first. */
+    /** A new plan whatever was decided on the one before. */
     async startAgain(day = DAY): Promise<PlanView> {
-      await suite.db.query('UPDATE plan SET is_current = false WHERE delivery_day = $1', [day]);
+      await reopen(day);
       const res = await post(day);
       expect(res.status, JSON.stringify(res.body)).toBe(201);
       return PlanView.parse(res.body);
@@ -165,7 +326,7 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
       await saveResources(day, rows[0]!.body);
     },
 
-    /** Decides the day's current plan in SQL, as API-15 and API-16 will (Phase 7). */
+    /** Decides the day's current plan in SQL, for the tests of other endpoints. */
     async decide(day: string, status: 'decided' | 'partly_decided'): Promise<void> {
       await suite.db.query('BEGIN');
       await suite.db.query(
@@ -185,25 +346,21 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
       await suite.db.query('COMMIT');
     },
 
-    /** Every stored row of the planning and resource tables, to prove that nothing changed. */
-    async everyRow(): Promise<Record<string, unknown>> {
-      const out: Record<string, unknown> = {};
-      for (const table of [
-        'plan',
-        'route',
-        'stop',
-        'stop_quantity',
-        'risk',
-        'plan_edit',
-        'decision_log_entry',
-        'resource_version',
-      ])
-        out[table] = (
-          await suite.db.query(
-            `SELECT to_jsonb(t) AS row FROM ${table} t ORDER BY to_jsonb(t)::text`,
-          )
-        ).rows;
-      return out;
+    /** A plan of exactly these stations: the others are inactive (SQL) until the next startAgain or planOf. */
+    async planOf(stations: readonly string[], day = DAY): Promise<PlanView> {
+      await reopen(day);
+      const { rows } = await suite.db.query<{ id: string }>(
+        `UPDATE station SET status = 'inactive'
+          WHERE status = 'active' AND NOT station_id = ANY($1) RETURNING station_id AS id`,
+        [stations],
+      );
+      putAside.push(...rows.map((r) => r.id));
+      const res = await post(day);
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      const view = PlanView.parse(res.body);
+      const served = view.routes.flatMap((r) => r.stops.map((s) => s.station_id));
+      expect(new Set(served)).toEqual(new Set(stations));
+      return view;
     },
   };
 }
