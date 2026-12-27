@@ -4331,5 +4331,53 @@ Entry 131 – Phase 7 review: 13 findings fixed, and the merge
   ```
 
 * What Claude Code gave back (1–2 lines): the 13 findings fixed: new tests for plans without a cost and for the delivery window in the log, a trimmed note, a clear refusal when the day of a plan is over, a true reset dialog, a simpler re-plan, `plan_edit` append-only by database rights, IDs of 40 characters at most; one accepted risk and the names of the SDD written down; nine findings in the backlog for Phase 8.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted.
 * How I verified it (tests, manual trace, diff): each test written first and seen failing where the code was wrong; the window code broken on purpose in two ways (without the plan's own window, open and close swapped): 2 tests fail each time, then put back. The first full run had 2 failures in the SQL injection tests: a payload of more than 40 characters used as an ID now answers 400 instead of 404 or an empty list; the expectation was corrected, no bug. API tests 1,487, unit tests 1,790 (1,317 of the API), e2e 263 in three browsers (1 skipped), coverage of the API 98.33% of statements and 95.61% of branches; lint, format, typecheck, knip and build pass; gitleaks on each commit.
+
+
+Entry 132 – Phase 8 plan: connect, test, deliver
+
+* Prompt (exact):
+
+  ```text
+  New chat, on an up-to-date main (merge commit 5865dec). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Create the branch phase-8-connect.
+
+  PLAN ONLY. Write docs/phase-8-plan.md, then STOP and wait for my OK. Build nothing, change no code. Log this as Entry 132 (append only; fill the "accepted" line of Entry 131: accepted).
+
+  THE TASKS (keep these numbers everywhere)
+  - P8-T1 Contract tests: the same examples through MSW and the API.
+  - P8-T2 Switch the screens from the mock to the real API, slice by slice.
+  - P8-T3 Web container: Vite build behind nginx, port 8080, HTTPS, HSTS, exposed files blocked.
+  - P8-T4 End-to-end: Playwright use-case and acceptance flows per role on the real API, Lighthouse CI.
+  - P8-T5 Performance: k6 load, stress, spike and soak tests; throughput, p95, error rate.
+  - P8-T6 Security: full ZAP scan, Snyk, full security review; a 27-item report (fixed, open, verified).
+  - P8-T7 Quality metrics: coverage, complexity, duplication, defect density; ISO 25010 mapping.
+  - P8-T8 CD: CI builds the Docker images and starts the stack.
+  - P8-T9 Ponytail pass on its own branch optimize-ponytail: slim module by module, all tests green, metrics before and after.
+  - P8-T10 Release: README, final docs, tag v1.0.0.
+  Phase 9 (a forecast model trained on real data) comes after. Say what of T9 and T10 must wait for it, so that v1.0.0 is tagged once, at the very end.
+
+  DEADLINE: everything is handed in on 31 December 2026, and Phase 9 and the report still come after this phase. Phase 8 has to be finished on Monday 28 December. Nothing is dropped, so the plan must say how the work fits.
+
+  READ ONLY: SDD 5.11, 7.4, chapter 8 (tests, performance, acceptance AC-01 to AC-21) and the NFR table, docs/stqa-plan.md, the open items for Phase 8 and P8-T9 in docs/backlog.md (with grep), main.tsx, the API client and the mock set-up of apps/web, the e2e configuration, docker-compose and ci.yml.
+
+  THE PLAN CONTAINS
+  1. The state today: which screens and which endpoints are on the mock, and a table of every known difference between the mock and the real API, screen by screen, with its fix.
+  2. How the switch works: one setting, no handler active at runtime with the real API, the mock kept for the unit tests and for a demo without a server. Say what happens to the developer toolbar, the demo clock and the public demo, if there is one.
+  3. A table of ALL open backlog items for Phase 8, one line each: ID, what the user would see or risk without it, size (small, medium, large), and your proposal: which build does it, or "known limit, written in the docs" with the reason. I decide; do not close any yourself.
+  4. T5: the scenarios with their numbers of users and duration, the targets from the NFRs, the machine they run on, and what happens with our own rate limits during the test, without weakening them in the product. Say how long the soak test lasts and that it can run while I am away.
+  5. T6: where the 27 items come from, one line each, with their state today.
+  6. T4: the table use case and acceptance criterion → test, with the holes. Say how the e2e tests run on the real API in three browsers without disturbing each other, and how long CI will take.
+  7. T9: how you measure before and after, what you will not touch, and how you prove that nothing changed (the same 154 plans, the same forecasts).
+  8. The builds: as few as possible, each one for one chat, with its tasks, its files, its tests, what I can try at the end of it, and which tasks it finishes. Say which long runs can go on without me, and what can run at the same time as what.
+  9. The risks, and the questions that only I can answer, each with your recommendation. At most 10, in simple words.
+  10. The exact number of tests today, per package and per command (unit, API, e2e). The last two reports said 1,857 and 1,790 unit tests, and no test was removed: explain the difference.
+
+  Before you finish, check the plan against the list of tasks and against the backlog: nothing forgotten. Give me a short summary in simple words, with the questions first. Commit the plan and the log entry on the branch, but do not open a pull request yet.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): `docs/phase-8-plan.md`: 7 builds for the ten tasks until Monday 28 Dec, every difference between the mock and the real API, a proposal for each open backlog item, the load, security and browser test plans, the test counts, and 9 questions. No code changed.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): the plan compared by a script with every open line of the backlog and with the ten tasks; the counts on 5865dec: 1,874 tests in `pnpm test` (1,790 of the product, 84 of the lint rules and the agent guard) and 1,487 API tests, all run and passed today; 88 e2e tests in three browsers, listed today and run by CI on this commit, not again here. The gap between 1,857 and 1,790 explained from the CI logs of 23f9e42 and 8d33c56: the first report counted the 84, the second did not; 17 tests were added, none removed.
