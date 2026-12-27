@@ -663,8 +663,8 @@ model Risk {
   @@map("risk")
 }
 
-/// TBL-23 plan_edit, DE-23. Owner: EDIT. Append-only within a plan. before/after: snapshots of the
-/// changed stops only.
+/// TBL-23 plan_edit, DE-23. Owner: EDIT. Append-only: venzini_app has SELECT and INSERT only (migration
+/// 20261227090000). before/after: snapshots of the changed stops only.
 model PlanEdit {
   edit_id    String   @id @default(dbgenerated("next_plan_edit_id()")) @db.VarChar(16)
   plan_id    String   @db.VarChar(16)

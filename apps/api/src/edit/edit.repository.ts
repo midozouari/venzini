@@ -4,7 +4,10 @@ import type { Prisma } from '../generated/prisma/client';
 import { byId } from '../routing/plan.repository';
 import { EditSnapshot, type RiskRow } from './edit-rows';
 
-/** EditRepository (MOD-EDIT, SDD 5.2): the tables it owns, TBL-22 risk and TBL-23 plan_edit (append-only). */
+/**
+ * EditRepository (MOD-EDIT, SDD 5.2): the tables it owns, TBL-22 risk and TBL-23 plan_edit. The edits are
+ * append-only: the API's database role can neither change nor delete one.
+ */
 @Injectable()
 export class EditRepository {
   /** The risks of the plan as it is now; those of its version before are gone (FR-61). */
