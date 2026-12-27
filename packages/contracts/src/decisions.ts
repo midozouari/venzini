@@ -1,6 +1,7 @@
 // API-17, API-18 · Decision history (SDD 5.6.5, TBL-24).
 import { z } from 'zod';
 import {
+  ID_MAX_LENGTH,
   IsoDateTime,
   Litres,
   LocalDate,
@@ -23,8 +24,8 @@ export const DecisionQuery = PageQuery.extend({
   from: LocalDate.optional(),
   to: LocalDate.optional(),
   type: DecisionTypeFilter.optional(),
-  station: noNul(z.string()).optional(),
-  user: z.string().optional(),
+  station: noNul(z.string().max(ID_MAX_LENGTH)).optional(),
+  user: z.string().max(ID_MAX_LENGTH).optional(),
   q: noNul(z.string().max(80)).optional(),
 }).refine((v) => !v.from || !v.to || v.from <= v.to, {
   path: ['to'],

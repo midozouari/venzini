@@ -1,6 +1,6 @@
 // API-11 to API-16 and API-P2: plans, edits, limits and decisions (SDD 5.6.4, 5.6.5).
 import { z } from 'zod';
-import { DriverRef, IsoDateTime, LocalDate, noNul, RiskLevel, Severity, Usd } from './common';
+import { DriverRef, Id, IsoDateTime, LocalDate, noNul, RiskLevel, Severity, Usd } from './common';
 
 export const PlanKind = z.enum(['optimal', 'edited']);
 export const PlanStatus = z.enum(['draft', 'edited', 'partly_decided', 'decided']);
@@ -262,21 +262,21 @@ const Position = z.number().int().min(1);
 const ReorderRequest = z.strictObject({
   kind: z.literal('reorder'),
   expected_version: ExpectedVersion,
-  stop_id: z.string().min(1),
+  stop_id: Id,
   position: Position,
 });
 const MoveRequest = z.strictObject({
   kind: z.literal('move'),
   expected_version: ExpectedVersion,
-  stop_id: z.string().min(1),
-  to_route_id: z.string().min(1),
+  stop_id: Id,
+  to_route_id: Id,
   position: Position,
 });
 const QuantityRequest = z.strictObject({
   kind: z.literal('quantity'),
   expected_version: ExpectedVersion,
-  stop_id: z.string().min(1),
-  fuel_type_id: z.string().min(1),
+  stop_id: Id,
+  fuel_type_id: Id,
   litres: z.number().int('must be a whole number').min(0, 'must be 0 or more'),
   confirm_replace_route_edits: z.boolean().optional(),
 });
@@ -294,7 +294,7 @@ export const EditRequest = z.discriminatedUnion('kind', [
 ]);
 export type EditRequest = z.infer<typeof EditRequest>;
 
-export const LimitsQuery = z.object({ stop: z.string().min(1), fuel: z.string().min(1) });
+export const LimitsQuery = z.object({ stop: Id, fuel: Id });
 
 export const BindingLimit = z.enum(['tanker', 'tank', 'warehouse', 'unknown']);
 
@@ -321,7 +321,8 @@ export type Limits = z.infer<typeof Limits>;
 export const StopDecisionRequest = z.strictObject({
   decision: z.enum(['approve', 'reject']),
   expected_version: ExpectedVersion,
-  note: noNul(z.string().max(500)).optional(),
+  /** Without the spaces around it; an empty one is stored as no note. */
+  note: noNul(z.string().trim().max(500)).optional(),
 });
 export type StopDecisionRequest = z.infer<typeof StopDecisionRequest>;
 

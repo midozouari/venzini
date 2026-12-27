@@ -1,7 +1,8 @@
 // P7: the parity table of the edits (API-13 reorder, move, quantity, reset), the limits (API-14), the decisions
-// (API-15, API-16) and their history (API-17, API-18), with the 409 answers of a partly decided and of a decided day, run by the mock
-// (apps/web/src/mocks/parity.test.ts) and by the real API (apps/api/test/api/mock-parity.e2e-spec.ts): same status,
-// error code and field, in this order, once, from fresh data.
+// (API-15, API-16) and their history (API-17, API-18), with the 409 answers of a partly decided and of a decided
+// day, run by the mock (apps/web/src/mocks/parity.test.ts) and by the real API
+// (apps/api/test/api/mock-parity.e2e-spec.ts): same status, error code and field, in this order, once, from fresh
+// data.
 //
 // The two sides make different plans, so a case finds its stops and routes in the current plan (`fromPlan`).
 //
@@ -243,6 +244,12 @@ export const PHASE_7_CASES: readonly ParityCase[] = [
   limits('no fuel', 'manager', (v) => `?stop=${firstStop(v).stop_id}`, missing('fuel')),
   limits('an unknown stop', 'manager', () => '?stop=S-9999&fuel=P95', notFound),
   limits(
+    'a stop of 41 characters',
+    'manager',
+    () => `?stop=${'x'.repeat(41)}&fuel=P95`,
+    invalid('stop'),
+  ),
+  limits(
     'a fuel not delivered at the stop',
     'manager',
     (v) => `?stop=${firstStop(v).stop_id}&fuel=NONE`,
@@ -265,6 +272,13 @@ export const PHASE_7_CASES: readonly ParityCase[] = [
   edit('a field that is not allowed', 'manager', reorder({ litres: 1 }), invalid('litres')),
   edit('an unknown plan', 'manager', reorder(), notFound, { planId: () => 'PL-9999' }),
   edit('an unknown stop', 'manager', reorder({ stop_id: 'S-9999' }), notFound),
+  edit('a stop of 40 characters', 'manager', reorder({ stop_id: 'x'.repeat(40) }), notFound),
+  edit(
+    'a stop of 41 characters',
+    'manager',
+    reorder({ stop_id: 'x'.repeat(41) }),
+    invalid('stop_id'),
+  ),
   edit(
     'an unknown route',
     'manager',
@@ -427,6 +441,9 @@ export const PHASE_7_CASES: readonly ParityCase[] = [
   history('a NUL character in the search', '?q=%00', invalid('q')),
   history('a NUL character in the station', '?station=ST001%00', invalid('station')),
   history('a user that is no UUID', '?user=%00'),
+  history('IDs of 40 characters', `?station=${'x'.repeat(40)}&user=${'x'.repeat(40)}`),
+  history('a station of 41 characters', `?station=${'x'.repeat(41)}`, invalid('station')),
+  history('a user of 41 characters', `?user=${'x'.repeat(41)}`, invalid('user')),
 
   entry('no session', SAMPLE_ENTRY, unauthenticated, 'none'),
   entry('manager', SAMPLE_ENTRY),

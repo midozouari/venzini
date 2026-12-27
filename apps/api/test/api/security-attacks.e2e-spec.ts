@@ -12,7 +12,13 @@
 // - A05 misconfiguration: an unexpected error in production mode returns the generic ERR-SYS-01 body,
 //   never a stack trace or database text (checklist item 20, debug off).
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { CSRF_HEADER, CSRF_VALUE, formatMessage, LoginRequest } from '@venzini/contracts';
+import {
+  CSRF_HEADER,
+  CSRF_VALUE,
+  formatMessage,
+  ID_MAX_LENGTH,
+  LoginRequest,
+} from '@venzini/contracts';
 import { SignJWT } from 'jose';
 import { Client } from 'pg';
 import request from 'supertest';
@@ -228,8 +234,10 @@ describe('A03 SQL injection: query parameters', () => {
     async (key) => {
       const route = routes.get(key)!;
       // The IDs of API-14 are free text: a payload is an unknown stop or fuel. In the history it is an unknown
-      // station or user, or a text that no entry holds: an empty list.
-      const statusOf = (name: string) => {
+      // station or user, or a text that no entry holds: an empty list. An ID that is too long is refused before
+      // (SEC-P7-03).
+      const statusOf = (name: string, payload: string) => {
+        if (name !== 'q' && payload.length > ID_MAX_LENGTH) return 400;
         if (key === 'EditsController.limits') return 404;
         const freeText =
           key === 'HistoryController.list' && ['station', 'user', 'q'].includes(name);
@@ -241,7 +249,7 @@ describe('A03 SQL injection: query parameters', () => {
           const req: RouteCase = { ...base, query: { ...base.query, [name]: payload } };
           const res = await send(app, route, req, await as(callerFor(route)));
           expectSafe(res, `${name}=${payload}`);
-          expect(res.status, `${name}=${payload}`).toBe(statusOf(name));
+          expect(res.status, `${name}=${payload}`).toBe(statusOf(name, payload));
           if (res.status === 200) expect(res.body).toMatchObject({ items: [], total: 0 });
         }
       }

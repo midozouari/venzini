@@ -1,5 +1,5 @@
-// P7 Build 4a: the entries API-15 and API-16 write (FR-72, FR-80, AI-07, AI-18, TBL-24, ADR-08), and what happens when they
-// cannot be written (FR-71, TC-REL-02, ERR-SYS-04), through HTTP and PostgreSQL.
+// P7 Build 4a: the entries API-15 and API-16 write (FR-72, FR-80, AI-07, AI-18, TBL-24, ADR-08), and what happens
+// when they cannot be written (FR-71, TC-REL-02, ERR-SYS-04), through HTTP and PostgreSQL.
 import {
   CORRELATION_HEADER,
   CSRF_HEADER,
@@ -213,6 +213,57 @@ describe('what an entry says', () => {
   });
 });
 
+describe('the delivery window of an entry (FR-72)', () => {
+  type Window = { window_open: string; window_close: string };
+  const setWindow = async (station: string, window: Window) => {
+    const res = await suite
+      .http()
+      .patch(`/api/v1/stations/${station}`)
+      .set(CSRF_HEADER, CSRF_VALUE)
+      .set('Cookie', await suite.loginAs('admin'))
+      .send(window);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+  };
+  const windowOf = async (station: string): Promise<Window> =>
+    (
+      await suite.db.query<Window>(
+        `SELECT to_char(window_open, 'HH24:MI') AS window_open,
+                to_char(window_close, 'HH24:MI') AS window_close FROM station WHERE station_id = $1`,
+        [station],
+      )
+    ).rows[0]!;
+  const TODAY: Window = { window_open: '05:15', window_close: '23:45' };
+
+  /** Decides the first delivery after its station got another window; the windows its entry shows. */
+  async function decidedAfterChange(decision: 'approve' | 'reject') {
+    const { station_id } = stopsOf(plan)[0]!;
+    const before = await windowOf(station_id);
+    expect(before).not.toEqual(TODAY);
+    await setWindow(station_id, TODAY);
+    try {
+      const { answer } = await decide15(plan, station_id, decision);
+      const { original_recommendation, final_version } = await entryOf(answer.log_entry_ids[0]!);
+      return { before, original_recommendation, final_version };
+    } finally {
+      await setWindow(station_id, before);
+    }
+  }
+
+  it.each(['approve', 'reject'] as const)(
+    '%s after the station changed its window: the entry keeps the one of the plan',
+    async (decision) => {
+      const { before, ...entry } = await decidedAfterChange(decision);
+      expect(entry).toMatchObject({ original_recommendation: before, final_version: before });
+    },
+  );
+
+  it('a plan without stored inputs: the window at the moment of the decision', async () => {
+    await suite.db.query('UPDATE plan SET inputs = NULL WHERE plan_id = $1', [plan.plan.plan_id]);
+    const { before: _before, ...entry } = await decidedAfterChange('approve');
+    expect(entry).toMatchObject({ original_recommendation: TODAY, final_version: TODAY });
+  });
+});
+
 describe('the note (FR-72, SEC-P6-05)', () => {
   const send = (note: unknown) =>
     postDecision(plan.plan.plan_id, stopsOf(plan)[0]!.stop_id, {
@@ -244,9 +295,22 @@ describe('the note (FR-72, SEC-P6-05)', () => {
     expect((await entryOf(res.body.log_entry_ids[0]))['note']).toBe(note);
   });
 
-  it('empty or left out: null', async () => {
-    const res = await send('');
-    expect((await entryOf(res.body.log_entry_ids[0]))['note']).toBeNull();
+  it.each([
+    ['spaces around it', '  Call before arrival.\n', 'Call before arrival.'],
+    ['spaces inside it', 'gate  2', 'gate  2'],
+    ['500 characters between spaces', ` ${'x'.repeat(500)} `, 'x'.repeat(500)],
+    ['an empty one', '', null],
+    ['only spaces, tabs and new lines', ' \t\n  ', null],
+    ['left out', undefined, null],
+  ])('%s: trimmed, and no note when nothing is left', async (_, note, stored) => {
+    const res = await send(note);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await entryOf(res.body.log_entry_ids[0]))['note']).toBe(stored);
+  });
+
+  it('the note of a rejection too', async () => {
+    const { answer } = await decide15(plan, stopsOf(plan)[0]!.station_id, 'reject', '   ');
+    expect((await entryOf(answer.log_entry_ids[0]!))['note']).toBeNull();
   });
 });
 

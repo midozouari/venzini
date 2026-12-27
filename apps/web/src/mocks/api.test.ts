@@ -649,6 +649,26 @@ describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 
     expect(rej.replan!.no_longer_served).toEqual([]);
   });
 
+  it('API-15: the note is trimmed; nothing left is no note, as in the API (P7)', async () => {
+    let plan = await generate();
+    for (const [station, decision, note, stored] of [
+      ['ST009', 'approve', '  Checked.\n', 'Checked.'],
+      ['ST014', 'approve', ' \t ', null],
+      ['ST012', 'reject', '   ', null],
+    ] as const) {
+      const { plan_id, version } = plan.plan;
+      const res = await call(
+        'POST',
+        `/plans/${plan_id}/stops/${stopOf(plan, station).stop_id}/decision`,
+        { decision, expected_version: version, note },
+      );
+      const [id] = StopDecisionResponse.parse(res.body).log_entry_ids;
+      const entry = DecisionEntry.parse((await call('GET', `/decisions/${id}`)).body);
+      expect(entry.note, station).toBe(stored);
+      plan = PlanView.parse((await call('GET', `/plans?day=${DAY}`)).body);
+    }
+  });
+
   it('the log names every quantity edit in force, and the litres of the system (AI-07, P7)', async () => {
     let plan = await generate();
     const set = async (station: string, litres: number) => {

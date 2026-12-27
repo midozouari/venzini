@@ -4,6 +4,7 @@ import {
   canCall,
   capSimilarStationsConfidence,
   CreateStationRequest,
+  DecisionQuery,
   EditRequest,
   fillTemplate,
   formatMessage,
@@ -12,6 +13,7 @@ import {
   increaseSeverity,
   isUncertain,
   latenessSeverity,
+  LimitsQuery,
   MIN_SALES_DAYS,
   PlanNotes,
   riskLevelFromHours,
@@ -234,6 +236,50 @@ describe('request schemas', () => {
     expect(EditRequest.safeParse({ kind: 'reset', expected_version: 4, extra: 1 }).success).toBe(
       false,
     );
+  });
+
+  it.each([
+    ['stop_id of a reorder', EditRequest, { kind: 'reorder', position: 1 }, 'stop_id'],
+    [
+      'to_route_id of a move',
+      EditRequest,
+      { kind: 'move', stop_id: 'S-01', position: 1 },
+      'to_route_id',
+    ],
+    [
+      'stop_id of a move',
+      EditRequest,
+      { kind: 'move', to_route_id: 'R-1', position: 1 },
+      'stop_id',
+    ],
+    [
+      'stop_id of a quantity',
+      EditRequest,
+      { kind: 'quantity', fuel_type_id: 'P95', litres: 1 },
+      'stop_id',
+    ],
+    [
+      'fuel_type_id of a quantity',
+      EditRequest,
+      { kind: 'quantity', stop_id: 'S-01', litres: 1 },
+      'fuel_type_id',
+    ],
+    ['stop of the limits', LimitsQuery, { fuel: 'P95' }, 'stop'],
+    ['fuel of the limits', LimitsQuery, { stop: 'S-01' }, 'fuel'],
+    ['station of the history', DecisionQuery, {}, 'station'],
+    ['user of the history', DecisionQuery, {}, 'user'],
+  ])('%s: 40 characters at most (SEC-P7-03, SDD 6.1.3)', (_, schema, rest, field) => {
+    const parse = (id: string) =>
+      schema.safeParse({
+        ...(schema === EditRequest ? { expected_version: 1 } : {}),
+        ...rest,
+        [field]: id,
+      });
+    expect(parse('x'.repeat(40)).success).toBe(true);
+    expect(parse('x'.repeat(41)).error?.issues[0]).toMatchObject({
+      code: 'too_big',
+      path: [field],
+    });
   });
 
   it('names the field when a safety stock is above capacity (FR-06)', () => {
