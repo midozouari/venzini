@@ -3,7 +3,7 @@
 // NFR-01; the rest is for the browser). HTTP, both transactions and the checks included. Local measurement,
 // reported and not asserted. Run: pnpm --filter @venzini/api perf:edits (needs pnpm db:up).
 import { performance } from 'node:perf_hooks';
-import type { PlanView } from '@venzini/contracts';
+import type { Limits, PlanView } from '@venzini/contracts';
 import { rngFor } from '@venzini/sample-data';
 import { expect, it } from 'vitest';
 import type { RoutingProblem } from '../../src/routing/engine/routing-types';
@@ -122,6 +122,39 @@ async function addNetwork(problem: RoutingProblem): Promise<void> {
 
 it('NFR-01: 100 edits of the seeded plan', async () => {
   await measure('NFR-01 API-13, SC-01', await generate());
+});
+
+it('NFR-19: 30 quantity edits of the seeded plan, each a new plan (budget 10 s)', async () => {
+  const rng = rngFor('quantity-speed', DAY);
+  const ms: number[] = [];
+  let view = await generate();
+  while (ms.length < 30) {
+    resetRateLimits(suite.app);
+    const { stop_id, quantities } = rng.pick(view.routes.flatMap((r) => r.stops));
+    const { fuel_type_id } = rng.pick(quantities);
+    const query = `?stop=${stop_id}&fuel=${fuel_type_id}`;
+    const { max_l } = (await get(`/${view.plan.plan_id}/limits${query}`)).body as Limits;
+    const from = performance.now();
+    const res = await postEdit(view.plan.plan_id, {
+      kind: 'quantity',
+      expected_version: view.plan.version,
+      stop_id,
+      fuel_type_id,
+      litres: rng.int(1, max_l!),
+    });
+    ms.push(performance.now() - from);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    view = res.body as PlanView;
+  }
+  console.log(
+    JSON.stringify({
+      label: 'NFR-19 API-13 quantity, SC-01',
+      edits: ms.length,
+      median_ms: Math.round(quantile(ms, 0.5)),
+      p95_ms: Math.round(quantile(ms, 0.95)),
+      max_ms: Math.round(Math.max(...ms)),
+    }),
+  );
 });
 
 it('NFR-01: 100 edits of a plan of 100 stations', async () => {

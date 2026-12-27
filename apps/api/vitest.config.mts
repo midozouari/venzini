@@ -36,6 +36,9 @@ export default defineConfig(({ mode }) => ({
           name: 'api',
           include: ['test/api/**/*.e2e-spec.ts'],
           globalSetup: ['test/support/prepare-test-db.ts'],
+          // Each file opens about 11 connections and PostgreSQL has 100: more files at once get a 500.
+          maxWorkers: 7,
+          sequence: { groupOrder: 1 }, // after the unit tests in a coverage run: Vitest asks for it
           testTimeout: 30_000,
           hookTimeout: 60_000,
         },

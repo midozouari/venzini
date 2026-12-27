@@ -664,25 +664,6 @@ describe('refusals: a clear text, and nothing changes', () => {
     expect(await everyRow()).toEqual(rows);
   });
 
-  it('a quantity edit is not available yet (Build 3)', async () => {
-    const [stop] = stopsOf(plan);
-    const res = await postEdit(plan.plan.plan_id, {
-      kind: 'quantity',
-      expected_version: plan.plan.version,
-      stop_id: stop!.stop_id,
-      fuel_type_id: 'P95',
-      litres: 100,
-    });
-    expect([res.status, res.body.error]).toEqual([
-      400,
-      {
-        code: 'ERR-VAL-02',
-        message: 'Kind: quantity changes are not available yet',
-        field: 'kind',
-      },
-    ]);
-  });
-
   it('a decided plan, and a day whose resources alone are locked: 409 ERR-VAL-04', async () => {
     const { stop_id, stop_order } = stopsOf(plan)[0]!;
     const body = {

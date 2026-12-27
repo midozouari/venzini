@@ -2,7 +2,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   formatMessage,
-  RouteEditRequest,
+  EditRequest,
   SaveResourcesRequest,
   UpdateTripRequest,
 } from '@venzini/contracts';
@@ -122,7 +122,7 @@ describe('Swagger docs', () => {
         expect(UpdateTripRequest.safeParse(value).success).toBe(true);
     });
 
-    it('documents API-13 and API-14, without the quantity edit of Build 3 (P7)', async () => {
+    it('documents API-13, with its four kinds, and API-14 (P7)', async () => {
       const document = (await request(development.getHttpServer()).get('/api/docs-json')).body;
       const edit = document.paths['/api/v1/plans/{id}/edits'].post;
       const limits = document.paths['/api/v1/plans/{id}/limits'].get;
@@ -132,11 +132,12 @@ describe('Swagger docs', () => {
       const { schema, examples } = edit.requestBody.content['application/json'];
       const { requestBody, summary, description } = edit;
       const text = JSON.stringify({ requestBody, summary, description });
-      for (const kind of ['reorder', 'move', 'reset']) expect(text).toContain(`"${kind}"`);
-      expect(text).not.toMatch(/quantity|litres/);
+      for (const kind of ['reorder', 'move', 'quantity', 'reset'])
+        expect(text).toContain(`"${kind}"`);
+      expect(Object.keys(examples)).toHaveLength(4);
       expect(schema).toBeTruthy();
       for (const { value } of Object.values(examples as Record<string, { value: unknown }>))
-        expect(RouteEditRequest.safeParse(value).success).toBe(true);
+        expect(EditRequest.safeParse(value).success).toBe(true);
     });
 
     it('marks every operation with the vz_session cookie except the public ones (SDD 6.1.2)', async () => {

@@ -1,5 +1,4 @@
-// P7 Build 2 flow test of UC-06 "Edit the plan" without the quantities, which come with Build 3 (Requirement
-// Elicitation 10, UC-06; SRS FR-55 to FR-57, FR-60 to FR-66, FR-75, FR-77; SDD SEQ-03, API-12 to API-14), step by
+// P7 flow test of UC-06 "Edit the plan" (Requirement Elicitation 10, UC-06; SRS FR-55 to FR-66, FR-75 to FR-77; SDD SEQ-03, API-12 to API-14), step by
 // step through the real API and PostgreSQL. The steps build on each other.
 import { formatMessage, Limits, type PlanView } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
@@ -111,5 +110,75 @@ describe('UC-06 Edit the plan: overload, move back, reorder, reset', () => {
       plan: { ...optimal.plan, version: optimal.plan.version + 4 },
     });
     expect((await get(`?day=${DAY}`)).body).toEqual(view);
+  });
+});
+
+describe('UC-06 Edit the plan: quantities', () => {
+  let view: PlanView;
+  let station: string;
+  let fuel: string;
+  let max: number;
+  const delivered = (v: PlanView) =>
+    at(v, station).stop.quantities.find((q) => q.fuel_type_id === fuel)!;
+  const quantity = (litres: number) => ({
+    kind: 'quantity' as const,
+    stop_id: at(view, station).stop.stop_id,
+    fuel_type_id: fuel,
+    litres,
+  });
+
+  it('the manager sees the maximum and why (FR-75)', async () => {
+    view = await generate();
+    const { station_id, stop_id, quantities } = view.routes[0]!.stops[0]!;
+    station = station_id;
+    fuel = quantities[0]!.fuel_type_id;
+    const res = await get(`/${view.plan.plan_id}/limits?stop=${stop_id}&fuel=${fuel}`);
+    const limits = Limits.parse(res.body);
+    max = limits.max_l!;
+    expect(limits.binding_limit).not.toBeNull();
+    expect(max).toBeGreaterThanOrEqual(quantities[0]!.final_l);
+  });
+
+  it('1 L above it is refused, and nothing changes (FR-76)', async () => {
+    const res = await postEdit(view.plan.plan_id, {
+      ...quantity(max + 1),
+      expected_version: view.plan.version,
+    });
+    expect([res.status, res.body.error.field]).toEqual([400, 'litres']);
+    expect(res.body.error.code).toMatch(/^ERR-VAL-05[abc]$/);
+    expect((await get(`?day=${DAY}`)).body).toEqual(view);
+  });
+
+  it('a lower quantity: a new optimal plan with exactly these litres (FR-58, FR-59)', async () => {
+    const recommended = delivered(view).recommended_l;
+    view = await edit(view, quantity(2_345));
+    expect(view.plan.kind).toBe('optimal');
+    expect(delivered(view)).toMatchObject({ recommended_l: recommended, final_l: 2_345 });
+  });
+
+  it('after a route edit, the next quantity edit asks first (FR-59)', async () => {
+    const route = view.routes.find((r) => r.stops.length > 1)!;
+    view = await edit(view, { kind: 'reorder', stop_id: route.stops[0]!.stop_id, position: 2 });
+    expect(delivered(view).final_l).toBe(2_345);
+    const res = await postEdit(view.plan.plan_id, {
+      ...quantity(3_456),
+      expected_version: view.plan.version,
+    });
+    expect([res.status, res.body.error.field]).toEqual([400, 'confirm_replace_route_edits']);
+    view = await edit(view, { ...quantity(3_456), confirm_replace_route_edits: true });
+    expect([view.plan.kind, view.comparison, delivered(view).final_l]).toEqual([
+      'optimal',
+      null,
+      3_456,
+    ]);
+  });
+
+  it('0 for every fuel: the station leaves the plan, with its reason (FR-38)', async () => {
+    const fuels = at(view, station).stop.quantities.map((q) => q.fuel_type_id);
+    for (const f of fuels) view = await edit(view, { ...quantity(0), fuel_type_id: f });
+    expect(view.unserved.filter((u) => u.station_id === station).map((u) => u.reason)).toEqual(
+      fuels.map(() => 'the manager set its quantity to 0'),
+    );
+    expect(view.routes.flatMap((r) => r.stops).some((s) => s.station_id === station)).toBe(false);
   });
 });

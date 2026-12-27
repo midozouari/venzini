@@ -1,21 +1,27 @@
 // The plan calls of the API tests (P6-T5, P7): requests as a role, and the SQL that prepares a day.
-import { CSRF_HEADER, CSRF_VALUE, PlanView, type RouteEditRequest } from '@venzini/contracts';
+import { CSRF_HEADER, CSRF_VALUE, PlanView, type EditRequest } from '@venzini/contracts';
 import { expect } from 'vitest';
 import type { ApiSuite, Role } from './api-suite';
+import { DEMO_PASSWORD } from './route-cases';
 
 /** A request without its version, for each kind of the union. */
 type EditOf<T> = T extends unknown ? Omit<T, 'expected_version'> : never;
 
 export const DAY = '2026-11-03';
 
+/** A role of the demo accounts, or the session cookie of another user (secondManager). */
+type As = Role | { cookie: string };
+
 /** The calls alone, for a suite whose plans run in the real worker thread. */
 export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
-  const post = async (day: string, as: Role = 'manager') =>
+  const cookieOf = (as: As) => (typeof as === 'string' ? suite.loginAs(as) : as.cookie);
+
+  const post = async (day: string, as: As = 'manager') =>
     suite
       .http()
       .post('/api/v1/plans')
       .set(CSRF_HEADER, CSRF_VALUE)
-      .set('Cookie', await suite.loginAs(as))
+      .set('Cookie', await cookieOf(as))
       .send({ delivery_day: day });
 
   const get = async (path: string) =>
@@ -36,13 +42,21 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
   };
 
   /** API-13 with any body. */
-  const postEdit = async (planId: string, body: object, as: Role = 'manager') =>
+  const postEdit = async (planId: string, body: object, as: As = 'manager') =>
     suite
       .http()
       .post(`/api/v1/plans/${planId}/edits`)
       .set(CSRF_HEADER, CSRF_VALUE)
-      .set('Cookie', await suite.loginAs(as))
+      .set('Cookie', await cookieOf(as))
       .send(body);
+
+  /** An edit of the plan on screen that must succeed. */
+  const edit = async (plan: PlanView, body: EditOf<EditRequest>): Promise<PlanView> => {
+    const { plan_id, version } = plan.plan;
+    const res = await postEdit(plan_id, { ...body, expected_version: version });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return PlanView.parse(res.body);
+  };
 
   return {
     post,
@@ -50,13 +64,26 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
     postEdit,
     saveResources,
 
-    /** An edit of the plan on screen that must succeed. */
-    async edit(plan: PlanView, body: EditOf<RouteEditRequest>): Promise<PlanView> {
-      const { plan_id, version } = plan.plan;
-      const res = await postEdit(plan_id, { ...body, expected_version: version });
+    /** Another manager, copied from the demo one, logged in. */
+    async anotherManager(login: string): Promise<{ cookie: string; id: string }> {
+      const { rows } = await suite.db.query<{ id: string }>(
+        `INSERT INTO app_user
+         SELECT (jsonb_populate_record(u, jsonb_build_object('id', gen_random_uuid(), 'login', $1::text))).*
+           FROM app_user u WHERE login = 'sara.m'
+         RETURNING id`,
+        [login],
+      );
+      const res = await suite
+        .http()
+        .post('/api/v1/auth/login')
+        .set(CSRF_HEADER, CSRF_VALUE)
+        .send({ login, password: DEMO_PASSWORD });
       expect(res.status, JSON.stringify(res.body)).toBe(200);
-      return PlanView.parse(res.body);
+      const cookie = (res.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
+      return { cookie, id: rows[0]!.id };
     },
+
+    edit,
 
     /** Approves deliveries in SQL, as API-15 will (P7 Build 4). */
     async approve(planId: string, stations: readonly string[]): Promise<void> {
@@ -68,6 +95,41 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
       await suite.db.query(`UPDATE plan SET status = 'partly_decided' WHERE plan_id = $1`, [
         planId,
       ]);
+    },
+
+    /**
+     * The plan with two deliveries only, of one fuel each and on two tankers: SQL marks every other station as rejected, and a quantity edit
+     * (with the litres the first one already has) makes the engine plan the two that are left.
+     */
+    async onlyTwoStations(plan: PlanView): Promise<PlanView> {
+      const stops = plan.routes.flatMap((r) => r.stops);
+      const [first, second] = plan.routes.flatMap(
+        (r) => r.stops.find((s) => s.quantities.length === 1) ?? [],
+      );
+      const { fuel_type_id, final_l } = first!.quantities[0]!;
+      const keep = [first!.station_id, second!.station_id];
+      const all = new Set([...stops, ...plan.unserved].map((s) => s.station_id));
+      const rejected = [...all]
+        .filter((id) => !keep.includes(id))
+        .map((station_id) => ({
+          station_id,
+          risk_level: 'low',
+          hours_to_stockout: null,
+          fuel_type_ids: [fuel_type_id],
+        }));
+      await suite.db.query('UPDATE plan SET constraints = $2 WHERE plan_id = $1', [
+        plan.plan.plan_id,
+        JSON.stringify({ fixed: [], rejected }),
+      ]);
+      const next = await edit(plan, {
+        kind: 'quantity',
+        stop_id: first!.stop_id,
+        fuel_type_id,
+        litres: final_l,
+      });
+      const left = next.routes.flatMap((r) => r.stops.map((s) => s.station_id));
+      expect(new Set(left)).toEqual(new Set(keep));
+      return next;
     },
 
     /** Generates a plan that must succeed. */

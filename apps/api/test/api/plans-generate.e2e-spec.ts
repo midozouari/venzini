@@ -175,9 +175,9 @@ describe('API-11 on SC-01 (03 Nov 2026)', () => {
         model_versions: {
           forecast: 'fc-stat-1.0.0',
           risk: 'alg03-1.0.0',
-          routing: 'alg04-1.0.0',
+          routing: 'alg04-1.1.0',
           cost: 'alg05-1.0.0',
-          templates: 'tpl-1.5.0',
+          templates: 'tpl-1.6.0',
         },
         login: 'sara.m',
       },
