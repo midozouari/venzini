@@ -259,8 +259,9 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
     },
 
     /**
-     * The plan with two deliveries only, of one fuel each and on two tankers: SQL marks every other station as rejected, and a quantity edit
-     * (with the litres the first one already has) makes the engine plan the two that are left.
+     * The plan with two deliveries only, of one fuel each and on two tankers: SQL marks every other station as
+     * rejected, and a quantity edit (with the litres the first one already has) makes the engine plan the two
+     * that are left.
      */
     async onlyTwoStations(plan: PlanView): Promise<PlanView> {
       const stops = plan.routes.flatMap((r) => r.stops);
@@ -306,6 +307,21 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
       const res = await post(day);
       expect(res.status, JSON.stringify(res.body)).toBe(201);
       return PlanView.parse(res.body);
+    },
+
+    /** While `work` runs, the sales of this day are known, so the forecasts start the day after (SQL). */
+    async withSalesOf(day: string, work: () => Promise<void>): Promise<void> {
+      await suite.db.query(
+        `INSERT INTO sales_history
+         SELECT (jsonb_populate_record(s, jsonb_build_object('sale_date', $1::text))).*
+           FROM sales_history s ORDER BY sale_date DESC LIMIT 1`,
+        [day],
+      );
+      try {
+        await work();
+      } finally {
+        await suite.db.query('DELETE FROM sales_history WHERE sale_date = $1', [day]);
+      }
     },
 
     /** Gives a day the resources of 03 Nov, as a first save with every row would. */

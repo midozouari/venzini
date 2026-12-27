@@ -19,6 +19,8 @@ const {
   everyRow,
   saveResources,
   onlyTwoStations,
+  post,
+  withSalesOf,
 } = usePlanSuite({ logLines, reuse: true });
 
 type RouteView = PlanView['routes'][number];
@@ -380,6 +382,23 @@ describe('refusals and failures leave every table as it was', () => {
     const next = await set(plan, station, fuel, 500);
     expect(litresAt(next, station, fuel)!.final_l).toBe(500);
     await level(rows[0].current_level_l);
+  });
+
+  it('the day of the plan is not a forecast day any more: ERR-PLAN-03 says so, about no field', async () => {
+    const { station, fuel } = deliveries()[0]!;
+    await withSalesOf(DAY, async () => {
+      expect(await refused(quantity(plan, station, fuel, 1_001), 422, 'ERR-PLAN-03')).toBe(
+        'No feasible plan with these quantities: this plan is for 03 Nov 2026; ' +
+          'a new plan can only be made for 04 Nov 2026 to 10 Nov 2026.',
+      );
+      // API-11 names the field: there the manager chose the day.
+      const res = await post(DAY);
+      expect([res.status, res.body.error]).toMatchObject([
+        400,
+        { code: 'ERR-VAL-02', field: 'delivery_day' },
+      ]);
+    });
+    await set(plan, station, fuel, 1_001);
   });
 
   it('a plan that breaks a rule is withheld (500 ERR-SYS-02): a litre lost is caught', async () => {

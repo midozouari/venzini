@@ -5,6 +5,7 @@ import { VenziniError } from '../core/errors/venzini-error';
 import { ALG05_VERSION } from '../cost/engine/cost-calculator';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
 import {
+  dayRefusal,
   type FixedRefusal,
   fixedRefusalText,
   missingForPlan,
@@ -106,22 +107,25 @@ export class PlanMaker {
     private readonly clock: Clock,
   ) {}
 
-  /** Entry 119: a plan can be made for the 7 forecast days only. Returns the first one. */
-  async checkRange(day: string): Promise<string> {
+  /**
+   * Entry 119: a plan can be made for the 7 forecast days only. Returns the first one. For a new plan the manager
+   * chose the day, so the error names the field; the day of a re-plan is the one of its plan, so ERR-PLAN-03 says it.
+   */
+  async checkRange(day: string, purpose: PlanPurpose = 'new_plan'): Promise<string> {
     // Day 1 of the forecasts: the latest sales date + 1.
     const latest = (await this.reference.latestSalesDate()) ?? localDate(this.clock.now());
     const firstDay = addDays(latest, 1);
     const last = lastPlanDay(firstDay);
-    if (day < firstDay || day > last)
-      throw new VenziniError(
-        'ERR-VAL-02',
-        {
-          field: 'Delivery day',
-          rule: `must be between ${displayDay(firstDay)} and ${displayDay(last)}`,
-        },
-        { field: 'delivery_day' },
-      );
-    return firstDay;
+    if (day >= firstDay && day <= last) return firstDay;
+    if (purpose !== 'new_plan') throw this.noPlan(dayRefusal(day, firstDay, last), purpose);
+    throw new VenziniError(
+      'ERR-VAL-02',
+      {
+        field: 'Delivery day',
+        rule: `must be between ${displayDay(firstDay)} and ${displayDay(last)}`,
+      },
+      { field: 'delivery_day' },
+    );
   }
 
   /** `check` sees the day's plan and lock of the same snapshot, before anything is calculated. */
@@ -131,7 +135,7 @@ export class PlanMaker {
     purpose: PlanPurpose,
     check: (current: CurrentPlan | null, locked: boolean) => void = () => undefined,
   ): Promise<MadePlan> {
-    const firstDay = await this.checkRange(day);
+    const firstDay = await this.checkRange(day, purpose);
     const inputs = await this.inputs.read(day, firstDay, this.clock.now());
     check(inputs.current, inputs.resources?.locked ?? false);
     if (!inputs.resources) throw new VenziniError('ERR-PLAN-02', { day: displayDay(day) });

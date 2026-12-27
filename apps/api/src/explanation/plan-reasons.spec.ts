@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { UnservedCode, UnservedReason } from '../routing/engine/routing-types';
 import {
   costNote,
+  dayRefusal,
   fixedRefusalText,
   missingForPlan,
   notDispatchedReason,
@@ -116,6 +117,14 @@ describe('missingForPlan: the {missing} of ERR-PLAN-01 (FR-39)', () => {
     expect(missingForPlan(['stock'], ['Diesel'], ['WH-RIV'])).toBe('no Diesel stock at WH-RIV');
     expect(missingForPlan(['stock'], ['Diesel'], ['WH-NOR', 'WH-RIV'])).toBe(
       'no Diesel stock at any warehouse',
+    );
+  });
+});
+
+describe('dayRefusal: the {constraint} of ERR-PLAN-03 for a day that is over', () => {
+  it('names the day of the plan and the days a plan can be made for', () => {
+    expect(dayRefusal('2026-11-03', '2026-11-04', '2026-11-10')).toBe(
+      'this plan is for 03 Nov 2026; a new plan can only be made for 04 Nov 2026 to 10 Nov 2026',
     );
   });
 });

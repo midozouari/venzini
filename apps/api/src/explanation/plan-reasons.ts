@@ -1,7 +1,13 @@
 // The sentences of a plan besides its stops (MOD-EXPL, ALG-08; FR-34, FR-38, ERR-DATA-03), filled from codes
 // and values. No text is generated. Pure. Routing uses Explanation, never the opposite: this file declares
 // the facts its sentences need and imports nothing from routing/.
-import { fillTemplate, formatLitres, formatMessage, type PlanNotes } from '@venzini/contracts';
+import {
+  displayDay,
+  fillTemplate,
+  formatLitres,
+  formatMessage,
+  type PlanNotes,
+} from '@venzini/contracts';
 
 /** Why a fuel is off the plan: the shape of the routing engine's reason. */
 export type UnservedCause =
@@ -85,6 +91,11 @@ export function fixedRefusalText(left: readonly FixedRefusal[]): string {
     })
     .join('; ');
 }
+
+/** The {constraint} of ERR-PLAN-03 for a plan whose day is not one of the 7 forecast days any more. */
+export const dayRefusal = (day: string, firstDay: string, lastDay: string) =>
+  `this plan is for ${displayDay(day)}; ` +
+  `a new plan can only be made for ${displayDay(firstDay)} to ${displayDay(lastDay)}`;
 
 /** TPL-FB-01: why another warehouse than the closest one serves this fuel (FR-34). */
 export function warehouseFallbackReason(

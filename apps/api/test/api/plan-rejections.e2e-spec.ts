@@ -19,6 +19,7 @@ const {
   copyResources,
   saveResources,
   onlyTwoStations,
+  withSalesOf,
   decide15,
   decide16,
   postDecision,
@@ -254,6 +255,7 @@ describe('a refused or failed rejection leaves every table as it was', () => {
     const res = await postDecision(v.plan.plan_id, stopId, body);
     expect([res.status, res.body.error]).toMatchObject([status, error]);
     expect(await everyRow()).toEqual(rows);
+    return res.body.error as object;
   };
 
   it('another version, an approved delivery, an unknown stop', async () => {
@@ -279,6 +281,48 @@ describe('a refused or failed rejection leaves every table as it was', () => {
       message: 'The delivery was not rejected: no plan can be made without it (no drivers).',
     });
     await saveResources(DAY, { drivers: before });
+  });
+
+  it('the litres fixed for another station are not possible any more: ERR-PLAN-03 names them', async () => {
+    const [fixed, rejected] = stopsOf(plan);
+    const { fuel_type_id } = fixed!.quantities[0]!;
+    const view = await edit(plan, {
+      kind: 'quantity',
+      stop_id: fixed!.stop_id,
+      fuel_type_id,
+      litres: 1_001,
+    });
+    const { rows: before } = await suite.db.query(
+      `SELECT warehouse_id, fuel_type_id, stock_l FROM warehouse_stock
+        WHERE resource_version_id = $1 AND fuel_type_id = $2`,
+      [plan.plan.resource_version_id, fuel_type_id],
+    );
+    await saveResources(DAY, { stock: before.map((s) => ({ ...s, stock_l: 900 })) });
+    const { rows } = await suite.db.query('SELECT name FROM fuel_type WHERE fuel_type_id = $1', [
+      fuel_type_id,
+    ]);
+    await refused(view, stopAt(view, rejected!.station_id)!.stop_id, 422, {
+      code: 'ERR-PLAN-03',
+      message:
+        'The delivery was not rejected: no plan can be made without it ' +
+        `(${fixed!.station_id} ${rows[0].name} 1,001 L: no warehouse has all of it left).`,
+    });
+    await saveResources(DAY, { stock: before });
+    await reject(view, rejected!.station_id);
+  });
+
+  it('the day of the plan is not a forecast day any more: ERR-PLAN-03 says so, about no field', async () => {
+    const [first] = stopsOf(plan);
+    await withSalesOf(DAY, async () => {
+      const error = await refused(plan, first!.stop_id, 422, {
+        code: 'ERR-PLAN-03',
+        message:
+          'The delivery was not rejected: no plan can be made without it (this plan is for 03 Nov 2026; ' +
+          'a new plan can only be made for 04 Nov 2026 to 10 Nov 2026).',
+      });
+      expect(error).not.toHaveProperty('field');
+    });
+    await reject(plan, first!.station_id);
   });
 
   it('a crash of the engine: ERR-SYS-01, not ERR-SYS-04; the next one works', async () => {

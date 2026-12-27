@@ -38,9 +38,10 @@ export class DecisionsController {
       'last decision closes the day: the plan is decided and its resources are locked. Every decision adds one ' +
       'entry to the decision log, in the same transaction. 409 ERR-PLAN-04 to approve on an overloaded tanker; ' +
       '409 ERR-VAL-04 when the delivery or the plan is already decided; 409 ERR-API-03 when the plan changed ' +
-      'since it was read; 422 ERR-PLAN-03 when no plan is possible without the station; 404 ERR-API-01 for an ' +
-      'unknown plan or delivery; 429 ERR-API-02 for a second plan calculation of the same user or a full queue; ' +
-      '500 ERR-SYS-04 when the decision cannot be saved. After any error nothing was changed.',
+      'since it was read; 422 ERR-PLAN-03 when no plan is possible without the station, or when its day is no ' +
+      'longer one of the 7 forecast days; 404 ERR-API-01 for an unknown plan or delivery; 429 ERR-API-02 ' +
+      'for a second plan calculation of the same user or a full queue; 500 ERR-SYS-04 when the decision cannot be ' +
+      'saved. After any error nothing was changed.',
   })
   @ApiParam(PLAN_ID)
   @ApiParam({ name: 'stopId', description: 'ID of the delivery in this plan', example: 'S-07' })

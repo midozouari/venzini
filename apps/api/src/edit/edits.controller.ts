@@ -31,8 +31,8 @@ export class EditsController {
       'other quantity the manager set; 0 for every fuel takes the station off the plan. Above the maximum of ' +
       'API-14: 400 ERR-VAL-05a (tanker), 05b (tank) or 05c (warehouse). Without confirm_replace_route_edits ' +
       'on a plan with route edits: 400 ERR-VAL-01. No plan with these litres: 422 ERR-PLAN-03 naming the ' +
-      'station, the fuel, the litres and the reason. A second plan calculation of the same user, or a full ' +
-      'queue: 429 ERR-API-02. 404 ERR-API-01 ' +
+      'station, the fuel, the litres and the reason, or saying that the day of the plan is no longer one of the 7 ' +
+      'forecast days. A second plan calculation of the same user, or a full queue: 429 ERR-API-02. 404 ERR-API-01 ' +
       'for an unknown plan, stop or route; 409 ERR-API-03 when the plan changed since it was read, 409 ' +
       'ERR-VAL-04 when it is decided; 422 WARN-EDIT-01 for a tanker of another warehouse, 422 ERR-PLAN-03 ' +
       'when a second trip would return after 22:00 or the plan is too old to be edited; 500 ERR-SYS-01 when ' +
