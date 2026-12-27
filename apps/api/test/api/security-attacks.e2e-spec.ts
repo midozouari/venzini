@@ -183,6 +183,7 @@ describe('IDs in the path that PostgreSQL or Express cannot read (SEC-P6-01, SEC
       'DecisionsController.decideStop',
       'EditsController.edit',
       'EditsController.limits',
+      'HistoryController.get',
       'PlansController.byId',
       'StationsController.update',
       'TripsController.update',
@@ -222,21 +223,31 @@ describe('A03 SQL injection: query parameters', () => {
     .filter(([, make]) => make({ userId: 'x', next: () => 0 }).query)
     .map(([key]) => key);
 
-  it.each(withQuery)('%s: every payload in every parameter → 400, nothing leaked', async (key) => {
-    const route = routes.get(key)!;
-    // The IDs of API-14 are free text: a payload is an unknown stop or fuel.
-    const status = key === 'EditsController.limits' ? 404 : 400;
-    const base = ROUTE_CASES[key]!(ctx);
-    for (const name of Object.keys(base.query!)) {
-      for (const payload of SQL_PAYLOADS) {
-        const req: RouteCase = { ...base, query: { ...base.query, [name]: payload } };
-        const res = await send(app, route, req, await as(callerFor(route)));
-        expectSafe(res, `${name}=${payload}`);
-        expect(res.status, `${name}=${payload}`).toBe(status);
+  it.each(withQuery)(
+    '%s: every payload in every parameter → refused or nothing found',
+    async (key) => {
+      const route = routes.get(key)!;
+      // The IDs of API-14 are free text: a payload is an unknown stop or fuel. In the history it is an unknown
+      // station or user, or a text that no entry holds: an empty list.
+      const statusOf = (name: string) => {
+        if (key === 'EditsController.limits') return 404;
+        const freeText =
+          key === 'HistoryController.list' && ['station', 'user', 'q'].includes(name);
+        return freeText ? 200 : 400;
+      };
+      const base = ROUTE_CASES[key]!(ctx);
+      for (const name of Object.keys(base.query!)) {
+        for (const payload of SQL_PAYLOADS) {
+          const req: RouteCase = { ...base, query: { ...base.query, [name]: payload } };
+          const res = await send(app, route, req, await as(callerFor(route)));
+          expectSafe(res, `${name}=${payload}`);
+          expect(res.status, `${name}=${payload}`).toBe(statusOf(name));
+          if (res.status === 200) expect(res.body).toMatchObject({ items: [], total: 0 });
+        }
       }
-    }
-    await tablesStillThere();
-  });
+      await tablesStillThere();
+    },
+  );
 });
 
 describe('A03 SQL injection: every string field of every write body (TC-SEC-08 fuzzing)', () => {

@@ -160,6 +160,24 @@ describe('Swagger docs', () => {
       }
     });
 
+    it('documents API-17 and API-18: every filter, and nothing but GET (P7)', async () => {
+      const { paths } = (await request(development.getHttpServer()).get('/api/docs-json')).body;
+      const list = paths['/api/v1/decisions'];
+      const one = paths['/api/v1/decisions/{id}'];
+      expect([Object.keys(list), Object.keys(one)]).toEqual([['get'], ['get']]);
+      expect(list.get.summary).toMatch(/^API-17 /);
+      expect(one.get.summary).toMatch(/^API-18 /);
+      type Parameter = { name: string; in: string; required: boolean };
+      const query = (list.get.parameters as Parameter[])
+        .filter((p) => p.in === 'query')
+        .map((p) => [p.name, p.required]);
+      expect(query.toSorted(([a], [b]) => String(a).localeCompare(String(b)))).toEqual(
+        ['from', 'page', 'page_size', 'q', 'station', 'to', 'type', 'user'].map((n) => [n, false]),
+      );
+      const { schema } = one.get.responses['200'].content['application/json'];
+      expect(JSON.stringify(schema.properties.final_version)).toContain('manager_name');
+    });
+
     it('marks every operation with the vz_session cookie except the public ones (SDD 6.1.2)', async () => {
       const document = (await request(development.getHttpServer()).get('/api/docs-json')).body;
       expect(document.components.securitySchemes.vz_session).toMatchObject({

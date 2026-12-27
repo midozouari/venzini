@@ -33,6 +33,10 @@ export interface RouteCase {
   body?: Record<string, unknown>;
 }
 
+/** An entry of the sample history, and its manager. */
+export const SAMPLE_ENTRY = '1b4e0361-207a-4e42-b04a-5c3954f967f1';
+const SAMPLE_MANAGER = '6b2adf3c-0622-4f07-9927-a04eb3a10060';
+
 const pad = (n: number) => String(n).padStart(3, '0');
 
 /** A valid new station (the SDD API-05 example), near the Tunis network. */
@@ -132,6 +136,19 @@ export const ROUTE_CASES: Record<string, (ctx: CaseContext) => RouteCase> = {
     params: { id: c.toDecide?.plan.plan_id ?? 'x' },
     body: { decision: 'approve_all', expected_version: 2 },
   }),
+  'HistoryController.list': () => ({
+    query: {
+      from: '2026-10-01',
+      to: '2026-11-03',
+      type: 'modified',
+      station: 'ST015',
+      user: SAMPLE_MANAGER,
+      q: 'sara',
+      page: '1',
+      page_size: '50',
+    },
+  }),
+  'HistoryController.get': () => ({ params: { id: SAMPLE_ENTRY } }),
   'ForecastController.forecast': () => ({ query: { station: 'ST014', fuel: 'P95' } }),
   // Warehouse level, which both the manager and the dispatcher may read (D-17).
   'ForecastController.totals': () => ({ query: { level: 'warehouse', fuel: 'DIESEL' } }),

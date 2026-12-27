@@ -27,6 +27,7 @@
     "perf:network": "prisma generate && vitest run --mode perf --project perf test/perf/network-speed.perf.ts",
     "perf:routing": "prisma generate && vitest run --mode perf --project perf test/perf/routing-speed.perf.ts",
     "perf:edits": "prisma generate && vitest run --mode perf --project perf test/perf/edit-speed.perf.ts",
+    "perf:decisions": "prisma generate && vitest run --mode perf --project perf test/perf/decision-speed.perf.ts",
     "perf:plans": "pnpm build && vitest run --mode perf --project perf test/perf/plan-speed.perf.ts"
   },
   "dependencies": {
