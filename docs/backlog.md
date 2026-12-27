@@ -305,3 +305,15 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 - **P8-T9, CQ-P6-10:** filter "requested litres above 0" once, in the `Network` constructor.
 - **With the file splits, CQ-P6-12:** clearer names for `Trip`, `pair()`, `View`, `Network` and the three test kits.
 - **Later, QA-P6-06 (rest):** a test for missing unloading times (`planning-input.repository.ts`): the seed always has them, and the result is a safe 500.
+
+**Open after the Phase 7 review (Entry 131).** Findings left for later; details in `docs/reviews/phase-7/code-quality.md`.
+
+- **Phase 8, CQ-P7-02:** split the mock's API-13 handler and the `ImpactBar` component, and correct the numbers in their complexity comments.
+- **Phase 8, CQ-P7-04:** move the building of the log entries out of `decision.service.ts`.
+- **Phase 8, CQ-P7-05:** look up the fuel names in one place instead of seven.
+- **Phase 8, CQ-P7-06:** write "the shown total is the sum of the shown route costs" once for `stored-result.ts` and `plan-view.ts`; the validator keeps its own copy.
+- **Phase 8, CQ-P7-07:** one `tripKey`, `tankKey` in `stored-result.ts`, and one exported `NO_CONSTRAINTS`.
+- **Phase 8, CQ-P7-08:** one `loadsOf`, one `excessText` and one `timeOf` instead of the copies in the edit code.
+- **Phase 8, CQ-P7-09:** the mock fills its edit sentences from the templates and finds an edit by its IDs, not by its text.
+- **Phase 8, CQ-P7-13:** clearer names for the fixed-litres rules of the engine, with P8-T9; run the evaluation again.
+- **Phase 8, CQ-P7-14:** split `plan-calls.ts` and `plan-edits.e2e-spec.ts`, and share the set-up of the migration tests.

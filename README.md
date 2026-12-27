@@ -172,7 +172,7 @@ The same checks run automatically on GitHub on every pull request into `main` an
 
 ## 7. Backend (v1 API, in progress)
 
-`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phases 1 to 6 are done: the foundation (configuration, logging, error handling, health check, Swagger, Docker, tests), the database, login and security, the data endpoints, the forecasts and risks, and the delivery plans with their routes and costs. Phase 7 (editing and approving plans, the decision history) is built and waits for its review. The web app still uses the mock API; it is connected to the server in the next phase.
+`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phases 1 to 7 are done: the foundation (configuration, logging, error handling, health check, Swagger, Docker, tests), the database, login and security, the data endpoints, the forecasts and risks, the delivery plans with their routes and costs, and the editing and approval of plans with the decision history. The web app still uses the mock API; it is connected to the server in the next phase (Phase 8).
 
 ### What you need first
 

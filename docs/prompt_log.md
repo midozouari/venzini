@@ -4290,3 +4290,46 @@ Entry 130 – Build 4b of Phase 7: the decision history and the end of the build
 * What Claude Code gave back (1–2 lines): API-17 (list with filters, search and pages) and API-18 (the full entry), read-only for the three roles, with the mock, the parity table and the UC-08 flow; both speeds measured; every line of the plan checked, three missing tests built (TC-AI-04 precision and recall, TC-FR-82, the blocked approval in the UC-06 flow); documents updated.
 * What I accepted / rejected / changed: Build 4b accepted with its six choices (now marked approved in `sdd-deviations.md`). The phase review follows, and 13 of its 22 findings are fixed before the merge.
 * How I verified it (tests, manual trace, diff): each filter alone, in pairs and together against the 30 sample entries; the first and last millisecond of a Tunis day; 250 entries in two seconds read by 7, 50 and 200 per page; SQL injection, NUL, `%` and `_`, IDs that are no UUID; the labels of real decisions compared with the type filter; a station and a manager renamed through the API. Two 500 answers prevented (a day in the year 0000, 1 Jan of the year 1). 30 rejections: median 696 ms, max 797 ms (limit 10 s). API-17 with 10,000 entries: slowest case median 80 ms, p95 98 ms, max 104 ms (limit 200 ms). API tests 1,456, e2e 263 in three browsers (1 skipped), coverage of the API 98.29% of statements; lint, format, typecheck, knip and build pass.
+
+
+Entry 131 – Phase 7 review: 13 findings fixed, and the merge
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-7-decisions (last commit 23f9e42). Follow rule 6 of CLAUDE.md. The tree must hold only the uncommitted files of the Phase 7 review (docs/reviews/phase-7/, docs/reviews/metrics.md, docs/report-notes.md); if there is anything else, STOP and tell me. Read docs/reviews/phase-7/phase-review.md first, then in the three other review files only the findings named below, then only the files they name.
+
+  Build 4b is accepted with its six choices: mark them approved in sdd-deviations.md, and add them in one short paragraph to the Phase 7 section of docs/report-notes.md. Log this as Entry 131 (append only; fill the "accepted" line of Entry 130). Commit the review files first, unchanged except for that paragraph.
+
+  DIRECT BUILD: fix these 13 findings, tests first, in this order.
+  1. QA-P7-01: a plan without a known cost: move, move back, approve, read the entry; also a quantity edit and a rejection.
+  2. QA-P7-02: the delivery window in the log: the plan's own window after the station changed, and today's for a plan without inputs. Break the code on purpose once, to prove the test fails, then put it back.
+  3. QA-P7-03: a note is trimmed; an empty one is stored as no note. API and mock, same rule.
+  4. QA-P7-04: the two missing causes of a refused rejection. For a day outside the 7 forecast days, the manager sent no day, so do not answer an error about a field "delivery day": answer 422 ERR-PLAN-03 with a reason they can understand. Same for a quantity edit. API-11 does not change. Write the deviation.
+  5. QA-P7-05: the three tests check what their name says.
+  6. CQ-P7-01: the reset dialog tells the truth about approvals.
+  7. CQ-P7-03: replan returns its result, no more outer variables, the edit ID is taken once. No change of behaviour: do it after 1 to 5 are green, and change no test for it, except calls to the changed function.
+  8. SEC-P7-02: plan_edit is append-only by database rights, with its role test. First check the seed, db:reset and the test helpers.
+  9. SEC-P7-03: a maximum length for the IDs.
+  10. SEC-P7-01: no code change; write the accepted risk in sdd-deviations.md, with the queue limits that already protect it.
+  11. CQ-P7-10, CQ-P7-11, CQ-P7-12: comments, unused exports, one deviation row for the names.
+
+  NOT NOW: put CQ-P7-02, 04, 05, 06, 07, 08, 09, 13 and 14 in the backlog for Phase 8, one line each, with their ID.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the FULL e2e tests, with nothing else running, and gitleaks on the staged files.
+  - If a test finds a real bug: fix it when it is small and clear, and tell me. Otherwise STOP before committing.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 25.
+
+  MERGE, only when every check of PR 25 is green on the last commit:
+  - Write the final description of the PR (what was built, the numbers, the review result), mark it ready, and merge it into main with a merge commit, like PR 24. No force push, no bypass of a check.
+  - Watch CI on main until the end. If it fails, STOP and tell me; do not repair main directly.
+  - Update the local main. Do not start Phase 8.
+
+  Report: a table with the 13 findings (what was done, its proof), any bug found, test counts, coverage, commits, the CI results of the PR and of main, the merge commit, and new deviations.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the 13 findings fixed: new tests for plans without a cost and for the delivery window in the log, a trimmed note, a clear refusal when the day of a plan is over, a true reset dialog, a simpler re-plan, `plan_edit` append-only by database rights, IDs of 40 characters at most; one accepted risk and the names of the SDD written down; nine findings in the backlog for Phase 8.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): each test written first and seen failing where the code was wrong; the window code broken on purpose in two ways (without the plan's own window, open and close swapped): 2 tests fail each time, then put back. The first full run had 2 failures in the SQL injection tests: a payload of more than 40 characters used as an ID now answers 400 instead of 404 or an empty list; the expectation was corrected, no bug. API tests 1,487, unit tests 1,790 (1,317 of the API), e2e 263 in three browsers (1 skipped), coverage of the API 98.33% of statements and 95.61% of branches; lint, format, typecheck, knip and build pass; gitleaks on each commit.

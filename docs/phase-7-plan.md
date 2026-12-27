@@ -1,6 +1,6 @@
 # Phase 7: edits, risks, limits, decisions and history
 
-Build work: **done on 27 Dec 2026** (Builds 1 to 4b, Entries 126 to 130); the phase review is next.
+Build work: **done on 27 Dec 2026** (Builds 1 to 4b, Entries 126 to 130). Phase review: ready to merge, 0 blockers, 13 of its 22 findings fixed (Entry 131).
 
 Status: **approved on 26 Dec 2026** (prompt log, Entry 126; proposed in Entry 125), with "yes" to the seven questions of section 7:
 
@@ -291,7 +291,7 @@ Approved points go to `sdd-deviations.md` with the build that makes them.
 4. **Size of `plan.inputs`:** a few KB with the seed, about 100 to 200 KB estimated for 100 stations. To measure in Build 1.
 5. **Connection lost during a commit:** the answer can be ERR-SYS-04 although the decision was saved. A second try then gets 409, never a double decision.
 6. **Build 4 is the largest;** the split above is ready.
-7. **Past days:** a draft of a past day can still be approved or rejected as a whole, but a re-plan is refused by the day range of P6-T5.
+7. **Past days:** a draft of a past day can still be approved or rejected as a whole, but a re-plan is refused by the day range of P6-T5 (422 ERR-PLAN-03 with the days, since Entry 131).
 
 ## 7. Questions (all answered "yes" on 26 Dec 2026)
 
