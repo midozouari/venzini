@@ -34,7 +34,7 @@ import {
 } from './snapshots';
 
 /** Who decides, and the request it came with. */
-export interface Decider {
+interface Decider {
   actor: SessionUser;
   correlationId: string;
 }
@@ -192,21 +192,22 @@ export class DecisionService {
     { planId, stopId, expectedVersion, note }: StopRequest,
     by: Decider,
   ): Promise<StopDecisionResponse> {
-    let answer: Omit<StopDecisionResponse, 'stop'> | undefined;
+    const pending = ({ plan }: BasedPlan) =>
+      pendingStop(
+        { delivery_day: plan.delivery_day, stops: plan.routes.flatMap((r) => r.stops) },
+        stopId,
+      );
     try {
-      await this.replans.replan({
+      return await this.replans.replan({
         planId,
         expectedVersion,
         actor: by.actor,
         purpose: 'rejection',
-        constraints: ({ plan, constraints }) => {
-          const stops = plan.routes.flatMap((r) => r.stops);
-          return rejectStation(
-            constraints,
-            plan,
-            pendingStop({ delivery_day: plan.delivery_day, stops }, stopId),
-          );
-        },
+        check: pending,
+        constraints: (current) => ({
+          constraints: rejectStation(current.constraints, current.plan, pending(current)),
+          context: null,
+        }),
         versionAfter: () => 1,
         store: async (tx, before, after) => {
           const at = this.clock.now();
@@ -219,7 +220,8 @@ export class DecisionService {
           const ids = await this.log(tx, based, view, decided);
           if (after.status === 'decided') await this.resources.closeDay(after.delivery_day, tx);
           const { plan_id, status, version } = after;
-          answer = {
+          return {
+            stop: { stop_id: stopId, decision_status: 'rejected' as const },
             plan: { plan_id, status, version },
             replan: replanSummary(before, after, stopId),
             log_entry_ids: ids,
@@ -231,7 +233,6 @@ export class DecisionService {
       if (error instanceof VenziniError) throw error;
       throw new VenziniError('ERR-SYS-01', {}, { cause: error });
     }
-    return { stop: { stop_id: stopId, decision_status: 'rejected' }, ...answer! };
   }
 
   private async refuseOverload(

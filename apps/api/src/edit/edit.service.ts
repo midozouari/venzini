@@ -12,7 +12,12 @@ import type { RoutingProblem, RoutingResult } from '../routing/engine/routing-ty
 import type { PlanValidator } from '../routing/engine/validator/violation';
 import { PlanLog } from '../routing/plan-log';
 import { editedRows } from '../routing/plan-rows';
-import { editablePlan, type EditablePlan, PlanService } from '../routing/plan.service';
+import {
+  type BasedPlan,
+  editablePlan,
+  type EditablePlan,
+  PlanService,
+} from '../routing/plan.service';
 import { ReplanService } from '../routing/replan.service';
 import { PlanRepository } from '../routing/plan.repository';
 import type { StoredPlan } from '../routing/plan-view';
@@ -85,25 +90,24 @@ export class EditService {
     edit: QuantityEdit,
     actor: SessionUser,
   ): Promise<PlanView> {
-    let editId: string | undefined;
-    let stationId: string | undefined;
+    const requested = async (current: BasedPlan, tx: Prisma.TransactionClient) =>
+      requestedQuantity(editablePlan(current), edit, await this.fuelNames(tx));
     const newId = await this.replans.replan({
       planId,
       expectedVersion: edit.expected_version,
       actor,
       purpose: 'quantity',
+      check: requested,
       constraints: async (current, tx) => {
-        const set = requestedQuantity(editablePlan(current), edit, await this.fuelNames(tx));
-        stationId = set.station_id;
-        editId ??= await this.edits.nextId(tx);
+        const set = { ...(await requested(current, tx)), edit_id: await this.edits.nextId(tx) };
         const { fixed, rejected } = current.constraints;
         const others = fixed.filter(
           (f) => f.station_id !== set.station_id || f.fuel_type_id !== set.fuel_type_id,
         );
-        return { fixed: [...others, { ...set, edit_id: editId }], rejected };
+        return { constraints: { fixed: [...others, set], rejected }, context: set };
       },
       versionAfter: (current) => current.version + 1,
-      store: async (tx, before, after) => {
+      store: async (tx, before, after, { edit_id, station_id }) => {
         if (after.status === 'decided')
           throw new VenziniError(
             'ERR-VAL-02',
@@ -114,13 +118,14 @@ export class EditService {
             { field: 'litres' },
           );
         await this.edits.append(tx, {
-          edit_id: editId!,
+          edit_id,
           plan_id: after.plan_id,
           user_id: actor.id,
           kind: 'quantity',
           created_at: this.clock.now(),
-          ...editSnapshots(before, after, stationId!),
+          ...editSnapshots(before, after, station_id),
         });
+        return after.plan_id;
       },
     });
     return this.planService.byId(newId);

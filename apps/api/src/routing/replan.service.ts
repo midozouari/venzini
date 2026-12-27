@@ -11,27 +11,38 @@ import type { StoredPlan } from './plan-view';
 import { checkPlan, keepApprovals, lockPlan, planStatus } from './plan-write';
 import { storedRows } from './stored-result';
 
-/** A new optimal plan asked by a change of the current one. */
-export interface Replan {
+type Tx = Prisma.TransactionClient;
+
+/**
+ * A new optimal plan asked by a change of the current one. `Context` is what the change needs again when it is
+ * stored, `Result` what the caller gets back.
+ */
+export interface Replan<Context, Result> {
   planId: string;
   expectedVersion: number;
   actor: SessionUser;
   purpose: Exclude<PlanPurpose, 'new_plan'>;
+  /** Before the queue: throws when the change is not allowed, so a wrong request is refused at once. */
+  check(current: BasedPlan, tx: Tx): unknown;
   /**
-   * What the manager fixed or rejected once the change is made; throws when the change is not allowed. Called
-   * before the queue, so a wrong request is refused at once, and again at its turn.
+   * Once, at its turn: what the manager fixed or rejected once the change is made. Throws when the plan as it is now
+   * does not allow it any more.
    */
-  constraints(
-    current: BasedPlan,
-    tx: Prisma.TransactionClient,
-  ): PlanConstraints | Promise<PlanConstraints>;
+  constraints(current: BasedPlan, tx: Tx): MaybePromise<Constrained<Context>>;
   /** The version of the new plan. */
   versionAfter(current: StoredPlan): number;
   /** What else is written with the new plan, in the same transaction; throwing undoes everything. */
-  store(tx: Prisma.TransactionClient, before: StoredPlan, after: StoredPlan): Promise<void>;
+  store(tx: Tx, before: StoredPlan, after: StoredPlan, context: Context): Promise<Result>;
   /** The error to throw when that transaction fails; the calculation before it is not concerned. */
   writeFailed?(error: unknown): unknown;
 }
+
+interface Constrained<Context> {
+  constraints: PlanConstraints;
+  context: Context;
+}
+
+type MaybePromise<T> = T | Promise<T>;
 
 /**
  * The re-plans of a quantity edit (FR-59, SEQ-04) and of a rejected delivery (FR-82, SEQ-05): a new optimal plan from
@@ -49,28 +60,30 @@ export class ReplanService {
     private readonly log: PlanLog,
   ) {}
 
-  /** The ID of the new current plan. */
-  async replan(request: Replan): Promise<string> {
-    await this.open(request);
+  /** What `store` returned, once the new plan is the current one. */
+  async replan<Context, Result>(request: Replan<Context, Result>): Promise<Result> {
+    await this.read(request, (current, tx) => request.check(current, tx));
     return this.queue.run(request.actor.id, () => this.make(request));
   }
 
-  /** The plan as it is now and the constraints of the next one, or the refusal. */
-  private open(request: Replan): Promise<{ day: string; constraints: PlanConstraints }> {
+  /** Reads the plan as it is now, or refuses it (checkPlan). */
+  private read<T>(
+    { planId, expectedVersion }: Pick<Replan<unknown, unknown>, 'planId' | 'expectedVersion'>,
+    use: (current: BasedPlan, tx: Tx) => MaybePromise<T>,
+  ): Promise<T> {
     return this.plans.snapshot(async (tx) => {
-      await checkPlan(tx, request.planId, request.expectedVersion);
-      const current = await this.planService.based(request.planId, tx);
-      return {
-        day: current.plan.delivery_day,
-        constraints: await request.constraints(current, tx),
-      };
+      await checkPlan(tx, planId, expectedVersion);
+      return use(await this.planService.based(planId, tx), tx);
     });
   }
 
   /** One re-plan, alone in the queue. */
-  private async make(request: Replan): Promise<string> {
+  private async make<Context, Result>(request: Replan<Context, Result>): Promise<Result> {
     const { planId, expectedVersion } = request;
-    const { day, constraints } = await this.open(request);
+    const { day, constraints, context } = await this.read(request, async (current, tx) => ({
+      day: current.plan.delivery_day,
+      ...(await request.constraints(current, tx)),
+    }));
     const made = await this.maker.make(day, constraints, request.purpose);
     const write = this.plans.transaction(async (tx) => {
       // The same plan and version as when the constraints were read, so they still hold.
@@ -93,13 +106,13 @@ export class ReplanService {
         },
         rows,
       );
-      await request.store(tx, before, (await this.plans.find(id, tx))!);
-      return id;
+      const after = (await this.plans.find(id, tx))!;
+      return { id, result: await request.store(tx, before, after, context) };
     });
-    const newId = await write.catch((error: unknown) => {
+    const { id, result } = await write.catch((error: unknown) => {
       throw request.writeFailed?.(error) ?? error;
     });
-    this.log.stored({ plan_id: newId, ...made.line });
-    return newId;
+    this.log.stored({ plan_id: id, ...made.line });
+    return result;
   }
 }
