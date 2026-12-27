@@ -75,6 +75,25 @@ describe('a rejected delivery (FR-82)', () => {
     expect((await rowOf(plan.plan.plan_id)).is_current).toBe(false);
   });
 
+  it('the space it frees serves a station that had none (TC-FR-82)', async () => {
+    // Without T-01, one tanker is left at Rades and a station finds no room on it.
+    const tanker = (available: boolean) =>
+      saveResources(DAY, { tankers: [{ tanker_id: 'T-01', available }] });
+    await tanker(false);
+    try {
+      const start = await startAgain();
+      const without = start.unserved.map((u) => u.station_id).filter((id) => !stopAt(start, id));
+      const { view, replan } = await reject(start, 'ST013');
+      expect(replan.newly_served).toHaveLength(1);
+      const [served] = replan.newly_served;
+      expect(without).toContain(served);
+      expect(stopAt(view, served!)!.decision_status).toBe('pending');
+      expect(view.unserved.some((u) => u.station_id === served)).toBe(false);
+    } finally {
+      await tanker(true); // the day is only partly decided: its resources can still change
+    }
+  });
+
   it('three in a row, with an edit and a reset between: none ever comes back', async () => {
     const gone: string[] = [];
     let view = plan;

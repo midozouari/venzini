@@ -3,6 +3,8 @@
 // - the opposite move gives exactly the first plan again, and so does undoing a chain of moves;
 // - the PlanValidator, which shares no code with the engine, finds exactly the risks of the analyzer;
 // - each risk removed, each false risk added and each figure changed by 1 is caught;
+// - TC-AI-04: the risks, with their severity, are exactly those that Equations 30 to 34 give, worked out here a second
+//   time without the code of the analyzer: precision and recall 100% for each of the seven types;
 // - every number and name of every sentence is in the data (TC-AI-04b).
 import { rngFor } from '@venzini/sample-data';
 import { isDeepStrictEqual } from 'node:util';
@@ -252,6 +254,94 @@ describe('a stored plan read back (rows → result → rows)', () => {
       const back = moved(e.problem, result, placeOf(e.optimal, e.move.stationId))!;
       expect(editedRows(DAY, rows, back)).toEqual(rows);
     }
+  });
+});
+
+// Equations 30 to 34 as the SDD writes them, for one edit: "type severity what".
+
+/** Eq. 30: no way to give each compartment to one fuel holds the load of the trip. */
+function overloads({ problem, edited }: Edit): string[] {
+  return edited.routes.flatMap((r) => {
+    const load = new Map<string, number>();
+    for (const q of r.stops.flatMap((s) => s.quantities))
+      load.set(q.fuelTypeId, (load.get(q.fuelTypeId) ?? 0) + q.litres);
+    const sizes = problem.tankers.find((t) => t.tankerId === r.tankerId)!.compartments;
+    const fits = (left: number[], i: number): boolean =>
+      left.every((l) => l <= 0) ||
+      (i < sizes.length &&
+        left.some((_, f) => fits(left.with(f, left[f]! - sizes[i]!.sizeL), i + 1)));
+    return fits([...load.values()], 0) ? [] : [`RISK-01 high ${r.tankerId}/${r.tripNo}`];
+  });
+}
+
+/** Eq. 31 to 33. */
+function lateStops({ problem, optimal, edited }: Edit): string[] {
+  const severity = (min: number) => (min <= 60 ? 'low' : min <= 180 ? 'medium' : 'high');
+  const stopsOf = (plan: RoutingResult) => plan.routes.flatMap((r) => r.stops);
+  return stopsOf(edited).flatMap(({ stationId, arrivalMin: now, quantities }) => {
+    const before = stopsOf(optimal).find((s) => s.stationId === stationId)!.arrivalMin;
+    const station = problem.stations.find((s) => s.stationId === stationId)!;
+    const got = quantities.filter((q) => q.litres > 0).map((q) => q.fuelTypeId);
+    const hours = station.fuels
+      .filter((f) => got.includes(f.fuelTypeId))
+      .map((f) => f.hoursToStockout ?? Infinity);
+    const dry = 60 * Math.min(...hours);
+    const inside = (at: number) => at >= station.windowOpenMin && at <= station.windowCloseMin;
+    return [
+      ...(now > dry && before <= dry ? [`RISK-02 high ${stationId}`] : []),
+      ...(!inside(now) && inside(before) ? [`RISK-03 high ${stationId}`] : []),
+      ...(now > before ? [`RISK-04 ${severity(now - before)} ${stationId}`] : []),
+    ];
+  });
+}
+
+/** Eq. 34. */
+function increases({ optimal, edited }: Edit): string[] {
+  const severity = (pct: number) => (pct < 10 ? 'low' : pct <= 25 ? 'medium' : 'high');
+  const measures = [
+    ['RISK-05', optimal.totals.kmHundredths, edited.totals.kmHundredths],
+    ['RISK-06', optimal.totals.minutes, edited.totals.minutes],
+    ['RISK-07', optimal.cost!.cents, edited.cost!.cents],
+  ] as const;
+  return measures
+    .filter(([, from, to]) => to > from)
+    .map(([type, from, to]) => {
+      const pct = Number(((100 * (to - from)) / from).toFixed(1));
+      return `${type} ${severity(pct)} plan`;
+    });
+}
+
+describe('TC-AI-04: precision and recall of the risks, 100%', () => {
+  const whatOf = (r: EditRisk) => {
+    if (r.type === 'RISK-01') return `${r.trip.tankerId}/${r.trip.tripNo}`;
+    return 'stationId' in r ? r.stationId : 'plan';
+  };
+  const TYPES = ['RISK-01', 'RISK-02', 'RISK-03', 'RISK-04', 'RISK-05', 'RISK-06', 'RISK-07'];
+
+  it('each type on its own: nothing missed, nothing invented, and edits without risk stay without', () => {
+    const score = new Map(TYPES.map((t) => [t, { right: 0, missed: 0, invented: 0 }]));
+    let without = 0;
+    for (const e of edits) {
+      const expected = new Set([...overloads(e), ...lateStops(e), ...increases(e)]);
+      const shown = new Set(e.risks.map((r) => `${r.type} ${r.severity} ${whatOf(r)}`));
+      expect(shown.size).toBe(e.risks.length);
+      if (expected.size === 0 && shown.size === 0) without++;
+      for (const r of expected) score.get(r.slice(0, 7))![shown.has(r) ? 'right' : 'missed']++;
+      for (const r of shown) if (!expected.has(r)) score.get(r.slice(0, 7))!.invented++;
+    }
+    for (const [type, { right, missed, invented }] of score) {
+      expect([missed, invented], type).toEqual([0, 0]);
+      expect(right, type).toBeGreaterThan(0);
+    }
+    expect(without).toBeGreaterThan(0);
+  });
+
+  it('SC-05, the base set: five types and edits without risk; 02 and 03 come from the other plans', () => {
+    const base = edits.filter((e) => e.problem === plans[0]!.problem);
+    const seen = new Set(base.flatMap((e) => e.risks.map((r) => r.type as string)));
+    // No single edit of this plan reaches a station after its stockout or its window.
+    expect(TYPES.filter((t) => !seen.has(t))).toEqual(['RISK-02', 'RISK-03']);
+    expect(base.some((e) => e.risks.length === 0)).toBe(true);
   });
 });
 

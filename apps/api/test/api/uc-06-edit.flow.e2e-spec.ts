@@ -4,7 +4,7 @@ import { formatMessage, Limits, type PlanView } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
 import { DAY, usePlanSuite } from '../support/plan-suite';
 
-const { generate, get, edit, postEdit } = usePlanSuite();
+const { generate, get, edit, postEdit, refused, send } = usePlanSuite();
 
 type RouteView = PlanView['routes'][number];
 const at = (v: PlanView, station: string) => {
@@ -68,6 +68,12 @@ describe('UC-06 Edit the plan: overload, move back, reorder, reset', () => {
     const limits = Limits.parse(res.body);
     expect(limits.binding_limit).toBe('tanker');
     expect(limits.max_l).toBeLessThan(final_l);
+  });
+
+  it('the overloaded tanker blocks its approval and that of the plan (FR-77, BR-21)', async () => {
+    const { stop_id } = at(view, station).stop;
+    await refused(() => send(view, 'approve', stop_id), 409, 'ERR-PLAN-04');
+    await refused(() => send(view, 'approve_all'), 409, 'ERR-PLAN-04');
   });
 
   it('moved back: the overload is gone and the plan costs what the optimal one does', async () => {
