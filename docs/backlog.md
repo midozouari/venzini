@@ -290,8 +290,9 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 - ✅ **Phase 7, CQ-P6-05 and CQ-P6-08 (rest), done in P7 Build 1:** one `costFromStored` in the cost module for the shown costs of `plan-view.ts`; use `costFlag` in `notesOf`, or say that it exists for the validator.
 - ✅ **Phase 7, CQ-P6-06, done in P7 Build 1:** split `planningProblem` and `planRows`; the replans need parts of both.
 - ✅ **Phase 7, CQ-P6-16, done in P7 Build 1:** `VenziniError` takes `{ field, details, variant }` instead of five arguments in a row, at the first task that needs a second variant.
-- **Phase 7, check again: SEC-P6-03**, when the replans use the queue.
-- **Phase 8, SEC-P6-03:** a limit on the plan queue (one generation per user, a small total) and a time limit on database queries. Needs a decision: no error code of the SRS or SDD fits a refused request.
+- **Done in Phase 7 (Build 3), SEC-P6-03, the queue:** one plan calculation per user, at most 5 waiting, 429 ERR-API-02 beyond, for a new plan and for the re-plans.
+- **Phase 8, SEC-P6-03:** a time limit on database queries.
+- **Phase 8, the reason of a rejected station:** the web shows every unserved station with TPL-UNS-01 around its reason, so a rejected one reads "… Not dispatched … It moves up in tomorrow's plan", which is not true. Show TPL-UNS-02 alone.
 - **Phase 8, SEC-P6-04:** a memory limit for the routing worker (`resourceLimits`), from a measurement on 100 stations, with the final container sizes.
 - **Phase 8, SEC-P6-05 (found while fixing SEC-P6-01):** a NUL character in a free-text body field (user name and new login, station name and region) answers 500 instead of 400. Admins and managers only; nothing is stored. Best fixed once in the contracts, for every text field.
 - **Phase 8, CQ-P6-04 with CQ-P5-03:** one `firstForecastDay`, with `addDays` and `localDate`, in `apps/api/src/data/dates.ts`, for `PlanService` and `RiskService`.

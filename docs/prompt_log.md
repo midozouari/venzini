@@ -4142,5 +4142,50 @@ Entry 127 – Build 2 of Phase 7: reorder, move, reset and limits
   ```
 
 * What Claude Code gave back (1–2 lines): API-13 for reorder, move and reset, and API-14, with the shared write path (day lock, row lock, version, status rule, approvals kept), the comparison and the risks in the plan view, the corrected mock and the parity table of the edits. The quantity edit is refused until Build 3.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted, with its six own choices (now marked approved in `sdd-deviations.md`); Build 3 follows.
 * How I verified it (tests, manual trace, diff): The database compared row by row before and after a first edit and a reset; races with two real connections (edit against new plan, the same version twice); failures forced in the middle leave every table unchanged; the plan view compared field by field with the engine; the mock and the API give the same answers on the parity table. Speed of API-13, 100 edits each: 110 ms at the 95th percentile on the seed, 131 ms on 100 stations (budget 250 ms). Unit 1,606, API 1,150, planner e2e 111 in three browsers, coverage of the API 98.07% of statements; lint, format, typecheck, knip and build pass.
+
+
+Entry 128 – Build 3 of Phase 7: quantities, re-plans and queue limits
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-7-decisions (last commit fc761ac). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-7-plan.md first (sections 1 c, d, e, f, h; 2; 3 Build 3; 4; 5), then only the files Build 3 needs.
+
+  Build 2 is accepted, with its six own choices: mark them approved in sdd-deviations.md. Log this as Entry 128 (append only; fill the "accepted" line of Entry 127).
+
+  DIRECT BUILD of Build 3 only: the fixed litres in the engine, the quantity edit (API-13), the re-plan service for a rejected station (service level, no endpoint yet), and the queue limits. Do NOT start Build 4.
+
+  ORDER
+  1. Engine and validator: fixedL, the first key, the second try with fixed stations first (alg04-1.1.0). Then STOP CONDITION: without fixed litres, SC-01, SC-02, SC-03c, SC-04, the 10 and 20 instances and TC-AI-03 give exactly the same complete plans. If one changes, STOP and tell me.
+  2. plan.constraints: written, read and copied from plan to plan, with its strict schema.
+  3. replan(plan, constraints): newest resources, calculation outside any transaction, everything checked again under the locks, approvals kept or returned to pending.
+  4. The quantity edit through API-13, with the maximum checked again on the server, then the rejection re-plan at service level, then the carry-over change.
+  5. The queue limits: one job per user, at most 5 waiting, 429 beyond.
+  6. The mock, the parity table, Swagger, and the UC-06 flow with quantities.
+
+  POINTS I WILL CHECK
+  - A fixed fuel gets exactly its litres, or the edit is refused with ERR-PLAN-03 naming the station, the fuel, the litres and the reason. Never rounded, never reduced silently.
+  - Every stop of SC-01 to SC-04 set to its own maximum, one at a time: how many are refused although a plan exists. If there is one, use the fallback of the plan (start the search from the current routes) and measure again.
+  - Maximum accepted, maximum + 1 L refused by a direct API call, for each of the three limits.
+  - 0 litres for one fuel, then for both: the stop leaves the plan with its true reason, and the litres can be raised again when only one fuel was at 0.
+  - Fixed litres survive another quantity edit, a reorder, a reset and a rejection; "Make a new plan" clears them.
+  - Three rejections in a row (service level): no rejected station ever comes back, and none is carried over to the next day.
+  - After one rejection on SC-01 to SC-04: how many approvals are kept and how many return to pending. Report the numbers, do not tune anything.
+  - Route edits are replaced only with confirm_replace_route_edits.
+  - A failed or refused re-plan leaves every table unchanged, and the next request works.
+  - Two users at the same time, one user twice, and a sixth waiting job.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the e2e tests of the planner, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 25.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof and numbers, the time of a quantity edit, test counts, coverage, commits, the CI result, new deviations, and anything done differently.
+  ```
+
+* What Claude Code gave back (1–2 lines): the fixed litres in the engine and the validator (`alg04-1.1.0`), the quantity edit of API-13 with its re-plan, the re-plan after a rejection at service level (no endpoint yet), the carry-over change, the queue limits, the mock, the parity table, Swagger and the UC-06 flow with quantities.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): 154 complete plans without fixed litres are the same before and after; each of the 106 delivered fuels of SC-01, SC-02, SC-03c and SC-04 set to its own maximum, none refused; maximum accepted and maximum + 1 L refused by the API for the tanker, the tank and the warehouse; every table compared before and after a refused or failed re-plan; two users, one user twice and a sixth waiting job over HTTP. Unit 1,676, API 1,199, e2e of the planner and related screens 75 in three browsers, coverage of the API 98.19% of statements; lint, format, typecheck, knip and build pass.
