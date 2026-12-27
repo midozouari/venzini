@@ -4187,5 +4187,55 @@ Entry 128 – Build 3 of Phase 7: quantities, re-plans and queue limits
   ```
 
 * What Claude Code gave back (1–2 lines): the fixed litres in the engine and the validator (`alg04-1.1.0`), the quantity edit of API-13 with its re-plan, the re-plan after a rejection at service level (no endpoint yet), the carry-over change, the queue limits, the mock, the parity table, Swagger and the UC-06 flow with quantities.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: Build 3 accepted with its seven choices. One correction: a re-plan also lists the approved stations that are no longer served (`no_longer_served`), and the next day is tested after three rejections.
 * How I verified it (tests, manual trace, diff): 154 complete plans without fixed litres are the same before and after; each of the 106 delivered fuels of SC-01, SC-02, SC-03c and SC-04 set to its own maximum, none refused; maximum accepted and maximum + 1 L refused by the API for the tanker, the tank and the warehouse; every table compared before and after a refused or failed re-plan; two users, one user twice and a sixth waiting job over HTTP. Unit 1,676, API 1,199, e2e of the planner and related screens 75 in three browsers, coverage of the API 98.19% of statements; lint, format, typecheck, knip and build pass.
+
+
+Entry 129 – Build 4a of Phase 7: approve and reject, with the decision log
+
+* Prompt (exact):
+
+  ```text
+  We are on branch phase-7-decisions (last commit be1db05). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-7-plan.md first (sections 1 d, e, f, g, h; 2; 3 Build 4; 4 decision table, SM-01, SM-02, log; 5), then only the files this build needs.
+
+  Build 3 is accepted with its seven choices: mark them approved in sdd-deviations.md. Log this as Entry 129 (append only; fill the "accepted" line of Entry 128).
+
+  Build 4 is split in two chats. DIRECT BUILD of Build 4a only: API-15 and API-16 with the decision log. Do NOT start 4b (API-17, API-18, the UC-08 flow, the end of the phase). Write this split in the plan file.
+
+  ORDER
+  1. The strict snapshot schemas and the pure snapshots (original, final, edits in force, risks shown, input versions).
+  2. The append-only log repository (append only; reads come in 4b).
+  3. The decision service: approve one, reject one (with the re-plan of Build 3), approve all, reject all, the status rule and the day lock, in one transaction each.
+  4. The controller, roles, CSRF, the note (NUL character included), error texts.
+  5. The mock, the 409 cases of the parity table, then the UC-07 flow.
+
+  ONE CORRECTION OF BUILD 3
+  - replan gets a new list, no_longer_served: every station that was approved in the old plan and has no stop in the new one, with its risk level. An approved delivery must never disappear without the manager being told. Contract, API, mock and a deviation row.
+  - Test the next day after THREE rejections, not one.
+
+  POINTS I WILL CHECK
+  - Every column R1 to R9 of the decision table has a test, and every refusal leaves all tables unchanged.
+  - Every arrow of SM-01 and SM-02 has a test, the refused ones too.
+  - The log write is made to fail on the first, a middle and the last entry: nothing at all is stored, ERR-SYS-04, fatal log without personal data.
+  - Approve all on a 5-action plan: 5 approved, 6 entries, resources locked, the dispatcher can no longer change them, and the trips appear in API-P3.
+  - Everything rejected one by one, and reject all: the day is decided and locked, with no trips.
+  - An overload of 1 L blocks that tanker's two trips and approve all; the other tankers can be approved.
+  - No stop is ever approved without its log entry: checked with a query over the whole test database.
+  - An entry can be understood alone: rename the station, the driver and the manager afterwards, and the entry still says what was true.
+  - Two managers at the same moment: same stop, two different stops, approve against move, approve all against new resources (50 times). Exactly one wins, nothing is half written.
+  - UPDATE, DELETE and TRUNCATE on the log are refused, as venzini_app and as the owner.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build and the e2e tests of the recommendations page, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 25.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, test counts, coverage, commits, the CI result, new deviations, and anything done differently.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): API-15 and API-16 (approve or reject one delivery or all of them) with the append-only decision log, the lock of the day, the list `no_longer_served`, the mock, the 409 cases of the parity table and the UC-07 flow.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): every column R1 to R9 and every arrow of SM-01 and SM-02 through the API, the refused ones with all tables compared before and after; the log write made to fail on the first, a middle and the last entry; decisions at the same moment as other decisions, a move and a save of resources (50 rounds); a query over the whole test database finds no decision without its entry. Unit 1,728, API 1,340, e2e of the approvals page 18, all passing.

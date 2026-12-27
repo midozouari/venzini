@@ -216,7 +216,10 @@ Each build ends with every check of CLAUDE.md, `test:api` and `test:cov`, then a
 - **Files:** `decision/` module, controller, `decision.service.ts`, `decision-log.repository.ts` (append, list, get only), `decision/snapshots.ts`; `resource.service.ts` (`closeDay`); parity 409 cases; the three flow tests; documents.
 - **History details:** dates are Tunis days, both ends included; order = newest first, then the plan entry, the station and the entry ID, so pages never overlap; `%` and `_` in the search are plain characters; a `user` or entry ID that is not a UUID gives an empty list or 404, never 500.
 
-If Build 4 is too long for one chat, API-17 and API-18 can move to the end of Build 3: they work on the seeded entries.
+**Split in two chats (decided on 27 Dec 2026, Entry 129):**
+
+- **Build 4a: API-15 and API-16 with the decision log.** Snapshots, append-only log repository, decision service, controller, mock, 409 cases of the parity table, UC-07 flow. One correction of Build 3: `replan` also lists the approved deliveries that the new plan no longer serves (`no_longer_served`).
+- **Build 4b: API-17 and API-18, the UC-08 flow and the end of the phase** (NFR-19 for a rejection and NFR-20 measured, documents, phase review).
 
 ## 4. Tests
 

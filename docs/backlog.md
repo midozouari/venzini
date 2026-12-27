@@ -271,7 +271,7 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 
 ✅ **Done in P7 Build 2 (P6-T5, Entry 120).** `comparison` of API-11, API-12 and API-P2 is always null: fill it for an edited plan when the edits are built (API-13).
 
-**Open for Phase 7 (P6-T5, Entry 120).** The mock/API parity table of the plans has no 409 case: the real API cannot decide a delivery yet. Add decided and partly decided days with API-15 and API-16.
+**Done in Phase 7 (P6-T5, Entry 120; Build 4a).** The mock/API parity table of the plans has the 409 cases of decided and partly decided days, with API-15 and API-16.
 
 **Open for Phase 8 (P6-T5, Entry 120).** Plans are calculated one at a time, so a request can wait for its turn. Set the proxy's waiting time above the longest wait expected.
 
@@ -294,7 +294,8 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 - **Phase 8, SEC-P6-03:** a time limit on database queries.
 - **Phase 8, the reason of a rejected station:** the web shows every unserved station with TPL-UNS-01 around its reason, so a rejected one reads "… Not dispatched … It moves up in tomorrow's plan", which is not true. Show TPL-UNS-02 alone.
 - **Phase 8, SEC-P6-04:** a memory limit for the routing worker (`resourceLimits`), from a measurement on 100 stations, with the final container sizes.
-- **Phase 8, SEC-P6-05 (found while fixing SEC-P6-01):** a NUL character in a free-text body field (user name and new login, station name and region) answers 500 instead of 400. Admins and managers only; nothing is stored. Best fixed once in the contracts, for every text field.
+- **Phase 8, SEC-P6-05 (found while fixing SEC-P6-01):** a NUL character in a free-text body field (user name and new login, station name and region) answers 500 instead of 400. Admins and managers only; nothing is stored. Best fixed once in the contracts, for every text field. The note of a decision (API-15) already refuses it with 400 (Phase 7, Build 4a).
+- **Phase 8, approvals no longer served (Phase 7, Build 4a):** the approvals page (`replanSummary` in `apps/web/src/pages/approvals/ApprovalsPage.tsx`) must show the new list `no_longer_served` of API-15, with the risk level. A quantity edit (API-13) has no such list in its answer: say it there too, or decide that the unserved list is enough.
 - **Phase 8, CQ-P6-04 with CQ-P5-03:** one `firstForecastDay`, with `addDays` and `localDate`, in `apps/api/src/data/dates.ts`, for `PlanService` and `RiskService`.
 - **Phase 8, CQ-P6-11 (rest):** move the refusals of the mock's API-11 handler into one function, so its complexity exception shrinks.
 - **Phase 8, CQ-P6-17 (rest):** a compare function for the `.sort()` calls of older files, `apps/api/src/data/engine/select-matrix.ts` included.
