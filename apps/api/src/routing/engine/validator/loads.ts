@@ -17,9 +17,13 @@ function checkQuantity(
 ) {
   const label = `${stopId} ${q.fuelTypeId}`;
   const req = station?.fuels.find((f) => f.fuelTypeId === q.fuelTypeId);
-  if (!req || req.requestedL <= 0) return report('QTY', `${label} was not requested`);
-  if (q.litres <= 0 || q.litres % STEP !== 0) report('QTY', `${label}: ${q.litres} L`);
-  if (q.litres > req.requestedL) report('QTY', `${label} above its request`);
+  if (!req || (req.requestedL <= 0 && req.fixedL === undefined))
+    return report('QTY', `${label} was not requested`);
+  // The manager chose these litres: any whole number, above or below the request (checkFixed).
+  if (req.fixedL === undefined) {
+    if (q.litres <= 0 || q.litres % STEP !== 0) report('QTY', `${label}: ${q.litres} L`);
+    if (q.litres > req.requestedL) report('QTY', `${label} above its request`);
+  }
   if (q.litres > req.capacityL - req.levelL) report('BR-04', `${label} above free storage`);
 }
 
@@ -29,7 +33,11 @@ export function checkQuantities(v: View, report: Report) {
     for (const stop of r.stops) {
       const station = v.stations.get(stop.stationId);
       if (!station) report('QTY', `${stop.stationId} is not a station of the problem`);
-      if (stop.quantities.length === 0) report('QTY', `${stop.stationId} has a stop without fuel`);
+      const isZero = (fuel: string) =>
+        station?.fuels.find((f) => f.fuelTypeId === fuel)?.fixedL === 0;
+      // Fuels the manager set to 0 keep their row, but alone they are no reason to stop there.
+      if (stop.quantities.every((q) => isZero(q.fuelTypeId)))
+        report('QTY', `${stop.stationId} has a stop without fuel`);
       for (const q of stop.quantities) checkQuantity(stop.stationId, station, q, report);
     }
 }

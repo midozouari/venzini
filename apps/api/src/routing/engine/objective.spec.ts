@@ -3,7 +3,8 @@ import { planObjective, planState } from '../../testing/plan-kit';
 import { type KitProblem, type KitStation, kitProblem, oneDepot } from '../../testing/routing-kit';
 import { compareObjective, type Objective } from './objective';
 
-const o = (stockouts: number, priorityLeft: number, cost: number): Objective => ({
+const o = (stockouts: number, priorityLeft: number, cost: number, fixedLeft = 0): Objective => ({
+  fixedLeft,
   stockouts,
   priorityLeft,
   cost,
@@ -28,6 +29,10 @@ describe('Equation 23: compared key by key, lower is better', () => {
     expect(compareObjective(o(1, 3, 0), o(1, 4, 0))).toBeLessThan(0);
     expect(compareObjective(o(1, 3, 10), o(1, 3, 11))).toBeLessThan(0);
     expect(compareObjective(o(1, 3, 10), o(1, 3, 10))).toBe(0);
+  });
+
+  it('litres fixed by the manager come before everything else (P7)', () => {
+    expect(compareObjective(o(9, 9, 9), o(0, 0, 0, 1))).toBeLessThan(0);
   });
 
   it('cost never outweighs a stockout or a station left out, and priority never outweighs a stockout', () => {
@@ -76,6 +81,27 @@ describe('key 2: priority left unserved', () => {
   it('adds n + 1 − rank per station with no stop; a station that asks for nothing does not count', () => {
     const k = oneDepot([at('S1', 5, 90), at('S2', 6, 90), at('S3', 7, 90, 0), at('S4', 8, 90)]);
     expect(value(k, ['S2']).priorityLeft).toBe(4 + 1); // S1 (rank 1) and S4 (rank 4) of 4
+  });
+});
+
+describe('key 0: litres fixed by the manager (P7)', () => {
+  it('counts the fixed fuels a station does not get, a fuel set to 0 never', () => {
+    const fuel = (name: string, fixed: number) => ({ fuel: name, litres: 1000, hours: 90, fixed });
+    const k = oneDepot([
+      { ...at('S1', 5, 90), fuels: [fuel('P95', 700), fuel('DIESEL', 0)] },
+      { ...at('S2', 6, 90), fuels: [fuel('P95', 700), fuel('DIESEL', 800)] },
+      at('S3', 7, 90),
+    ]);
+    expect(value(k, []).fixedLeft).toBe(1 + 2);
+    expect(value(k, ['S1']).fixedLeft).toBe(2);
+  });
+});
+
+describe('ranks with a gap: the manager rejected a station (P7)', () => {
+  it('leaving a station out never counts as a gain', () => {
+    const problem = ranked(oneDepot([at('S1', 5, 90), at('S2', 6, 90), at('S3', 7, 90)]));
+    const left = { ...problem, stations: problem.stations.filter((s) => s.stationId === 'S3') };
+    expect(planObjective(planState(left, {})).priorityLeft).toBe(1);
   });
 });
 

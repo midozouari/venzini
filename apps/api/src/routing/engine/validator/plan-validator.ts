@@ -7,7 +7,7 @@
 // alone. A test checks the imports (plan-validator.spec.ts).
 import type { RoutingProblem, RoutingResult } from '../routing-types';
 import { stockouts, wrongCosts, wrongRequests, wrongRisks, changedTrips } from './edited';
-import { checkPairs, checkOneStop, checkComplete } from './coverage';
+import { checkPairs, checkOneStop, checkComplete, checkFixed } from './coverage';
 import { checkTotals } from './costs';
 import { checkQuantities, checkLoad } from './loads';
 import { checkStock, checkClosest, checkSafety, checkFallbacks, checkNoStock } from './stock';
@@ -32,6 +32,7 @@ function brokenRules(v: View): Violation[] {
   checkClosest(v, report);
   checkSafety(v, report);
   checkComplete(v, report);
+  checkFixed(v, report);
   checkFallbacks(v, report);
   checkNoStock(v, report);
   checkTotals(v, report);

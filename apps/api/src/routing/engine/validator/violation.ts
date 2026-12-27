@@ -17,6 +17,7 @@ export type ViolationRule =
   | 'FR-38' // a "no stock" reason is true
   | 'FR-78' // estimated times
   | 'AC-16' // totals and costs
+  | 'FIXED' // litres set by the manager: exactly those, or 0 with its reason (FR-59)
   | 'QTY' // quantities: requested fuels, whole 100 L, above 0
   | 'COMPLETE' // every requested fuel delivered or listed unserved
   | 'FR-62' // an edited plan shows exactly the risks of its broken rules

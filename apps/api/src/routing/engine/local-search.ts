@@ -24,9 +24,11 @@ import {
   type TankerTrips,
   type Trips,
 } from './construction';
+import { wantedL } from './network';
 import { addObjective, compareObjective, type Objective, ZERO } from './objective';
 import {
   emptyFuels,
+  fixedStillAway,
   type PlanState,
   reinsert,
   removeStop,
@@ -279,7 +281,7 @@ class Budget {
 }
 
 const canBeServed = ({ ctx }: PlanState, s: RoutingStation) =>
-  ctx.net.hasDistances(s.stationId) && s.fuels.some((f) => f.requestedL > 0);
+  ctx.net.hasDistances(s.stationId) && s.fuels.some((f) => wantedL(f) > 0);
 
 /** The warehouse of an unserved station: the one Eq. 18 gives now, or the closest when none has its fuels. */
 const warehouseOf = (plan: PlanState, s: RoutingStation): string | null =>
@@ -371,7 +373,8 @@ class WarehouseSearch {
     if (compareObjective(value, this.best.value) >= 0) return;
     const empty = emptyFuels(this.plan, this.home);
     const refilled = this.best.empty.filter((f) => !empty.includes(f));
-    if (stockReasonsHold(this.plan, this.home, refilled)) this.keep(value);
+    if (stockReasonsHold(this.plan, this.home, refilled) && fixedStillAway(this.plan, this.home))
+      this.keep(value);
   }
 
   private toBest(): void {

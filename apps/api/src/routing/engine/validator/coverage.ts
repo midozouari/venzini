@@ -1,8 +1,8 @@
 // PlanValidator, who serves whom: tanker-driver pairs (FR-35, BR-18), one stop per station (BR-24), and every
 // requested fuel delivered or listed (COMPLETE).
-import type { RoutingProblem } from '../routing-types';
+import type { RoutingProblem, RoutingStation } from '../routing-types';
 import type { Report } from './violation';
-import { text, type View, requested } from './view';
+import { text, type View } from './view';
 
 /** The validator's own FR-35 pairing: per warehouse, tankers and drivers in ID order. */
 function expectedPairs(p: RoutingProblem): { pairs: Map<string, string>; unpaired: string[] } {
@@ -62,12 +62,43 @@ function listedCounts(v: View): Map<string, number> {
   return listed;
 }
 
+/** The fuels a plan must say something about: requested, or set by the manager, to 0 as well. */
+const accountable = (s: RoutingStation) =>
+  s.fuels.filter((f) => f.requestedL > 0 || f.fixedL !== undefined);
+
+/** Whether a fuel has what the manager set; `listed`: in the unserved list as set to 0. */
+function asFixed(fixedL: number, got: number | undefined, listed: boolean): boolean {
+  if (got !== undefined) return got === fixedL;
+  return fixedL === 0 && listed;
+}
+
+/**
+ * FR-58, FR-59: a fuel the manager set gets exactly its litres; set to 0, it gets nothing, at its stop or in the
+ * unserved list with that reason. No other fuel is said to be set to 0.
+ */
+export function checkFixed(v: View, report: Report) {
+  const deliveries = v.deliveries();
+  const isZero = (stationId: string, fuel: string) =>
+    v.result.unserved.some(
+      (u) => u.stationId === stationId && u.fuelTypeId === fuel && u.reason.code === 'set_to_zero',
+    );
+  for (const s of v.problem.stations)
+    for (const f of s.fuels) {
+      const label = `${s.stationId} ${f.fuelTypeId}`;
+      const got = deliveries.get(s.stationId)?.[0]!.litres.get(f.fuelTypeId);
+      const listed = isZero(s.stationId, f.fuelTypeId);
+      if (listed && f.fixedL !== 0) report('FIXED', `${label} was not set to 0`);
+      if (f.fixedL !== undefined && !asFixed(f.fixedL, got, listed))
+        report('FIXED', `${label}: ${got ?? 0} L, not the ${f.fixedL} L set by the manager`);
+    }
+}
+
 /** COMPLETE: each requested fuel is delivered or listed unserved, never both, never twice. */
 export function checkComplete(v: View, report: Report) {
   const delivered = deliveredKeys(v);
   const listed = listedCounts(v);
   for (const s of v.problem.stations)
-    for (const f of requested(s)) {
+    for (const f of accountable(s)) {
       const key = `${s.stationId}|${f.fuelTypeId}`;
       const times = listed.get(key) ?? 0;
       if ((delivered.has(key) ? 1 : 0) + times !== 1)
@@ -75,8 +106,8 @@ export function checkComplete(v: View, report: Report) {
     }
   for (const key of listed.keys()) {
     const [stationId, fuel] = key.split('|');
-    const fuels = v.stations.get(stationId!)?.fuels ?? [];
-    if (!fuels.some((f) => f.fuelTypeId === fuel && f.requestedL > 0))
+    const station = v.stations.get(stationId!);
+    if (!station || !accountable(station).some((f) => f.fuelTypeId === fuel))
       report('COMPLETE', `${key} listed but not requested`);
   }
 }

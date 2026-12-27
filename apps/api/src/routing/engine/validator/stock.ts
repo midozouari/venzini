@@ -1,9 +1,9 @@
 // PlanValidator, stock: BR-08, the closest warehouse (BR-17), safety stock (BR-05), and what the plan says
 // about it (TPL-FB-01, FR-38).
-import type { FuelRequest, PlannedRoute } from '../routing-types';
+import type { FuelRequest, PlannedRoute, RoutingStation } from '../routing-types';
 import { canHold } from './loads';
 import type { Report } from './violation';
-import { STEP, text, sum, type View, requested } from './view';
+import { STEP, text, sum, type View, requested, wanted } from './view';
 
 /** BR-08: per warehouse and fuel, the plan loads no more than the stock. */
 export function checkStock(v: View, report: Report) {
@@ -22,20 +22,45 @@ function urgency(a: FuelRequest, b: FuelRequest): number {
   return b.requestedL - a.requestedL || text(a.fuelTypeId, b.fuelTypeId);
 }
 
-/** BR-17: no fuel more urgent than the deciding one is left at any warehouse. */
-function checkMoreUrgent(v: View, stationId: string, urgent: FuelRequest[], report: Report) {
-  for (const { fuelTypeId } of urgent)
-    if (v.problem.warehouses.some((w) => v.remainingAtEnd(w.warehouseId, fuelTypeId) >= STEP))
-      report('BR-17', `${stationId}: ${fuelTypeId} is more urgent and still in stock`);
+/**
+ * Could this warehouse, not the one used, still serve the station with this fuel? It needs 100 L of the fuel, or its
+ * fixed litres, and every fixed fuel of the station in full: the station gets them whole, from one place (P7).
+ */
+const couldServe = (v: View, w: string, station: RoutingStation, fuel: FuelRequest) =>
+  v.remainingAtEnd(w, fuel.fuelTypeId) >= (fuel.fixedL ?? STEP) &&
+  station.fuels.every((f) => !f.fixedL || v.remainingAtEnd(w, f.fuelTypeId) >= f.fixedL);
+
+/** BR-17: no fuel more urgent than the deciding one is left at a warehouse that could serve the station. */
+function checkMoreUrgent(
+  v: View,
+  station: RoutingStation,
+  used: string,
+  urgent: FuelRequest[],
+  report: Report,
+) {
+  for (const fuel of urgent)
+    if (
+      v.problem.warehouses.some(({ warehouseId: w }) =>
+        // The warehouse used has already given the fixed litres.
+        w === used ? v.remainingAtEnd(w, fuel.fuelTypeId) >= STEP : couldServe(v, w, station, fuel),
+      )
+    )
+      report('BR-17', `${station.stationId}: ${fuel.fuelTypeId} is more urgent and still in stock`);
 }
 
 /** BR-17: no warehouse closer than the one used still has the deciding fuel. */
-function checkCloser(v: View, stationId: string, used: string, fuel: string, report: Report) {
-  const order = v.closestFirst(stationId);
+function checkCloser(
+  v: View,
+  station: RoutingStation,
+  used: string,
+  fuel: FuelRequest,
+  report: Report,
+) {
+  const order = v.closestFirst(station.stationId);
   const at = order.indexOf(used);
   for (const w of at < 0 ? order : order.slice(0, at))
-    if (v.remainingAtEnd(w, fuel) >= STEP)
-      report('BR-17', `${stationId}: ${w} is closer and has ${fuel}`);
+    if (couldServe(v, w, station, fuel))
+      report('BR-17', `${station.stationId}: ${w} is closer and has ${fuel.fuelTypeId}`);
 }
 
 /**
@@ -52,8 +77,8 @@ export function checkClosest(v: View, report: Report) {
     const ordered = requested(station).toSorted(urgency);
     const deciding = ordered.findIndex((f) => (litres.get(f.fuelTypeId) ?? 0) > 0);
     if (deciding < 0) continue;
-    checkMoreUrgent(v, stationId, ordered.slice(0, deciding), report);
-    checkCloser(v, stationId, route.warehouseId, ordered[deciding]!.fuelTypeId, report);
+    checkMoreUrgent(v, station, route.warehouseId, ordered.slice(0, deciding), report);
+    checkCloser(v, station, route.warehouseId, ordered[deciding]!, report);
   }
 }
 
@@ -90,14 +115,7 @@ function reductionExplained(
   got: number,
 ) {
   if (v.remainingAtEnd(route.warehouseId, f.fuelTypeId) < STEP) return true;
-  if (
-    !oneTankerHolds(
-      v,
-      route.warehouseId,
-      fuels.map((x) => x.requestedL),
-    )
-  )
-    return true;
+  if (!oneTankerHolds(v, route.warehouseId, fuels.map(wanted))) return true;
   return (
     got === 0 &&
     v.result.unserved.some((u) => u.stationId === stationId && u.fuelTypeId === f.fuelTypeId)
@@ -111,7 +129,8 @@ export function checkSafety(v: View, report: Report) {
     if (!station) continue;
     const { route, litres } = stops[0]!;
     const fuels = requested(station);
-    for (const f of fuels) {
+    // The manager chose the fixed litres, so the safety stock is not checked for them (FR-59).
+    for (const f of fuels.filter((x) => x.fixedL === undefined)) {
       const got = litres.get(f.fuelTypeId) ?? 0;
       const label = `${stationId} ${f.fuelTypeId}`;
       if (got === f.requestedL && !keepsSafety(f, got))

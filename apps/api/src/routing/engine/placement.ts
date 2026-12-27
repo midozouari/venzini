@@ -1,9 +1,9 @@
 // One station's turn in ALG-04 (SDD 5.9.4): allocation (ALG-03 Eq. 18 and 19), then the cheapest insertion
 // (Eq. 24). Used by the construction for every station, and again by the local search for the stations left
 // without a stop, with the stock left at that moment: nothing is reused from the first try.
-import { allocate, type AllocationContext } from './allocation';
+import { allocate, type AllocationContext, byUrgency, enoughL, holdsFixed } from './allocation';
 import type { Construction, StopLoad, TankerTrips, Trips } from './construction';
-import { LITRE_STEP } from './network';
+import { fixedFuels, LITRE_STEP, wantedL } from './network';
 import { addObjective, compareObjective, type PlanObjective } from './objective';
 import type { FallbackFuel, RoutingStation, UnservedFuel } from './routing-types';
 
@@ -56,7 +56,7 @@ function place(plan: PlanState, station: RoutingStation, retry: boolean): Tanker
       ...quantities.map((q) => ({
         stationId: id,
         fuelTypeId: q.fuelTypeId,
-        reason: placed.reason,
+        reason: q.litres === 0 ? { code: 'set_to_zero' as const } : placed.reason,
       })),
     ],
     fallbacks: [],
@@ -72,11 +72,11 @@ export function placeStation(plan: PlanState, station: RoutingStation): void {
   }
   plan.rows.set(station.stationId, {
     unserved: station.fuels
-      .filter((f) => f.requestedL > 0)
+      .filter((f) => wantedL(f) > 0 || f.fixedL === 0)
       .map((f) => ({
         stationId: station.stationId,
         fuelTypeId: f.fuelTypeId,
-        reason: { code: 'no_distance' },
+        reason: { code: wantedL(f) > 0 ? 'no_distance' : 'set_to_zero' },
       })),
     fallbacks: [],
   });
@@ -129,10 +129,19 @@ export function stockReasonsHold(
     const order = ctx.net.warehousesByDistance(stationId);
     return order.indexOf(warehouseId) < order.indexOf(used);
   };
+  const isFixed = (stationId: string, fuel: string) =>
+    ctx.net.station(stationId).fuels.some((f) => f.fuelTypeId === fuel && f.fixedL !== undefined);
   const reduced = construction.tankers
     .filter((t) => t.pair.tanker.homeWarehouseId === warehouseId)
-    .flatMap((t) => t.trips.flat().flatMap((s) => s.quantities))
-    .some((q) => q.litres < q.requestedL && refilled.includes(q.fuelTypeId));
+    .flatMap((t) => t.trips.flat())
+    .some((s) =>
+      s.quantities.some(
+        (q) =>
+          q.litres < q.requestedL &&
+          refilled.includes(q.fuelTypeId) &&
+          !isFixed(s.stationId, q.fuelTypeId),
+      ),
+    );
   const untrue = (r: StationRows) =>
     r.fallbacks.some(
       (f) => refilled.includes(f.fuelTypeId) && closer(f.stationId, f.warehouseId),
@@ -144,4 +153,29 @@ export function stockReasonsHold(
         refilled.includes(fuelTypeId),
     );
   return !reduced && ![...rows.values()].some(untrue);
+}
+
+/**
+ * Eq. 18 with fixed litres (P7): a station that loads elsewhere because this warehouse was short of them may
+ * not find them here after a move gave stock back. True when every such decision of the plan still holds.
+ */
+export function fixedStillAway({ ctx, construction }: PlanState, warehouseId: string): boolean {
+  const { net, ledger } = ctx;
+  return construction.tankers
+    .filter((t) => t.pair.tanker.homeWarehouseId !== warehouseId)
+    .every((t) =>
+      t.trips.flat().every((stop) => {
+        const station = net.station(stop.stationId);
+        if (fixedFuels(station).length === 0 || !holdsFixed(ledger, warehouseId, station))
+          return true;
+        const order = net.warehousesByDistance(stop.stationId);
+        const isCloser = order.indexOf(warehouseId) < order.indexOf(t.pair.tanker.homeWarehouseId);
+        const got = new Set(stop.quantities.filter((q) => q.litres > 0).map((q) => q.fuelTypeId));
+        const fuels = station.fuels.filter((f) => wantedL(f) > 0).toSorted(byUrgency);
+        const deciding = fuels.findIndex((f) => got.has(f.fuelTypeId));
+        return !fuels
+          .slice(0, isCloser ? deciding + 1 : deciding)
+          .some((f) => ledger.remaining(warehouseId, f.fuelTypeId) >= enoughL(f));
+      }),
+    );
 }

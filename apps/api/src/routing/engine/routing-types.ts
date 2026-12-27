@@ -10,11 +10,16 @@
 import type { RiskLevel } from '@venzini/contracts';
 import type { Cost } from '../../cost/engine/cost-calculator';
 
-/** One requested fuel of a station: the ALG-03 values of its tank. */
+/** One requested fuel of a station, or one whose litres the manager set: the ALG-03 values of its tank. */
 export interface FuelRequest {
   fuelTypeId: string;
-  /** Eq. 17 refill (BR-04, multiple of 100 L); only fuels with requestedL > 0 are given. */
+  /** Eq. 17 refill (BR-04, multiple of 100 L); above 0, except for a fuel with fixedL. */
   requestedL: number;
+  /**
+   * Litres the manager set (FR-59, P7): delivered exactly, whatever the request, or not at all; 0 = the fuel
+   * is not delivered. Any whole number (FR-58). Left out for every other fuel.
+   */
+  fixedL?: number;
   /** Eq. 14, from the start of day 1; null when the tank lasts the 7 days. */
   hoursToStockout: number | null;
   riskLevel: RiskLevel;
@@ -104,7 +109,10 @@ export type MissingResource =
 export interface StopQuantityResult {
   fuelTypeId: string;
   requestedL: number;
-  /** Given: Eq. 17, reduced by BR-08 (stock) and BR-06 (the size cap); > 0, a multiple of 100 L. */
+  /**
+   * Given: Eq. 17, reduced by BR-08 (stock) and BR-06 (the size cap); > 0, a multiple of 100 L. With fixedL,
+   * exactly those litres: a fuel set to 0 keeps its row at a stop that delivers another fuel.
+   */
   litres: number;
 }
 
@@ -166,6 +174,10 @@ export interface PlannedRoute {
 export type UnservedReason =
   | { code: 'no_distance' }
   | { code: 'no_stock'; warehouseId: string | null }
+  /** The manager set the litres to 0 (FR-58), and the station has no other fuel to receive. */
+  | { code: 'set_to_zero' }
+  /** Fixed litres only: no warehouse has them all; never stored, the re-plan is refused (ERR-PLAN-03). */
+  | { code: 'short_stock' }
   | { code: 'no_pair'; warehouseId: string }
   | { code: 'capacity'; warehouseId: string; needL: number; maxFreeL: number }
   | { code: 'compartments'; warehouseId: string }

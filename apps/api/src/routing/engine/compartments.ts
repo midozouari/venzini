@@ -123,12 +123,18 @@ export function compartmentPlan(tanker: Tanker, load: Load): PlannedCompartment[
   });
 }
 
-/** What one tanker can carry of an ordered request: whole 100 L, the first fuel filled first. */
-function bestOnTanker(sizes: readonly number[], request: Load): number[] {
+/**
+ * What one tanker can carry of an ordered request: whole 100 L, the first fuel filled first. The first `whole`
+ * fuels (litres fixed by the manager, P7) are carried exactly or not at all.
+ */
+function bestOnTanker(sizes: readonly number[], request: Load, whole: number): number[] {
   let best: number[] = request.map(() => 0);
   for (const a of assignments(sizes.length, request.length)) {
     const space = spaces(sizes, a, request.length);
-    const amounts = request.map(([, l], f) => floorStep(Math.min(l, space[f]!)));
+    const amounts = request.map(([, l], f) => {
+      if (f < whole) return space[f]! >= l ? l : 0;
+      return floorStep(Math.min(l, space[f]!));
+    });
     if (compareDesc(amounts, best) < 0) best = amounts;
   }
   return best;
@@ -143,12 +149,13 @@ function compareDesc(a: readonly number[], b: readonly number[]): number {
 /**
  * Point c (FR-28, BR-06): the size cap of a station's request at its warehouse. `request` lists the deciding
  * fuel first. The cap is what the tanker that can carry the most of the request holds on an empty trip: the
- * deciding fuel filled first, then the others; ties go to the lower tanker ID (`tankers` in ID order).
+ * deciding fuel filled first, then the others; ties go to the lower tanker ID (`tankers` in ID order). With
+ * fixed litres, the `whole` fixed fuels come first.
  */
-export function sizeCap(tankers: readonly Tanker[], request: Load): number[] {
+export function sizeCap(tankers: readonly Tanker[], request: Load, whole = 0): number[] {
   let best: number[] = request.map(() => 0);
   for (const t of tankers) {
-    const amounts = bestOnTanker(t.sizes, request);
+    const amounts = bestOnTanker(t.sizes, request, whole);
     if (compareDesc(amounts, best) < 0) best = amounts;
   }
   return best;

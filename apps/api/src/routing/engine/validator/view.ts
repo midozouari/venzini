@@ -1,5 +1,11 @@
 // Read-only lookups over a problem and a result, shared by the checks of the PlanValidator.
-import type { PlannedRoute, RoutingProblem, RoutingResult, RoutingStation } from '../routing-types';
+import type {
+  FuelRequest,
+  PlannedRoute,
+  RoutingProblem,
+  RoutingResult,
+  RoutingStation,
+} from '../routing-types';
 
 /** The validator's own copy of the 100 L step (TBL-21). */
 export const STEP = 100;
@@ -77,5 +83,8 @@ export class View {
   }
 }
 
-/** The fuels a station asks for. */
-export const requested = (s: RoutingStation) => s.fuels.filter((f) => f.requestedL > 0);
+/** The litres to deliver: those the manager fixed (P7), or else the request. */
+export const wanted = (f: FuelRequest) => f.fixedL ?? f.requestedL;
+
+/** The fuels a station must receive. */
+export const requested = (s: RoutingStation) => s.fuels.filter((f) => wanted(f) > 0);

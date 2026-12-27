@@ -1,6 +1,6 @@
 // Before planning (FR-35, FR-39, BR-20): the tanker-driver pairs, and the critical resources that stop the
 // plan with ERR-PLAN-01 naming what is missing. ERR-PLAN-02 (no resources uploaded) is the service's.
-import { LITRE_STEP, type Network, type Tanker } from './network';
+import { LITRE_STEP, type Network, type Tanker, wantedL } from './network';
 import type { MissingResource } from './routing-types';
 
 export interface Pair {
@@ -47,7 +47,7 @@ function neededFuels(net: Network): Set<string> {
   return new Set(
     net.stations
       .filter((s) => net.hasDistances(s.stationId))
-      .flatMap((s) => s.fuels.filter((f) => f.requestedL > 0).map((f) => f.fuelTypeId)),
+      .flatMap((s) => s.fuels.filter((f) => wantedL(f) > 0).map((f) => f.fuelTypeId)),
   );
 }
 
