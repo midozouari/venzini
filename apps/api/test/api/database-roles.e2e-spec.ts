@@ -47,6 +47,7 @@ describe('venzini_app cannot change the schema (decision table: statement → re
     ['CREATE TABLE in its schema', 'CREATE TABLE evil (id int)'],
     ['CREATE TABLE in public', 'CREATE TABLE public.evil (id int)'],
     ['CREATE SCHEMA', 'CREATE SCHEMA evil'],
+    ['CREATE TEMPORARY TABLE', 'CREATE TEMPORARY TABLE evil (id int)'],
     ['ALTER TABLE ADD COLUMN', 'ALTER TABLE app_user ADD COLUMN evil int'],
     ['ALTER TABLE DROP CONSTRAINT', 'ALTER TABLE app_user DROP CONSTRAINT app_user_pkey'],
     ['ALTER TABLE DISABLE TRIGGER', 'ALTER TABLE decision_log_entry DISABLE TRIGGER ALL'],
@@ -106,12 +107,13 @@ describe('venzini_app has only the rights it needs (gray box)', () => {
     expect(member.rows).toEqual([]);
   });
 
-  it('no CREATE on its schema or on the database', async () => {
-    const { rows } = await app.query<{ on_schema: boolean; on_database: boolean }>(
+  it('no CREATE on its schema or on the database, and no temporary tables', async () => {
+    const { rows } = await app.query<Record<string, boolean>>(
       `SELECT has_schema_privilege(current_schema(), 'CREATE') AS on_schema,
-              has_database_privilege(current_database(), 'CREATE') AS on_database`,
+              has_database_privilege(current_database(), 'CREATE') AS on_database,
+              has_database_privilege(current_database(), 'TEMPORARY') AS temporary`,
     );
-    expect(rows[0]).toEqual({ on_schema: false, on_database: false });
+    expect(rows[0]).toEqual({ on_schema: false, on_database: false, temporary: false });
   });
 
   it('exact table rights: SELECT, INSERT, UPDATE, DELETE; decision log, edits and forecast SELECT, INSERT; migrations none', async () => {

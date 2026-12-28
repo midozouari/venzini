@@ -1,10 +1,10 @@
 // API-01 to API-04: login, logout, current user, users (SDD 5.6.3).
 import { z } from 'zod';
-import { IsoDateTime, paginated, RecordStatus, Role } from './common';
+import { IsoDateTime, noNul, paginated, RecordStatus, Role } from './common';
 
 export const LoginRequest = z.strictObject({
-  login: z.string().min(3).max(40),
-  password: z.string().min(1).max(200),
+  login: noNul(z.string().min(3).max(40)),
+  password: noNul(z.string().min(1).max(200)),
 });
 export type LoginRequest = z.infer<typeof LoginRequest>;
 
@@ -59,17 +59,14 @@ export type User = z.infer<typeof User>;
 export const UserList = paginated(User);
 export type UserList = z.infer<typeof UserList>;
 
-const FullName = z.string().trim().min(1).max(80);
-const Login = z
-  .string()
-  .trim()
-  .min(3, 'must be 3 to 40 characters')
-  .max(40, 'must be 3 to 40 characters');
+const FullName = noNul(z.string().trim().min(1).max(80));
+const Login = noNul(
+  z.string().trim().min(3, 'must be 3 to 40 characters').max(40, 'must be 3 to 40 characters'),
+);
 /** Password rule for new passwords (SRS DE-01, NFR-06): 10 to 200 characters. */
-export const Password = z
-  .string()
-  .min(10, 'must be at least 10 characters')
-  .max(200, 'must be at most 200 characters');
+export const Password = noNul(
+  z.string().min(10, 'must be at least 10 characters').max(200, 'must be at most 200 characters'),
+);
 
 export const CreateUserRequest = z.strictObject({
   full_name: FullName,

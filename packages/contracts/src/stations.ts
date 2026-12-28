@@ -1,10 +1,10 @@
 // API-05 · Stations (SDD 5.6.3, SRS 8.1 rules).
 import { z } from 'zod';
-import { LocalTime, paginated, RecordStatus } from './common';
+import { LocalTime, noNul, paginated, RecordStatus } from './common';
 
 export const TankInput = z
   .strictObject({
-    fuel_type_id: z.string().min(1).max(12),
+    fuel_type_id: noNul(z.string().min(1).max(12)),
     capacity_l: z.number().int().positive('must be greater than 0'),
     safety_stock_l: z.number().int().min(0),
     current_level_l: z.number().int().min(0),
@@ -31,10 +31,10 @@ export type Tank = z.infer<typeof Tank>;
 export type TankInput = z.infer<typeof TankInput>;
 
 const stationFields = {
-  name: z.string().trim().min(1).max(80),
+  name: noNul(z.string().trim().min(1).max(80)),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
-  region: z.string().trim().min(1).max(40),
+  region: noNul(z.string().trim().min(1).max(40)),
   window_open: LocalTime,
   window_close: LocalTime,
 };

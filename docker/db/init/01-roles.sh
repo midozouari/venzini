@@ -16,6 +16,8 @@ psql -v ON_ERROR_STOP=1 \
 -- The owner role owns the schema the migrations create tables in.
 ALTER SCHEMA public OWNER TO :"owner";
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+-- No temporary tables: the API never uses them.
+REVOKE TEMPORARY ON DATABASE :"db_name" FROM PUBLIC;
 
 -- Runtime role: can log in and use the schema, but cannot create or change objects.
 CREATE ROLE venzini_app LOGIN PASSWORD :'app_password';

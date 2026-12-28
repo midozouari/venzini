@@ -3,12 +3,14 @@
 // (production-app.e2e-spec.ts) and the TC-SEC-01 matrix (security-matrix.e2e-spec.ts), so a route added
 // anywhere is found by both.
 import { RequestMethod } from '@nestjs/common';
-import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { METHOD_METADATA, PATH_METADATA, ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { MetadataScanner, ModulesContainer } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { API_BASE_PATH } from '@venzini/contracts';
+import type { z } from 'zod';
 import { ACCESS, ENDPOINT_ID } from '../../src/core/security/roles.decorator';
 import { ZOD_RESPONSE, type ZodResponseMeta } from '../../src/core/swagger/zod-response';
+import { ZodValidationPipe } from '../../src/core/validation/zod-body';
 
 export interface ScannedRoute {
   /** `Controller.handler`, the key of the matrix's case table. */
@@ -20,6 +22,19 @@ export interface ScannedRoute {
   endpoint: unknown;
   access: unknown;
   response: ZodResponseMeta | undefined;
+  /** The schemas that check its body, query or path. */
+  requests: z.ZodType[];
+}
+
+/** The schema of every validation pipe on the handler's parameters. */
+function requestSchemas(controller: object, handler: string): z.ZodType[] {
+  const args = (Reflect.getMetadata(ROUTE_ARGS_METADATA, controller, handler) ?? {}) as Record<
+    string,
+    { pipes?: unknown[] }
+  >;
+  return Object.values(args).flatMap(({ pipes = [] }) =>
+    pipes.flatMap((p) => (p instanceof ZodValidationPipe ? [p.schema as z.ZodType] : [])),
+  );
 }
 
 /** `/api/v1` + controller path + handler path, without double or trailing slashes. */
@@ -52,6 +67,7 @@ export function scanRoutes(app: NestExpressApplication): ScannedRoute[] {
           endpoint: read(ENDPOINT_ID),
           access: read(ACCESS),
           response: Reflect.getMetadata(ZOD_RESPONSE, handler) as ZodResponseMeta | undefined,
+          requests: requestSchemas(metatype, name),
         });
       }
     }

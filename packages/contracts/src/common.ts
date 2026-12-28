@@ -49,14 +49,17 @@ export const Litres = z.number().int().min(0);
 /** Money in USD with 2 decimals in API responses (D-20). */
 export const Usd = z.number();
 
+/**
+ * Text that PostgreSQL can hold or compare: without the NUL character, which it refuses (SEC-P6-05). Every text
+ * of a request needs it; security-attacks.e2e-spec.ts finds one that forgets it.
+ */
+export const noNul = (text: z.ZodString) =>
+  text.refine((v) => !v.includes('\0'), 'contains a character that is not allowed');
+
 /** Longer than every ID: 16 characters in the plan tables, 36 for a user or a log entry (SDD 6.1.3). */
 export const ID_MAX_LENGTH = 40;
 /** An ID in a request; one that names nothing is refused later, by its endpoint. */
-export const Id = z.string().min(1).max(ID_MAX_LENGTH);
-
-/** Text that PostgreSQL can hold or compare: without the NUL character, which it refuses (SEC-P6-05). */
-export const noNul = (text: z.ZodString) =>
-  text.refine((v) => !v.includes('\0'), 'contains a character that is not allowed');
+export const Id = noNul(z.string().min(1).max(ID_MAX_LENGTH));
 
 export const UserRef = z.object({ id: z.string(), full_name: z.string() });
 export type UserRef = z.infer<typeof UserRef>;

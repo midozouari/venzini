@@ -114,6 +114,7 @@ describe('what the query refuses or does not find', () => {
     [{ page_size: 201 }, 'page_size', undefined],
     [{ q: 'x'.repeat(81) }, 'q', undefined],
     [{ q: 'a\0b' }, 'q', 'Q: contains a character that is not allowed'],
+    [{ user: '\0' }, 'user', 'User: contains a character that is not allowed'],
     [{ station: 'ST001\0' }, 'station', 'Station: contains a character that is not allowed'],
   ])('%j → 400 ERR-VAL-02', async (query, field, message) => {
     const res = await get('', query as unknown as Filters);
@@ -141,7 +142,6 @@ describe('what the query refuses or does not find', () => {
     ['station', 'ST999'],
     ['user', "x' OR '1'='1"],
     ['user', 'sara.m'],
-    ['user', '\0'],
     ['user', '00000000-0000-4000-8000-000000000000'],
   ])('%s=%j finds nothing, and is no error', async (name, value) => {
     expect(await list({ [name]: value })).toEqual({ items: [], page: 1, page_size: 50, total: 0 });
