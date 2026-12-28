@@ -177,7 +177,7 @@ describe('API-11 on SC-01 (03 Nov 2026)', () => {
           risk: 'alg03-1.0.0',
           routing: 'alg04-1.1.0',
           cost: 'alg05-1.0.0',
-          templates: 'tpl-1.6.0',
+          templates: 'tpl-1.7.0',
         },
         login: 'sara.m',
       },
