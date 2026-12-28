@@ -4379,5 +4379,50 @@ Entry 132 – Phase 8 plan: connect, test, deliver
   ```
 
 * What Claude Code gave back (1–2 lines): `docs/phase-8-plan.md`: 7 builds for the ten tasks until Monday 28 Dec, every difference between the mock and the real API, a proposal for each open backlog item, the load, security and browser test plans, the test counts, and 9 questions. No code changed.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: the plan approved. Answers to the 9 questions: the real date; both addresses, 8080 plain and 8443 HTTPS; yes to 3, 4, 7 and 8; yes to the known limits; the people for the user test later; no to load tests on the laptop: all k6 tests run on GitHub Actions, started by hand. Two changes: B2 and B3 one after the other, and the calendar one day later.
 * How I verified it (tests, manual trace, diff): the plan compared by a script with every open line of the backlog and with the ten tasks; the counts on 5865dec: 1,874 tests in `pnpm test` (1,790 of the product, 84 of the lint rules and the agent guard) and 1,487 API tests, all run and passed today; 88 e2e tests in three browsers, listed today and run by CI on this commit, not again here. The gap between 1,857 and 1,790 explained from the CI logs of 23f9e42 and 8d33c56: the first report counted the 84, the second did not; 17 tests were added, none removed.
+
+
+Entry 133 – Phase 8, B1: the same answers on the mock and on the API
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-8-connect (last commit 652547d). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-8-plan.md first (sections 1.1, 1.2, 3.2, 3.6, 7 for check:same, 8, 9.2), then only the backlog lines and the files this build needs.
+
+  The plan is approved. My answers: 1 the real date; 2 both, 8080 plain and 8443 HTTPS; 3 yes; 4 yes; 5 yes, with these known limits; 6 I will look for the people, answer later; 7 yes; 8 yes; 9 no: all the k6 tests of B5 (load, stress, spike, soak) run on GitHub Actions, not on my laptop, started by hand, each in its own job, the short ones twice.
+  Two changes: B2 and B3 run one after the other; and the calendar moves by one day: tonight B1 and B2, Tuesday B3 to B5, Wednesday B6 then Phase 9, Thursday B7 and the release. Write the answers and the changes in the plan (sections 4, 8 and 9). Log this as Entry 133 (append only; fill the "accepted" line of Entry 132).
+
+  DIRECT BUILD of B1 only: "Same answers" (P8-T1).
+
+  ORDER
+  1. pnpm check:same, before anything else changes: one fingerprint for each of the 154 plans and each forecast (every station and fuel), kept in Git. Prove that it works: change one cost or one litre on purpose, see it fail and name the plan, then put it back.
+  2. PL-2211 leaves the seed, with the tests that used it.
+  3. The shared request table for all 23 endpoints, on both sides: status, error code, field, and the content of the good answers checked by the same schemas.
+  4. The mock follows the API: backlog items 20 to 24 of the plan, and the network differences of section 1.2.
+  5. Backlog items 12, 15 and 29.
+
+  POINTS I WILL CHECK
+  - A table: the 23 endpoints, how many cases each has, and that all of them pass on the mock and on the API. Refused cases too: no session, wrong role, wrong input, unknown ID, conflict where it exists.
+  - Every difference the new table finds that section 1.2 did not know, and which side was wrong. The API is right by default; if you think the API is wrong, compare with the SDD and tell me.
+  - Every remaining difference is written down with its reason, none is hidden by a weaker test.
+  - The five scripted scenes of the demo still work.
+  - NUL character: 400 with a clear message on every free-text field of every endpoint, and a test that finds a new text field that forgets it.
+  - Temporary tables: refused for venzini_app, on a new database and on mine; tell me if I have a command to run.
+  - check:same is identical at the end of the build: no plan and no forecast changed.
+  - No test is weakened or deleted without telling me why.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same and the FULL e2e tests, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), push, open the draft pull request of Phase 8, and watch its checks.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, test counts (the product's unit tests, the 84 others apart), coverage, commits, the CI result, new deviations, and anything done differently.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): one shared request table for all 23 endpoints (367 cases, run on the mock and on the real API, good answers read by the same strict schemas), `pnpm check:same` with 154 plans and 40 forecasts, PL-2211 out of the seed, the mock corrected to follow the API, a NUL character refused with 400 everywhere, no temporary tables for `venzini_app`.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same and the e2e tests in three browsers, one after the other; every GET answer of 30 days compared in full between the two sides; one litre, one cent and one forgotten text field changed on purpose, each found by its test, then put back.

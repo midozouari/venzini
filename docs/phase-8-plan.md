@@ -1,12 +1,12 @@
 # Phase 8 plan: connect, test, deliver
 
-Written on Sunday 27 December 2026, on `phase-8-connect` (from `main`, 5865dec). **Plan only: nothing is built yet.**
+Written on Sunday 27 December 2026, on `phase-8-connect` (from `main`, 5865dec). **Approved on Monday 28 December 2026**, with the answers of section 9.2 and two changes: B2 and B3 run one after the other, and the calendar moves by one day (section 8.1).
 Where this plan says "B3", it means Build 3 of section 8.
 
 ## The short version
 
 - **7 builds.** B1 to B6 make P8-T1 to P8-T8 and the first part of P8-T10, in one pull request. B7 makes the first part of P8-T9 on its own branch.
-- **It fits, but tightly.** The builds of Phase 7 took 1 h to 1 h 30 each, from commit to commit. Seven builds are about 10 to 13 hours of work over today and Monday, with Monday evening as the only reserve. The soak test runs tonight.
+- **It fits, but tightly.** The builds of Phase 7 took 1 h to 1 h 30 each, from commit to commit. Seven builds are about 10 to 13 hours of work, from Monday evening to Thursday, with Phase 9 in between and no free evening. All the k6 tests run on GitHub Actions, not on the laptop.
 - **Two tasks are cut in two, not dropped.** The clean-up of the forecast code (P8-T9) and the final numbers and tag (P8-T10) must wait for Phase 9.
 - **Three things nobody had written down** are in this plan: the real API runs on today's date while the data lives in November (Q1), the rate limits would count everybody as one computer behind nginx (section 1.4), and three SRS tests need people or a decision (section 6.3).
 
@@ -17,7 +17,7 @@ Where this plan says "B3", it means Build 3 of section 8.
 | P8-T9 | Every module except the forecast | `apps/api/src/forecast`, the backtest and the new model code. Phase 9 needs the backtest switches to compare the new model with fc-stat-1.0.0; cleaning them first would mean writing them again |
 | P8-T10 | README, installation guide, deviations, known limits, security report, quality report | The model's name and accuracy in every document, last test counts, a short repeat of the speed and security checks, the demo video, **the tag v1.0.0 (once, at the very end)** |
 
-The part after Phase 9 is one last build, about 1 h 30, on 30 December. Phase 9 starts on Tuesday 29 December.
+The part after Phase 9 is one last build, about 1 h 30, on Thursday 31 December, with B7 and the release. Phase 9 starts on Wednesday 30 December, after B6.
 
 ## 1. The state today
 
@@ -171,11 +171,13 @@ Size: S under 30 minutes, M about an hour, L more. **You decide; nothing is clos
 
 ### 4.1 The machine
 
-Your laptop: Intel i7-1355U (12 threads), 15.7 GB of memory, Windows 11, Docker 29. The SRS reference is 4 cores and 8 GB. So a separate `docker-compose.perf.yml` limits the three containers to **4 processors in all** (API 2, database 1.5, web 0.5) and keeps the 512 MB of the API and the database. k6 runs beside them, in its own container. The report says so: the load comes from the same laptop, so the results are a little pessimistic.
+**All the k6 tests (load, stress, spike, soak) run on GitHub Actions, never on the laptop.** They are started by hand (`workflow_dispatch`), each scenario in its own job, so each one has its own fresh machine. **Load, stress and spike run twice**, to see how much two runs differ; the soak test runs once.
+
+The SRS reference is 4 cores and 8 GB. `docker-compose.perf.yml` limits the three containers to **4 processors in all** (API 2, database 1.5, web 0.5) and keeps the 512 MB of the API and the database. k6 runs beside them, on the same GitHub machine, so the results are a little pessimistic. GitHub's machines are shared and not all equal: B5 writes down the processor and the memory of each job, and the report gives both runs, not the better one.
 
 ### 4.2 The scenarios
 
-**No document says how many people use Venzini at once.** Proposal (Q8): 20 as normal use, 100 as the extreme.
+**No document says how many people use Venzini at once.** Decided (Q8): 20 as normal use, 100 as the extreme.
 
 | Scenario | Users | Duration | What it shows |
 | --- | --- | --- | --- |
@@ -204,11 +206,11 @@ Each user makes at most 90 requests a minute: 70% reads (network, forecast, plan
 The product keeps its limits: 120 requests a minute per user, 10 logins a minute per address, 6 new plans a minute per user. The test adapts:
 
 - 100 test accounts, created in the test database only.
-- They log in once, 9 a minute (about 12 min), and the four scenarios reuse the sessions.
+- They log in once at the start of each job, 9 a minute (about 12 min for 100 accounts, 3 min for 20): two jobs share no machine, so no session either.
 - No user goes above 90 requests a minute, so a 429 in these scenarios counts as an error.
 - One separate check goes over each limit on purpose: that user gets 429, the others notice nothing.
 
-**The soak test can run while you are away.** It needs the laptop plugged in, no sleep mode, and nothing else heavy. One command starts it; it writes its report at the end, and stops by itself if the API dies.
+**The soak test runs without you and without the laptop.** One click starts it on GitHub; 4 h and the logins stay under the 6 h limit of a job. It keeps its report as a file of the run, and stops by itself if the API dies.
 
 ## 5. P8-T6: the 27 security items
 
@@ -344,20 +346,18 @@ T7 maps the numbers to ISO/IEC 25010. Defect density needs a count of defects: `
 
 ### 8.1 The calendar
 
+Moved by one day on 28 December. One build at a time, B2 and B3 included.
+
 | When | What |
 | --- | --- |
-| **Sunday, morning** | B1 |
-| **Sunday, afternoon** | B2 and B3 at the same time, in two chats, each in its own folder (a Git worktree) |
-| **Sunday, evening** | B4; the start of B5: load, stress and spike (about 50 min with the logins) |
-| **Sunday night, without you** | Soak test on the laptop (4 h). ZAP on GitHub |
-| **Monday, morning** | The end of B5: read the results, the 27-item report |
-| **Monday, midday** | B6: the phase review, its fixes, the documents, the merge |
-| **Monday, afternoon** | B7, its pull request, the merge |
-| **Monday, evening** | Reserve |
+| **Monday 28 December, evening** | B1, then B2 |
+| **Tuesday 29 December** | B3, B4, B5. The k6 tests and ZAP run on GitHub; the soak test (4 h) can go on in the night |
+| **Wednesday 30 December** | B6: the results of the soak test, the phase review, its fixes, the documents, the merge. Then Phase 9 |
+| **Thursday 31 December** | B7, its pull request, the merge; the second part of T9 and T10; the release, tag v1.0.0 |
 
-**At the same time:** B2 with B3 (different files; both touch `ci.yml` as little as possible); ZAP with anything; CI with anything. **Never at the same time:** two test suites on the laptop, or anything with the load tests: the numbers would be false.
+**At the same time:** the k6 tests, ZAP and CI with anything, since they don't use the laptop. **Never at the same time:** two builds, or two test suites on the laptop.
 
-**If we are late:** first the items 33 to 39 become known limits, then B7 moves to 29 December beside Phase 9 (it touches no forecast file). T1 to T8 don't move. I tell you as soon as a build is more than an hour late, not on Monday evening.
+**If we are late:** the items 33 to 39 become known limits first. T1 to T8 don't move. I tell you as soon as a build is more than an hour late.
 
 ## 9. Risks and questions
 
@@ -366,21 +366,23 @@ T7 maps the numbers to ISO/IEC 25010. Defect density needs a count of defects: `
 1. **B2 is the first real contact** between the pages and the API. Unknown differences will appear; T1 comes first to find most of them.
 2. **The page policy (CSP)** may break dialogs or the map: tried early in B3.
 3. **One API process per test** may be too slow or too heavy in CI. Fallback: one per test file, with the counters emptied by a restart.
-4. **B2 and B3 in parallel** means two merges into one branch, by me, with the full tests after the second.
-5. **The soak test fails in the night:** one repeat is possible on Monday night, after the deadline of this phase.
-6. **Two days without reserve before Phase 9.** The calendar has one free evening.
+4. **The soak test fails in the night of Tuesday:** one repeat is possible on Wednesday, beside Phase 9, because it runs on GitHub.
+5. **No reserve.** Phase 9 has Wednesday after B6; B7 and the release share the last day, 31 December.
+6. **GitHub's machines are shared:** two runs may differ. That is why the short tests run twice.
 
-### 9.2 Questions
+### 9.2 Questions and answers
 
-1. **Which date does the real Venzini use?** The sample data ends on 02 Nov 2026. *Recommended: the real date.* Everything works, because forecasts start from the last day of sales, but a decision made today is dated 27 Dec 2026 for a delivery of 03 Nov. The other way, a false date inside the server, would also falsify the decision log, the sessions and the locks.
-2. **HTTPS on your own computer?** The SDD asks for plain `http://localhost:8080` locally and HTTPS elsewhere; you asked for HTTPS and HSTS. *Recommended: both.* 8080 stays plain and answers only on this computer; 8443 is HTTPS with HSTS and a home-made certificate, so the browser shows a warning once. A real certificate needs a real address.
-3. **The old demo tests: keep them in one browser only?** *Recommended: yes,* Chrome on every change, all three before the release. The new tests on the real API run in all three.
-4. **T9 and T10 in two parts, around Phase 9, as in the table at the top?** *Recommended: yes.* v1.0.0 is then tagged once.
-5. **The backlog proposals of section 3, with four known limits (8, 9, 40, 41) and the purge: agreed?** *Recommended: yes.* Tell me the numbers you want to change.
-6. **Can you find 5 non-technical people for 10 minutes each, on 29 or 30 December?** The SRS asks for it, and AC-21 also waits for your signature. *Recommended: yes, even 3.* With fewer than 5 the report says so; I never invent a result.
-7. **TC-AI-05, 28 days against a simple rule: in Phase 9?** *Recommended: yes,* with the final model. It has no pass mark, only a difference to report.
-8. **20 users as normal use and 100 as the extreme?** *Recommended: yes.* No document gives a number.
-9. **Can the laptop stay on tonight for the soak test, 4 hours, plugged in and without sleep mode?** *Recommended: yes.*
+Answered on 28 December 2026.
+
+1. **Which date does the real Venzini use?** The sample data ends on 02 Nov 2026. *Recommended: the real date.* Everything works, because forecasts start from the last day of sales, but a decision made today is dated 27 Dec 2026 for a delivery of 03 Nov. The other way, a false date inside the server, would also falsify the decision log, the sessions and the locks. **Answer: the real date.**
+2. **HTTPS on your own computer?** The SDD asks for plain `http://localhost:8080` locally and HTTPS elsewhere; you asked for HTTPS and HSTS. *Recommended: both.* 8080 stays plain and answers only on this computer; 8443 is HTTPS with HSTS and a home-made certificate, so the browser shows a warning once. A real certificate needs a real address. **Answer: both, 8080 plain and 8443 HTTPS.**
+3. **The old demo tests: keep them in one browser only?** *Recommended: yes,* Chrome on every change, all three before the release. The new tests on the real API run in all three. **Answer: yes.**
+4. **T9 and T10 in two parts, around Phase 9, as in the table at the top?** *Recommended: yes.* v1.0.0 is then tagged once. **Answer: yes.**
+5. **The backlog proposals of section 3, with four known limits (8, 9, 40, 41) and the purge: agreed?** *Recommended: yes.* Tell me the numbers you want to change. **Answer: yes, with these known limits.**
+6. **Can you find 5 non-technical people for 10 minutes each, on 29 or 30 December?** The SRS asks for it, and AC-21 also waits for your signature. *Recommended: yes, even 3.* With fewer than 5 the report says so; I never invent a result. **Answer: open; the user looks for the people and answers later.**
+7. **TC-AI-05, 28 days against a simple rule: in Phase 9?** *Recommended: yes,* with the final model. It has no pass mark, only a difference to report. **Answer: yes.**
+8. **20 users as normal use and 100 as the extreme?** *Recommended: yes.* No document gives a number. **Answer: yes.**
+9. **Can the laptop stay on tonight for the soak test, 4 hours, plugged in and without sleep mode?** *Recommended: yes.* **Answer: no. All the k6 tests of B5 (load, stress, spike, soak) run on GitHub Actions, started by hand, each in its own job, the short ones twice.**
 
 ## 10. The number of tests today
 
