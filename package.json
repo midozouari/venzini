@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @venzini/web dev",
+    "dev:demo": "pnpm --filter @venzini/web dev:demo",
     "dev:api": "pnpm --filter @venzini/contracts build && pnpm --filter @venzini/contracts --filter @venzini/api --parallel --reporter-hide-prefix dev",
     "dev:api:pretty": "pnpm dev:api | pino-pretty",
     "start:api": "pnpm --filter @venzini/api start",
@@ -23,6 +24,7 @@
     "stack:health": "docker compose exec api wget -q -O - http://localhost:3000/api/v1/health",
     "stack:logs": "docker compose logs -f api",
     "build": "pnpm -r --if-present build",
+    "build:demo": "pnpm --filter @venzini/web build:demo",
     "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test && pnpm test:guard",
@@ -32,6 +34,7 @@
     "check:same": "pnpm --filter @venzini/api check:same",
     "size": "pnpm --filter @venzini/web size",
     "e2e": "pnpm --filter @venzini/e2e e2e",
+    "e2e:real": "pnpm --filter @venzini/e2e e2e:real",
     "demo:video": "pnpm --filter @venzini/demo-video demo:video",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

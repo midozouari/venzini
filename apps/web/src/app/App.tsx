@@ -8,8 +8,10 @@ import { PageLoading } from '@/components/ui/states';
 import { ErrorBoundary } from './ErrorBoundary';
 import { HomeRedirect, RequireRole, RequireSession } from './guards';
 import { IdleWatcher } from './IdleWatcher';
+import { OutdatedNotice } from './OutdatedNotice';
 import { SCREENS } from './routes';
 import { Shell } from './Shell';
+import { SlowNotice } from './SlowNotice';
 
 // Every page is its own chunk, loaded when its route opens (NFR-02, SDD 5.10.1).
 const StationsPage = lazy(() =>
@@ -74,7 +76,7 @@ function SessionLayout() {
   );
 }
 
-// The hidden developer toolbar exists only in MVP builds: v1 builds drop this import (SDD 7.1).
+// The hidden developer toolbar exists only in the demo build: the real one drops this import (SDD 7.1).
 const DevTools =
   import.meta.env.VITE_USE_MOCKS === 'true'
     ? lazy(() => import('@/features/dev/DevTools').then((m) => ({ default: m.DevTools })))
@@ -84,6 +86,8 @@ function Root() {
   return (
     <>
       <Outlet />
+      <OutdatedNotice />
+      <SlowNotice />
       {DevTools ? (
         <Suspense fallback={null}>
           <DevTools />

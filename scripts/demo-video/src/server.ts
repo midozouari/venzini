@@ -1,4 +1,4 @@
-// Builds the web app and serves the production preview build (with the mock API) for the recording.
+// Builds the demo (the web app with the mock API) and serves it for the recording.
 // Port 4174, so it never clashes with the end-to-end test server (4173).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { sleep } from './human';
@@ -7,7 +7,7 @@ export const PORT = 4174;
 const WIN = process.platform === 'win32';
 
 export function buildApp(root: string): void {
-  const r = spawnSync('pnpm', ['--filter', '@venzini/web', 'build'], {
+  const r = spawnSync('pnpm', ['--filter', '@venzini/web', 'build:demo'], {
     cwd: root,
     stdio: 'inherit',
     shell: WIN,
@@ -18,7 +18,7 @@ export function buildApp(root: string): void {
 export async function startPreview(root: string): Promise<{ url: string; stop: () => void }> {
   const child: ChildProcess = spawn(
     'pnpm',
-    ['--filter', '@venzini/web', 'preview', '--port', String(PORT), '--strictPort'],
+    ['--filter', '@venzini/web', 'preview:demo', '--port', String(PORT), '--strictPort'],
     { cwd: root, stdio: 'ignore', shell: WIN },
   );
   const url = `http://localhost:${PORT}`;

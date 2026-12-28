@@ -1,6 +1,7 @@
 # Continuous integration on every push to main and every pull request into main (SDD 8.1).
-# - web: lint, format, type-check, unit tests, build and page size budget (the MVP).
-# - e2e: the MVP end-to-end suite, one parallel job per browser (Chrome, Firefox, Edge; NFR-16), each
+# - web: lint, format, type-check, unit tests, build and page size budget of the real
+#   product (VITE_USE_MOCKS=false). One unit test builds both versions and proves the mock is only in the demo.
+# - e2e: the end-to-end suite of the demo (VITE_USE_MOCKS=true), one parallel job per browser (Chrome, Firefox, Edge; NFR-16), each
 #   building the app itself through the Playwright web server. Browsers are cached (Edge excepted).
 # - api: the v1 backend (P1-T8, P2-T8): lint, type-check, unit tests, database checks (migrations on a
 #   fresh database, schema drift, seed and second seed), API tests against a real PostgreSQL, coverage
@@ -112,7 +113,8 @@ jobs:
       - name: Page size budget (NFR-02, 250 kB gzipped per page)
         run: pnpm size
 
-  # The same full suite as before, split by browser so the three run at the same time.
+  # The demo suite, split by browser so the three run at the same time. Playwright runs `build:demo`, so the
+  # mock API answers; the full suite on the real API joins with P8-T4.
   e2e:
     name: E2E (${{ matrix.label }})
     runs-on: ubuntu-latest
@@ -170,7 +172,7 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: pnpm --filter @venzini/e2e exec playwright install-deps ${{ matrix.browser }}
 
-      - name: End-to-end tests (${{ matrix.label }})
+      - name: End-to-end tests of the demo (${{ matrix.label }})
         run: pnpm e2e --project=${{ matrix.project }}
 
       - name: Upload Playwright report

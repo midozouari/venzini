@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** "true" builds the MVP: Mock Service Worker answers /api/v1 in the browser (SDD 7). */
+  /** "true" builds the demo: Mock Service Worker answers /api/v1 in the browser (SDD 7). */
   readonly VITE_USE_MOCKS: string;
   /** First delivery day shown (YYYY-MM-DD); tomorrow when empty. */
   readonly VITE_DEFAULT_DELIVERY_DAY?: string;

@@ -1,5 +1,5 @@
-// The one place that talks to /api/v1 (SDD 5.2.3). In the MVP the mock service worker answers;
-// in v1 the real API does, with no change here (SDD 7.4).
+// The one place that talks to /api/v1 (SDD 5.2.3). In the product the real API answers; in the demo the
+// mock service worker does (SDD 7.1), with no change here.
 import {
   API_BASE_PATH,
   CORRELATION_HEADER,
@@ -8,6 +8,7 @@ import {
   ErrorBody,
 } from '@venzini/contracts';
 import type { z } from 'zod';
+import { sessionMark, setSessionMark } from './session-mark';
 
 /** A failed request, with the SRS 14.2 message to show next to the field or action (SDD 6.2). */
 export class ApiError extends Error {
@@ -26,11 +27,17 @@ export class ApiError extends Error {
 
 export const SESSION_EXPIRED_EVENT = 'vz:session-expired';
 
-/** Set once the user has a session, so a later 401 means "expired", not "never logged in". */
-let hadSession = false;
-export const markSession = (active: boolean) => {
-  hadSession = active;
+/** Several requests may fail together when a session ends: it is announced once. */
+let announced = false;
+/** The logged-in account, or null after a logout. */
+export const markSession = (userId: string | null) => {
+  announced = false;
+  setSessionMark(userId);
 };
+
+/** The login page, to come back to `next` after it; it says so when a session has expired. */
+export const loginPath = (next: string) =>
+  `/login?${sessionMark() ? 'expired=1&' : ''}next=${encodeURIComponent(next)}`;
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -40,10 +47,30 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
  */
 export const UNREACHABLE_CODE = 'CLIENT-UNREACHABLE';
 export const UNREACHABLE_MESSAGE = 'Venzini could not be reached. Please try again.';
+/** No answer in time. A change may have been saved all the same, so the message never says it was not. */
+export const TIMEOUT_CODE = 'CLIENT-TIMEOUT';
+export const TIMEOUT_READ_MESSAGE = 'Venzini takes too long to answer. Please try again.';
+export const TIMEOUT_WRITE_MESSAGE =
+  'Venzini took too long to answer, so we cannot tell if this was saved. Reload the page to check before you try again.';
+/** An answer of the API that this version of the pages cannot read. */
+export const UNREADABLE_CODE = 'CLIENT-UNREADABLE';
+export const UNREADABLE_MESSAGE =
+  'Venzini answered in a way this page does not understand. Reload the page and try again.';
+
+/**
+ * How long the browser waits. A read is quick; a plan may wait in the API's queue for about 50 s, and the
+ * proxy gives up after 75 s (docs/phase-8-plan.md, 1.4).
+ */
+const READ_TIMEOUT_MS = 30_000;
+const WRITE_TIMEOUT_MS = 80_000;
+
+/** When the API last answered: a request keeps the session alive on the server (NFR-22). */
+let lastAnswer = 0;
+export const lastAnswerAt = () => lastAnswer;
 
 /**
  * Optional repair step, run once when a request did not reach the API, before a single retry.
- * The MVP uses it to reconnect the browser mock API after the browser restarted its worker.
+ * The demo uses it to reconnect the browser mock API after the browser restarted its worker.
  */
 let recovery: (() => Promise<void>) | null = null;
 let recovering: Promise<void> | null = null;
@@ -59,14 +86,19 @@ async function recover(): Promise<void> {
   await recovering;
 }
 
-const unreachable = (status = 0, correlationId?: string) =>
-  new ApiError(status, UNREACHABLE_CODE, UNREACHABLE_MESSAGE, undefined, undefined, correlationId);
+const clientError = (code: string, message: string, status = 0, correlationId?: string) =>
+  new ApiError(status, code, message, undefined, undefined, correlationId);
+const unreachable = (status?: number, correlationId?: string) =>
+  clientError(UNREACHABLE_CODE, UNREACHABLE_MESSAGE, status, correlationId);
 
 async function send(method: Method, path: string, body: unknown): Promise<Response | null> {
   try {
     return await fetch(`${API_BASE_PATH}${path}`, {
       method,
       credentials: 'same-origin',
+      // Business data never goes into the browser's own cache.
+      cache: 'no-store',
+      signal: AbortSignal.timeout(method === 'GET' ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS),
       headers: {
         Accept: 'application/json',
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -74,7 +106,12 @@ async function send(method: Method, path: string, body: unknown): Promise<Respon
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
-  } catch {
+  } catch (e) {
+    if ((e as Partial<Error> | null)?.name === 'TimeoutError')
+      throw clientError(
+        TIMEOUT_CODE,
+        method === 'GET' ? TIMEOUT_READ_MESSAGE : TIMEOUT_WRITE_MESSAGE,
+      );
     return null;
   }
 }
@@ -82,41 +119,80 @@ async function send(method: Method, path: string, body: unknown): Promise<Respon
 /** Every answer of the Venzini API carries a correlation ID (SDD 5.6.1). */
 const fromApi = (res: Response | null): boolean => !!res?.headers.get(CORRELATION_HEADER);
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (15)
-export async function request<S extends z.ZodType>(
-  method: Method,
-  path: string,
-  options: { body?: unknown; schema?: S } = {},
-): Promise<z.infer<S>> {
-  let res = await send(method, path, options.body);
+/** The API's answer, after one repair when it was not reached (demo only). */
+async function answerOf(method: Method, path: string, body: unknown): Promise<Response> {
+  let res = await send(method, path, body);
   if (!fromApi(res) && recovery) {
     await recover();
-    res = await send(method, path, options.body);
+    res = await send(method, path, body);
   }
-  if (!res || !fromApi(res)) throw unreachable(res?.status ?? 0);
+  if (!res || !fromApi(res)) throw unreachable(res?.status);
+  return res;
+}
 
+/** The error of a refused request; an ended session is announced to the page. */
+function refusal(res: Response, data: unknown, correlationId: string | undefined): ApiError {
+  const parsed = ErrorBody.safeParse(data);
+  if (!parsed.success) return unreachable(res.status, correlationId);
+  const { code, message, field, details } = parsed.data.error;
+  if (code === 'ERR-AUTH-05' && sessionMark() && !announced) {
+    announced = true;
+    window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+  }
+  return new ApiError(res.status, code, message, field, details, correlationId);
+}
+
+interface Options<S extends z.ZodType> {
+  body?: unknown;
+  schema?: S;
+}
+
+async function exchange<S extends z.ZodType>(
+  method: Method,
+  path: string,
+  { body, schema }: Options<S>,
+): Promise<z.infer<S>> {
+  const res = await answerOf(method, path, body);
   const correlationId = res.headers.get(CORRELATION_HEADER) ?? undefined;
-  if (res.status === 204) return undefined as z.infer<S>;
-  const data: unknown = await res.json().catch(() => null);
-
-  if (!res.ok) {
-    const parsed = ErrorBody.safeParse(data);
-    const err = parsed.success
-      ? new ApiError(
-          res.status,
-          parsed.data.error.code,
-          parsed.data.error.message,
-          parsed.data.error.field,
-          parsed.data.error.details,
-          correlationId,
-        )
-      : unreachable(res.status, correlationId);
-    if (err.code === 'ERR-AUTH-05' && hadSession) {
-      hadSession = false;
-      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
-    }
-    throw err;
+  if (res.status === 204) {
+    lastAnswer = Date.now();
+    return undefined as z.infer<S>;
   }
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) throw refusal(res, data, correlationId);
+  lastAnswer = Date.now();
+  if (!schema) return data as z.infer<S>;
   // Responses are checked against the contract, so a drift shows up at once (SDD 7.1).
-  return options.schema ? options.schema.parse(data) : (data as z.infer<S>);
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) {
+    console.error(`${method} ${path}: unreadable answer`, parsed.error.issues);
+    throw clientError(UNREADABLE_CODE, UNREADABLE_MESSAGE, res.status, correlationId);
+  }
+  return parsed.data;
+}
+
+/** The writes on their way: the same one sent again (a double click) shares the first one's answer. */
+const underway = new Map<string, Promise<unknown>>();
+
+export function request<S extends z.ZodType>(
+  method: Method,
+  path: string,
+  options: Options<S> = {},
+): Promise<z.infer<S>> {
+  if (method === 'GET') return exchange(method, path, options);
+  const key = `${method} ${path} ${JSON.stringify(options.body)}`;
+  const same = underway.get(key);
+  if (same) return same as Promise<z.infer<S>>;
+  const sent = exchange(method, path, options).finally(() => underway.delete(key));
+  underway.set(key, sent);
+  return sent;
+}
+
+/**
+ * Tells the API that the user is still there: called while they work without sending anything (typing,
+ * reading), so that the server does not end the session of an active user.
+ */
+export async function keepSessionAlive(): Promise<void> {
+  // A failure needs no message here: an ended session is announced, and any other shows at the next action.
+  await exchange('GET', '/me', {}).catch(() => undefined);
 }

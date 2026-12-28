@@ -1,6 +1,19 @@
 import { formatMessage } from '@venzini/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, request, setApiRecovery, UNREACHABLE_CODE, UNREACHABLE_MESSAGE } from './client';
+import { z } from 'zod';
+import {
+  ApiError,
+  loginPath,
+  markSession,
+  request,
+  SESSION_EXPIRED_EVENT,
+  setApiRecovery,
+  TIMEOUT_READ_MESSAGE,
+  TIMEOUT_WRITE_MESSAGE,
+  UNREACHABLE_CODE,
+  UNREACHABLE_MESSAGE,
+  UNREADABLE_CODE,
+} from './client';
 
 const apiAnswer = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -12,6 +25,7 @@ const notFromApi = () => new Response('Not found', { status: 404 }); // e.g. the
 afterEach(() => {
   vi.restoreAllMocks();
   setApiRecovery(null);
+  markSession(null);
 });
 
 describe('API client (SDD 6.2)', () => {
@@ -49,5 +63,48 @@ describe('API client (SDD 6.2)', () => {
     setApiRecovery(repair);
     await Promise.allSettled([request('GET', '/a'), request('GET', '/b')]);
     expect(repair).toHaveBeenCalledTimes(1);
+  });
+
+  it('says that a change may have been saved when no answer came in time', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new DOMException('late', 'TimeoutError'));
+    await expect(request('GET', '/network')).rejects.toThrow(TIMEOUT_READ_MESSAGE);
+    await expect(request('POST', '/plans', { body: {} })).rejects.toThrow(TIMEOUT_WRITE_MESSAGE);
+  });
+
+  it('sends the same change once while it is on its way (double click)', async () => {
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => apiAnswer(200, { ok: true }));
+    const body = { decision: 'approve' };
+    const twice = [request('POST', '/d', { body }), request('POST', '/d', { body })];
+    expect(await Promise.all(twice)).toEqual([{ ok: true }, { ok: true }]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await request('POST', '/d', { body }); // the first one has ended: a new request
+    await Promise.all([request('POST', '/d', { body }), request('POST', '/d', { body: {} })]);
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it('names an answer that the page cannot read, instead of failing later', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(apiAnswer(200, { n: 'x' }));
+    await expect(
+      request('GET', '/n', { schema: z.object({ n: z.number() }) }),
+    ).rejects.toMatchObject({ code: UNREADABLE_CODE });
+  });
+
+  it('announces an ended session once, and only when there was one', async () => {
+    const expired = vi.fn();
+    window.addEventListener(SESSION_EXPIRED_EVENT, expired);
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      apiAnswer(401, { error: { code: 'ERR-AUTH-05', message: 'x' } }),
+    );
+    await request('GET', '/me').catch(() => undefined);
+    expect(expired).not.toHaveBeenCalled();
+    expect(loginPath('/planner?day=1')).toBe('/login?next=%2Fplanner%3Fday%3D1');
+    markSession('u-1');
+    await Promise.allSettled([request('GET', '/a'), request('GET', '/b')]);
+    expect(expired).toHaveBeenCalledTimes(1);
+    expect(loginPath('/')).toBe('/login?expired=1&next=%2F');
+    window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
   });
 });

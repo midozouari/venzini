@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// MVP end-to-end suite (SDD 8.1). Chrome, Firefox and Edge at 1366×768 (NFR-16).
+// The end-to-end suite of the demo (SDD 8.1): the pages on the browser mock, as in the MVP. Chrome, Firefox and Edge at 1366×768 (NFR-16).
 const viewport = { width: 1366, height: 768 };
-// The suite runs on the production MVP build (SDD 8.4, AC-21), served by `vite preview`.
+// It runs on the demo build (VITE_USE_MOCKS=true; SDD 8.4, AC-21), served by `vite preview`.
 const baseURL = 'http://localhost:4173';
 
 export default defineConfig({
@@ -23,7 +23,7 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      'pnpm --filter @venzini/web build && pnpm --filter @venzini/web preview --port 4173 --strictPort',
+      'pnpm --filter @venzini/web build:demo && pnpm --filter @venzini/web preview:demo --port 4173 --strictPort',
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
