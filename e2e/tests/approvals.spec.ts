@@ -41,7 +41,7 @@ test('demo 5: rejecting ST014 makes a new plan in which ST019 is served (FR-82)'
   );
   await expect(row(page, 'ST019')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Not served today' })).toContainText(
-    'ST014 is not served today',
+    'ST014: Not dispatched: the manager rejected this delivery.',
   );
 });
 

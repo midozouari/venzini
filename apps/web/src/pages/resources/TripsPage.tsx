@@ -6,6 +6,7 @@ import { CalendarClock, Route as RouteIcon, X } from 'lucide-react';
 import { useState } from 'react';
 import { ApiError } from '@/api/client';
 import { useMe, useTrips, useUpdateTrip } from '@/api/hooks';
+import { loadState } from '@/api/load-state';
 import { ContentArea } from '@/app/Shell';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
@@ -17,7 +18,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Panel, PanelLabel } from '@/components/ui/panel';
-import { EmptyState, Skeleton } from '@/components/ui/states';
+import { EmptyState, LoadFailed, Skeleton } from '@/components/ui/states';
 import { formatDay, formatGap, formatTime } from '@/lib/format';
 import { isoToTunis, tunisToIso } from '@/lib/time';
 import { cn } from '@/lib/utils';
@@ -47,12 +48,8 @@ export function TripsPage() {
 
         {trips.isPending ? (
           <Skeleton className="h-[420px] rounded-panel" />
-        ) : trips.isError ? (
-          <Panel className="mx-auto w-[520px]">
-            <EmptyState icon={RouteIcon} title="The trips could not be loaded">
-              {trips.error.message}
-            </EmptyState>
-          </Panel>
+        ) : loadState([trips]) === 'failed' ? (
+          <LoadFailed icon={RouteIcon} title="The trips could not be loaded" queries={[trips]} />
         ) : items.length === 0 ? (
           <Panel className="mx-auto w-[540px] animate-in fade-in-0 duration-200">
             <EmptyState icon={RouteIcon} title={`No trips for ${formatDay(day)}`}>

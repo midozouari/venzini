@@ -3,7 +3,13 @@
 // NFR-10), solid hairline grid. Hover or arrow keys show a crosshair and a tooltip. Uncertain
 // forecasts get a hatched band (Figure 42). Every value is also in the table view.
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { formatDayLong, formatDayShort, formatLitres, formatNumber } from '@/lib/format';
+import {
+  formatDayLong,
+  formatDayShort,
+  formatLitres,
+  formatNumber,
+  isTomorrow,
+} from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { linear, niceTicks } from './scale';
 
@@ -168,7 +174,7 @@ export function LineBandChart({
             ) : null,
           )}
 
-          {/* "Today": the last day with actual sales. */}
+          {/* The last day with actual sales: "Today" only when the forecast starts tomorrow. */}
           {lastActual && forecast.length > 0 ? (
             <g>
               <line
@@ -181,7 +187,7 @@ export function LineBandChart({
                 strokeWidth="1"
               />
               <text x={x(lastActual) + 6} y={M.top + 10} className="fill-muted text-caption">
-                Today
+                {isTomorrow(forecast[0]!.date) ? 'Today' : 'Last sales'}
               </text>
             </g>
           ) : null}

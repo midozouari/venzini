@@ -4,13 +4,14 @@ import type { ForecastTotals } from '@venzini/contracts';
 import { CircleCheck, LineChart, ListX } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useReference, useTotals } from '@/api/hooks';
+import { loadState } from '@/api/load-state';
 import { Callout } from '@/components/ui/callout';
 import { Panel, PanelLabel } from '@/components/ui/panel';
-import { EmptyState, Skeleton } from '@/components/ui/states';
+import { LoadFailed, Skeleton } from '@/components/ui/states';
 import { Segmented } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { ChartLegend, LineBandChart } from '@/features/charts/LineBandChart';
-import { formatDayLong, formatLitres, formatNumber } from '@/lib/format';
+import { formatDayLong, formatLitres, formatNumber, isTomorrow } from '@/lib/format';
 
 type Level = 'network' | 'warehouse';
 type Day = ForecastTotals['groups'][number]['days'][number];
@@ -68,6 +69,11 @@ const shareOf = (days: Day[]) => (date: string) => {
   ) : null;
 };
 
+const firstDay = (day: string | undefined) =>
+  !day || isTomorrow(day) ? 'Tomorrow' : formatDayLong(day);
+
+const notIncluded = (n: number) => `${n} ${n === 1 ? 'station' : 'stations'} not included`;
+
 // eslint-disable-next-line complexity -- MVP baseline P2-T8 (19)
 export function TotalsView({ levels, header }: { levels: Level[]; header?: ReactNode }) {
   const reference = useReference();
@@ -79,6 +85,8 @@ export function TotalsView({ levels, header }: { levels: Level[]; header?: React
   const [asTable, setAsTable] = useState(false);
   const fuelId = fuel ?? fuels[0]?.fuel_type_id ?? null;
   const totals = useTotals(level, fuelId);
+  const needed = [reference, totals];
+  const load = loadState(needed);
   const fuelName = fuels.find((f) => f.fuel_type_id === fuelId)?.name ?? '';
   const warehouseName = (id: string | null) =>
     reference.data?.warehouses.find((w) => w.warehouse_id === id)?.name ?? id ?? '';
@@ -122,14 +130,10 @@ export function TotalsView({ levels, header }: { levels: Level[]; header?: React
         </Panel>
       </div>
 
-      {totals.isPending ? (
+      {load === 'failed' ? (
+        <LoadFailed icon={LineChart} title="The totals could not be loaded" queries={needed} />
+      ) : load === 'loading' ? (
         <Skeleton className="h-[420px] rounded-panel" />
-      ) : totals.isError ? (
-        <Panel className="mx-auto w-[520px]">
-          <EmptyState icon={LineChart} title="The totals could not be loaded">
-            {totals.error.message}
-          </EmptyState>
-        </Panel>
       ) : (
         <>
           <div
@@ -155,7 +159,7 @@ export function TotalsView({ levels, header }: { levels: Level[]; header?: React
                   </PanelLabel>
                   <h2 className="text-section text-ink">{name}</h2>
                   <p className="mt-1 text-body text-muted">
-                    Tomorrow{' '}
+                    {firstDay(g.days[0]?.date)}{' '}
                     <span className="font-semibold text-ink">
                       {formatLitres(g.days[0]?.total_l ?? 0)}
                     </span>
@@ -188,7 +192,7 @@ export function TotalsView({ levels, header }: { levels: Level[]; header?: React
             )}
             {totals.data && totals.data.excluded_count > 0 ? (
               // A dispatcher gets only the count (D-17): no station is named.
-              <Callout icon={ListX} title={`${totals.data.excluded_count} stations not included`}>
+              <Callout icon={ListX} title={notIncluded(totals.data.excluded_count)}>
                 {totals.data.excluded.map((e) => `${e.station_id}: ${e.reason}`).join(' · ')}
               </Callout>
             ) : (

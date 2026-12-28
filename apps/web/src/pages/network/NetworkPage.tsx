@@ -162,7 +162,10 @@ export function NetworkPage() {
                     of {data.kpis.tankers_total}
                   </span>
                 </p>
-                <p className="text-caption text-muted">for {formatDay(day)}</p>
+                <p className="text-caption text-muted">
+                  {data.kpis.warehouse_stock.length === 0 ? 'no resources yet for' : 'for'}{' '}
+                  {formatDay(day)}
+                </p>
               </Panel>
               <Panel className="p-4 animate-in fade-in-0 slide-in-from-bottom-1 duration-300 [animation-delay:80ms]">
                 <PanelLabel>Warehouse stock</PanelLabel>
@@ -240,7 +243,7 @@ export function NetworkPage() {
                 </Button>
               </Panel>
             </>
-          ) : network.isError ? null : (
+          ) : network.error ? null : (
             [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36 rounded-panel" />)
           )}
         </section>
@@ -248,7 +251,7 @@ export function NetworkPage() {
 
       {/* Right column: the risk panel, full height. */}
       <Panel className="min-h-0 overflow-hidden animate-in fade-in-0 slide-in-from-right-2 duration-300">
-        {network.isError ? (
+        {network.error && !data ? (
           <EmptyState
             icon={CircleAlert}
             title="The network could not be loaded"

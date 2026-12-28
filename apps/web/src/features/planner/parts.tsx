@@ -3,7 +3,7 @@ import { fillTemplate, type PlanView, type Route, type Stop } from '@venzini/con
 import { CircleSlash } from 'lucide-react';
 import { useReference } from '@/api/hooks';
 import { RiskBadge } from '@/components/ui/risk-badge';
-import { formatLitres } from '@/lib/format';
+import { formatDay, formatLitres } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { routeClass } from './route-color';
 
@@ -65,23 +65,45 @@ export function DecisionChip({ status }: { status: Stop['decision_status'] }) {
 
 const RANK = { high: 0, medium: 1, low: 2 } as const;
 
-/** One line per unserved station, with its reason in full (FR-38, TPL-UNS-01). */
-export function unservedLines(view: PlanView) {
-  const seen = new Map<
+const REJECTED = fillTemplate('TPL-UNS-02', {});
+
+/** The whole sentence of one fuel left out: rejected, the station's only gap, or nothing served at all. */
+function unservedSentence(
+  u: PlanView['unserved'][number],
+  served: boolean,
+  fuelName: (id: string) => string,
+): string {
+  // TPL-UNS-02 is a full sentence: a rejected delivery is not promised for tomorrow (FR-82).
+  if (u.reason === REJECTED) return `${u.station_id}: ${REJECTED}`;
+  return served
+    ? fillTemplate('TPL-UNS-03', {
+        station: u.station_id,
+        fuel: fuelName(u.fuel_type_id),
+        reason: u.reason,
+      })
+    : fillTemplate('TPL-UNS-01', { station: u.station_id, reason: u.reason });
+}
+
+/** One line per unserved station, with its reason in full (FR-38). */
+export function unservedLines(view: PlanView, fuelName: (id: string) => string) {
+  const served = new Set(
+    view.routes
+      .flatMap((r) => r.stops)
+      .filter((s) => s.decision_status !== 'rejected' && s.quantities.some((q) => q.final_l > 0))
+      .map((s) => s.station_id),
+  );
+  const lines = new Map<
     string,
-    { station_id: string; risk: PlanView['unserved'][number]['risk_level']; reason: string }
+    { station_id: string; risk: PlanView['unserved'][number]['risk_level']; sentence: string }
   >();
-  // One line per station and reason (the list is per fuel): it shows the station's highest risk.
+  // The list is per fuel: two fuels with the same sentence make one line, with the highest risk.
   for (const u of view.unserved) {
-    const key = `${u.station_id}|${u.reason}`;
-    const line = seen.get(key);
-    if (!line) seen.set(key, { station_id: u.station_id, risk: u.risk_level, reason: u.reason });
+    const sentence = unservedSentence(u, served.has(u.station_id), fuelName);
+    const line = lines.get(sentence);
+    if (!line) lines.set(sentence, { station_id: u.station_id, risk: u.risk_level, sentence });
     else if (RANK[u.risk_level] < RANK[line.risk]) line.risk = u.risk_level;
   }
-  return [...seen.values()].map((u) => ({
-    ...u,
-    sentence: fillTemplate('TPL-UNS-01', { station: u.station_id, reason: u.reason }),
-  }));
+  return [...lines.values()];
 }
 
 export function UnservedList({
@@ -93,18 +115,21 @@ export function UnservedList({
   selected?: string | null;
   className?: string;
 }) {
-  const lines = unservedLines(view);
+  const lines = unservedLines(view, useFuelName());
   if (lines.length === 0) return null;
   return (
     <section aria-label="Not served today" className={className}>
-      <h2 className="flex items-center gap-2 text-body font-semibold text-ink">
+      <h2 className="flex flex-wrap items-center gap-x-2 text-body font-semibold text-ink">
         <CircleSlash aria-hidden className="size-4" />
         Not served today ({new Set(lines.map((l) => l.station_id)).size})
+        <span className="whitespace-nowrap text-caption font-normal text-muted">
+          for {formatDay(view.plan.delivery_day)}
+        </span>
       </h2>
       <ul className="mt-1.5 flex flex-col gap-1.5">
         {lines.map((l) => (
           <li
-            key={`${l.station_id}-${l.reason}`}
+            key={l.sentence}
             className={cn(
               'rounded-control bg-cream px-3 py-2 text-caption text-ink transition-shadow duration-200',
               selected === l.station_id && 'ring-2 ring-navy-900',

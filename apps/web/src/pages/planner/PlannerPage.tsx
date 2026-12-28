@@ -2,7 +2,7 @@
 // stop lists, where every edit happens. Right: the route map card, the centerpiece, with the impact
 // of the changes under it. The browser never computes a business value: during an edit it only
 // shows the new order and greys the numbers until the server answers (SDD 5.5).
-import { formatMessage, type EditRequest, type PlanRisk, type Stop } from '@venzini/contracts';
+import { formatMessage, type EditRequest, type PlanRisk } from '@venzini/contracts';
 import type { Map as LeafletMap } from 'leaflet';
 import {
   CalendarCheck,
@@ -21,15 +21,17 @@ import {
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useEditPlan, useGeneratePlan, useNetwork, usePlanOfDay } from '@/api/hooks';
+import { loadState } from '@/api/load-state';
 import { ContentArea } from '@/app/Shell';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { Panel } from '@/components/ui/panel';
-import { EmptyState, Skeleton } from '@/components/ui/states';
-import { highlightOf, overloads, previewEdit } from '@/features/planner/edit';
+import { EmptyState, LoadFailed, Skeleton } from '@/components/ui/states';
+import { findStation, highlightOf, overloads, previewEdit } from '@/features/planner/edit';
 import { MoveDialog, QuantityDialog } from '@/features/planner/EditDialogs';
 import { ImpactBar, ResetButton } from '@/features/planner/ImpactBar';
 import { RouteSwatch, UnservedList } from '@/features/planner/parts';
+import { HoursCountedFrom, PlanNoteButton } from '@/features/planner/PlanNotes';
 import { RouteList } from '@/features/planner/RouteList';
 import { formatDay } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -46,7 +48,8 @@ export function PlannerPage() {
   const network = useNetwork(day);
   const generate = useGeneratePlan(day);
 
-  if (plan.isPending || network.isPending)
+  const load = loadState([plan, network]);
+  if (load === 'loading')
     return (
       <div className="absolute inset-0 grid grid-cols-[400px_minmax(0,1fr)] gap-[var(--vz-gap)] pb-[var(--vz-gap)] pl-[var(--vz-safe-left)] pr-[var(--vz-gap)] pt-[var(--vz-safe-top)]">
         <Skeleton className="rounded-panel" />
@@ -54,27 +57,14 @@ export function PlannerPage() {
       </div>
     );
 
-  if (plan.isError || network.isError)
+  if (load === 'failed' || !network.data)
     return (
       <ContentArea>
-        <Panel className="mx-auto mt-10 w-[520px]">
-          <EmptyState
-            icon={ClipboardList}
-            title="The plan could not be loaded"
-            action={
-              <Button
-                onClick={() => {
-                  void plan.refetch();
-                  void network.refetch();
-                }}
-              >
-                Try again
-              </Button>
-            }
-          >
-            {(plan.error ?? network.error)?.message}
-          </EmptyState>
-        </Panel>
+        <LoadFailed
+          icon={ClipboardList}
+          title="The plan could not be loaded"
+          queries={[plan, network]}
+        />
       </ContentArea>
     );
 
@@ -130,8 +120,9 @@ function Planner({
   const [selected, setSelected] = useState<string | null>(params.get('station'));
   const [tanker, setTanker] = useState<string | null>(null);
   const [riskId, setRiskId] = useState<string | null>(null);
-  const [moving, setMoving] = useState<Stop | null>(null);
-  const [quantity, setQuantity] = useState<{ stop: Stop; fuel: string } | null>(null);
+  // The dialogs remember the station: an edit, also someone else's, gives the stops new IDs.
+  const [moving, setMoving] = useState<string | null>(null);
+  const [quantity, setQuantity] = useState<{ station: string; fuel: string } | null>(null);
   const [quantityError, setQuantityError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [tilesFailed, setTilesFailed] = useState(false);
@@ -163,6 +154,8 @@ function Planner({
   const risk = view.risks.find((r) => r.risk_id === riskId) ?? null;
   const highlight = highlightOf(risk);
   const blocking = overloads(view)[0];
+  const movingStop = moving ? findStation(base, moving)?.stop : undefined;
+  const quantityStop = quantity ? findStation(base, quantity.station)?.stop : undefined;
 
   const run = (e: EditRequest, after?: () => void) => {
     if (pending) return;
@@ -174,7 +167,8 @@ function Planner({
         onSuccess: () => after?.(),
         onError: (err) => {
           if (e.kind === 'quantity') setQuantityError(err.message);
-          else setNotice({ tone: 'alert', text: err.message });
+          // A quantity's message is in its dialog, unless the new plan has no such stop any more.
+          setNotice({ tone: 'alert', text: err.message });
         },
       },
     );
@@ -192,11 +186,16 @@ function Planner({
       >
         <div className="flex items-start justify-between gap-3 px-5 pb-3 pt-4">
           <div>
-            <h2 className="text-section text-ink">Routes</h2>
+            {/* The notes take no height of their own: the route list needs it to drag a delivery. */}
+            <div className="flex items-baseline gap-3">
+              <h2 className="text-section text-ink">Routes</h2>
+              <PlanNoteButton view={base} />
+            </div>
             <p className="text-caption text-muted">
               {view.routes.length} routes · {view.routes.reduce((n, r) => n + r.stops.length, 0)}{' '}
               stops · version {base.plan.version}
             </p>
+            <HoursCountedFrom day={day} />
           </div>
           {readOnly ? null : (
             <ResetButton
@@ -220,14 +219,21 @@ function Planner({
                   size="sm"
                   className="mt-2"
                   disabled={generate.isPending}
-                  onClick={() => generate.mutate()}
+                  onClick={() => {
+                    setNotice(null);
+                    generate.mutate(undefined, {
+                      onSuccess: () =>
+                        setNotice({ tone: 'status', text: 'New optimal plan made.' }),
+                      onError: (e) => setNotice({ tone: 'alert', text: e.message }),
+                    });
+                  }}
                 >
-                  Make a new plan
+                  {generate.isPending ? 'Calculating the plan…' : 'Make a new plan'}
                 </Button>
               )}
             </Callout>
           ) : null}
-          {notice ? (
+          {notice && !quantityStop ? (
             <div
               role={notice.tone}
               className="flex items-start gap-3 rounded-panel border border-navy-900/30 bg-note-strong px-4 py-3 text-body text-ink animate-in fade-in-0 duration-200"
@@ -261,10 +267,10 @@ function Planner({
               onEdit: (e) => run(e),
               onRefused: (warehouse) =>
                 setNotice({ tone: 'alert', text: formatMessage('WARN-EDIT-01', { warehouse }) }),
-              onMoveTo: setMoving,
+              onMoveTo: (stop) => setMoving(stop.station_id),
               onQuantity: (stop, fuel) => {
                 setQuantityError(null);
-                setQuantity({ stop, fuel });
+                setQuantity({ station: stop.station_id, fuel });
               },
             }}
           />
@@ -417,10 +423,11 @@ function Planner({
         />
       </div>
 
-      {moving ? (
+      {movingStop ? (
         <MoveDialog
           view={base}
-          stop={moving}
+          key={movingStop.stop_id}
+          stop={movingStop}
           onClose={() => setMoving(null)}
           onMove={(e) => {
             setMoving(null);
@@ -428,10 +435,10 @@ function Planner({
           }}
         />
       ) : null}
-      {quantity ? (
+      {quantity && quantityStop ? (
         <QuantityDialog
           view={base}
-          stop={quantity.stop}
+          stop={quantityStop}
           fuel={quantity.fuel}
           saving={pending}
           error={quantityError}
@@ -442,7 +449,7 @@ function Planner({
               setQuantity(null);
               setNotice({
                 tone: 'status',
-                text: `New optimal plan made with the changed quantity for ${quantity.stop.station_id}.`,
+                text: `New optimal plan made with the changed quantity for ${quantity.station}.`,
               });
             });
           }}

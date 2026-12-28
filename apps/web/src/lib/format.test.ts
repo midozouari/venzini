@@ -6,6 +6,8 @@ import {
   formatDayShort,
   formatGap,
   formatHours,
+  isTomorrow,
+  lowerFirst,
   formatInstant,
   formatLitres,
   formatSignedPct,
@@ -29,6 +31,22 @@ describe('formats (NFR-31)', () => {
   it('writes hours to stockout, or "More than 7 days"', () => {
     expect(formatHours(14)).toBe('14 h');
     expect(formatHours(null)).toBe('More than 7 days');
+  });
+
+  it('rounds the hours down: a high-risk tank with 23.9 h never reads "24 h"', () => {
+    expect(formatHours(23.9)).toBe('23 h');
+    expect(formatHours(1)).toBe('1 h');
+    expect(formatHours(0.9)).toBe('Less than 1 h');
+    expect(formatHours(0)).toBe('Less than 1 h');
+  });
+
+  it('says "tomorrow" only on the day before', () => {
+    expect(isTomorrow('2026-11-03', new Date('2026-11-02T12:00:00Z'))).toBe(true);
+    expect(isTomorrow('2026-11-03', new Date('2026-12-28T12:00:00Z'))).toBe(false);
+  });
+
+  it('keeps the names of a sentence placed after a colon', () => {
+    expect(lowerFirst('No Diesel tank level')).toBe('no Diesel tank level');
   });
 
   it('writes an instant as time and date in Tunis', () => {

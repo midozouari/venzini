@@ -165,6 +165,7 @@ test('the manager edits a delivery window; a window that closes before it opens 
   page,
 }) => {
   await login(page, 'sara.m');
+  await expect(page).toHaveURL(/\/network$/); // the login page's own jump would undo an earlier one
   await clientNav(page, '/admin/stations');
   await page.getByRole('button', { name: 'Edit ST012 Westside Terminal' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit ST012 Westside Terminal' });

@@ -5,13 +5,21 @@ import type { DecisionEntry, PlanLabel } from '@venzini/contracts';
 import { ChevronDown, Eye, FileQuestion } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { useDecision } from '@/api/hooks';
+import { Button } from '@/components/ui/button';
 import { RiskBadge } from '@/components/ui/risk-badge';
 import { SidePanel } from '@/components/ui/side-panel';
 import { EmptyState, Skeleton } from '@/components/ui/states';
 import { DecisionChip, useFuelName } from '@/features/planner/parts';
-import { formatCostDiff, formatDay, formatInstant, formatTime, formatUsd } from '@/lib/format';
+import {
+  formatCostDiff,
+  formatDay,
+  formatInstant,
+  formatLitres,
+  formatTime,
+  formatUsd,
+} from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { compareSnapshots, snapshotStationName } from './history';
+import { compareSnapshots, snapshotStationName, snapshotTrips, type SnapshotTrip } from './history';
 
 export const PLAN_LABEL: Record<PlanLabel, string> = {
   'as recommended': 'As recommended',
@@ -72,13 +80,19 @@ export function EntryPanel({
           <Skeleton className="h-40" />
           <Skeleton className="h-24" />
         </div>
-      ) : entry.isError ? (
-        <EmptyState icon={FileQuestion} title="This entry could not be loaded">
+      ) : entry.error && !e ? (
+        <EmptyState
+          icon={FileQuestion}
+          title="This entry could not be loaded"
+          action={<Button onClick={() => entry.refetch()}>Try again</Button>}
+        >
           {entry.error.message}
         </EmptyState>
       ) : !e ? (
         <EmptyState icon={FileQuestion} title="We couldn't find this decision.">
-          It may belong to an earlier session of the demo.
+          {import.meta.env.VITE_USE_MOCKS === 'true'
+            ? 'It may belong to an earlier session of the demo.'
+            : 'Check the address, or open the decision from the list.'}
         </EmptyState>
       ) : (
         <EntryDetail entry={e} />
@@ -155,6 +169,7 @@ function EntryDetail({ entry: e }: { entry: DecisionEntry }) {
         ) : (
           <p className="text-body text-muted">The recorded versions can't be shown.</p>
         )}
+        {e.scope === 'plan' ? <Trips trips={snapshotTrips(e.final_version)} /> : null}
       </Section>
 
       <Section title="Edits">
@@ -230,8 +245,50 @@ function EntryDetail({ entry: e }: { entry: DecisionEntry }) {
   );
 }
 
+/** The trips of a whole plan, one click away. */
+function Trips({ trips }: { trips: SnapshotTrip[] }) {
+  if (trips.length === 0) return null;
+  return (
+    <details className="group mt-3 rounded-control bg-cream px-4 py-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between rounded-control text-body font-medium text-ink [&::-webkit-details-marker]:hidden">
+        Trips of the final version ({trips.length})
+        <ChevronDown
+          aria-hidden
+          className="size-4 text-muted transition-transform duration-200 ease-vz group-open:rotate-180"
+        />
+      </summary>
+      <ul className="mt-3 flex flex-col gap-4">
+        {trips.map((t) => (
+          <li key={`${t.tanker_id}/${t.trip_no}`} className="text-caption text-ink">
+            <p className="font-semibold">
+              {t.tanker_id}
+              {t.trip_no > 1 ? ` · trip ${t.trip_no}` : ''} · {t.driver_name}
+            </p>
+            <p className="tabular-nums text-muted">
+              {t.warehouse_name} · {formatTime(t.est_departure)}–{formatTime(t.est_return)} ·{' '}
+              {formatLitres(t.litres)}
+            </p>
+            <ol className="mt-1.5 flex flex-col gap-1">
+              {t.stops.map((s) => (
+                <li key={s.station_id} className="tabular-nums">
+                  {formatTime(s.est_arrival)} · {s.station_id} {s.station_name}
+                  {s.decision_status === 'rejected' ? ' · rejected' : ''}
+                </li>
+              ))}
+            </ol>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 const VERSION_LABEL: Record<string, string> = {
   resource_version: 'Resources',
+  data_version: 'Sales data',
+  risk: 'Risk rules',
+  routing: 'Route planning',
+  cost: 'Cost rules',
   forecast: 'Forecast model',
   templates: 'Message templates',
 };

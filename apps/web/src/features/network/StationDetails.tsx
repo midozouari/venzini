@@ -1,15 +1,16 @@
 // Station details (UC-03 step 3, FR-16): tank levels in litres and %, safety stock, risk per fuel
 // and the reason. Opened from a marker or a list row; Esc goes back to the list.
 import type { Network } from '@venzini/contracts';
-import { ArrowLeft, ChartLine, ClipboardList, MapPinOff } from 'lucide-react';
+import { ArrowLeft, ChartLine, ClipboardList } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { RiskBadge } from '@/components/ui/risk-badge';
+import { useFuelName } from '@/features/planner/parts';
 import { formatHours, formatInstant, formatLitres } from '@/lib/format';
+import { DataGap } from './DataGap';
 
 type Station = Network['stations'][number];
-const FUEL: Record<string, string> = { P95: 'Petrol 95', DIESEL: 'Diesel' };
 
 export function StationDetails({
   station,
@@ -22,6 +23,7 @@ export function StationDetails({
   day: string;
   onClose: () => void;
 }) {
+  const fuelName = useFuelName();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
@@ -31,7 +33,6 @@ export function StationDetails({
   }, [station.station_id, onClose]);
 
   const warehouse = network.warehouses.find((w) => w.warehouse_id === station.serving_warehouse_id);
-  const unavailable = network.data_unavailable.find((d) => d.station_id === station.station_id);
 
   return (
     <section
@@ -62,13 +63,12 @@ export function StationDetails({
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 py-4">
-        {!station.data_available ? (
-          <p className="flex items-start gap-2 rounded-control bg-navy-tint px-4 py-3 text-body text-ink">
-            <MapPinOff aria-hidden className="mt-0.5 size-4 shrink-0" />
-            Data unavailable for {station.station_id}
-            {unavailable ? `: ${unavailable.reason.toLowerCase()}` : ''}.
-          </p>
-        ) : null}
+        <DataGap
+          network={network}
+          stationId={station.station_id}
+          className="mb-4 items-start gap-2 rounded-control bg-navy-tint px-4 py-3 text-body"
+          iconClassName="size-4"
+        />
         <ul className="flex flex-col gap-4">
           {station.tanks.map((t) => {
             const alert = network.alerts.find(
@@ -79,9 +79,7 @@ export function StationDetails({
             return (
               <li key={t.fuel_type_id} className="rounded-panel border border-line bg-cream/50 p-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-body font-semibold text-ink">
-                    {FUEL[t.fuel_type_id] ?? t.fuel_type_id}
-                  </h3>
+                  <h3 className="text-body font-semibold text-ink">{fuelName(t.fuel_type_id)}</h3>
                   {t.risk_level ? (
                     <RiskBadge level={t.risk_level} suffix={formatHours(t.hours_to_stockout)} />
                   ) : null}

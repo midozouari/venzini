@@ -18,6 +18,7 @@ import {
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { usePlanDecision, usePlanOfDay, useStopDecision } from '@/api/hooks';
+import { loadState } from '@/api/load-state';
 import { ContentArea } from '@/app/Shell';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
@@ -30,16 +31,24 @@ import {
 } from '@/components/ui/dialog';
 import { Panel } from '@/components/ui/panel';
 import { RiskBadge } from '@/components/ui/risk-badge';
-import { EmptyState, Skeleton } from '@/components/ui/states';
-import { findStop, overloads } from '@/features/planner/edit';
+import { EmptyState, LoadFailed, Skeleton } from '@/components/ui/states';
+import { findStop, overloads, routeKey } from '@/features/planner/edit';
 import { DecisionChip, LitresLine, RouteSwatch, UnservedList } from '@/features/planner/parts';
-import { formatDay, formatHours, formatTime } from '@/lib/format';
+import { HoursCountedFrom, PlanNoteList } from '@/features/planner/PlanNotes';
+import { formatDay, formatHours, formatTime, lowerFirst } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useDayStore } from '@/stores/day';
 
 const RISK_WORD = { high: 'high', medium: 'medium', low: 'low' } as const;
 
-type Result = { tone: 'status' | 'alert'; text: string; trips?: boolean } | null;
+type Lost = NonNullable<StopDecisionResponse['replan']>['no_longer_served'];
+type Result = {
+  tone: 'status' | 'alert';
+  text: string;
+  trips?: boolean;
+  /** Approved deliveries that the plan made after a rejection no longer has. */
+  lost?: Lost;
+} | null;
 
 export function ApprovalsPage() {
   const day = useDayStore((s) => s.day);
@@ -52,16 +61,8 @@ export function ApprovalsPage() {
           <Skeleton className="h-24 rounded-panel" />
           <Skeleton className="h-[420px] rounded-panel" />
         </div>
-      ) : plan.isError ? (
-        <Panel className="mx-auto mt-10 w-[520px]">
-          <EmptyState
-            icon={ClipboardList}
-            title="The plan could not be loaded"
-            action={<Button onClick={() => plan.refetch()}>Try again</Button>}
-          >
-            {plan.error.message}
-          </EmptyState>
-        </Panel>
+      ) : loadState([plan]) === 'failed' ? (
+        <LoadFailed icon={ClipboardList} title="The plan could not be loaded" queries={[plan]} />
       ) : !plan.data ? (
         <Panel className="mx-auto mt-10 w-[540px] animate-in fade-in-0 duration-200">
           <EmptyState
@@ -89,8 +90,10 @@ export function ApprovalsPage() {
 function Approvals({ day, view }: { day: string; view: PlanView }) {
   const stopDecision = useStopDecision(day);
   const planDecision = usePlanDecision(day);
-  const [result, setResult] = useState<Result>(null);
-  const [rejecting, setRejecting] = useState<Stop | null>(null);
+  const [outcome, setResult] = useState<Result>(null);
+  // The station, not the stop: a new plan gives the stops new IDs.
+  const [rejecting, setRejecting] = useState<string | null>(null);
+  const [rejectError, setRejectError] = useState<string | null>(null);
   const [all, setAll] = useState<'approve_all' | 'reject_all' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -104,6 +107,14 @@ function Approvals({ day, view }: { day: string; view: PlanView }) {
     : undefined;
   const working = stopDecision.isPending || planDecision.isPending;
   const version = view.plan.version;
+  const rejectStop = pending.find((s) => s.station_id === rejecting);
+  // The error stays in the dialog with the note, unless there is nothing to reject any more.
+  const result: Result =
+    rejectError && !rejectStop ? { tone: 'alert', text: rejectError } : outcome;
+  const closeReject = () => {
+    setRejecting(null);
+    setRejectError(null);
+  };
 
   const approve = (stop: Stop) => {
     setResult(null);
@@ -129,6 +140,7 @@ function Approvals({ day, view }: { day: string; view: PlanView }) {
 
   const reject = (stop: Stop, note: string) => {
     setResult(null);
+    setRejectError(null);
     setBusy(stop.stop_id);
     stopDecision.mutate(
       {
@@ -139,9 +151,14 @@ function Approvals({ day, view }: { day: string; view: PlanView }) {
       {
         onSuccess: (r) => {
           setRejecting(null);
-          setResult({ tone: 'status', text: replanSummary(r), trips: r.plan.status === 'decided' });
+          setResult({
+            tone: 'status',
+            text: `${replanSummary(r)}${r.plan.status === 'decided' ? ` Plan for ${formatDay(day)} decided.` : ''}`,
+            trips: r.plan.status === 'decided',
+            lost: r.replan?.no_longer_served,
+          });
         },
-        onError: (e) => setResult({ tone: 'alert', text: e.message }),
+        onError: (e) => setRejectError(e.message),
         onSettled: () => setBusy(null),
       },
     );
@@ -180,6 +197,7 @@ function Approvals({ day, view }: { day: string; view: PlanView }) {
             {stops.length} recommended actions for {formatDay(day)} · {pending.length} pending ·
             version {version}
           </p>
+          <HoursCountedFrom day={day} />
           <p
             aria-label="Risk levels"
             className="mt-2 flex items-center gap-2 text-caption text-muted"
@@ -251,7 +269,7 @@ function Approvals({ day, view }: { day: string; view: PlanView }) {
           ) : (
             <Check aria-hidden className="mt-0.5 size-4 shrink-0" />
           )}
-          <p className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1">
             {result.text}
             {result.trips ? (
               <>
@@ -261,11 +279,24 @@ function Approvals({ day, view }: { day: string; view: PlanView }) {
                 </Link>
               </>
             ) : null}
-          </p>
+            {result.lost?.length ? (
+              <ul aria-label="No longer served" className="mt-2 flex flex-col gap-1.5">
+                {result.lost.map((l) => (
+                  <li key={l.station_id} className="flex items-center gap-2">
+                    <RiskBadge level={l.risk_level} />
+                    {l.station_id} was approved, but the new plan no longer serves it.
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
           <button
             type="button"
             aria-label="Dismiss"
-            onClick={() => setResult(null)}
+            onClick={() => {
+              setResult(null);
+              closeReject();
+            }}
             className="rounded-control p-0.5 text-muted hover:text-ink"
           >
             <X aria-hidden className="size-4" />
@@ -279,33 +310,40 @@ function Approvals({ day, view }: { day: string; view: PlanView }) {
             .filter((r) => r.stops.length > 0)
             .map((route) => (
               <RouteGroup
-                key={route.route_id}
+                key={routeKey(route)}
                 route={route}
                 view={view}
                 decided={decided}
                 busy={busy}
                 working={working}
                 onApprove={approve}
-                onReject={setRejecting}
+                onReject={(s) => setRejecting(s.station_id)}
               />
             ))}
         </div>
-        <Panel className="sticky top-0 p-5">
+        <Panel className="sticky top-0 flex flex-col gap-5 p-5">
           {view.unserved.length > 0 ? (
             <UnservedList view={view} />
           ) : (
-            <p className="text-body text-muted">Every station that needs fuel is served.</p>
+            <p className="text-body text-muted">
+              {view.data_unavailable.length === 0
+                ? 'Every station that needs fuel is served.'
+                : 'Every station that needs fuel is served, except those without data.'}
+            </p>
           )}
+          <PlanNoteList view={view} />
         </Panel>
       </div>
 
-      {rejecting ? (
+      {rejectStop ? (
         <RejectDialog
-          stop={rejecting}
+          stop={rejectStop}
           day={day}
+          routeEdits={view.plan.kind === 'edited'}
+          error={rejectError}
           working={stopDecision.isPending}
-          onClose={() => setRejecting(null)}
-          onReject={(note) => reject(rejecting, note)}
+          onClose={closeReject}
+          onReject={(note) => reject(rejectStop, note)}
         />
       ) : null}
       {all ? (
@@ -372,7 +410,7 @@ function RouteGroup({
       <ul className="flex flex-col">
         {route.stops.map((s) => (
           <ActionRow
-            key={s.stop_id}
+            key={s.station_id}
             stop={s}
             route={route}
             view={view}
@@ -494,7 +532,8 @@ function ActionRow({
         >
           <p>{s.reason}</p>
           <p className="mt-1 text-muted">
-            Priority {s.priority_rank} · stockout in {formatHours(s.hours_to_stockout)}
+            Priority {s.priority_rank} · stockout in {lowerFirst(formatHours(s.hours_to_stockout))}
+            {s.wait_min > 0 ? ` · waits ${s.wait_min} min for the station to open` : ''}
             {fallback ? ` · forecast confidence ${fallback.confidence}%` : ''}
           </p>
         </div>
@@ -506,12 +545,17 @@ function ActionRow({
 function RejectDialog({
   stop,
   day,
+  routeEdits,
+  error,
   working,
   onClose,
   onReject,
 }: {
   stop: Stop;
   day: string;
+  /** The plan has reorders or moves, which the new plan does not keep. */
+  routeEdits: boolean;
+  error: string | null;
   working: boolean;
   onClose: () => void;
   onReject: (note: string) => void;
@@ -527,6 +571,7 @@ function RejectDialog({
           {stop.station_id} is {RISK_WORD[stop.risk_level]} risk: rejecting it leaves it unserved on{' '}
           {formatDay(day)}. Venzini then makes a new optimal plan without it; approvals that stay
           the same are kept.
+          {routeEdits ? ' The route changes of this plan (reorders and moves) are replaced.' : ''}
         </DialogDescription>
         <form
           className="mt-6"
@@ -546,6 +591,11 @@ function RejectDialog({
             onChange={(e) => setNote(e.target.value)}
             className="mt-1.5 w-full rounded-control border border-line-strong bg-panel px-4 py-3 text-body text-ink focus:border-navy-900 focus:outline-none"
           />
+          {error ? (
+            <p role="alert" className="mt-3 text-caption font-medium text-risk-high">
+              {error}
+            </p>
+          ) : null}
           <DialogActions>
             <Button variant="secondary" onClick={onClose} disabled={working}>
               Back

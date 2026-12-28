@@ -7,11 +7,12 @@ import { ChevronDown, CircleHelp, CloudOff, LineChart, Users } from 'lucide-reac
 import { useSearchParams } from 'react-router';
 import { ApiError } from '@/api/client';
 import { useForecast, useReference, useStations } from '@/api/hooks';
+import { loadState } from '@/api/load-state';
 import { ContentArea } from '@/app/Shell';
 import { Callout } from '@/components/ui/callout';
 import { Panel, PanelLabel } from '@/components/ui/panel';
 import { StationPicker } from '@/components/ui/station-picker';
-import { EmptyState, Skeleton } from '@/components/ui/states';
+import { EmptyState, LoadFailed, Skeleton } from '@/components/ui/states';
 import { Segmented } from '@/components/ui/tabs';
 import { ChartLegend, LineBandChart } from '@/features/charts/LineBandChart';
 import {
@@ -21,7 +22,7 @@ import {
   toBand,
   UncertainChip,
 } from '@/features/forecast/parts';
-import { formatDayLong, formatLitres, formatSignedPct } from '@/lib/format';
+import { formatDayLong, formatLitres, formatSignedPct, isTomorrow } from '@/lib/format';
 import { ForecastTabs } from './ForecastTabs';
 
 /** 422 ERR-DATA-01: no station has usable sales to forecast from. */
@@ -49,6 +50,9 @@ export function ForecastPage() {
     : (fuels[0]?.fuel_type_id ?? null);
   const fuelName = fuels.find((f) => f.fuel_type_id === fuelId)?.name ?? '';
   const forecast = useForecast(stationId, fuelId);
+  // Without the stations and the fuels there is no forecast to ask for.
+  const needed = [stations, reference, forecast];
+  const load = loadState(needed);
 
   const choose = (next: { station?: string; fuel?: string }) =>
     setParams(
@@ -83,7 +87,15 @@ export function ForecastPage() {
           </Panel>
         </div>
 
-        {forecast.isPending || stations.isPending ? (
+        {load === 'failed' && !noUsableSales(forecast.error) ? (
+          <LoadFailed icon={LineChart} title="The forecast could not be loaded" queries={needed} />
+        ) : stations.data && !stationId ? (
+          <Panel className="mx-auto w-[560px] animate-in fade-in-0 duration-200">
+            <EmptyState icon={LineChart} title="No active station">
+              Forecasts appear here once a station is active.
+            </EmptyState>
+          </Panel>
+        ) : load === 'loading' ? (
           <div className="grid grid-cols-[minmax(0,1fr)_360px] gap-[var(--vz-gap)]">
             <Skeleton className="h-[460px] rounded-panel" />
             <Skeleton className="h-[460px] rounded-panel" />
@@ -93,12 +105,6 @@ export function ForecastPage() {
           <Panel className="mx-auto w-[560px] animate-in fade-in-0 duration-200">
             <EmptyState icon={LineChart} title="No forecast for this station yet">
               {formatMessage('ERR-DATA-01', { station: stationId ?? '' })}
-            </EmptyState>
-          </Panel>
-        ) : forecast.isError ? (
-          <Panel className="mx-auto w-[520px]">
-            <EmptyState icon={LineChart} title="The forecast could not be loaded">
-              {forecast.error.message}
             </EmptyState>
           </Panel>
         ) : !forecast.data ? (
@@ -129,7 +135,7 @@ function ForecastView({
   stationName: string;
   fuelName: string;
 }) {
-  const tomorrow = forecast.daily[0]!;
+  const first = forecast.daily[0]!;
   const similar = forecast.baseline === 'similar_stations';
   const weather = forecast.factors.find((f) => f.factor === 'weather');
   const missingWeather = weather && !weather.available && !forecast.uncertain;
@@ -141,9 +147,12 @@ function ForecastView({
       <Panel className="p-6">
         <div className="flex flex-wrap items-start gap-x-12 gap-y-4">
           <div>
-            <PanelLabel>Tomorrow, {formatDayLong(tomorrow.date)}</PanelLabel>
+            <PanelLabel>
+              {isTomorrow(first.date) ? 'Tomorrow' : 'First forecast day'},{' '}
+              {formatDayLong(first.date)}
+            </PanelLabel>
             <p className="mt-1 text-kpi text-ink [font-variant-numeric:proportional-nums]">
-              {formatLitres(tomorrow.litres)}
+              {formatLitres(first.litres)}
             </p>
           </div>
           <div>
@@ -159,8 +168,7 @@ function ForecastView({
             ) : null}
           </div>
           <p className="ml-auto self-end text-caption text-muted">
-            {stationName} · {fuelName} · from {formatDayLong(tomorrow.date)} ·{' '}
-            {forecast.model_version}
+            {stationName} · {fuelName} · from {formatDayLong(first.date)} · {forecast.model_version}
           </p>
         </div>
 

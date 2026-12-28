@@ -5,12 +5,13 @@ import type { Role, UpdateUserRequest, User } from '@venzini/contracts';
 import { Pencil, UserPlus, UserRoundCheck, UserRoundX, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useCreateUser, useMe, useUpdateUser, useUsers } from '@/api/hooks';
+import { loadState } from '@/api/load-state';
 import { ContentArea } from '@/app/Shell';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { SelectField, TextField } from '@/components/ui/field';
 import { Panel } from '@/components/ui/panel';
-import { EmptyState, Skeleton } from '@/components/ui/states';
+import { LoadFailed, Skeleton } from '@/components/ui/states';
 import {
   AdminTabs,
   ConfirmDialog,
@@ -24,6 +25,7 @@ import { formatDay, ROLE_LABEL } from '@/lib/format';
 import { isoToTunis } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
+const USER_FIELDS = ['full_name', 'login', 'role', 'password'];
 const ROLES: Role[] = ['manager', 'dispatcher', 'admin'];
 
 type Action =
@@ -60,16 +62,8 @@ export function UsersPage() {
 
         {users.isPending ? (
           <Skeleton className="h-[320px] rounded-panel" />
-        ) : users.isError ? (
-          <Panel className="mx-auto mt-6 w-[520px]">
-            <EmptyState
-              icon={Users}
-              title="The users could not be loaded"
-              action={<Button onClick={() => users.refetch()}>Try again</Button>}
-            >
-              {users.error.message}
-            </EmptyState>
-          </Panel>
+        ) : loadState([users]) === 'failed' ? (
+          <LoadFailed icon={Users} title="The users could not be loaded" queries={[users]} />
         ) : (
           <Panel className="p-2 animate-in fade-in-0 duration-200" role="region" aria-label="Users">
             <div className="flex items-center justify-between gap-4 px-4 pb-2 pt-3">
@@ -232,7 +226,7 @@ function UserDialog({
   const [login, setLogin] = useState(user?.login ?? '');
   const [role, setRole] = useState<Role>(user?.role ?? 'dispatcher');
   const [password, setPassword] = useState('');
-  const { fields, form } = formErrors(mutation.error);
+  const { fields, form } = formErrors(mutation.error, USER_FIELDS);
   const roleChanged = !!user && role !== user.role;
 
   const submit = () => {
@@ -318,7 +312,10 @@ function UserDialog({
               error={fields['password']}
             />
             {!fields['password'] ? (
-              <p className="mt-1.5 text-caption text-muted">At least 10 characters.</p>
+              <p className="mt-1.5 text-caption text-muted">
+                At least 10 characters.
+                {password && user ? " A new password ends this user's current session." : ''}
+              </p>
             ) : null}
           </div>
           <FormError message={form} />

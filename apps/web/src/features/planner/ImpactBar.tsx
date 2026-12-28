@@ -86,6 +86,7 @@ export function ImpactBar({
           {totals.km.toFixed(1)} km · {formatDuration(totals.minutes)} ·{' '}
           {formatLitres(totals.litres)}
         </p>
+        {view.cost_note ? <p className="mt-1 text-caption text-ink">{view.cost_note}</p> : null}
       </div>
 
       <div

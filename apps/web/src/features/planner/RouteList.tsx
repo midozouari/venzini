@@ -34,7 +34,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { RiskBadge } from '@/components/ui/risk-badge';
-import { formatHours, formatLitres, formatTime, formatUsd } from '@/lib/format';
+import { formatHours, formatLitres, formatTime, formatUsd, lowerFirst } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
   dropToEdit,
@@ -42,6 +42,7 @@ import {
   findStop,
   moveTargets,
   overloads,
+  routeKey,
   routeTarget,
   type Highlight,
 } from './edit';
@@ -92,9 +93,10 @@ export function RouteList({
   );
 
   // Selecting a station (map, link, Adjust) opens its route card.
-  const selectedRoute = selected ? findStation(view, selected)?.route.route_id : undefined;
+  const selectedStop = selected ? findStation(view, selected) : null;
+  const selectedRoute = selectedStop ? routeKey(selectedStop.route) : undefined;
   const [open, setOpen] = useState<Set<string>>(
-    () => new Set([selectedRoute ?? view.routes[0]?.route_id ?? '']),
+    () => new Set([selectedRoute ?? (view.routes[0] ? routeKey(view.routes[0]) : '')]),
   );
   const [openedFor, setOpenedFor] = useState(selectedRoute);
   if (selectedRoute !== openedFor) {
@@ -137,11 +139,11 @@ export function RouteList({
       <ul className="flex flex-col gap-3">
         {view.routes.map((route) => (
           <RouteCard
-            key={route.route_id}
+            key={routeKey(route)}
             route={route}
             view={view}
-            isOpen={open.has(route.route_id)}
-            onToggle={() => toggle(route.route_id)}
+            isOpen={open.has(routeKey(route))}
+            onToggle={() => toggle(routeKey(route))}
             readOnly={readOnly}
             pending={pending}
             selected={selected}
@@ -239,7 +241,7 @@ function RouteCard({
         <RouteSwatch route={route} className="mt-2.5" />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
-            <span className="text-body font-semibold text-ink">{route.tanker_id}</span>
+            <span className="shrink-0 text-body font-semibold text-ink">{route.tanker_id}</span>
             <span className="min-w-0 truncate text-caption text-muted">
               {route.route_id}
               {route.trip_no === 2 ? ' · second trip' : ''} · {route.driver.full_name}
@@ -495,7 +497,8 @@ function StopDetails({
       <p>{s.reason}</p>
       <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
         <span>Priority {s.priority_rank}</span>
-        <span>Stockout in {formatHours(s.hours_to_stockout)}</span>
+        <span>Stockout in {lowerFirst(formatHours(s.hours_to_stockout))}</span>
+        {s.wait_min > 0 ? <span>Waits {s.wait_min} min for the station to open</span> : null}
         {s.uncertain ? (
           <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line-strong/70 px-2 py-0.5 font-semibold text-ink">
             <CircleHelp aria-hidden className="size-3" /> Uncertain forecast
