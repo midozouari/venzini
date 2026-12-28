@@ -47,8 +47,10 @@ function unknownFuel(tanks: { fuel_type_id: string }[]) {
 }
 
 /** At least one active admin always remains (SRS 12). */
-const otherActiveAdmin = (id: string) =>
-  store.state.users.some((u) => u.id !== id && u.role === 'admin' && u.status === 'active');
+function isLastAdmin(user: UserRecord): boolean {
+  const admins = store.state.users.filter((u) => u.role === 'admin' && u.status === 'active');
+  return admins.length === 1 && admins[0] === user;
+}
 
 /** Coordinates are kept with 6 decimals (TBL-06). */
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
@@ -66,10 +68,13 @@ function mergeTanks(current: Tank[], listed: Tank[]): Tank[] {
 /** The closest warehouse in a straight line: the mock has no roads (the API uses the driving distance, BR-17). */
 function closestWarehouse(s: { latitude: number; longitude: number }): string {
   const here = { id: '', lat: s.latitude, lon: s.longitude };
-  const km = (w: (typeof fixtures.reference.warehouses)[number]) =>
-    haversineKm(here, { id: w.warehouse_id, lat: w.latitude, lon: w.longitude });
-  return fixtures.reference.warehouses.reduce((best, w) => (km(w) < km(best) ? w : best))
-    .warehouse_id;
+  const byDistance = fixtures.reference.warehouses
+    .map((w) => ({
+      id: w.warehouse_id,
+      km: haversineKm(here, { id: w.warehouse_id, lat: w.latitude, lon: w.longitude }),
+    }))
+    .sort((a, b) => a.km - b.km);
+  return byDistance[0]!.id;
 }
 
 /** The station's position after an edit; a station that moved gets its new closest warehouse. */
@@ -130,19 +135,12 @@ export const adminHandlers = [
       const d = body.data;
       const deactivated = d.status === 'inactive' && user.status === 'active';
       const newRole = d.role !== undefined && d.role !== user.role;
-      const leavesAdmins = user.role === 'admin' && user.status === 'active';
-      if (
-        (deactivated && user.id === me!.id) ||
-        (leavesAdmins && (deactivated || newRole) && !otherActiveAdmin(user.id))
-      )
+      const deactivatesSelf = deactivated && user.id === me!.id;
+      if (deactivatesSelf || ((deactivated || newRole) && isLastAdmin(user)))
         return fail('ERR-VAL-07', {}, { field: deactivated ? 'status' : 'role' });
       const revoke = deactivated || newRole || d.password !== undefined;
-      Object.assign(user, {
-        ...(d.full_name !== undefined ? { full_name: d.full_name } : {}),
-        ...(d.role !== undefined ? { role: d.role } : {}),
-        ...(d.status !== undefined ? { status: d.status } : {}),
-        ...(d.password !== undefined ? { password: d.password } : {}),
-      });
+      // The body holds only the given fields (UpdateUserRequest).
+      Object.assign(user, d);
       // Deactivation, a new role and a new password end the user's session at once (SDD 6.1.2, API-04).
       if (revoke && store.state.sessionUserId === user.id) store.state.sessionUserId = null;
       return json(toUser(user));

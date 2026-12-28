@@ -160,10 +160,8 @@ export const networkHandlers = [
     route('API-P1', () => {
       // The regions of all stations, A to Z, as on the API.
       const regions = [...new Set(store.state.stations.map((s) => s.region))];
-      return json({
-        ...fixtures.reference,
-        regions: regions.sort((a, b) => a.localeCompare(b)),
-      });
+      regions.sort((a, b) => a.localeCompare(b));
+      return json({ ...fixtures.reference, regions });
     }),
   ),
 
