@@ -177,6 +177,8 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Closed in P6-T0 (P4 review, P5-T7, P5-T8).** The local API tests fail on Prisma's migration lock (P1002, "Timed out trying to acquire a postgres advisory lock", 10 s) when many test files start together: each file creates its own schema and runs `prisma migrate deploy` (`apps/api/test/support/test-app.ts`), and every deploy waits for the same advisory lock. First seen once in Phase 4 (coverage run). In P5-T8 the API tests and the coverage run failed on it four times in a row, each time in a different file before any test ran; every such file passed when run alone, so the local coverage report could not be written. Find a real fix, for example migrate one template schema once and copy or reuse it for each file, not only a longer timeout. **Done:** Prisma Migrate takes one advisory lock with a fixed key (`pg_advisory_lock(72707369)`) for every deploy, whatever the schema. `test/support/test-app.ts` now sets `PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1` (Prisma ≥ 5.3.0, still documented for v7) for the deploys of the per-file test schemas only: each file has its own new schema, and no migration changes anything shared by the whole database (no roles, default privileges or extensions). Checked on Prisma 7.10.1: with the lock held by another session, a deploy with the variable finished in 6.3 s and one without it failed with P1002. The dev database, the seed, Docker and CI deployments keep the lock. Proof: `pnpm test:api` 3 times in a row (119 s, 116 s, 124 s; 124 s before the fix) and the coverage run, all green, no P1002.
 
+**Closed in P8-T2.** The demo test "edit a delivery window" failed once in P8-T1 and once in P8-T2 (Edge). Cause of the P8-T2 failure (the P8-T1 one left no trace), in the test only: it asked for the Stations page right after the click on "Log in"; when the login page made its own jump to `/network` a few milliseconds later, the test stayed on the network page. It now waits for that jump, as the other tests do (30 of 30 repeats passed). The screen was right.
+
 **Open for Phase 8, task: find the cause (P4-T5, P5-T3, P5-T8).** E2E on Firefox is sometimes slow or flaky:
 - the forecast-screen test timed out waiting for the station picker search box once (Dec 2026), and passed 5 of 5 on rerun;
 - about 17 minutes instead of the usual 3–4 on 23 Dec 2026 (P5-T3, pull request #22), and passed;
@@ -202,9 +204,9 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Open for Phase 9 (P6-T1, Entry 110).** When an order is larger than any tanker of its warehouse, the size cap fills the deciding fuel first, so the second fuel can get 0 L (listed unserved, reason `capacity`); look at this again with real data.
 
-**Open for Phase 8 (P6-T5, Entry 119).** The screens do not show the new plan fields yet: the wait at each stop, tankers without a driver, missing cost, data unavailable, another warehouse, partly served. The unserved list also needs a second sentence for a station that receives only one of its fuels: TPL-UNS-01 says "is not served today", which is not true for it.
+**Closed in P8-T2 (P6-T5, Entry 119).** The screens do not show the new plan fields yet: the wait at each stop, tankers without a driver, missing cost, data unavailable, another warehouse, partly served. The unserved list also needs a second sentence for a station that receives only one of its fuels: TPL-UNS-01 says "is not served today", which is not true for it.
 
-**Open for Phase 8 (P6-T3, Entry 107).** Distance totals are stored in hundredths of a km; the screens show them with 1 decimal ("123.4 km").
+**Checked in P8-T2, waiting for Mohamed's word to close (P6-T3, Entry 107).** The planner already shows one decimal. Distance totals are stored in hundredths of a km; the screens show them with 1 decimal ("123.4 km").
 
 **Open for Phase 8 (P6-T3, Entry 107).** There are 8 route color tokens; with more than 8 tankers in a plan the colors repeat. Decide how a 9th route is told apart (label or pattern).
 
@@ -246,7 +248,7 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Done:** the seed has no plan of 03 Nov any more; the mock follows the API for the order, `as_of`, the missing data and `tankers_total`. The hours of the old forecasts stay, and the three rare alert sentences can't occur with the fixture's levels (`docs/sdd-deviations.md`).
 
-**Open for Phase 8 (P5-T6).** Two screen changes for API-09 (not made in P5-T6):
+**Closed in P8-T2 (P5-T6).** Two screen changes for API-09 (not made in P5-T6):
 
 1. `formatHours` (`apps/web/src/lib/format.ts`) rounds to the nearest hour, so a high-risk tank at 23.9 h shows "24 h". The screen must round hours down, like the API (to 0.1 h in hours_to_stockout), so a high-risk tank never shows 24 h.
 2. A station with one tank without a level or forecast (`data_available: true` and a `data_unavailable` item) shows its risk and "Tank level unknown." on that tank, but never the reason. `RiskList` and `StationDetails` only show the reason when `data_available` is false. Show the `data_unavailable` reason for any station listed there.
@@ -281,7 +283,7 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 
 **Closed in the Phase 6 review (SEC-P6-01, SEC-P6-02, Entry 124).** A NUL character (`%00`) or a badly encoded ID (`%FF`) in the path answered 500 instead of 404. One `@IdParam` for every free-text ID, and the exception filter for `%FF`. The same fault in the login field now answers 401 like any wrong login.
 
-**Open for Phase 8 (P6-T5, Entry 122).** On a plan of a later day, the page says from which day the hours to stockout are counted: the plan ranks by the hours left on the delivery day, but shows the hours of API-09, counted from the first forecast day.
+**Closed in P8-T2 (P6-T5, Entry 122).** On a plan of a later day, the page says from which day the hours to stockout are counted: the plan ranks by the hours left on the delivery day, but shows the hours of API-09, counted from the first forecast day.
 
 **Open for later (P6-T6, Entry 122).** CI never builds the Docker images. The `migrate` image could not seed an empty database from P3-T2 until P6-T6 (the seed imports a file of `src` that the image deleted), and no check saw it. Add a CI job that builds the stack, waits for it and logs in.
 
@@ -294,11 +296,11 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 - ✅ **Phase 7, CQ-P6-16, done in P7 Build 1:** `VenziniError` takes `{ field, details, variant }` instead of five arguments in a row, at the first task that needs a second variant.
 - **Done in Phase 7 (Build 3), SEC-P6-03, the queue:** one plan calculation per user, at most 5 waiting, 429 ERR-API-02 beyond, for a new plan and for the re-plans.
 - **Phase 8, SEC-P6-03:** a time limit on database queries.
-- **Phase 8, the reason of a rejected station:** the web shows every unserved station with TPL-UNS-01 around its reason, so a rejected one reads "… Not dispatched … It moves up in tomorrow's plan", which is not true. Show TPL-UNS-02 alone.
+- **Closed in P8-T2, the reason of a rejected station:** the web shows every unserved station with TPL-UNS-01 around its reason, so a rejected one reads "… Not dispatched … It moves up in tomorrow's plan", which is not true. Show TPL-UNS-02 alone.
 - **Phase 8, SEC-P6-04:** a memory limit for the routing worker (`resourceLimits`), from a measurement on 100 stations, with the final container sizes.
 - **Closed in P8-T1, SEC-P6-05 (found while fixing SEC-P6-01):** a NUL character in a free-text body field (user name and new login, station name and region) answers 500 instead of 400. Admins and managers only; nothing is stored. Best fixed once in the contracts, for every text field. The note of a decision (API-15) already refuses it with 400 (Phase 7, Build 4a). **Done:** `noNul` on every text of every request, login included; `security-attacks.e2e-spec.ts` finds a new text field that forgets it.
-- **Phase 8, approvals no longer served (Phase 7, Build 4a):** the approvals page (`replanSummary` in `apps/web/src/pages/approvals/ApprovalsPage.tsx`) must show the new list `no_longer_served` of API-15, with the risk level. A quantity edit (API-13) has no such list in its answer: say it there too, or decide that the unserved list is enough.
-- **Phase 8, the history page (Phase 7, Build 4b):** the full entry of the API has more than the mock's (window, driver, trip, warehouse, fuel names, every trip of a whole plan). Decide what `EntryPanel` shows, and check its reading of both shapes (`compareSnapshots` in `apps/web/src/features/history/history.ts`).
+- **Closed in P8-T2, approvals no longer served (Phase 7, Build 4a):** the approvals page (`replanSummary` in `apps/web/src/pages/approvals/ApprovalsPage.tsx`) must show the new list `no_longer_served` of API-15, with the risk level. A quantity edit (API-13) has no such list in its answer: say it there too, or decide that the unserved list is enough.
+- **Closed in P8-T2, the history page (Phase 7, Build 4b):** the full entry of the API has more than the mock's (window, driver, trip, warehouse, fuel names, every trip of a whole plan). Decide what `EntryPanel` shows, and check its reading of both shapes (`compareSnapshots` in `apps/web/src/features/history/history.ts`).
 - **Later, the search of the history (Phase 7, Build 4b):** its time grows with the log (80 ms at 10,000 entries, limit 200 ms). Measure again above 20,000 entries.
 - **Phase 8, CQ-P6-04 with CQ-P5-03:** one `firstForecastDay`, with `addDays` and `localDate`, in `apps/api/src/data/dates.ts`, for `PlanService` and `RiskService`.
 - **Phase 8, CQ-P6-11 (rest):** move the refusals of the mock's API-11 handler into one function, so its complexity exception shrinks.

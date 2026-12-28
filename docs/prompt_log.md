@@ -4424,5 +4424,51 @@ Entry 133 – Phase 8, B1: the same answers on the mock and on the API
   ```
 
 * What Claude Code gave back (1–2 lines): one shared request table for all 23 endpoints (367 cases, run on the mock and on the real API, good answers read by the same strict schemas), `pnpm check:same` with 154 plans and 40 forecasts, PL-2211 out of the seed, the mock corrected to follow the API, a NUL character refused with 400 everywhere, no temporary tables for `venzini_app`.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted Build 1 with its deviations; ran `pnpm db:reset` on the dev database; asked for Build 2.
 * How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same and the e2e tests in three browsers, one after the other; every GET answer of 30 days compared in full between the two sides; one litre, one cent and one forgotten text field changed on purpose, each found by its test, then put back.
+
+
+Entry 134 – Phase 8, B2: the screens on the real API
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-8-connect (last commit a32e098). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-8-plan.md first (sections 1.2, 1.3, 2, 3.1 items 1 to 7, 3.6, 8), the P8-T1 rows of sdd-deviations.md, then only the files this build needs.
+
+  Build 1 is accepted, with its deviations: mark them approved. Log this as Entry 134 (append only; fill the "accepted" line of Entry 133). I ran pnpm db:reset.
+
+  DIRECT BUILD of B2 only: "Screens on the API" (P8-T2).
+
+  ORDER
+  1. The switch of section 2: VITE_USE_MOCKS false by default, the dev server passes /api to port 3000, dev:demo and build:demo keep the mock. With false: no mock code, no sample data, no service worker in the build, and an old service worker is removed at the start.
+  2. Slice by slice on the real API, each one finished before the next: login and administration; resources and trips; network and forecast; planner; approvals and history. For each: open the pages in a real browser on the real API, use every button, and write a few browser tests.
+  3. The screen changes: backlog items 1 to 7 of the plan, the missing sentence of the reject dialog (3.6), and every "Screen" line of section 1.2.
+  4. The commands and the README lines to start the real Venzini.
+
+  POINTS I WILL CHECK
+  - A reload keeps the session and the data. After a logout, the back button shows nothing. An expired session brings the user to the login page without losing the reason.
+  - When the API is stopped, slow, or answers 409, 422, 429 or 500: each page says it clearly, no white page, no endless spinner, and what the user typed is not lost.
+  - A double click never sends two decisions or two plans.
+  - Two browsers with two managers: the second one is told that the plan has changed, and sees the new one.
+  - no_longer_served is shown after a rejection, with the risk level.
+  - No sentence on the screens is false with a real database or the real date. List what looks strange with the real date, and what you did about it.
+  - Nothing of the mock is in the real build: the test searches the built files. Give me the size of the pages before and after.
+  - The demo works exactly as before: the full e2e suite on dev:demo or build:demo.
+  - The test "edit a delivery window" failed once in Build 1 without a known cause. If it fails again, keep its trace and find the cause.
+  - Every difference between the pages and the API that nobody had listed: what it was, which side was wrong, how it is fixed.
+  - No test is weakened or deleted without telling me why. The full browser suite on the real API is Build 4, not this one.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same, the new browser tests on the real API and the FULL e2e tests of the demo, with nothing else running, and gitleaks on the staged files. Make sure that CI runs the demo suite with the right setting.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 31.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, a screenshot of each main page on the real API, test counts, commits, the CI result, new deviations, and anything done differently. At the end, tell me step by step how to start the real Venzini on my computer and what to try first, with which account.
+
+  Notify me on my phone only when everything is finished, checks included, or when you stop or need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): `pnpm dev` and `pnpm build` now give the real Venzini and `pnpm dev:demo` the demo; every page works on the real API with clear errors, a session that survives a reload, the screen changes of backlog items 1 to 7, and a first browser suite on the real API (`pnpm e2e:real`).
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same, the browser tests on the real API and the full demo suite in three browsers, one after the other; a test builds both versions and searches the built files for the mock; a look at every main page on the real API.
