@@ -12,15 +12,15 @@ import {
 } from '@venzini/contracts';
 import { http } from 'msw';
 import { nowIso, nowMs } from '../clock';
-import { fixtures } from '../fixtures';
+import { fixtures, history } from '../fixtures';
 import { api, fail, json, readBody, readQuery, route } from '../http';
 import { clone, store } from '../store';
 import { displayDay } from './util';
 
-/** A departed trip that has not returned blocks nothing but raises WARN-RES-01 (FR-07). */
+/** A departed trip of an earlier day that has not returned blocks nothing but raises WARN-RES-01 (FR-07). */
 function openTrip(tankerId: string, day: string): Trip | undefined {
   return store.state.trips.find(
-    (t) => t.tanker_id === tankerId && t.trip_status === 'departed' && t.delivery_day !== day,
+    (t) => t.tanker_id === tankerId && t.trip_status === 'departed' && t.delivery_day < day,
   );
 }
 
@@ -73,15 +73,13 @@ function unknownStock(day: Resources, warehouseId: string, i: number) {
 }
 
 /**
- * The day of a route that is not a trip yet: its plan is not decided, or the route has no approved stop
- * (API-08: 409 ERR-VAL-04, as the real API). The routes of the session's plans, and of the demo day's
- * prepared optimal plan before it is generated (the API's seed holds it as the day's draft). Null if unknown.
+ * The day of a route that is no trip: its plan is not decided or was replaced, or the route has no approved stop
+ * (API-08: 409 ERR-VAL-04, as the real API). The routes of the session's plans and of the history; null if unknown.
  */
 function undecidedRouteDay(routeId: string): string | null {
   for (const [day, dp] of store.state.plans)
     if (dp.current.view.routes.some((r) => r.route_id === routeId)) return day;
-  const prepared = fixtures.optimal.view;
-  return prepared.routes.some((r) => r.route_id === routeId) ? prepared.plan.delivery_day : null;
+  return history.trips.find((t) => t.route_id === routeId)?.delivery_day ?? null;
 }
 
 /**

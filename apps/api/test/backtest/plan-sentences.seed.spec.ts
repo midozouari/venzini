@@ -1,13 +1,22 @@
-// P6-T5 TC-AI-04b on the seeded plans: every number and name in the sentences of a plan exists in the data.
-// The draft of 03 Nov (PL-2211): the FR-27 reason of each stop, the FR-38 reason of each unserved fuel and
-// the sentences made from plan.notes, each worked out again from the seed's tanks, forecasts and tankers.
-import { formatLitres, PlanNotes, stockout, TEMPLATES, type TemplateId } from '@venzini/contracts';
+// P6-T5 TC-AI-04b on the plan of the demo (the mock's PL-2211, in the seed until P8-T1): every number and name in
+// its sentences exists in the data. The FR-27 reason of each stop, the FR-38 reason of each unserved fuel and the
+// missing data, each worked out again from the seed's tanks, forecasts and tankers. The plans of the API have
+// their own checks (plans-generate.e2e-spec.ts).
+import {
+  dataUnavailableReason,
+  formatLitres,
+  PlanView,
+  stockout,
+  TEMPLATES,
+  type TemplateId,
+} from '@venzini/contracts';
 import { buildDataset, type Dataset } from '@venzini/sample-data/dataset';
+import { rawFixtures } from '@venzini/sample-data/fixtures';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { unservedReason } from '../../src/explanation/plan-reasons';
-import { dataUnavailableReason, stopReason } from '../../src/explanation/risk-reasons';
+import { stopReason } from '../../src/explanation/risk-reasons';
 
-const PLAN = 'PL-2211';
+const view = PlanView.parse(rawFixtures.optimal.view);
 let d: Dataset;
 beforeAll(() => {
   d = buildDataset().dataset;
@@ -56,7 +65,7 @@ const urgent = (stationId: string) =>
 
 describe('TC-AI-04b: every number of every plan sentence is in the data', () => {
   it('each stop of the draft: the station, its most urgent fuel and its hours, rounded down', () => {
-    const stops = d.stop.filter((s) => s.plan_id === PLAN);
+    const stops = view.routes.flatMap((r) => r.stops);
     expect(stops).toHaveLength(17);
     const used = new Set<string>();
     for (const s of stops) {
@@ -91,22 +100,17 @@ describe('TC-AI-04b: every number of every plan sentence is in the data', () => 
   });
 
   it('each unserved fuel of the draft: the litres needed and the litres left on the tankers', () => {
-    const unserved = d.plan.find((p) => p.plan_id === PLAN)!.unserved as {
-      station_id: string;
-      fuel_type_id: string;
-      reason: string;
-    }[];
-    expect(unserved).toHaveLength(2);
-    for (const u of unserved) {
+    expect(view.unserved).toHaveLength(2);
+    for (const u of view.unserved) {
       const warehouseId = d.station.find(
         (s) => s.station_id === u.station_id,
       )!.serving_warehouse_id!;
       const tankers = d.tanker.filter((t) => t.home_warehouse_id === warehouseId);
-      const free = d.route
-        .filter((r) => r.plan_id === PLAN)
-        .flatMap((r) =>
-          tankers.filter((t) => t.tanker_id === r.tanker_id).map((t) => t.capacity_l - r.litres),
-        );
+      const free = view.routes.flatMap((r) =>
+        tankers
+          .filter((t) => t.tanker_id === r.tanker_id)
+          .map((t) => t.capacity_l - r.totals.litres),
+      );
       const needL = tanksOf(u.station_id).reduce((a, t) => a + t.refill, 0);
       const maxFreeL = Math.max(...free);
       const code = needL > maxFreeL ? 'capacity' : 'compartments';
@@ -118,22 +122,24 @@ describe('TC-AI-04b: every number of every plan sentence is in the data', () => 
   });
 
   it('the notes of the draft: the confidences and the missing tank levels', () => {
-    const notes = PlanNotes.parse(d.plan.find((p) => p.plan_id === PLAN)!.notes);
-    expect(notes.fallback_forecast.length).toBeGreaterThan(0);
-    for (const n of notes.fallback_forecast)
+    expect(view.fallback_forecast.length).toBeGreaterThan(0);
+    for (const n of view.fallback_forecast)
       expect(
         d.forecast.find((f) => f.station_id === n.station_id && f.fuel_type_id === n.fuel_type_id),
       ).toMatchObject({ baseline: 'similar_stations', overall_confidence: n.confidence });
     const missing = d.tank.filter((t) => t.current_level_l === null);
-    expect(
-      notes.data_unavailable.flatMap((n) => n.missing.map((m) => [n.station_id, m.fuel_type_id])),
-    ).toEqual(missing.map((t) => [t.station_id, t.fuel_type_id]));
-    const [n] = notes.data_unavailable;
-    expect(
-      dataUnavailableReason(
-        n!.missing.map((m) => ({ fuel: fuelName(m.fuel_type_id), what: m.what })),
-        n!.tank_count,
-      ),
-    ).toBe('No tank level');
+    const stations = [...new Set(missing.map((t) => t.station_id))];
+    expect(view.data_unavailable.map(({ station_id, reason }) => [station_id, reason])).toEqual(
+      stations.map((id) => [
+        id,
+        dataUnavailableReason(
+          missing
+            .filter((t) => t.station_id === id)
+            .map((t) => ({ fuel: fuelName(t.fuel_type_id), what: 'tank_level' })),
+          d.tank.filter((t) => t.station_id === id).length,
+        ),
+      ]),
+    );
+    expect(view.data_unavailable.map((n) => n.reason)).toEqual(['No tank level']);
   });
 });

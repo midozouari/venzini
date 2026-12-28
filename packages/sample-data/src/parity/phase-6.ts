@@ -6,9 +6,13 @@
 // 500. The 409 answers of a partly decided and of a decided day need a decision first: they are in phase-7.ts.
 import type { ParityCaller, ParityCase } from './phase-4';
 
-/** The statuses both sides can return. API-07 is here only to prepare the ERR-PLAN-01 case. */
+/**
+ * The statuses both sides can return. API-07 is here only to prepare the ERR-PLAN-01 case, and API-08 for a trip
+ * of the plan just made: no day of the fresh data has a plan that is not decided.
+ */
 export const PHASE_6_STATUSES = {
   'API-07': [200],
+  'API-08': [409],
   'API-11': [201, 400, 401, 403, 422],
   'API-12': [200, 401, 403, 404],
   'API-P2': [200, 400, 401, 403, 404],
@@ -53,6 +57,12 @@ const read = (
   path: string,
   expect: ParityCase['expect'],
 ): ParityCase => ({ name, endpoint, as, method: 'GET', path, expect });
+
+/** The plan generated above: the two sides number it differently. */
+const thePlan = (name: string, as: ParityCaller, expect: ParityCase['expect']): ParityCase => ({
+  ...read('API-12', name, as, '', expect),
+  fromPlan: (view) => ({ path: `/plans/${view.plan.plan_id}` }),
+});
 
 const first = { delivery_day: FIRST_DAY };
 
@@ -120,9 +130,21 @@ export const PHASE_6_CASES: readonly ParityCase[] = [
     field: 'day',
   }),
 
-  read('API-12', 'no session', 'none', '/plans/PL-2211', unauthenticated),
-  read('API-12', 'dispatcher', 'dispatcher', '/plans/PL-2211', forbidden),
-  read('API-12', 'admin', 'admin', '/plans/PL-2211', forbidden),
-  read('API-12', 'a plan', 'manager', '/plans/PL-2211', ok),
+  thePlan('no session', 'none', unauthenticated),
+  thePlan('dispatcher', 'dispatcher', forbidden),
+  thePlan('admin', 'admin', forbidden),
+  thePlan('a plan', 'manager', ok),
   read('API-12', 'an unknown plan', 'manager', '/plans/PL-9999', notFound),
+  {
+    name: 'a trip of a plan not decided',
+    endpoint: 'API-08',
+    as: 'dispatcher',
+    method: 'PATCH',
+    path: '',
+    fromPlan: (view) => ({
+      path: `/trips/${view.routes[0]!.route_id}`,
+      body: { actual_departure: '2026-11-01T05:00:00Z' },
+    }),
+    expect: { status: 409, code: 'ERR-VAL-04' },
+  },
 ];

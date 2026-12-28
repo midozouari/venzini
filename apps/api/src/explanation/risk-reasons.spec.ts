@@ -1,7 +1,7 @@
 // P5-T6 the TPL-RISK-H sentences (boundary values), moved with highRiskReason to MOD-EXPL in P6-T0.
-import { TEMPLATES } from '@venzini/contracts';
+import { dataUnavailableReason, TEMPLATES } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
-import { dataUnavailableReason, highRiskReason, stopReason } from './risk-reasons';
+import { highRiskReason, stopReason } from './risk-reasons';
 
 const words = (s: string) => s.split(/\s+/).length;
 

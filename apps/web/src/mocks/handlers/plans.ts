@@ -5,6 +5,7 @@ import {
   EditRequest,
   fillTemplate,
   FORECAST_DAYS,
+  formatLitres,
   formatNumber,
   GeneratePlanRequest,
   LimitsQuery,
@@ -41,7 +42,7 @@ const LAST_PLAN_DAY = new Date(Date.parse(DEMO_DAY) + (FORECAST_DAYS - 1) * 86_4
   .toISOString()
   .slice(0, 10);
 const FIXTURE_PLAN_ID = fixtures.optimal.view.plan.plan_id;
-const NOT_DISPATCHED = 'Not dispatched: the manager rejected this delivery';
+const NOT_DISPATCHED = fillTemplate('TPL-UNS-02', {});
 const fuelName = (id: string) =>
   fixtures.reference.fuel_types.find((f) => f.fuel_type_id === id)?.name ?? id;
 
@@ -176,12 +177,23 @@ function edited(dp: DayPlan, view: PlanView): void {
   view.plan.delivery_day = cur.plan.delivery_day;
 }
 
-/** The quantity edits still in force; those of `except` (the start of their sentence) are replaced or gone. */
-const quantityEdits = (dp: DayPlan, except?: string): EditRecord[] =>
-  dp.edits.filter((e) => e.kind === 'quantity' && !(except && e.summary.startsWith(except)));
+/**
+ * The quantity edits still in force; those of `except` (a station, or one of its fuels) are replaced or gone.
+ */
+const quantityEdits = (dp: DayPlan, except?: { station: string; fuel?: string }): EditRecord[] =>
+  dp.edits.filter(
+    ({ quantityOf: of }) =>
+      of &&
+      !(except?.station === of.station && (except.fuel === undefined || except.fuel === of.fuel)),
+  );
 
-function recordEdit(dp: DayPlan, kind: EditRecord['kind'], summary: string): void {
-  dp.edits.push({ edit_id: store.nextEditId(), kind, at: nowIso(), summary });
+function recordEdit(
+  dp: DayPlan,
+  kind: EditRecord['kind'],
+  summary: string,
+  quantityOf?: EditRecord['quantityOf'],
+): void {
+  dp.edits.push({ edit_id: store.nextEditId(), kind, at: nowIso(), summary, quantityOf });
 }
 
 function sumLitres(view: PlanView): void {
@@ -271,7 +283,7 @@ function logDecision(
     original_recommendation: original,
     final_version: snapshot(view, stop),
     was_edited: wasEdited,
-    edits: clone(dp.edits),
+    edits: dp.edits.map(({ edit_id, kind, at, summary }) => ({ edit_id, kind, at, summary })),
     risks_shown: view.risks.map((r) => ({ type: r.type, severity: r.severity, reason: r.reason })),
     cost_optimal: cmp ? cmp.cost_optimal : view.plan.totals.cost_usd,
     cost_final: view.plan.totals.cost_usd,
@@ -472,7 +484,11 @@ export const planHandlers = [
         recordEdit(
           dp,
           'reorder',
-          `Moved ${station} to stop ${edit.position} on tanker ${loc.route.tanker_id}.`,
+          fillTemplate('TPL-HIST-01', {
+            station,
+            position: edit.position,
+            tanker: loc.route.tanker_id,
+          }),
         );
         dp.scriptBase = false;
         return json(present(commit(dp, { view, limits }), day));
@@ -519,7 +535,11 @@ export const planHandlers = [
         recordEdit(
           dp,
           'move',
-          `Moved ${station} to tanker ${target.tanker_id}, stop ${edit.position}.`,
+          fillTemplate('TPL-HIST-02', {
+            station,
+            tanker: target.tanker_id,
+            position: edit.position,
+          }),
         );
         dp.scriptBase = false;
         return json(present(commit(dp, { view, limits }), day));
@@ -603,9 +623,14 @@ export const planHandlers = [
       view.risks = [];
       const record = { view, limits: dp.baseline.limits };
       dp.baseline = record;
-      const setTo = `Set ${station} ${fuelName(edit.fuel_type_id)} to `;
-      dp.edits = quantityEdits(dp, setTo);
-      recordEdit(dp, 'quantity', `${setTo}${formatNumber(edit.litres)} L.`);
+      const changed = { station, fuel: edit.fuel_type_id };
+      dp.edits = quantityEdits(dp, changed);
+      const values = {
+        station,
+        fuel: fuelName(edit.fuel_type_id),
+        litres: formatLitres(edit.litres),
+      };
+      recordEdit(dp, 'quantity', fillTemplate('TPL-HIST-03', values), changed);
       dp.scriptBase = false;
       return json(present(commit(dp, record), day));
     }),
@@ -714,7 +739,7 @@ export const planHandlers = [
       const record = { view: next, limits };
       dp.baseline = record;
       // The scripted plan does not know the litres set before it.
-      dp.edits = scripted ? [] : quantityEdits(dp, `Set ${station} `);
+      dp.edits = scripted ? [] : quantityEdits(dp, { station });
       dp.scriptBase = false;
       const committed = commit(dp, record);
       onDecided(day, committed);

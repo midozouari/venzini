@@ -14,7 +14,7 @@ import {
 import { http } from 'msw';
 import { nowMs } from '../clock';
 import { api, fail, json, noContent, readBody, route, sessionUser } from '../http';
-import { store } from '../store';
+import { store, type LoginTries } from '../store';
 
 const minutesLeft = (until: number) => Math.max(1, Math.ceil((until - nowMs()) / 60_000));
 
@@ -25,27 +25,21 @@ export const authHandlers = [
       const body = await readBody(request, LoginRequest);
       if ('error' in body) return body.error;
       const { login, password } = body.data;
-      const user = store.state.users.find(
-        (u) => u.login.toLowerCase() === login.trim().toLowerCase(),
-      );
-      // Same message for an unknown login and a wrong password (SEQ-01).
-      if (!user) return fail('ERR-AUTH-01');
+      const user = store.state.users.find((u) => u.login.toLowerCase() === login.toLowerCase());
+      // An unknown login is answered, and locked, as a wrong password (SEQ-01).
+      const tries: LoginTries = user ?? store.unknownLogin(login);
 
-      if (user.locked_until !== null && user.locked_until > nowMs()) {
-        const n = minutesLeft(user.locked_until);
+      if (tries.locked_until !== null && tries.locked_until > nowMs()) {
+        const n = minutesLeft(tries.locked_until);
         return fail('ERR-AUTH-03', { n }, { details: { retry_after_min: n } });
       }
-      if (user.password !== password) {
+      if (user?.password !== password) {
         const windowStart = nowMs() - LOCKOUT_WINDOW_MIN * 60_000;
-        user.failures = [...user.failures.filter((t) => t > windowStart), nowMs()];
-        if (user.failures.length >= LOCKOUT_MAX_FAILURES) {
-          user.locked_until = nowMs() + LOCKOUT_DURATION_MIN * 60_000;
-          user.failures = [];
-          return fail(
-            'ERR-AUTH-03',
-            { n: LOCKOUT_DURATION_MIN },
-            { details: { retry_after_min: LOCKOUT_DURATION_MIN } },
-          );
+        tries.failures = [...tries.failures.filter((t) => t > windowStart), nowMs()];
+        // The 5th failure locks; the answer changes from the next try on, as on the API.
+        if (tries.failures.length >= LOCKOUT_MAX_FAILURES) {
+          tries.locked_until = nowMs() + LOCKOUT_DURATION_MIN * 60_000;
+          tries.failures = [];
         }
         return fail('ERR-AUTH-01');
       }

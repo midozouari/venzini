@@ -11,9 +11,15 @@ import type {
 } from '@venzini/contracts';
 import { DEMO_PASSWORD } from '@venzini/sample-data';
 import { nowMs, resetClock } from './clock';
-import { fixtures } from './fixtures';
+import { fixtures, history } from './fixtures';
 
-export interface UserRecord {
+/** The failed logins of one typed login (NFR-21). */
+export interface LoginTries {
+  locked_until: number | null;
+  failures: number[];
+}
+
+export interface UserRecord extends LoginTries {
   id: string;
   full_name: string;
   login: string;
@@ -21,8 +27,6 @@ export interface UserRecord {
   status: 'active' | 'inactive';
   created_at: string;
   password: string;
-  locked_until: number | null;
-  failures: number[];
 }
 
 export interface PlanRecord {
@@ -35,6 +39,8 @@ export interface EditRecord {
   kind: 'reorder' | 'move' | 'quantity' | 'reset';
   at: string;
   summary: string;
+  /** The litres a quantity edit set: the next edit of the same fuel replaces it. Never sent. */
+  quantityOf?: { station: string; fuel: string };
 }
 
 export interface DayPlan {
@@ -54,9 +60,19 @@ export interface DayPlan {
 
 const clone = <T>(v: T): T => structuredClone(v);
 
+/** The days with resources, and the days of the decision history: each a locked copy of 01 Nov, as in the seed. */
+function initialResources(): Record<string, Resources> {
+  const all: Record<string, Resources> = clone(fixtures.resources);
+  const copied = fixtures.trips[0]!.delivery_day;
+  for (const day of history.resources) all[day.delivery_day] = { ...clone(all[copied]!), ...day };
+  return all;
+}
+
 function initialState() {
   return {
     sessionUserId: null as string | null,
+    /** Logins that name no account, in lower case: they lock too (SEQ-01). */
+    unknownLogins: new Map<string, LoginTries>(),
     users: fixtures.users.map<UserRecord>((u) => ({
       id: u.id,
       full_name: u.full_name,
@@ -69,8 +85,11 @@ function initialState() {
       failures: [],
     })),
     stations: clone(fixtures.stations) as Station[],
-    resources: clone(fixtures.resources) as Record<string, Resources>,
-    trips: clone(fixtures.trips) as Trip[],
+    resources: initialResources(),
+    trips: clone([
+      ...fixtures.trips,
+      ...history.trips.flatMap(({ listed, ...trip }) => (listed ? [trip] : [])),
+    ]) as Trip[],
     decisions: clone(fixtures.decisions) as DecisionEntry[],
     plans: new Map<string, DayPlan>(),
     /** Every plan generated in the session, by ID (API-12). */
@@ -96,6 +115,13 @@ class Store {
     const id = this.state.sessionUserId;
     const user = id ? this.state.users.find((u) => u.id === id) : undefined;
     return user && user.status === 'active' ? user : null;
+  }
+
+  unknownLogin(login: string): LoginTries {
+    const key = login.toLowerCase();
+    const known = this.state.unknownLogins.get(key) ?? { locked_until: null, failures: [] };
+    this.state.unknownLogins.set(key, known);
+    return known;
   }
 
   nextPlanId(): string {

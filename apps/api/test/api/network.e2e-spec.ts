@@ -14,7 +14,8 @@
 import { CSRF_HEADER, CSRF_VALUE, formatMessage, Network, TEMPLATES } from '@venzini/contracts';
 import { rawFixtures } from '@venzini/sample-data/fixtures';
 import { describe, expect, it } from 'vitest';
-import { deepStrict } from '../support/deep-strict';
+import { deepStrict } from '@venzini/sample-data/parity';
+import { DRAFT_PLAN_ID, insertDraftPlan } from '../support/draft-plan';
 import { useApiSuite } from '../support/api-suite';
 
 const suite = useApiSuite();
@@ -122,7 +123,7 @@ describe('API-09 access (decision table)', () => {
 });
 
 describe('API-09 on the seed (03 Nov 2026)', () => {
-  it('defaults to the reference date + 1 with the day KPIs: 5 of 6 tankers, the stock, the draft plan', async () => {
+  it('defaults to the reference date + 1 with the day KPIs: 5 of 6 tankers, the stock, no plan yet', async () => {
     const n = await networkOf();
     expect(n.delivery_day).toBe('2026-11-03');
     expect(n.as_of).toBe('2026-11-02T07:00:00.000Z');
@@ -138,7 +139,7 @@ describe('API-09 on the seed (03 Nov 2026)', () => {
         { warehouse_id: 'WH-SUD', fuel_type_id: 'P95', stock_l: 17700 },
         { warehouse_id: 'WH-SUD', fuel_type_id: 'DIESEL', stock_l: 350000 },
       ],
-      plan_status: 'draft',
+      plan_status: null,
     });
     expect(n.warehouses.map((w) => w.warehouse_id)).toEqual(['WH-NOR', 'WH-RIV', 'WH-SUD']);
   });
@@ -272,12 +273,13 @@ describe('API-09 day: resources and plan of that day only', () => {
   });
 
   it('only the current plan counts: a newer plan that is not current is ignored', async () => {
+    await insertDraftPlan(suite.db);
     await suite.db.query(
       `INSERT INTO plan (delivery_day, kind, resource_version_id, data_version, model_versions, status,
           is_current, total_km, total_minutes, total_litres, created_by)
         SELECT delivery_day, 'edited', resource_version_id, data_version, model_versions, 'edited', false,
           total_km, total_minutes, total_litres, created_by
-          FROM plan WHERE plan_id = 'PL-2211'`,
+          FROM plan WHERE plan_id = '${DRAFT_PLAN_ID}'`,
     );
     expect((await networkOf({ day: '2026-11-03' })).kpis.plan_status).toBe('draft');
   });
@@ -411,7 +413,7 @@ describe('API-09 agrees with the mock fixture (shape and meaning)', () => {
     });
     expect(meaning(api)).toEqual(meaning(mock));
     expect(Date.parse(api.as_of)).toBe(Date.parse(mock.as_of));
-    // The seed has the 03 Nov draft plan (PL-2211); the fixture has none until the planner makes it.
+    // The draft was added above (insertDraftPlan); the fixture has no plan until the planner makes it.
     expect([api.kpis.plan_status, mock.kpis.plan_status]).toEqual(['draft', null]);
   });
 });

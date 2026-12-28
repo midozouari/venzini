@@ -127,7 +127,7 @@ test('the manager sees only the Stations tab and adds a station that shows on th
 
   await clientNav(page, '/network');
   await page.getByRole('button', { name: /Data unavailable · 2/ }).click();
-  await expect(page.getByText('Data unavailable for ST021: no forecast yet.')).toBeVisible();
+  await expect(page.getByText('Data unavailable for ST021: no forecast.')).toBeVisible();
 });
 
 test('a duplicate station ID is refused, and a deactivated station leaves the network', async ({

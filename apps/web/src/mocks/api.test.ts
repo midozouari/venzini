@@ -139,9 +139,9 @@ describe('login (UC-01, FR-01, NFR-21)', () => {
   });
 
   it('locks an account after 5 failed attempts', async () => {
-    for (let i = 0; i < 4; i++)
+    // As on the API, the 5th answer is still ERR-AUTH-01: the lock is told from the next try on.
+    for (let i = 0; i < 5; i++)
       expect(errorCode(await login('karim.b', 'bad-password'))).toBe('ERR-AUTH-01');
-    expect(errorCode(await login('karim.b', 'bad-password'))).toBe('ERR-AUTH-03');
     expect(errorCode(await login('karim.b'))).toBe('ERR-AUTH-03');
   });
 
