@@ -40,7 +40,7 @@ export function IdleWatcher() {
     /** To the login page, which says why; nothing of the session stays in memory. */
     const leave = () => {
       setWarning(false);
-      navigate(loginPath(location.pathname + location.search), { replace: true });
+      void navigate(loginPath(location.pathname + location.search), { replace: true });
       qc.clear();
     };
     const expire = async () => {
@@ -54,7 +54,7 @@ export function IdleWatcher() {
       ]);
       qc.clear();
       setWarning(false);
-      navigate(target, { replace: true });
+      void navigate(target, { replace: true });
     };
     const onActivity = () => {
       if (warningRef.current) return;
