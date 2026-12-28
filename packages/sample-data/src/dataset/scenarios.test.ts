@@ -40,14 +40,14 @@ describe('scenario sets', () => {
     expect(applyScenario(base, 'SC-05')).toBe(base);
   });
 
-  it('drops the demo-day plan in SC-02 to SC-08 except SC-05', () => {
-    for (const s of SCENARIOS.filter((x) => !['SC-01', 'SC-05'].includes(x))) {
+  it('has no plan for the demo day in any scenario (P8-T1)', () => {
+    for (const s of SCENARIOS) {
       const d = applyScenario(base, s);
       expect(
         d.plan.some((p) => p.delivery_day === '2026-11-03'),
         s,
       ).toBe(false);
-      expect(d.route.length, s).toBe(base.route.filter((r) => r.plan_id !== 'PL-2211').length);
+      expect(d.route.length, s).toBe(base.route.length);
       expect(d.decision_log_entry).toEqual(base.decision_log_entry);
     }
   });

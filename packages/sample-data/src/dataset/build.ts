@@ -7,10 +7,11 @@ import {
   distanceBetween,
   type DistanceMatrixResult,
   PlanNotes,
+  round1,
   toDistanceEntries,
 } from '@venzini/contracts';
 import { addDays, displayDate, localMinutesToIso } from '../dates';
-import { buildState, generateFixtures, OPTIMAL_PLAN_ID, PAST_PLAN_ID } from '../fixtures';
+import { buildState, generateFixtures, PAST_PLAN_ID } from '../fixtures';
 import {
   DELIVERY_DAY,
   DEMO_NOW,
@@ -26,7 +27,7 @@ import {
   WAREHOUSES,
 } from '../master';
 import { rngFor } from '../prng';
-import type { Fixtures } from '../schemas';
+import type { Fixtures, HistoryFixture } from '../schemas';
 import { generateHistory, type HistoryResult } from './history';
 import type {
   AppUserRow,
@@ -411,13 +412,16 @@ class PlanTables {
   plan_edit: PlanEditRow[] = [];
   decision_log_entry: DecisionLogEntryRow[] = [];
   // Fresh IDs for past plans: the MVP reuses R- and S- numbers across plans, which global keys forbid.
-  private nextRoute = 13; // R-01…R-06 (PL-2211) and R-07…R-12 (PL-2204 trips) are the MVP's
+  // R-01…R-06 are the routes of the MVP's demo-day plan, which only the mock has: 03 Nov starts without a
+  // plan (P8-T1). R-07…R-12 are the MVP's trips, in PL-2204.
+  private nextRoute = 13;
   private nextStop = 0;
   private nextRisk = 1;
 
-  /** Fresh stop IDs start after the demo day's stops. */
-  startFreshStops(): void {
-    this.nextStop = Math.max(...this.stop.map((s) => Number(s.stop_id.slice(2)))) + 1;
+  /** Fresh stop IDs start after the stops of the MVP's demo-day plan. */
+  startFreshStops(fx: Fixtures): void {
+    const stops = fx.optimal.view.routes.flatMap((r) => r.stops);
+    this.nextStop = Math.max(...stops.map((s) => Number(s.stop_id.slice(2)))) + 1;
   }
   newRouteId = () => `R-${pad(this.nextRoute++, 2)}`;
   newStopId = () => `S-${pad(this.nextStop++, 2)}`;
@@ -426,68 +430,13 @@ class PlanTables {
 
 function planTables(ctx: BuildContext): PlanTables {
   const t = new PlanTables();
-  addOptimalPlan(t, ctx);
-  t.startFreshStops();
+  t.startFreshStops(ctx.fx);
   addPastPlan(t, ctx);
   addDecisionHistory(t, ctx);
   t.plan.sort(
     (a, b) => a.delivery_day.localeCompare(b.delivery_day) || a.plan_id.localeCompare(b.plan_id),
   );
   return t;
-}
-
-/** The demo day: PL-2211, a draft optimal plan, exactly as the MVP shows it. */
-function addOptimalPlan(t: PlanTables, ctx: BuildContext): void {
-  const view = ctx.fx.optimal.view;
-  t.plan.push({
-    plan_id: OPTIMAL_PLAN_ID,
-    delivery_day: view.plan.delivery_day,
-    kind: view.plan.kind,
-    parent_plan_id: view.plan.parent_plan_id,
-    resource_version_id: view.plan.resource_version_id,
-    data_version: dataVersion(DELIVERY_DAY),
-    model_versions: ctx.modelVersions,
-    status: view.plan.status,
-    is_current: true,
-    version: view.plan.version,
-    time_limited: view.plan.time_limited,
-    unserved: view.unserved,
-    notes: optimalNotes(ctx.fx),
-    total_km: view.plan.totals.km,
-    total_minutes: view.plan.totals.minutes,
-    total_litres: view.plan.totals.litres,
-    total_cost_usd: view.plan.totals.cost_usd,
-    created_by: ctx.sara,
-    created_at: '2026-11-02T06:30:00Z',
-  });
-  for (const r of view.routes) addOptimalRoute(t, r);
-  for (const rk of view.risks)
-    t.risk.push({
-      risk_id: rk.risk_id,
-      plan_id: OPTIMAL_PLAN_ID,
-      type: rk.type,
-      severity: rk.severity,
-      measured_value: null,
-      affected: rk.affected,
-      reason: rk.reason,
-    });
-}
-
-/** The notes of PL-2211: the values behind the lists of its PlanView. */
-function optimalNotes(fx: Fixtures): PlanNotes {
-  return PlanNotes.parse({
-    fallback_forecast: fx.optimal.view.fallback_forecast,
-    data_unavailable: fx.optimal.view.data_unavailable.map(({ station_id }) => {
-      const tanks = fx.stations.find((s) => s.station_id === station_id)!.tanks;
-      return {
-        station_id,
-        tank_count: tanks.length,
-        missing: tanks
-          .filter((t) => t.current_level_l === null)
-          .map((t) => ({ fuel_type_id: t.fuel_type_id, what: 'tank_level' })),
-      };
-    }),
-  });
 }
 
 /** Nothing was noted for the decided plans of the history. */
@@ -499,61 +448,6 @@ const segmentsAlong = (matrix: DistanceMatrixResult, path: string[]): RouteRow['
     const leg = distanceBetween(matrix, path[i]!, to);
     return { from: path[i]!, to, km: round2(leg.km), minutes: Math.round(leg.minutes) };
   });
-
-function addOptimalRoute(t: PlanTables, r: Fixtures['optimal']['view']['routes'][number]): void {
-  t.route.push({
-    route_id: r.route_id,
-    plan_id: OPTIMAL_PLAN_ID,
-    tanker_id: r.tanker_id,
-    trip_no: r.trip_no,
-    driver_id: r.driver.driver_id,
-    color: r.color,
-    compartment_plan: r.load.compartments.map((c) => ({
-      position: c.position,
-      fuel_type_id: c.fuel_type_id,
-      litres: c.litres,
-    })),
-    segments: r.segments,
-    est_departure: r.est_departure,
-    est_return: r.est_return,
-    km: r.totals.km,
-    minutes: r.totals.minutes,
-    litres: r.totals.litres,
-    cost_usd: r.totals.cost_usd,
-    actual_departure: null,
-    actual_return: null,
-    time_gap_min: null,
-    trip_status: 'planned',
-    cancel_reason: null,
-    trip_updated_by: null,
-    trip_updated_at: null,
-  });
-  for (const s of r.stops) {
-    t.stop.push({
-      stop_id: s.stop_id,
-      route_id: r.route_id,
-      plan_id: OPTIMAL_PLAN_ID,
-      station_id: s.station_id,
-      stop_order: s.stop_order,
-      est_arrival: s.est_arrival,
-      wait_min: s.wait_min,
-      priority_rank: s.priority_rank,
-      risk_level: s.risk_level,
-      hours_to_stockout: s.hours_to_stockout,
-      reason: s.reason,
-      uncertain: s.uncertain,
-      decision_status: s.decision_status,
-      decided_at: null,
-    });
-    for (const q of s.quantities)
-      t.stop_quantity.push({
-        stop_id: s.stop_id,
-        fuel_type_id: q.fuel_type_id,
-        recommended_l: q.recommended_l,
-        final_l: q.final_l,
-      });
-  }
-}
 
 /** Stations by serving warehouse, in fixture order. */
 function stationsByWarehouse(fx: Fixtures): Map<string, string[]> {
@@ -937,6 +831,52 @@ function sequenceMaxima(d: Dataset): SequenceMaxima {
       d.plan_edit.map((e) => e.edit_id),
       'E-',
     ),
+  };
+}
+
+/** The past days of the data set for the mock: same resources and trips as the API's seed (P8-T1). */
+export function historyFixture(d: Dataset): HistoryFixture {
+  const names = new Map(d.app_user.map((u) => [u.id, u.full_name]));
+  const drivers = new Map(d.driver.map((x) => [x.driver_id, x.full_name]));
+  const home = new Map(d.tanker.map((x) => [x.tanker_id, x.home_warehouse_id]));
+  const plans = new Map(d.plan.map((p) => [p.plan_id, p]));
+  const approved = new Set(
+    d.stop.filter((s) => s.decision_status === 'approved').map((s) => s.route_id),
+  );
+  return {
+    resources: d.resource_version
+      .filter((r) => r.delivery_day < PAST_DAY)
+      .map((r) => ({
+        delivery_day: r.delivery_day,
+        resource_version_id: r.resource_version_id,
+        version_no: r.version_no,
+        updated_by: { id: r.saved_by, full_name: names.get(r.saved_by)! },
+        updated_at: r.saved_at,
+        locked: r.locked,
+      })),
+    trips: d.route
+      .filter((r) => r.plan_id !== PAST_PLAN_ID)
+      .map((r) => {
+        const plan = plans.get(r.plan_id)!;
+        return {
+          route_id: r.route_id,
+          plan_id: r.plan_id,
+          delivery_day: plan.delivery_day,
+          trip_no: r.trip_no,
+          tanker_id: r.tanker_id,
+          driver: { driver_id: r.driver_id, full_name: drivers.get(r.driver_id)! },
+          home_warehouse_id: home.get(r.tanker_id)!,
+          est_departure: r.est_departure,
+          est_return: r.est_return,
+          actual_departure: r.actual_departure,
+          actual_return: r.actual_return,
+          trip_status: r.trip_status,
+          time_gap_min: r.time_gap_min,
+          time_gap_pct: r.time_gap_min === null ? null : round1((r.time_gap_min / r.minutes) * 100),
+          cancel_reason: r.cancel_reason,
+          listed: plan.is_current && approved.has(r.route_id),
+        };
+      }),
   };
 }
 

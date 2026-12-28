@@ -5,6 +5,7 @@ import { Client, type DatabaseError } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seed } from '../../prisma/seed-core';
 import { PlanConstraints } from '../../src/routing/plan-inputs';
+import { DRAFT_PLAN_ID, insertDraftPlan } from '../support/draft-plan';
 import { DEMO_PASSWORD } from '../support/route-cases';
 import { TestSchema } from '../support/test-app';
 
@@ -51,6 +52,7 @@ beforeAll(async () => {
   app = new Client({ connectionString: schema.appUrl });
   await owner.connect();
   await app.connect();
+  await insertDraftPlan(owner);
   // Back to the state before the migration, then the real `prisma migrate deploy` applies it.
   await owner.query('ALTER TABLE plan DROP COLUMN inputs, DROP COLUMN constraints');
   await owner.query('DELETE FROM _prisma_migrations WHERE migration_name = $1', [MIGRATION]);
@@ -94,7 +96,7 @@ describe('migration plan_inputs on a database with plans', () => {
   });
 
   it('a draft can be written by the application', async () => {
-    const set = `UPDATE plan SET inputs = '{}', constraints = '{"fixed": []}' WHERE plan_id = 'PL-2211'`;
+    const set = `UPDATE plan SET inputs = '{}', constraints = '{"fixed": []}' WHERE plan_id = '${DRAFT_PLAN_ID}'`;
     expect((await app.query(set)).rowCount).toBe(1);
   });
 });

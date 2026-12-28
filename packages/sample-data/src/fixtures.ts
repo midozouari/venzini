@@ -239,7 +239,7 @@ function unservedOf(
           risk_level: t.risk ?? 'low',
           hours_to_stockout: t.hours,
           reason: notDispatched.includes(s.id)
-            ? 'Not dispatched: the manager rejected this delivery'
+            ? fillTemplate('TPL-UNS-02', {})
             : unservedReason(ctx, plan, s.id),
         };
       }),

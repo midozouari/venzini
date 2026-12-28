@@ -1,6 +1,5 @@
 // Scenario sets SC-01 to SC-08 (SRS 16.1, SDD 5.11.3 and 8.2) as overlays on the base data set (P2-T6).
-// Applied only when seeding an empty database. SC-02 to SC-08 (except SC-05) seed no plan for the demo
-// day: the base plan PL-2211 was computed for the base resources, so the manager generates a new one.
+// Applied only when seeding an empty database. No scenario has a plan for the demo day: the manager makes it.
 import { fillTemplate, isUncertain } from '@venzini/contracts';
 import { REFERENCE_DATE } from '../master';
 import { addDays, dayRange } from '../dates';
@@ -30,7 +29,7 @@ export const SCENARIO_DESCRIPTIONS: Record<Scenario, string> = {
   'SC-03c': 'Critical resource missing: WH-SUD has no stock',
   'SC-04':
     'Tight delivery windows (6 stations, 2 hours) and long distances (3 outlying stations × 1.8)',
-  'SC-05': 'Edits: the base set with the demo-day plan to edit',
+  'SC-05': 'Edits: the base set; make the plan of the demo day, then edit it',
   'SC-06':
     'Data gaps: ST019 Diesel without history, no Tunis South weather in the forecast week, no distances for ST016',
   'SC-07':
@@ -44,7 +43,6 @@ export function isScenario(value: string): value is Scenario {
 
 /** Demo-day resource version (03 Nov). */
 const DEMO_RV = 'RV-0192';
-const DEMO_PLAN = 'PL-2211';
 
 /** SC-02: tankers made unavailable on top of the base set's T-06. */
 export const SC02_UNAVAILABLE = ['T-01', 'T-03'];
@@ -93,19 +91,6 @@ interface DailyValue {
   confidence: number;
   band_low: number;
   band_high: number;
-}
-
-function withoutDemoPlan(d: Dataset): Dataset {
-  const stops = new Set(d.stop.filter((s) => s.plan_id === DEMO_PLAN).map((s) => s.stop_id));
-  return {
-    ...d,
-    plan: d.plan.filter((p) => p.plan_id !== DEMO_PLAN),
-    route: d.route.filter((r) => r.plan_id !== DEMO_PLAN),
-    stop: d.stop.filter((s) => s.plan_id !== DEMO_PLAN),
-    stop_quantity: d.stop_quantity.filter((q) => !stops.has(q.stop_id)),
-    risk: d.risk.filter((r) => r.plan_id !== DEMO_PLAN),
-    plan_edit: d.plan_edit.filter((e) => e.plan_id !== DEMO_PLAN),
-  };
 }
 
 /** Sets a tank's level (one of the pinned levels of SC-07 and SC-08). */
@@ -252,7 +237,7 @@ function sc08(d: Dataset): Dataset {
   return setLevel(d, SC08.station, SC08.fuel, SC08.levelL);
 }
 
-/** The change each scenario makes after the demo plan is removed; SC-01 and SC-05 use the base set. */
+/** The change each scenario makes; SC-01 and SC-05 use the base set. */
 const SCENARIO_CHANGES: Partial<Record<Scenario, (d: Dataset) => Dataset>> = {
   'SC-02': sc02,
   'SC-03a': sc03a,
@@ -267,5 +252,5 @@ const SCENARIO_CHANGES: Partial<Record<Scenario, (d: Dataset) => Dataset>> = {
 /** Returns the data set of a scenario. The base set is never changed in place. */
 export function applyScenario(base: Dataset, scenario: Scenario): Dataset {
   const change = SCENARIO_CHANGES[scenario === 'SC-03' ? 'SC-03a' : scenario];
-  return change ? change(withoutDemoPlan(base)) : base;
+  return change ? change(base) : base;
 }

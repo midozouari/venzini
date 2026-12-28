@@ -17,6 +17,7 @@ import {
 } from '@venzini/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FixedClock } from '../../src/testing/fixed-clock';
+import { DRAFT_ROUTE_ID, insertDraftPlan } from '../support/draft-plan';
 import { useApiSuite, type Role } from '../support/api-suite';
 
 const NOW = '2026-11-02T07:00:00.000Z';
@@ -72,7 +73,8 @@ describe('UC-10 Record trip times: the dispatcher records when a tanker leaves a
   });
 
   it('precondition (FR-79): a trip of a plan that is not decided yet is refused with 409 ERR-VAL-04', async () => {
-    const res = await patch('R-01', { actual_departure: '2026-11-01T05:00:00Z' });
+    await insertDraftPlan(suite.db);
+    const res = await patch(DRAFT_ROUTE_ID, { actual_departure: '2026-11-01T05:00:00Z' });
     expect(res.status).toBe(409);
     expect(res.body.error).toMatchObject({
       code: 'ERR-VAL-04',

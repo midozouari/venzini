@@ -96,8 +96,8 @@ describe('API-11 on SC-01 (03 Nov 2026)', () => {
     expect(Object.keys(body)).not.toContain('inputs');
     expect(JSON.stringify(body)).not.toContain('kmHundredths');
     expect(await plans.snapshot((tx) => plans.basis('PL-none', tx))).toBeNull();
-    // The seeded draft was made before the column: it has none (docs/phase-7-plan.md, Q5).
-    const seeded = await plans.snapshot((tx) => plans.basis('PL-2211', tx));
+    // The seeded plans were made before the column: they have none (docs/phase-7-plan.md, Q5).
+    const seeded = await plans.snapshot((tx) => plans.basis('PL-2204', tx));
     expect(seeded?.inputs).toBeNull();
   });
 

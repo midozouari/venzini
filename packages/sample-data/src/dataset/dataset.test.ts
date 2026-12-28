@@ -7,13 +7,15 @@ import { addDays } from '../dates';
 import { generateFixtures } from '../fixtures';
 import { generateExternal as generateMvpExternal } from '../history';
 import { REFERENCE_DATE } from '../master';
-import { buildDataset, datasetHash, type DatasetResult } from './build';
+import { rawFixtures } from '../../fixtures';
+import { HistoryFixture } from '../schemas';
+import { buildDataset, datasetHash, type DatasetResult, historyFixture } from './build';
 import { calendarDay } from './calendar';
 import { HISTORY_END, HISTORY_RULES, HISTORY_START, HOLDOUT_DAYS, HOLDOUT_START } from './rules';
 import type { Dataset } from './types';
 
 /** SHA-256 of the whole data set. Change it only on purpose, after reviewing the difference. */
-const PINNED_HASH = '3dc0916b90d2920dfc4d770af74f9df85ae01b414bead05cdc633e955be3a6e5';
+const PINNED_HASH = 'fabdc3ae914689cee108a21fe4b94f0901f07e01107bd5f42719c7341ec5c1bd';
 
 let result: DatasetResult;
 let d: Dataset;
@@ -55,17 +57,6 @@ describe('determinism', () => {
 describe('the MVP demo state is kept', () => {
   it('uses the IDs and values the web app shows', () => {
     const fx = generateFixtures();
-    const pl = d.plan.find((p) => p.plan_id === 'PL-2211')!;
-    expect(pl).toMatchObject({
-      status: 'draft',
-      is_current: true,
-      resource_version_id: 'RV-0192',
-      total_litres: fx.optimal.view.plan.totals.litres,
-      total_cost_usd: fx.optimal.view.plan.totals.cost_usd,
-    });
-    expect(d.route.filter((r) => r.plan_id === 'PL-2211').map((r) => r.route_id)).toEqual(
-      fx.optimal.view.routes.map((r) => r.route_id),
-    );
     expect(d.decision_log_entry.map((e) => e.entry_id).sort()).toEqual(
       fx.decisions.map((e) => e.entry_id).sort(),
     );
@@ -75,6 +66,14 @@ describe('the MVP demo state is kept', () => {
     expect(trips.map((r) => [r.route_id, r.trip_status, r.time_gap_min])).toEqual(
       fx.trips.map((t) => [t.route_id, t.trip_status, t.time_gap_min]),
     );
+  });
+
+  it('gives the mock the past days of the committed fixture (run "generate" if not)', () => {
+    const history = HistoryFixture.parse(rawFixtures.history);
+    expect(historyFixture(d)).toEqual(history);
+    expect(history.trips.map((t) => t.route_id)).toHaveLength(27);
+    // 13 to 31 Oct, one trip a day at most: the replaced plans and the rejected deliveries are not listed.
+    expect(history.trips.filter((t) => t.listed)).toHaveLength(15);
   });
 
   it('stores no password: the seed hashes DEMO_PASSWORD', () => {
@@ -268,10 +267,10 @@ describe('database rules (apps/api/prisma/migrations)', () => {
     );
   });
 
-  it('keeps every plan with decisions decided, and only the demo plan open (P2-T4)', () => {
+  it('keeps every plan with decisions decided, and no plan open (P2-T4, P8-T1)', () => {
     const decided = new Set(d.plan.filter((p) => p.status === 'decided').map((p) => p.plan_id));
     expectAll(d.decision_log_entry, (e) => decided.has(e.plan_id));
-    expect(d.plan.filter((p) => p.status !== 'decided').map((p) => p.plan_id)).toEqual(['PL-2211']);
+    expectAll(d.plan, (p) => p.status === 'decided' && p.delivery_day < '2026-11-03');
     expectAll(
       d.stop.filter((s) => decided.has(s.plan_id)),
       (s) => s.decision_status !== 'pending',
@@ -280,24 +279,6 @@ describe('database rules (apps/api/prisma/migrations)', () => {
 
   it('gives every plan its notes and every route its legs (P6-T5)', () => {
     for (const p of d.plan) expect(PlanNotes.parse(p.notes)).toEqual(p.notes);
-    expect(d.plan.find((p) => p.plan_id === 'PL-2211')!.notes).toEqual({
-      fallback_forecast: [{ station_id: 'ST020', fuel_type_id: 'P95', confidence: 60 }],
-      data_unavailable: [
-        {
-          station_id: 'ST017',
-          tank_count: 2,
-          missing: [
-            { fuel_type_id: 'P95', what: 'tank_level' },
-            { fuel_type_id: 'DIESEL', what: 'tank_level' },
-          ],
-        },
-      ],
-      warehouse_fallbacks: [],
-      partly_served: [],
-      unpaired_tankers: [],
-      cost_missing: [],
-      unserved_causes: [],
-    });
     for (const r of d.route) {
       const stops = d.stop
         .filter((s) => s.route_id === r.route_id)
@@ -316,9 +297,10 @@ describe('database rules (apps/api/prisma/migrations)', () => {
   it('reports the highest generated ID per sequence', () => {
     expect(result.sequences).toEqual({
       resource_version_seq: 192,
-      plan_seq: 2211,
-      route_seq: d.route.length,
-      stop_seq: d.stop.length,
+      plan_seq: 2204,
+      // R-01 to R-06 and S-01 to S-17 are those of the MVP's demo-day plan, which is not seeded.
+      route_seq: d.route.length + 6,
+      stop_seq: d.stop.length + 17,
       risk_seq: d.risk.length,
       plan_edit_seq: Math.max(...d.plan_edit.map((e) => Number(e.edit_id.slice(2)))),
     });
