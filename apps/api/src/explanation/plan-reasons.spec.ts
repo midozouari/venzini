@@ -1,5 +1,5 @@
 // P6-T5 the sentences of a plan: every unserved cause (FR-38), another warehouse (FR-34), missing cost.
-import { fillTemplate } from '@venzini/contracts';
+import { fillTemplate, formatMessage } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
 import type { UnservedCode, UnservedReason } from '../routing/engine/routing-types';
 import {
@@ -122,10 +122,13 @@ describe('missingForPlan: the {missing} of ERR-PLAN-01 (FR-39)', () => {
 });
 
 describe('dayRefusal: the {constraint} of ERR-PLAN-03 for a day that is over', () => {
-  it('names the day of the plan and the days a plan can be made for', () => {
-    expect(dayRefusal('2026-11-03', '2026-11-04', '2026-11-10')).toBe(
-      'this plan is for 03 Nov 2026; a new plan can only be made for 04 Nov 2026 to 10 Nov 2026',
-    );
+  it('names the days a plan can be made for, in under 25 words with either sentence (NFR-09)', () => {
+    const constraint = dayRefusal('2026-11-04', '2026-11-10');
+    expect(constraint).toBe('new plans only cover 04 Nov 2026 to 10 Nov 2026');
+    for (const variant of [undefined, 'rejection'] as const) {
+      const message = formatMessage('ERR-PLAN-03', { constraint }, variant);
+      expect(message.split(/\s+/).length).toBeLessThan(25);
+    }
   });
 });
 

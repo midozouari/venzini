@@ -46,4 +46,12 @@ describe('CsrfGuard', () => {
       },
     ]);
   });
+
+  it('a request without a method counts as a GET; without an address the log says null', () => {
+    const log = new RecordingSecurityLog();
+    expect(new CsrfGuard(log).canActivate(httpContext({ headers: {} }))).toBe(true);
+    const post = { method: 'POST', headers: {}, originalUrl: '/api/v1/x' };
+    expect(() => new CsrfGuard(log).canActivate(httpContext(post))).toThrow();
+    expect(log.events[0]?.fields).toMatchObject({ ip: null });
+  });
 });

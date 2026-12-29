@@ -388,8 +388,7 @@ describe('refusals and failures leave every table as it was', () => {
     const { station, fuel } = deliveries()[0]!;
     await withSalesOf(DAY, async () => {
       expect(await refused(quantity(plan, station, fuel, 1_001), 422, 'ERR-PLAN-03')).toBe(
-        'No feasible plan with these quantities: this plan is for 03 Nov 2026; ' +
-          'a new plan can only be made for 04 Nov 2026 to 10 Nov 2026.',
+        'No feasible plan with these quantities: new plans only cover 04 Nov 2026 to 10 Nov 2026.',
       );
       // API-11 names the field: there the manager chose the day.
       const res = await post(DAY);

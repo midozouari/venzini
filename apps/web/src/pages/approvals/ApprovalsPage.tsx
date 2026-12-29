@@ -238,9 +238,8 @@ function Approvals({ day, view }: { day: string; view: PlanView }) {
           <div className="min-w-0 flex-1">
             <p className="font-semibold">Approval is blocked. {blocking.reason}</p>
             <p className="mt-0.5 text-caption text-muted">
-              Approve all and the approvals on this tanker stay off until the overload is gone: move
-              a station back, move a station to another tanker, lower a quantity, or reset to the
-              optimal plan.
+              Approve all and the approvals on this tanker stay off until the overload is gone. Move
+              a station back or to another tanker, lower a quantity, or reset to the optimal plan.
             </p>
           </div>
           <Button asChild variant="secondary" size="sm">

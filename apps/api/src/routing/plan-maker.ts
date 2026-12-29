@@ -117,7 +117,7 @@ export class PlanMaker {
     const firstDay = addDays(latest, 1);
     const last = lastPlanDay(firstDay);
     if (day >= firstDay && day <= last) return firstDay;
-    if (purpose !== 'new_plan') throw this.noPlan(dayRefusal(day, firstDay, last), purpose);
+    if (purpose !== 'new_plan') throw this.noPlan(dayRefusal(firstDay, last), purpose);
     throw new VenziniError(
       'ERR-VAL-02',
       {

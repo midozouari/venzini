@@ -93,9 +93,8 @@ export function fixedRefusalText(left: readonly FixedRefusal[]): string {
 }
 
 /** The {constraint} of ERR-PLAN-03 for a plan whose day is not one of the 7 forecast days any more. */
-export const dayRefusal = (day: string, firstDay: string, lastDay: string) =>
-  `this plan is for ${displayDay(day)}; ` +
-  `a new plan can only be made for ${displayDay(firstDay)} to ${displayDay(lastDay)}`;
+export const dayRefusal = (firstDay: string, lastDay: string) =>
+  `new plans only cover ${displayDay(firstDay)} to ${displayDay(lastDay)}`;
 
 /** TPL-FB-01: why another warehouse than the closest one serves this fuel (FR-34). */
 export function warehouseFallbackReason(
