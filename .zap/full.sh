@@ -94,6 +94,10 @@ if [ "${taken:-$minutes}" -ge "$minutes" ]; then
   echo "The scan reached its time limit: its last rules did not run."
   exit 1
 fi
+if grep -qE '^ *[0-9]+ 5[0-9]{2} [A-Z]+ ' "$out/end.txt"; then
+  echo "Venzini answered a 5xx."
+  exit 1
+fi
 # A scan whose session ended has attacked only the login page.
 if [ -n "$session" ] && ! grep -q '^Session at the end: 200' "$out/end.txt"; then
   echo "The session ended during the scan."

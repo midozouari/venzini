@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 7 | 15 | 4 | 1 (item 26) |
 
-**No High and no Medium finding is known.** The review of the whole application found 4 Low, all fixed. The full ZAP scan found one High, which is a false alarm, and otherwise only information, one of which led to a repair. But 11 of its 17 parts stopped at their time limit before the last rules, so it runs once more, complete, and item 26 stays open until its results are read (Build 6).
+**No High and no Medium finding is known.** The review of the whole application found 4 Low, all fixed. The full ZAP scan found one High, which is a false alarm, and otherwise only information, one of which led to a repair. One error 500 at the login was also found, and repaired. But 11 of its 17 parts stopped at their time limit before the last rules, so it runs once more, complete, and item 26 stays open until its results are read (Build 6).
 
 ## The 27 items
 
@@ -23,7 +23,7 @@ The API tests are in `apps/api/test/api`, the container tests in `e2e/stack`. Bo
 | 3 | Roles refused by default, database rights | Verified | `security-matrix`, `security-guards`, `production-app` and `database-roles.e2e-spec.ts` |
 | 4 | HTTPS, TLS 1.2 or newer | **Fixed** (P8-T3) | `outside.spec.ts`, test "TLS 1.2 and 1.3 only" |
 | 5 | Argon2id passwords | Verified | `password-hasher.spec.ts`, `auth-credentials.e2e-spec.ts` |
-| 6 | Every request checked by the server | **Fixed** (NUL character, P8-T1) | `security-attacks.e2e-spec.ts` and the tests of each endpoint |
+| 6 | Every request checked by the server | **Fixed** (NUL character, P8-T1; `\` in a login, P8-T6) | `security-attacks.e2e-spec.ts` and the tests of each endpoint |
 | 7 | XSS | **Fixed** (policy of the pages, P8-T3) | `pages.spec.ts` opens every page and dialog under the policy; `security-attacks.e2e-spec.ts`; the lint ban on `dangerouslySetInnerHTML` (`packages/config/eslint.config.test.mjs`) |
 | 8 | Security log and login alerts | Verified | `security-log.e2e-spec.ts` |
 | 9 | Admin routes for admins only | Verified | `users.e2e-spec.ts`, `security-matrix.e2e-spec.ts` |
@@ -102,6 +102,12 @@ In every part the session was still valid at the end, the health check answered 
 | Information | 10104 User Agent Fuzzer | The start page and the plans | The answer differs with another browser name. For information |
 | Information | 10024 Sensitive Information in URL | `GET /decisions?user=…` | The word "user" is the name of a filter of the history. ZAP looks for that word; the value is a user's name or ID, never a password |
 
+### The login, alone and slowly
+
+Run [52525731933](https://github.com/midozouari/venzini/actions/runs/52525731933), commit 28a68b7, one request every 6.3 s, under our limit of 10 logins a minute. Rule 40018 finds nothing any more. It stopped at 40 minutes too.
+
+**It found one error 500 of Venzini**, which ZAP itself did not list: a login name that ends with `\` (a wrong use of `ILIKE` in the search of the login). A name with `\` was also never locked after five wrong passwords. No account was exposed: `%` and `_` never matched another login, because the name is compared again exactly. **Repaired**, with three tests that fail without the repair (`security-attacks.e2e-spec.ts`, "the characters of a LIKE pattern in a login"). A scan with an answer 5xx now fails.
+
 ### Second scan, complete
 
-Run [52531343620](https://github.com/midozouari/venzini/actions/runs/52531343620), with every repair, all 21 parts, new plans as each role, and 2 hours at most for each part. The login has a part of its own, slow enough for its limit. **Its results are read in Build 6.**
+Run [52531343620](https://github.com/midozouari/venzini/actions/runs/52531343620), commit 0443f1a, all 21 parts, new plans as each role, and 2 hours at most for each part. The login has a part of its own, slow enough for its limit; it runs once more on the branch `zap/nobody-login`, because the repair of `\` came after the start. **The results are read in Build 6.**
