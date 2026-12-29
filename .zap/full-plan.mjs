@@ -16,6 +16,9 @@ if (!pages) {
     Object.entries(doc.paths)
       .filter(([path]) => wanted.test(path) && !path.endsWith('/auth/logout'))
       .map(([path, operations]) => {
+        // GET and POST /plans have their own speed (.zap/full.sh).
+        if (path === '/api/v1/plans')
+          operations = PART === 'newplan' ? { post: operations.post } : { get: operations.get };
         const real = Object.entries(ids).reduce((p, [from, to]) => p.replace(from, to), path);
         for (const op of Object.values(operations))
           op.parameters = op.parameters?.filter(

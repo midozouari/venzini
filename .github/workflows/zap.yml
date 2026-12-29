@@ -176,12 +176,12 @@ jobs:
     name: ZAP full scan (${{ matrix.part }})
     if: ${{ startsWith(github.ref, 'refs/heads/zap/') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 170
     strategy:
       fail-fast: false
       matrix:
         # A branch zap/<role>-<part> runs this part alone.
-        part: ${{ fromJSON(startsWith(github.ref, 'refs/heads/zap/') && github.ref_name != 'zap/full' && format('["{0}"]', github.ref_name) || '["nobody pages","nobody login","nobody account","nobody read","nobody plans","manager pages","manager account","manager read","manager plans","manager newplan","dispatcher pages","dispatcher account","dispatcher read","dispatcher plans","admin pages","admin account","admin read","admin plans"]') }}
+        part: ${{ fromJSON(startsWith(github.ref, 'refs/heads/zap/') && github.ref_name != 'zap/full' && format('["{0}"]', github.ref_name) || '["nobody pages","nobody login","nobody account","nobody read","nobody plans","nobody newplan","manager pages","manager account","manager read","manager plans","manager newplan","dispatcher pages","dispatcher account","dispatcher read","dispatcher plans","dispatcher newplan","admin pages","admin account","admin read","admin plans","admin newplan"]') }}
     env:
       PART: ${{ matrix.part }}
     steps:

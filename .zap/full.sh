@@ -16,14 +16,16 @@ compose() { docker compose -p venzini-zap --env-file "$settings" "$@"; }
 
 # The operations of each part. /auth/logout is in none: it would end the session of the scan.
 delay=600
+# A scan that reaches this limit has not run its last rules: it fails below.
+minutes=${ZAP_MINUTES:-120}
 case "$part" in
   pages) paths='^$' ;;
   account) paths='^/api/v1/(me|health|reference|users|stations)' ;;
   read) paths='^/api/v1/(network|forecasts|decisions|resources|trips)' ;;
-  plans) paths='^/api/v1/plans/' ;;
+  plans) paths='^/api/v1/plans(/|$)' ;;
   # Our limit is 10 logins a minute. Faster, ZAP compares an answer 401 with a 429 and sees an injection.
   login) paths='^/api/v1/auth/login$' delay=6300 ;;
-  # Our limit is 6 new plans a minute.
+  # Our limit is 6 new plans a minute: only the POST is here, the GET is in `plans`.
   newplan) paths='^/api/v1/plans$' delay=10200 ;;
   *) echo "Unknown part: $part"; exit 1 ;;
 esac
@@ -66,7 +68,7 @@ if [ "$role" != nobody ]; then
   echo "::add-mask::$session"
 fi
 
-PATHS=$paths DELAY=$delay SESSION=$session SITE=$site PART=$part MINUTES=${ZAP_MINUTES:-40} \
+PATHS=$paths DELAY=$delay SESSION=$session SITE=$site PART=$part MINUTES=$minutes \
   node .zap/full-plan.mjs "$out"
 code=0
 docker run --rm --network host -v "$out:/zap/wrk:rw" "$zap" zap.sh -cmd -autorun /zap/wrk/plan.yaml \
@@ -77,7 +79,9 @@ rm -f "$out/plan.yaml"
 # 1: a job of the plan failed; 2: only warnings.
 [ "$code" != 1 ] && [ -f "$out/report.json" ] || { echo "ZAP did not finish (code $code)."; exit 1; }
 
+taken=$(sed -n 's/.*activeScan finished, time taken: \([0-9]*\):\([0-9]*\):.*/\1 \2/p' "$out/zap.log" | awk '{print $1 * 60 + $2}')
 {
+  echo "Attacks: ${taken:-?} minutes, limit $minutes"
   echo "Session at the end: $([ -z "$session" ] && echo none || ask GET /me '' "$session" -o /dev/null -w '%{http_code}')"
   echo "Health at the end: $(ask GET /health '' '' -o /dev/null -w '%{http_code}')"
   echo "Answers of nginx, by status:"
@@ -86,6 +90,10 @@ rm -f "$out/plan.yaml"
   compose logs --no-color --no-log-prefix web | sed -nE 's/^.*"([A-Z]+ [^"]*)" (5[0-9]{2}) .*$/\2 \1/p' | sort | uniq -c | sort -rn | head -20
 } | tee "$out/end.txt"
 node .zap/full-report.mjs "$out"
+if [ "${taken:-$minutes}" -ge "$minutes" ]; then
+  echo "The scan reached its time limit: its last rules did not run."
+  exit 1
+fi
 # A scan whose session ended has attacked only the login page.
 if [ -n "$session" ] && ! grep -q '^Session at the end: 200' "$out/end.txt"; then
   echo "The session ended during the scan."
