@@ -15,6 +15,7 @@ export * from './auth';
 export * from './stations';
 export * from './resources';
 export * from './plans';
+export * from './data-unavailable';
 export * from './network';
 export * from './forecasts';
 export * from './decisions';

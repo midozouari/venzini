@@ -18479,14 +18479,14 @@
               "fuel_type_id": "P95",
               "risk_level": "low",
               "hours_to_stockout": 75,
-              "reason": "Not dispatched: the manager rejected this delivery"
+              "reason": "Not dispatched: the manager rejected this delivery."
             },
             {
               "station_id": "ST014",
               "fuel_type_id": "DIESEL",
               "risk_level": "high",
               "hours_to_stockout": 14,
-              "reason": "Not dispatched: the manager rejected this delivery"
+              "reason": "Not dispatched: the manager rejected this delivery."
             },
             {
               "station_id": "ST006",

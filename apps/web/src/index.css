@@ -425,3 +425,21 @@ h3 {
     opacity: 0;
   }
 }
+
+/* A control lifted by 1 px keeps the place it left: with the pointer on its last pixel it would otherwise
+   fall, be lifted again, and tremble without end. */
+.vz-lift:hover {
+  will-change: translate; /* the line below belongs to the control from the first instant of the lift */
+}
+.vz-lift:hover::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 2px;
+}
+
+/* Behind an open dialog nothing moves: nobody sees it under the blur, and each step of a turning icon would make
+   the browser blur the whole page again. Without a graphics card that takes the whole processor. */
+body:has(.vz-blur) #root * {
+  animation-play-state: paused;
+}

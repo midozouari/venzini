@@ -37,7 +37,7 @@ export function StationPicker({
         aria-label={`${label}: ${current ? `${current.name} (${current.station_id})` : 'none'}`}
         className={cn(
           'inline-flex h-10 items-center gap-2 rounded-full border border-line-strong bg-panel pl-4 pr-3 text-left text-body text-ink',
-          'transition-[border-color,box-shadow,transform] duration-150 ease-vz hover:-translate-y-px hover:border-navy-900 hover:shadow-panel active:scale-[0.98]',
+          'transition-[border-color,box-shadow,transform] duration-150 ease-vz vz-lift hover:-translate-y-px hover:border-navy-900 hover:shadow-panel active:scale-[0.98]',
           'data-[state=open]:border-navy-900 data-[state=open]:shadow-[0_0_0_4px_var(--vz-navy-tint-strong)]',
           className,
         )}

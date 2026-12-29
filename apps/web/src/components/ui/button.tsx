@@ -9,7 +9,7 @@ export const buttonVariants = cva(
   [
     'inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-control font-medium',
     'transition-[background-color,border-color,box-shadow,transform,color] duration-150 ease-vz',
-    'hover:-translate-y-px active:translate-y-0 active:scale-[0.98]',
+    'vz-lift hover:-translate-y-px active:translate-y-0 active:scale-[0.98]',
     'disabled:pointer-events-none disabled:translate-y-0 disabled:opacity-45 disabled:shadow-none',
     '[&_svg]:size-4 [&_svg]:shrink-0',
   ],

@@ -6,13 +6,15 @@
 // Only a station with no tank risk at all is "data unavailable" (data_available false, risk null, FR-14).
 // Risk levels, high_risk_stations and the alert order use the exact hours; the shown hours are rounded
 // down to 0.1 h and the sentences to whole hours, so a shown value never looks safer than the data.
-import { highestRisk, type Network, type PlanStatus } from '@venzini/contracts';
-import type { Station, TankRecord } from '../data/data.types';
 import {
   dataUnavailableReason,
-  highRiskReason,
+  highestRisk,
   type MissingTankData,
-} from '../explanation/risk-reasons';
+  type Network,
+  type PlanStatus,
+} from '@venzini/contracts';
+import type { Station, TankRecord } from '../data/data.types';
+import { highRiskReason } from '../explanation/risk-reasons';
 import type { ResourceVersionRecord } from '../resources/resource.repository';
 import type { TankRisk } from './engine/risk-scorer';
 

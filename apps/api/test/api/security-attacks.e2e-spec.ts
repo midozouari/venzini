@@ -15,6 +15,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   CSRF_HEADER,
   CSRF_VALUE,
+  fieldPath,
   formatMessage,
   ID_MAX_LENGTH,
   LoginRequest,
@@ -23,6 +24,7 @@ import { SignJWT } from 'jose';
 import { Client } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { seed } from '../../prisma/seed-core';
 import {
   type CaseContext,
@@ -36,6 +38,7 @@ import {
   send,
 } from '../support/route-cases';
 import { type ScannedRoute, scanRoutes } from '../support/route-scan';
+import { acceptsNul, textFields } from '../support/text-fields';
 import { createTestApp, resetRateLimits, TEST_JWT_SECRET, TestSchema } from '../support/test-app';
 
 const CSRF = { [CSRF_HEADER]: CSRF_VALUE };
@@ -328,29 +331,96 @@ describe('A03 SQL injection: the login', () => {
   );
 });
 
-describe('a NUL character in the login or the password', () => {
-  it.each([
-    ['login', { login: 'sara.m\0', password: DEMO_PASSWORD }],
-    ['login, NUL only', { login: '\0\0\0', password: DEMO_PASSWORD }],
-    ['password', { login: 'leila.k', password: `${DEMO_PASSWORD}\0` }],
-  ])('in the %s → 401 ERR-AUTH-01, as any wrong login', async (_, body) => {
-    const res = await http().post('/api/v1/auth/login').set(CSRF).send(body);
-    expect([res.status, res.body]).toEqual([401, BAD_LOGIN]);
-    expect(res.headers['set-cookie']).toBeUndefined();
+describe('the pair of ZAP rule 40018 on the login: a true and a false condition', () => {
+  // An injection would answer them differently. ZAP saw 401 and 429: its second try was the 11th in a minute.
+  it('both are only unknown logins, whatever comes before the condition', async () => {
+    for (const start of ['SInKUydW', 'karim.b', '']) {
+      resetRateLimits(app);
+      const answers = [];
+      for (const condition of ["'1'='1", "'1'='2"]) {
+        const login = `${start}' AND ${condition}' -- `;
+        const res = await http()
+          .post('/api/v1/auth/login')
+          .set(CSRF)
+          .send({ login, password: 'x' });
+        answers.push([res.status, res.body]);
+      }
+      expect(answers).toEqual([
+        [401, BAD_LOGIN],
+        [401, BAD_LOGIN],
+      ]);
+    }
+  });
+});
+
+describe('the characters of a LIKE pattern in a login (found by ZAP)', () => {
+  it.each(['back\\slash', 'at the end\\', 'ends%_\\'])(
+    '%j: five wrong passwords, then the lock, never a 500',
+    async (login) => {
+      const statuses = [];
+      for (let i = 0; i < 6; i++) {
+        resetRateLimits(app);
+        const res = await http()
+          .post('/api/v1/auth/login')
+          .set(CSRF)
+          .send({ login, password: 'x' });
+        statuses.push([res.status, res.body.error.code]);
+      }
+      expect(statuses.slice(0, 5)).toEqual(Array(5).fill([401, 'ERR-AUTH-01']));
+      expect(statuses[5]![1]).toBe('ERR-AUTH-03');
+    },
+  );
+});
+
+describe('a NUL character in any text of a request (SEC-P6-05)', () => {
+  /** Every text of the request, in the body and in the query, with the request that carries a NUL there. */
+  const withNul = (base: RouteCase): [string, RouteCase][] => [
+    ...stringPaths(base.body).map((path): [string, RouteCase] => [
+      fieldPath(path),
+      { ...base, body: withValue(base.body, path, 'a\0b') as Record<string, unknown> },
+    ]),
+    ...Object.keys(base.query ?? {}).map((key): [string, RouteCase] => [
+      key,
+      { ...base, query: { ...base.query, [key]: 'a\0b' } },
+    ]),
+  ];
+
+  const withText = Object.keys(ROUTE_CASES).filter(
+    (key) => withNul(ROUTE_CASES[key]!({ userId: 'x', next: () => 0 })).length > 0,
+  );
+
+  it.each(withText)('%s → 400 naming the field, nothing stored', async (key) => {
+    const route = routes.get(key)!;
+    for (const [field, sent] of withNul(ROUTE_CASES[key]!(ctx))) {
+      resetRateLimits(app);
+      const res = await send(app, route, sent, await as(callerFor(route)));
+      expect([res.status, res.body.error?.code, res.body.error?.field], field).toEqual([
+        400,
+        'ERR-VAL-02',
+        field,
+      ]);
+    }
   });
 
-  it('counts as a failed login: the 6th try is refused by the lockout (ERR-AUTH-03)', async () => {
-    const statuses: unknown[] = [];
-    for (let i = 0; i < 6; i++) {
-      resetRateLimits(app);
-      const res = await http()
-        .post('/api/v1/auth/login')
-        .set(CSRF)
-        .send({ login: 'nul\0login', password: 'wrong-password' });
-      statuses.push(res.body.error.code);
-    }
-    expect(statuses.slice(0, 4)).toEqual(Array(4).fill('ERR-AUTH-01'));
-    expect(statuses[5]).toBe('ERR-AUTH-03');
+  // Fails when a new text field, of any request, forgets noNul (contracts/common.ts).
+  it('every text field of every request schema refuses it', () => {
+    const texts = Object.keys(ROUTE_CASES).flatMap((route) =>
+      routes
+        .get(route)!
+        .requests.flatMap((schema) => textFields(schema))
+        .map(([field, text]) => ({ name: `${route} ${field}`, text })),
+    );
+    expect(texts.length).toBeGreaterThanOrEqual(40);
+    const forgotten = texts.filter(({ text }) => acceptsNul(text)).map(({ name }) => name);
+    expect(forgotten).toEqual([]);
+  });
+
+  it('and the check finds a field that forgets it', () => {
+    const forgetful = z.strictObject({
+      rows: z.array(z.object({ note: z.string().max(9).optional() })),
+    });
+    const found = textFields(forgetful).filter(([, text]) => acceptsNul(text));
+    expect(found.map(([field]) => field)).toEqual(['rows.note']);
   });
 });
 
@@ -493,6 +563,27 @@ describe('A01 forged client IP headers do not reset the login rate limit', () =>
       expect(statuses).toEqual([...Array<number>(10).fill(200), 429]);
     },
   );
+
+  it('behind the one proxy: each address it gives has its own limit, one written before it has none', async () => {
+    const behind = await createTestApp({ schema, trustedProxies: 1 });
+    try {
+      const login = async (forwardedFor: string) => {
+        const res = await request(behind.getHttpServer())
+          .post('/api/v1/auth/login')
+          .set(CSRF)
+          .set('X-Forwarded-For', forwardedFor)
+          .send({ login: 'sara.m', password: DEMO_PASSWORD });
+        return res.status;
+      };
+      const statuses: number[] = [];
+      // The last address is the one of the proxy; the client can only write the ones before it.
+      for (let i = 1; i <= 11; i++) statuses.push(await login(`203.0.113.${i}, 198.51.100.1`));
+      expect(statuses).toEqual([...Array<number>(10).fill(200), 429]);
+      expect(await login('198.51.100.2')).toBe(200);
+    } finally {
+      await behind.close();
+    }
+  });
 });
 
 describe('A01/A07 a role in a tampered token is still refused', () => {

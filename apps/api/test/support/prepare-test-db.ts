@@ -57,6 +57,7 @@ export default async function setup(): Promise<void> {
   try {
     await database.query(`
       REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+      REVOKE TEMPORARY ON DATABASE ${TEST_DATABASE_NAME} FROM PUBLIC;
       GRANT CONNECT ON DATABASE ${TEST_DATABASE_NAME} TO venzini_app;
       ALTER DEFAULT PRIVILEGES FOR ROLE "${owner}" GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO venzini_app;
       ALTER DEFAULT PRIVILEGES FOR ROLE "${owner}" GRANT USAGE, SELECT ON SEQUENCES TO venzini_app;

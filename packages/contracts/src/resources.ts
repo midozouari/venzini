@@ -1,6 +1,6 @@
 // API-06 to API-08 and API-P3: daily resources and trips (SDD 5.6.3).
 import { z } from 'zod';
-import { DriverRef, IsoDateTime, LocalDate, PageQuery, paginated, UserRef } from './common';
+import { DriverRef, IsoDateTime, LocalDate, noNul, PageQuery, paginated, UserRef } from './common';
 
 export const OpenTrip = z.object({ route_id: z.string(), delivery_day: LocalDate });
 
@@ -43,13 +43,16 @@ export type Resources = z.infer<typeof Resources>;
 /** Largest stock a warehouse_stock row holds (stock_l is a PostgreSQL integer). */
 export const STOCK_MAX_L = 2_147_483_647;
 
+/** Any text: one that names nothing is refused with its row (resource-save.rules.ts). */
+const ResourceId = noNul(z.string().min(1));
+
 export const SaveResourcesRequest = z.strictObject({
-  tankers: z.array(z.strictObject({ tanker_id: z.string().min(1), available: z.boolean() })),
-  drivers: z.array(z.strictObject({ driver_id: z.string().min(1), available: z.boolean() })),
+  tankers: z.array(z.strictObject({ tanker_id: ResourceId, available: z.boolean() })),
+  drivers: z.array(z.strictObject({ driver_id: ResourceId, available: z.boolean() })),
   stock: z.array(
     z.strictObject({
-      warehouse_id: z.string().min(1),
-      fuel_type_id: z.string().min(1),
+      warehouse_id: ResourceId,
+      fuel_type_id: ResourceId,
       // Upper limit = the PostgreSQL integer column of TBL-14, so a larger value is a 400, not a 500.
       stock_l: z
         .number()
@@ -126,11 +129,13 @@ export const RecordTripTimesRequest = z
 /** API-08 cancel, only while the trip is planned (SM-03); the reason is stored trimmed. */
 export const CancelTripRequest = z.strictObject({
   cancel: z.literal(true),
-  reason: z
-    .string()
-    .trim()
-    .min(1)
-    .max(CANCEL_REASON_MAX, `must be ${CANCEL_REASON_MAX} characters or less`),
+  reason: noNul(
+    z
+      .string()
+      .trim()
+      .min(1)
+      .max(CANCEL_REASON_MAX, `must be ${CANCEL_REASON_MAX} characters or less`),
+  ),
 });
 
 /**

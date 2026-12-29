@@ -8,6 +8,7 @@ import {
   formatMessage,
   LocalDate,
   toValidationFailure,
+  UpdateTripRequest,
 } from './index';
 
 /** The Zod error a schema raises for a value. */
@@ -75,6 +76,17 @@ describe('toValidationFailure (SRS 14.2 ERR-VAL-01/02, SDD 5.6.1)', () => {
     expect(failure.field).toBeUndefined();
     expect(failure.params.field).toBe('Request');
   });
+
+  // QA-P4-03: only a body with another "cancel" gets the union's own sentence.
+  it.each([['text'], [42], [[]]])(
+    'API-08: the body %j is no object, not a wrong cancel',
+    (body) => {
+      const { code, params, field } = toValidationFailure(zodError(UpdateTripRequest, body));
+      expect([code, params.field, field]).toEqual(['ERR-VAL-02', 'Request', undefined]);
+      expect(params.rule).not.toBe('must be true to cancel the trip');
+      expect(params.rule).toMatch(/expected object/);
+    },
+  );
 
   it('builds the SRS message with formatMessage', () => {
     const failure = toValidationFailure(zodError(Body, { ...valid, full_name: '' }));

@@ -65,7 +65,7 @@ export class PlansController {
       'Any stored plan, also one that was replaced since. Costs are shown with 2 decimals and the total ' +
       'is the sum of the shown route costs (AC-16). 404 ERR-API-01 for an unknown ID.',
   })
-  @ApiParam({ name: 'id', description: 'Plan ID', example: 'PL-2211' })
+  @ApiParam({ name: 'id', description: 'Plan ID', example: 'PL-2204' })
   @ZodResponse(200, PlanView, 'The plan')
   async byId(@IdParam('id') id: string): Promise<PlanView> {
     return PlanView.parse(await this.plans.byId(id));

@@ -10,10 +10,22 @@ Every document of the Venzini project, in reading order, and where to find each 
 | [Venzini 1 - Requirement Elicitation FV.pdf](Venzini%201%20-%20Requirement%20Elicitation%20FV.pdf) | Stakeholders, user needs (UN), user stories (US-01 to US-21, §9) and use cases (UC-01 to UC-11, §10). |
 | [Venzini 2 - SRS FV.pdf](Venzini%202%20-%20SRS%20FV.pdf) | Software Requirements Specification: what the system must do. Functional requirements FR-01 to FR-85 (§6), business rules, data, screens UI-01 to UI-08 (§13), tests (§16) and acceptance criteria (§17). |
 | [Venzini 3 - SDD FV.pdf](Venzini%203%20-%20SDD%20FV.pdf) | Software Design Document: how it is built. Architecture and views (§5), security (§6), the MVP (§7), testing (§8), design rationale (§9) and the repository structure (Appendix B). |
+| [installation-guide.md](installation-guide.md) | How to install Venzini, step by step, and what to do when something goes wrong. |
+| [known-limits.md](known-limits.md) | What version 1 does not do. |
+| [quality-report.md](quality-report.md) | Coverage, complexity, duplication, defects, and the ISO/IEC 25010 mapping. |
+| [performance-report.md](performance-report.md) | The speed tests: load, stress, spike, soak and the targets of the SRS. |
+| [security-report.md](security-report.md) | The 27 security items, the review and the ZAP scans. |
+| [usability/](usability/) | Sheets for the tests with people (TC-USE-01), the sentences to read (TC-USE-02), what to sign (AC-21). |
+| [stqa-plan.md](stqa-plan.md) | How Venzini is tested: techniques, gates, defects. |
+| [security-checklist.md](security-checklist.md) | The 27 security checks of Phase 3 and their tests. |
+| [ai-evaluation.md](ai-evaluation.md), [forecast-backtest.md](forecast-backtest.md) | How good the forecast is, and how it was measured. |
+| [sample-data-rules.md](sample-data-rules.md) | The rules behind the invented data. |
+| [phase-6-api-plan.md](phase-6-api-plan.md), [phase-7-plan.md](phase-7-plan.md), [phase-8-plan.md](phase-8-plan.md) | The approved plans of Phases 6 to 8. |
+| [reviews/](reviews/), [report-notes.md](report-notes.md) | The review of each phase, and notes for the final report. |
 | [sdd-deviations.md](sdd-deviations.md) | The approved deviations from the SDD and the SRS: what differs, why, and in which task. |
 | [backlog.md](backlog.md) | Product backlog: every user story and requirement, with its priority and its status (done in the MVP, v1, not planned). |
 | [ai-usage-log.md](ai-usage-log.md) | How AI tools were used in the project, and the rules followed. |
-| [prompt_log.md](prompt_log.md) | Every prompt sent to Claude Code while building the MVP, what came back, what was decided and how it was checked. |
+| [prompt_log.md](prompt_log.md) | Every prompt sent to Claude Code while building the project, what came back, what was decided and how it was checked. |
 | [demo-script.md](demo-script.md) | The MVP demo video script: 13 scenes, each with its on-screen title, actions and narration. `pnpm demo:video` makes the video from it. |
 | [../e2e/AC-21.md](../e2e/AC-21.md) | MVP acceptance checklist (AC-21): every use case and screen per role, with its tests. |
 

@@ -94,6 +94,8 @@ export function Tiles({ onTilesFailed }: { onTilesFailed: () => void }) {
     <TileLayer
       url={tileUrl}
       className="vz-tiles"
+      // OpenStreetMap refuses tiles without a referrer: it gets our address alone, never the page.
+      referrerPolicy="strict-origin-when-cross-origin"
       attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       eventHandlers={{ tileerror: onTilesFailed }}
     />

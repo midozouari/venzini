@@ -2,6 +2,9 @@
 // costs and risks are never computed here (SDD 5.5); the screen greys them until the answer.
 import type { EditRequest, PlanRisk, PlanView, Route, Stop } from '@venzini/contracts';
 
+/** One card per tanker and trip. An edit gives the routes new IDs, so an ID can't remember a card. */
+export const routeKey = (route: Route) => `${route.tanker_id}/${route.trip_no}`;
+
 /** Drop target id of a whole route card (used when the card is collapsed or empty). */
 export const routeTarget = (routeId: string) => `route:${routeId}`;
 

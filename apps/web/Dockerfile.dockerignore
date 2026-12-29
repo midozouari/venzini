@@ -1,0 +1,25 @@
+# Only what the web images need enters their build (everything else is left out, secrets included).
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/api/package.json
+!e2e/package.json
+!scripts/demo-video/package.json
+!apps/web
+!packages
+!docker/web
+
+**/node_modules
+**/dist
+**/dist-demo
+**/coverage
+**/*.tsbuildinfo
+**/*.test.ts
+**/*.test.tsx
+**/*.log
+packages/sample-data/out
+# Settings files: only the public build settings of the pages.
+**/.env
+**/.env.*
+!apps/web/.env.production

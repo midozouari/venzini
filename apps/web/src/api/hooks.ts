@@ -32,7 +32,7 @@ import {
   type UpdateUserRequest,
 } from '@venzini/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, markSession, request } from './client';
+import { ApiError, markSession, request, TIMEOUT_CODE, UNREACHABLE_CODE } from './client';
 
 export const keys = {
   me: ['me'] as const,
@@ -51,6 +51,27 @@ export const keys = {
   users: ['users'] as const,
 };
 
+/** ERR-API-03 asks for a reload; the page has just done it. */
+export const PLAN_RELOADED_MESSAGE =
+  'This plan changed since you opened it. The latest version is now shown.';
+
+/**
+ * After a refused change, loads again what the page shows when it may be out of date. Someone else changed
+ * or removed it (409, 404): the new version is on the screen before the message is. The answer never came:
+ * the change may have been saved all the same, and the message does not wait for the check.
+ */
+async function reloadIfOutdated(
+  e: unknown,
+  reload: () => Promise<unknown>,
+  arrived: () => boolean = () => false,
+) {
+  if (!(e instanceof ApiError)) return;
+  if (e.status === 409 || e.status === 404) {
+    await reload();
+    if (e.code === 'ERR-API-03' && arrived()) e.message = PLAN_RELOADED_MESSAGE;
+  } else if (e.code === TIMEOUT_CODE || e.code === UNREACHABLE_CODE) void reload();
+}
+
 /** Treats 404 ERR-API-01 as "nothing yet" for reads that may legitimately be empty. */
 async function orNull<T>(load: () => Promise<T>): Promise<T | null> {
   try {
@@ -66,7 +87,7 @@ export function useMe() {
     queryKey: keys.me,
     queryFn: async () => {
       const me = await request('GET', '/me', { schema: MeResponse });
-      markSession(true);
+      markSession(me.user.id);
       return me;
     },
     retry: false,
@@ -79,8 +100,8 @@ export function useLogin() {
   return useMutation({
     mutationFn: (body: LoginRequest) =>
       request('POST', '/auth/login', { body, schema: LoginResponse }),
-    onSuccess: async () => {
-      markSession(true);
+    onSuccess: async (res) => {
+      markSession(res.user.id);
       await qc.invalidateQueries({ queryKey: keys.me });
     },
   });
@@ -89,9 +110,16 @@ export function useLogin() {
 export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => request('POST', '/auth/logout'),
-    onSettled: () => {
-      markSession(false);
+    mutationFn: async () => {
+      try {
+        await request('POST', '/auth/logout');
+      } catch (e) {
+        // No session any more: the user is logged out, which is what they asked for.
+        if (!(e instanceof ApiError && e.status === 401)) throw e;
+      }
+    },
+    onSuccess: () => {
+      markSession(null);
       qc.clear();
     },
   });
@@ -160,6 +188,18 @@ export function useTotals(level: 'network' | 'warehouse', fuel: string | null) {
   });
 }
 
+/** The day from which the hours to stockout are counted: the first day of the forecasts. */
+export function useFirstForecastDay() {
+  const fuel = useReference().data?.fuel_types[0]?.fuel_type_id ?? null;
+  return useQuery({
+    queryKey: keys.totals('network', fuel ?? ''),
+    enabled: !!fuel,
+    queryFn: () =>
+      request('GET', `/forecasts/totals?level=network&fuel=${fuel}`, { schema: ForecastTotals }),
+    select: (totals) => totals.groups[0]?.days[0]?.date ?? null,
+  });
+}
+
 /** API-06: the day's resources; null when none are uploaded (FR-13). */
 export function useResources(day: string) {
   return useQuery({
@@ -178,8 +218,13 @@ export function useSaveResources(day: string) {
       await Promise.all([
         qc.invalidateQueries({ queryKey: keys.resources(day) }),
         qc.invalidateQueries({ queryKey: keys.network(day) }),
+        // The current plan says that its resources changed (FR-11).
+        qc.invalidateQueries({ queryKey: keys.plan(day) }),
       ]);
     },
+    // The day was decided meanwhile, or the answer was lost: show it as it is now.
+    onError: (e) =>
+      reloadIfOutdated(e, () => qc.invalidateQueries({ queryKey: keys.resources(day) })),
   });
 }
 
@@ -204,6 +249,7 @@ export function useUpdateTrip(day: string) {
         qc.invalidateQueries({ queryKey: ['resources'] }),
       ]);
     },
+    onError: (e) => reloadIfOutdated(e, () => qc.invalidateQueries({ queryKey: keys.trips(day) })),
   });
 }
 
@@ -216,17 +262,16 @@ export function useGeneratePlan(day: string) {
       qc.setQueryData(keys.plan(day), view);
       await qc.invalidateQueries({ queryKey: keys.network(day) });
     },
+    onError: (e) => afterPlanError(qc, day, e),
   });
 }
 
-/**
- * A changed plan: a conflict (ERR-API-03) means someone else changed it first, so the latest
- * version is loaded again.
- */
-async function afterPlanError(qc: ReturnType<typeof useQueryClient>, day: string, e: unknown) {
-  if (e instanceof ApiError && (e.code === 'ERR-API-03' || e.code === 'ERR-VAL-04'))
-    await qc.invalidateQueries({ queryKey: keys.plan(day) });
-}
+const afterPlanError = (qc: ReturnType<typeof useQueryClient>, day: string, e: unknown) =>
+  reloadIfOutdated(
+    e,
+    () => afterDecision(qc, day),
+    () => qc.getQueryState(keys.plan(day))?.status === 'success',
+  );
 
 /**
  * API-13: one edit of the plan (reorder, move, quantity, reset). The answer replaces the plan;
@@ -237,7 +282,11 @@ export function useEditPlan(day: string) {
   return useMutation({
     mutationFn: ({ planId, edit }: { planId: string; edit: EditRequest }) =>
       request('POST', `/plans/${planId}/edits`, { body: edit, schema: PlanView }),
-    onSuccess: (view) => qc.setQueryData(keys.plan(day), view),
+    onSuccess: async (view) => {
+      qc.setQueryData(keys.plan(day), view);
+      // The plan status of the network page: read again when that page opens.
+      await qc.invalidateQueries({ queryKey: keys.network(day), refetchType: 'none' });
+    },
     onError: (e) => afterPlanError(qc, day, e),
   });
 }

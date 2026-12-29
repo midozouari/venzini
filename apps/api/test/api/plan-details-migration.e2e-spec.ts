@@ -1,10 +1,11 @@
 // P6-T5 migration 20261225090000_plan_details (plan.notes, route.segments, stop.wait_min) on a database
-// that already has plans: the 32 seeded plans, their routes and stops keep every value, get the defaults,
+// that already has plans: the 31 seeded plans and a draft, their routes and stops keep every value, get the defaults,
 // and the P2-T4 triggers make the new columns of a decided plan read-only.
 import { PlanNotes } from '@venzini/contracts';
 import { Client, type DatabaseError } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seed } from '../../prisma/seed-core';
+import { DRAFT_PLAN_ID, insertDraftPlan } from '../support/draft-plan';
 import { DEMO_PASSWORD } from '../support/route-cases';
 import { TestSchema } from '../support/test-app';
 
@@ -44,6 +45,7 @@ beforeAll(async () => {
   app = new Client({ connectionString: schema.appUrl });
   await owner.connect();
   await app.connect();
+  await insertDraftPlan(owner);
   // Back to the state before the migration, then the real `prisma migrate deploy` applies it.
   for (const table of TABLES) await owner.query(`ALTER TABLE ${table} DROP COLUMN ${ADDED[table]}`);
   await owner.query('DELETE FROM _prisma_migrations WHERE migration_name = $1', [MIGRATION]);
@@ -84,9 +86,9 @@ describe('migration plan_details on a database with plans', () => {
   });
 
   it('a draft can be written; a negative wait is refused', async () => {
-    const draft = "WHERE plan_id = 'PL-2211'";
+    const draft = `WHERE plan_id = '${DRAFT_PLAN_ID}'`;
     expect(await refusal(`UPDATE stop SET wait_min = -1 ${draft}`)).toBe('stop_wait_min_check');
-    expect((await app.query(`UPDATE stop SET wait_min = 5 ${draft}`)).rowCount).toBe(17);
+    expect((await app.query(`UPDATE stop SET wait_min = 5 ${draft}`)).rowCount).toBe(12);
     expect((await app.query(`UPDATE route SET segments = '[]' ${draft}`)).rowCount).toBe(6);
     expect((await app.query(`UPDATE plan SET notes = '{}' ${draft}`)).rowCount).toBe(1);
   });

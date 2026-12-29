@@ -1,6 +1,6 @@
 # CLAUDE.md: working rules for Venzini
 
-Venzini is a fuel demand forecasting and delivery planning web platform. The MVP is built; the **v1 backend is in progress, built phase by phase (Phases 1 to 7 ✅ merged; Phase 8 is next; each phase on its own branch)**.
+Venzini is a fuel demand forecasting and delivery planning web platform. The MVP is built; the **v1 is built phase by phase, each on its own branch (Phases 1 to 8 ✅ merged; then B7, Phase 9 and the release)**.
 
 ## Source documents (read before each step)
 
@@ -10,10 +10,11 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 - **Precedence: the SDD wins** over the SRS, as the SDD itself states ("Where this SDD and the SRS differ, this SDD applies"). Always tell the user when they differ.
 - Never invent features that are in neither document. If something is unclear, **ask first**.
 
-## Scope: MVP built, v1 backend in progress (SDD ch. 7, AC-21, D-26)
+## Scope: MVP and v1 backend built (SDD ch. 7, AC-21, D-26)
 
-- Build the real frontend, answered by **Mock Service Worker** in the browser with fake fixtures. Nothing is saved; reload resets the state.
-- **v1 backend in progress**, built phase by phase (Phases 1 to 7 ✅ merged; Phase 8 is next; each phase on its own branch) in `apps/api`.
+- One frontend, two builds (P8-T2): `pnpm dev` / `pnpm build` = **the real API** (`VITE_USE_MOCKS=false`, the default, nothing of the mock inside); `pnpm dev:demo` / `pnpm build:demo` = **the demo**, answered by **Mock Service Worker** with fake fixtures, where nothing is saved and a reload resets the state. `pnpm e2e` tests the demo, `pnpm e2e:real` the real API (each test has its own database and API; the three browsers in CI, where the demo runs in Chrome only), `pnpm lighthouse` four pages with Lighthouse, `pnpm e2e:stack` the Docker containers (its own temporary stack).
+- `pnpm stack:up` starts everything in Docker: http://localhost:8080 and https://localhost:8443. nginx applies a strict page policy (`docker/web/nginx.conf`): no inline script, no `eval`, no `style="…"` in an HTML string (set `element.style` instead).
+- **v1 backend** in `apps/api`, built phase by phase (Phases 1 to 8 ✅ merged).
 - The mock handlers do no real calculations: they return scripted outcomes (SDD 7.1, 7.2).
 - Never implement (SRS §20): price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or stock; loading at another warehouse; split deliveries; mobile, live tracking or real integrations; FR-10; plan handover to drivers.
 
@@ -58,12 +59,12 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 - **Login:** the same navy canvas, with the logo on a floating off-white card.
 - **Formats and layout:** Inter, tabular digits. Litres "34,000 L", 24 h times, dates "05 Nov 2026", money "$412.35". Minimum width 1366 px. A keyboard path for every action.
 - **Unserved stations:** always show their reason in full (FR-38), using TPL-UNS-01 wording, never hidden behind a click.
-- **Mock worker reconnection:** browsers stop an idle service worker; the restarted worker forgets the page and lets `/api/v1` requests through to the web server. The API client treats any answer without `X-Correlation-Id` as "not from the API": in the MVP it reconnects the mock worker once and retries (`setApiRecovery` in `main.tsx`). Such failures show the client message "Venzini could not be reached. Please try again.", never the plan-edit wording of ERR-SYS-01.
+- **Mock worker reconnection:** browsers stop an idle service worker; the restarted worker forgets the page and lets `/api/v1` requests through to the web server. The API client treats any answer without `X-Correlation-Id` as "not from the API": in the demo it reconnects the mock worker once and retries (`setApiRecovery` in `main.tsx`). Such failures show the client message "Venzini could not be reached. Please try again.", never the plan-edit wording of ERR-SYS-01.
 - **Test hook:** e2e tests set map tiles through `window.__VENZINI_TEST__.tileUrl`, because the MSW worker fetches every request itself and Playwright cannot stub it.
 
 ## Stack and structure (MVP subset of SDD Appendix B)
 
-- A pnpm monorepo (pnpm 12, Node LTS ≥ 24, TypeScript 6.0, ESLint 9):
+- A pnpm monorepo (pnpm 12, Node ≥ 26, TypeScript 6.0, ESLint 9):
   - `apps/web`: React 19, Vite, Tailwind v4, shadcn/ui, TanStack Query (server data), Zustand (view state), React Router, MSW. Handlers live in `src/mocks/handlers/`.
   - `packages/contracts`: Zod schemas for every endpoint. Handlers parse requests and return responses with these schemas.
   - `packages/sample-data`: the generator.

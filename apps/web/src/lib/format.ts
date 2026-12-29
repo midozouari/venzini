@@ -71,17 +71,23 @@ export function formatInstant(iso: string): string {
 /** ISO instant → "14:30" in Tunis time. */
 export const formatTime = (iso: string) => timeFormat.format(new Date(iso));
 
-/** Hours to stockout: "14 h", or "More than 7 days" when the tank lasts the week. */
+/**
+ * Hours to stockout: "14 h", or "More than 7 days" when the tank lasts the week. Rounded down: a high-risk
+ * tank with 23.9 h must not read "24 h", and no tank is said to last longer than it does.
+ */
 export function formatHours(hours: number | null): string {
   if (hours === null) return 'More than 7 days';
-  return `${Math.round(hours)} h`;
+  return hours < 1 ? 'Less than 1 h' : `${Math.floor(hours)} h`;
 }
+
+/** A sentence of the API placed after a colon: "No tank level for Diesel" → "no tank level for Diesel". */
+export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 export function addDays(day: string, n: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** Tomorrow in Tunis: the default delivery day outside the MVP demo. */
+/** Tomorrow in Tunis: the default delivery day when no first day is set. */
 export function tomorrow(now = new Date()): string {
   return addDays(tunisDay.format(now), 1);
 }
@@ -91,3 +97,7 @@ export const ROLE_LABEL = {
   dispatcher: 'Dispatcher',
   admin: 'System admin',
 } as const;
+
+/** Whether the first forecast day may be called "tomorrow"; the demo's clock stands on the day before it. */
+export const isTomorrow = (day: string, now?: Date) =>
+  import.meta.env.VITE_USE_MOCKS === 'true' || day === tomorrow(now);

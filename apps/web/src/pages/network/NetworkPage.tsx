@@ -38,7 +38,7 @@ const NetworkMap = lazy(() =>
   import('@/features/network/NetworkMap').then((m) => ({ default: m.NetworkMap })),
 );
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (16)
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 18)
 export function NetworkPage() {
   const day = useDayStore((s) => s.day);
   const network = useNetwork(day);
@@ -56,7 +56,7 @@ export function NetworkPage() {
   const station = data?.stations.find((s) => s.station_id === selected) ?? null;
 
   return (
-    <div className="absolute inset-0 grid grid-cols-[minmax(0,1fr)_380px] gap-[var(--vz-gap)] pb-[var(--vz-gap)] pl-[var(--vz-safe-left)] pr-[var(--vz-gap)] pt-[var(--vz-safe-top)]">
+    <main className="absolute inset-0 grid grid-cols-[minmax(0,1fr)_380px] gap-[var(--vz-gap)] pb-[var(--vz-gap)] pl-[var(--vz-safe-left)] pr-[var(--vz-gap)] pt-[var(--vz-safe-top)]">
       {/* Middle column: the map card on top (the main element), the KPI row below it. */}
       <div className="flex min-h-0 flex-col gap-[var(--vz-gap)]">
         <Panel
@@ -162,7 +162,10 @@ export function NetworkPage() {
                     of {data.kpis.tankers_total}
                   </span>
                 </p>
-                <p className="text-caption text-muted">for {formatDay(day)}</p>
+                <p className="text-caption text-muted">
+                  {data.kpis.warehouse_stock.length === 0 ? 'no resources yet for' : 'for'}{' '}
+                  {formatDay(day)}
+                </p>
               </Panel>
               <Panel className="p-4 animate-in fade-in-0 slide-in-from-bottom-1 duration-300 [animation-delay:80ms]">
                 <PanelLabel>Warehouse stock</PanelLabel>
@@ -240,7 +243,7 @@ export function NetworkPage() {
                 </Button>
               </Panel>
             </>
-          ) : network.isError ? null : (
+          ) : network.error ? null : (
             [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36 rounded-panel" />)
           )}
         </section>
@@ -248,7 +251,7 @@ export function NetworkPage() {
 
       {/* Right column: the risk panel, full height. */}
       <Panel className="min-h-0 overflow-hidden animate-in fade-in-0 slide-in-from-right-2 duration-300">
-        {network.isError ? (
+        {network.error && !data ? (
           <EmptyState
             icon={CircleAlert}
             title="The network could not be loaded"
@@ -268,6 +271,6 @@ export function NetworkPage() {
           <RiskList network={data} onSelect={setSelected} />
         )}
       </Panel>
-    </div>
+    </main>
   );
 }

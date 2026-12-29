@@ -6,6 +6,7 @@ import { CircleCheck, Lock, Route as RouteIcon, TriangleAlert, Truck } from 'luc
 import { useState } from 'react';
 import { ApiError } from '@/api/client';
 import { useMe, useReference, useResources, useSaveResources } from '@/api/hooks';
+import { loadState } from '@/api/load-state';
 import { ContentArea } from '@/app/Shell';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
@@ -17,7 +18,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Panel, PanelLabel } from '@/components/ui/panel';
-import { EmptyState, Skeleton } from '@/components/ui/states';
+import { EmptyState, LoadFailed, Skeleton } from '@/components/ui/states';
 import { Switch } from '@/components/ui/switch';
 import {
   changesOf,
@@ -35,6 +36,10 @@ import { ResourcesTabs } from './ResourcesTabs';
 export function ResourcesPage() {
   const day = useDayStore((s) => s.day);
   const resources = useResources(day);
+  // The names of the fuels are the columns of the stock table.
+  const reference = useReference();
+  const needed = [resources, reference];
+  const load = loadState(needed);
   const { data: me } = useMe();
   const r = resources.data;
   // Kept here: the form remounts with the new version after a save.
@@ -53,17 +58,13 @@ export function ResourcesPage() {
           ) : null}
         </div>
 
-        {resources.isPending ? (
+        {load === 'loading' ? (
           <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-[var(--vz-gap)]">
             <Skeleton className="h-[420px] rounded-panel" />
             <Skeleton className="h-[420px] rounded-panel" />
           </div>
-        ) : resources.isError ? (
-          <Panel className="mx-auto w-[520px]">
-            <EmptyState icon={Truck} title="The resources could not be loaded">
-              {resources.error.message}
-            </EmptyState>
-          </Panel>
+        ) : load === 'failed' ? (
+          <LoadFailed icon={Truck} title="The resources could not be loaded" queries={needed} />
         ) : !r ? (
           <Panel className="mx-auto w-[520px] animate-in fade-in-0 duration-200">
             <EmptyState icon={Truck} title="No resources uploaded for this day">
@@ -84,7 +85,7 @@ export function ResourcesPage() {
   );
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (12)
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 13)
 function ResourcesForm({
   resources: r,
   editable,
@@ -98,7 +99,9 @@ function ResourcesForm({
 }) {
   const reference = useReference();
   const save = useSaveResources(r.delivery_day);
-  const [draft, setDraft] = useState<Draft>(() => draftOf(r));
+  const [typed, setDraft] = useState<Draft>(() => draftOf(r));
+  // Once the day is decided the saved values are shown, never the ones that could not be saved.
+  const draft = r.locked ? draftOf(r) : typed;
   const [confirming, setConfirming] = useState(false);
   const [serverFieldError, setServerFieldError] = useState<{ key: string; message: string } | null>(
     null,
@@ -177,7 +180,7 @@ function ResourcesForm({
               ))}
             </ul>
           ) : (
-            'The plan of this day will use these resources.'
+            'The next plan made for this day will use these resources.'
           )}
         </Callout>
       ) : null}

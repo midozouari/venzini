@@ -9,5 +9,7 @@ services:
   api:
     environment:
       NODE_ENV: development
+      # Port 3000 is open here, so an address written by the client must not be believed.
+      TRUSTED_PROXIES: 0
     ports:
       - '127.0.0.1:3000:3000'

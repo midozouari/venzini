@@ -1,8 +1,8 @@
 // Page budget check (NFR-02, SDD 5.10.1): each page may load at most 250 kB of gzipped JS and CSS.
 // It reads the Vite build manifest and, for every lazy-loaded page, adds up the app entry, the
 // page's chunk and everything they import statically. Parts a page loads beside itself (the map
-// card, so the page shows at once) are listed but not counted. The MVP mock API (MSW and the fixtures) is
-// not part of v1 (SDD 7.4), so it is reported on its own line and not counted.
+// card, so the page shows at once) are listed but not counted. The mock API (MSW and the
+// fixtures) is only in the demo build (SDD 7.4): it would be reported on its own line and not counted.
 // Run after `pnpm build`: `pnpm size`.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

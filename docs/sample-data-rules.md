@@ -19,7 +19,7 @@ The constants live in `packages/sample-data/src/dataset/rules.ts` and `calendar.
 | **MVP fixtures** (`fixtures/`, unchanged by P2-T5) | the web app's mock API and the e2e tests | 365 days, `src/history.ts` |
 | **v1 data set** (`buildDataset()`, built in memory, not committed) | the database seed (P2-T6), the CSV export | 3 years, `src/dataset/history.ts` (this document) |
 
-**What the v1 data set keeps from the MVP:** the demo state (stations, tanks, users, resources, plan PL-2211, trips, decision history, forecasts), with the same IDs and values the web app shows.
+**What the v1 data set keeps from the MVP:** the demo state (stations, tanks, users, resources, trips, decision history, forecasts), with the same IDs and values the web app shows.
 
 **What is new:** only the sales history and the past external factors.
 
@@ -203,8 +203,8 @@ The forecast week has the MVP's events: a football match in Tunis North on 05 No
   - Every other past day with decisions has a locked version, RV-0168 – RV-0186: a copy of the 01 Nov resources.
   - Because of the BR-30 trigger, the seed inserts each version **unlocked**, then its availability and stock rows, then locks it.
 - **Plans:**
-  - PL-2211 (03 Nov, draft, current) is the MVP's optimal plan.
-  - Every route has its legs (`segments`), every stop its wait (`wait_min`) and every plan its `notes` (P6-T5). Only PL-2211 has something noted: the similar-stations forecast of ST020 Petrol 95 and the missing tank levels of ST017. Hours to stockout are rounded down to 0.1 h, as in API-09.
+  - 03 Nov has no plan: the manager makes it (P8-T1). The MVP's optimal plan PL-2211 is only in the mock's fixtures.
+  - Every route has its legs (`segments`), every stop its wait (`wait_min`) and every plan its `notes` (P6-T5). The notes are empty: all these plans are decided days of the history. Hours to stockout are rounded down to 0.1 h, as in API-09.
   - PL-2204 (01 Nov, decided, current) carries the MVP trips R-07 – R-12, with two approved stops each.
   - Each of the 30 MVP decision-log entries has its decided plan (PL-2140 …), rebuilt from its snapshot:
     - an action entry gives one route and one stop;

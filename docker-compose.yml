@@ -1,14 +1,23 @@
-# Venzini local deployment (SDD 5.11), default profile: production mode, no published ports.
-# The web (nginx) container joins in P8-T3 and will publish 8080. The dev profile is
-# docker-compose.dev.yml (development mode, api on 3000 and db on 5433, local machine only).
+# Venzini local deployment (SDD 5.11), default profile: production mode. One command starts everything:
+#   docker compose up -d --build --wait web      then http://localhost:8080 or https://localhost:8443
+# Only the web (nginx) container publishes ports, on this computer only. The dev profile is
+# docker-compose.dev.yml (development mode, api on 3000 and db on 5433, this computer only too).
 # Values come from the repo-root .env (copy .env.example). Scripts: pnpm stack:up, pnpm stack:up:dev,
 # pnpm stack:down, pnpm stack:health, pnpm stack:logs; pnpm db:up / db:down for the database alone.
 name: venzini
 
+# The output of a container is kept in 5 files of 10 MB at most (SEC-P8-01). The API also has its own log files.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     restart: unless-stopped
+    logging: *logging
     # SDD 5.10: the db container is sized at 512 MB.
     mem_limit: 512m
     environment:
@@ -32,7 +41,7 @@ services:
 
   # One-shot: prisma migrate deploy, then the seed if the database is empty (SDD 5.11.4 step 4), as the
   # owner role; exits when done. Only this container receives the owner and demo passwords.
-  # SEED_ON_START must be false in any real deployment: the seed loads demo accounts.
+  # The seed loads demo accounts, one of them an admin, so it runs only when .env asks for it.
   migrate:
     build:
       context: .
@@ -47,7 +56,7 @@ services:
     environment:
       MIGRATE_DATABASE_URL: postgresql://${POSTGRES_USER:?set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}
       # SDD 5.11.2: seed an empty database with a scenario set; DEMO_PASSWORD is checked by the seed.
-      SEED_ON_START: ${SEED_ON_START:-true}
+      SEED_ON_START: ${SEED_ON_START:-false}
       SEED_SCENARIO: ${SEED_SCENARIO:-SC-01}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
 
@@ -58,8 +67,15 @@ services:
       target: api
     image: venzini-api
     restart: unless-stopped
+    logging: *logging
     # SDD 5.10: the api container is sized at 512 MB.
     mem_limit: 512m
+    # Only its log volume and /tmp can be written, and it needs no special right.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     # SDD 5.11.4: the api starts once the database is healthy and the migrations finished successfully.
     depends_on:
       db:
@@ -70,8 +86,10 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
+      # P8-T3: only nginx (web) reaches this container, and it overwrites X-Forwarded-For.
+      TRUSTED_PROXIES: 1
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      # SDD 6.3: log files in the api-logs volume (rotated daily, 90 kept).
+      # SDD 6.3: log files in the api-logs volume (a new one each day or 50 MB, the newest 90 kept).
       LOG_FILE_DIR: /app/logs
       # SDD 5.6.6: adapters behind IF-WEATHER, IF-EVENTS and IF-DIST (only "simulated" in v1).
       PROVIDER_WEATHER: ${PROVIDER_WEATHER:-simulated}
@@ -95,6 +113,57 @@ services:
       retries: 5
       start_period: 20s
 
+  # One-shot: a home-made HTTPS certificate for this computer, kept in the volume venzini-certs. On a real
+  # server, put the real cert.pem and key.pem in that volume instead.
+  cert:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: cert
+    image: venzini-cert
+    restart: 'no'
+    mem_limit: 64m
+    network_mode: none
+    volumes:
+      - venzini-certs:/certs
+
+  # nginx: the pages, and /api passed to the api container (docker/web/nginx.conf).
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: web
+    image: venzini-web
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 128m
+    # SDD 5.11.4 step 5: the pages start once the API is healthy.
+    depends_on:
+      api:
+        condition: service_healthy
+      cert:
+        condition: service_completed_successfully
+    # Nothing in this container can be changed, and nginx needs no special right.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    volumes:
+      - venzini-certs:/certs:ro
+    # SDD 5.11.1: 8080; 8443 adds HTTPS. On 127.0.0.1 only: no other computer can reach them.
+    ports:
+      - '127.0.0.1:${WEB_PORT:-8080}:8080'
+      - '127.0.0.1:${WEB_HTTPS_PORT:-8443}:8443'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+      start_interval: 1s
+
 volumes:
   venzini-db-data:
   venzini-api-logs:
+  venzini-certs:

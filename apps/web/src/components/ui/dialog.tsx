@@ -1,5 +1,5 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import type { ComponentProps, ReactNode } from 'react';
+import { type ComponentProps, type ReactNode, useRef } from 'react';
 import { cn } from '@/lib/utils';
 
 // Dialogs (layer 3): everything behind is blurred and dimmed so the app feels paused until the
@@ -8,16 +8,38 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
+/**
+ * Gives the focus back to what opened the dialog. Radix does it only for its own Trigger, and most dialogs
+ * here open from the state of a page.
+ */
+export function useReturnFocus(): Pick<
+  ComponentProps<typeof DialogPrimitive.Content>,
+  'onOpenAutoFocus' | 'onCloseAutoFocus'
+> {
+  const opener = useRef<Element | null>(null);
+  return {
+    onOpenAutoFocus: () => {
+      opener.current = document.activeElement;
+    },
+    onCloseAutoFocus: (e) => {
+      if (!(opener.current instanceof HTMLElement) || !opener.current.isConnected) return;
+      e.preventDefault();
+      opener.current.focus();
+    },
+  };
+}
+
 export function DialogContent({
   className,
   children,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content>) {
+  const returnFocus = useReturnFocus();
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
         className={cn(
-          'fixed inset-0 z-50 bg-navy-900/25 backdrop-blur-[6px]',
+          'vz-blur fixed inset-0 z-50 bg-navy-900/25 backdrop-blur-[6px]',
           'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200',
           'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-150',
         )}
@@ -30,6 +52,7 @@ export function DialogContent({
           'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.98] data-[state=closed]:duration-150',
           className,
         )}
+        {...returnFocus}
         {...props}
       >
         {children}

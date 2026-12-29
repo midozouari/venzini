@@ -26,15 +26,18 @@ Venzini has three roles:
 | **Dispatcher**         | Enters each day's available tankers, drivers and warehouse stock, and records actual trip times.     |
 | **System admin**       | Manages user accounts and station records.                                                           |
 
-## 2. What this MVP is (and is not)
+## 2. Two ways to run it
 
-This repository holds the **MVP** (minimum viable product) described in chapter 7 of the design document: the real web app, running on fake data.
+The same web app runs in two ways:
 
-- **All 8 screens** (UI-01 to UI-08): login, network overview, station forecast and totals, resources and trips, delivery planner, review and approve, decision history, administration.
-- **All 11 use cases** (UC-01 to UC-11) can be clicked through for each role. This is acceptance criterion AC-21; the checklist is in [e2e/AC-21.md](e2e/AC-21.md).
-- **No server and no database.** A small mock API runs inside your browser ([Mock Service Worker](https://mswjs.io/)). It answers the app's real API calls with fake sample data, following the same API contracts as the future server.
-- **Nothing is saved.** Reloading the page resets everything to the starting sample data and logs you out.
-- **No real calculations.** Forecasts, plans and the results of edits are prepared in advance; five plan edits have scripted results (see the demo script). Version 1 adds the real server, database and calculation engines: see the design document and the [backlog](docs/backlog.md).
+|                     | **The real Venzini** (`pnpm dev`)                                | **The demo** (`pnpm dev:demo`)                                                                          |
+| ------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Who answers         | The API and the PostgreSQL database on your computer (section 7) | A small mock API inside your browser ([Mock Service Worker](https://mswjs.io/)): no server, no database |
+| What you do         | **Is saved.** A reload keeps your session and your work          | Is forgotten: a reload resets everything and logs you out                                               |
+| Forecasts and plans | Really calculated                                                | Prepared in advance; five plan edits have scripted results (see the demo script)                        |
+| Needs               | Node.js, pnpm, Docker Desktop                                    | Node.js and pnpm                                                                                        |
+
+Both use the same fake sample data, all 8 screens (UI-01 to UI-08) and all 11 use cases (UC-01 to UC-11). The demo is the **MVP** of chapter 7 of the design document (acceptance criterion AC-21; the checklist is in [e2e/AC-21.md](e2e/AC-21.md)). Nothing of the mock is in the real build: a test searches the built files.
 
 ## 3. Install and run (Windows, macOS or Linux)
 
@@ -52,22 +55,74 @@ This repository holds the **MVP** (minimum viable product) described in chapter 
 
 On Windows, "a terminal" means **PowerShell** or **Command Prompt** (search for it in the Start menu).
 
-### Download, install, start
+### Download and install
 
 ```bash
 git clone https://github.com/midozouari/venzini.git   # downloads the project into a "venzini" folder
 cd venzini                                            # goes into that folder
 pnpm install                                          # downloads the libraries (a few minutes the first time)
-pnpm dev                                              # starts the app
 ```
 
-Then open **http://localhost:5173** in Chrome, Firefox or Edge, in a window at least **1366 px wide**.
+### Start the demo
 
-To stop the app, go back to the terminal and press `Ctrl + C`.
+```bash
+pnpm dev:demo
+```
+
+Then open **http://localhost:5173** in Chrome, Firefox or Edge, in a window at least **1366 px wide**. To stop it, go back to the terminal and press `Ctrl + C`.
+
+### Start the real Venzini with one command (Docker)
+
+You need Git and Docker Desktop only. The first time, make your settings file:
+
+```bash
+git clone https://github.com/midozouari/venzini.git
+cd venzini
+cp .env.example .env
+```
+
+Open `.env` and replace every `change-me` value; the [installation guide](docs/installation-guide.md) says what to write for each one, and what to do when something goes wrong. Then, the first time and every time after:
+
+```bash
+docker compose up -d --build --wait web
+```
+
+(`pnpm stack:up` is the same.) The first time takes a few minutes; it comes back when Venzini is ready. Open **http://localhost:8080** and log in as `sara.m`, `karim.b` or `nadia.a` with the `DEMO_PASSWORD` of your `.env` file. `docker compose down` stops it and keeps the data.
+
+- **https://localhost:8443** is the same Venzini over HTTPS. The browser shows a warning, because the certificate was made on your own computer and nobody else has signed it: choose "Advanced", then "Continue to localhost". Do not install the certificate in Windows.
+- Both addresses answer on this computer only.
+- **Demo accounts** exist only when `.env` says `SEED_ON_START=true` (as `.env.example` does) and the database was empty. Never use it on a real server.
+- **Known limit of version 1:** without the demo data there is no first administrator. The database starts empty, and no page or command makes the first account yet. All known limits: [docs/known-limits.md](docs/known-limits.md).
+- It uses the same database as `pnpm db:up`, so what you do here is there too.
+
+### Start the real Venzini for development
+
+The first time only: install Docker Desktop and make your settings file (section 7, "First-time setup"), then run:
+
+```bash
+pnpm db:up      # starts the database
+pnpm db:reset   # makes the tables and fills them with the sample data (deletes what was in the dev database)
+```
+
+Every time, with Docker Desktop running:
+
+```bash
+pnpm db:up      # starts the database (nothing happens when it already runs)
+pnpm dev:api    # terminal 1: the API. Leave it open and wait for "Nest application successfully started"
+pnpm dev        # terminal 2: the pages
+```
+
+Then open **http://localhost:5173** and log in as `sara.m`, `karim.b` or `nadia.a` with the `DEMO_PASSWORD` of your own `.env` file. The demo and the real Venzini use the same address, so run only one of them at a time.
+
+Good to know:
+
+- The sample data ends on **02 Nov 2026**, so the app opens on the delivery day **03 Nov 2026**. A plan can be made for the 7 forecast days, 03 to 09 Nov, once the day has resources (03 Nov has them). The times of your own actions use the real date.
+- "Venzini could not be reached" means that the API is not running: look at terminal 1.
+- To start again from the beginning, run `pnpm db:reset`.
 
 ## 4. Demo accounts
 
-These accounts are fake and exist only inside the browser mock. All three use the same password. Each role lands on its own home page and sees only its own menu.
+These accounts are fake. The password below is the one of the **demo**; the real Venzini uses the `DEMO_PASSWORD` of your `.env` file. Each role lands on its own home page and sees only its own menu.
 
 | Role               | Login     | Password       | Home page              |
 | ------------------ | --------- | -------------- | ---------------------- |
@@ -75,7 +130,7 @@ These accounts are fake and exist only inside the browser mock. All three use th
 | Dispatcher         | `karim.b` | `venzini-demo` | Resources              |
 | System admin       | `nadia.a` | `venzini-demo` | Administration (users) |
 
-Good to know:
+Good to know (demo):
 
 - **Reloading the page logs you out** and resets the data; just log in again.
 - `omar.b` is a deactivated account and `rania.m` is locked for a few minutes, so you can see those login errors.
@@ -91,6 +146,8 @@ All data is invented and generated by `packages/sample-data` from a fixed seed (
 - 30 past decisions in the history.
 
 ## 5. Demo script
+
+This section is about the demo (`pnpm dev:demo`).
 
 ### A tour of each role
 
@@ -115,7 +172,7 @@ Then try **Approve all** (it asks for confirmation). The plan becomes decided, a
 
 ### The hidden developer toolbar
 
-The MVP build has a hidden toolbar for demos and testing (SDD 7.1). Press **Ctrl + Alt + D** on any screen (or add `?dev` to the address) to open it. It changes only the in-browser mock data:
+The demo build has a hidden toolbar for demos and testing (SDD 7.1). Press **Ctrl + Alt + D** on any screen (or add `?dev` to the address) to open it. It changes only the in-browser mock data:
 
 - **Scenario:** you can choose one of four:
   - _Normal day_ (SC-01);
@@ -123,19 +180,19 @@ The MVP build has a hidden toolbar for demos and testing (SDD 7.1). Press **Ctrl
   - _No resources uploaded_;
   - _No decisions yet_.
 
-  The other test scenarios of the SRS (SC-02, SC-04 to SC-08) need the real calculations, so they come with version 1.
+  The other test scenarios of the SRS (SC-02, SC-04 to SC-08) need the real calculations, so they are in the real Venzini (section 7, "Scenarios").
 
 - **Forced errors:** switch on ERR-PLAN-01 (Generate plan), ERR-VAL-04 (day already decided) or ERR-SYS-01 (a plan edit fails) to see each error message. A "Dev" chip in the top bar reminds you while something is switched on.
 - **Demo flows:** one **Set up** button per flow above. It signs in as `sara.m`, starts from fresh data with a newly generated plan, and opens the right screen with the station selected. Then you do the action yourself.
 - **Reset demo data:** back to the starting sample data without a reload (you stay signed in). It asks for confirmation first.
 
-The toolbar exists only in the MVP: a version 1 build (`VITE_USE_MOCKS=false`) does not contain it.
+The toolbar exists only in the demo (`VITE_USE_MOCKS=true`, in `apps/web/.env.demo`): the real build does not contain it.
 
 ### Demo video
 
 The MVP demo video (about 6 minutes, 1080p) is made automatically from the written script [docs/demo-script.md](docs/demo-script.md):
 
-- **Recording:** Playwright opens the production build of the app (with the mock API) in Chromium at 1920×1080 and performs each scene's actions at a person's pace, with a visible cursor and a short title at the start of each scene. The developer toolbar is never shown.
+- **Recording:** Playwright opens the demo build of the app in Chromium at 1920×1080 and performs each scene's actions at a person's pace, with a visible cursor and a short title at the start of each scene. The developer toolbar is never shown.
 - **Voice-over:** each scene's narration is spoken by Microsoft Edge's text-to-speech voice _en-US-AndrewNeural_ (through the `edge-tts` tool). Each scene lasts at least as long as its narration.
 - **Assembly:** ffmpeg puts the picture and the voice clips together and exports an H.264 MP4.
 
@@ -149,30 +206,33 @@ It takes about 10 minutes. The video is saved as `demo-output/venzini-demo.mp4`;
 
 ## 6. Tests and checks
 
-| Command                                                                      | What it does                                                                                                      |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `pnpm lint`                                                                  | Checks the code for mistakes and banned patterns.                                                                 |
-| `pnpm format:check`                                                          | Checks that every file is formatted the same way (Prettier). `pnpm format` fixes it.                              |
-| `pnpm typecheck`                                                             | Checks that the TypeScript types are consistent.                                                                  |
-| `pnpm test`                                                                  | Runs the unit tests (Vitest): API contracts, sample data, the mock API, formats and screen logic.                 |
-| `pnpm build`                                                                 | Builds the production version of the web app into `apps/web/dist/`.                                               |
-| `pnpm size`                                                                  | After a build: checks that no page loads more than 250 kB of gzipped code (NFR-02). See below.                    |
-| `pnpm --filter @venzini/e2e exec playwright install chromium firefox msedge` | One-time setup: downloads the browsers for the end-to-end tests.                                                  |
-| `pnpm e2e`                                                                   | Runs the end-to-end tests (Playwright) in Chrome, Firefox and Edge at 1366×768. Builds and starts the app itself. |
+| Command                                                                      | What it does                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`                                                                  | Checks the code for mistakes and banned patterns.                                                                                                                                                                                                                                                                                      |
+| `pnpm format:check`                                                          | Checks that every file is formatted the same way (Prettier). `pnpm format` fixes it.                                                                                                                                                                                                                                                   |
+| `pnpm typecheck`                                                             | Checks that the TypeScript types are consistent.                                                                                                                                                                                                                                                                                       |
+| `pnpm test`                                                                  | Runs the unit tests (Vitest): API contracts, sample data, the mock API, formats and screen logic.                                                                                                                                                                                                                                      |
+| `pnpm build`                                                                 | Builds the real web app into `apps/web/dist/`. `pnpm build:demo` builds the demo into `apps/web/dist-demo/`.                                                                                                                                                                                                                           |
+| `pnpm size`                                                                  | After a build: checks that no page loads more than 250 kB of gzipped code (NFR-02). See below.                                                                                                                                                                                                                                         |
+| `pnpm --filter @venzini/e2e exec playwright install chromium firefox msedge` | One-time setup: downloads the browsers for the end-to-end tests.                                                                                                                                                                                                                                                                       |
+| `pnpm e2e`                                                                   | Runs the end-to-end tests (Playwright) of the demo in Chrome, Firefox and Edge at 1366×768. Builds and starts the demo itself.                                                                                                                                                                                                         |
+| `pnpm e2e:real`                                                              | Browser tests on the real API, in Chrome, Firefox and Edge (about 16 minutes; one browser: add `--project=chromium`). Needs `pnpm db:up` and a laptop that is plugged in: on its battery it is too slow for the time limits. Each test has its own API and its own copy of the database, removed after it: your data is never touched. |
+| `pnpm e2e:real --project=chromium --headed --workers=1`                      | The same, in a browser you can watch. Add the name of a file, for example `plan.spec`, to see only that part.                                                                                                                                                                                                                          |
+| `pnpm lighthouse`                                                            | Lighthouse on the login, network, planner and history pages: accessibility must reach 95; the other scores are shown. Needs `pnpm db:up`. The reports are in `e2e/test-results/lighthouse`.                                                                                                                                            |
 
 The end-to-end suite clicks through every screen and use case for each role (AC-21) and checks every error state. It also runs automatic accessibility checks (axe-core, WCAG 2.1 AA) on every screen and dialog.
 
 **Page size (NFR-02).** Each page loads only when you open it (route-based code splitting).
 
-- `pnpm size` lists, for each page, the gzipped JavaScript and CSS the page needs before it appears. Every page is below 250 kB; the largest is the delivery planner, at about 237 kB.
-- **How the budget is read:** the map library Leaflet (about 46 kB gzipped) loads _after_ the page appears, on the network overview and the delivery planner, so it is **not counted** in the 250 kB. `pnpm size` lists it separately. With Leaflet, the planner page totals about **285 kB**.
-- The **MVP mock API** (Mock Service Worker plus all the sample data, about 190 kB gzipped) loads once at start. It is **not counted** in the page budget, because it is not part of version 1. `pnpm size` reports it on its own line.
+- `pnpm size` lists, for each page, the gzipped JavaScript and CSS the page needs before it appears. Every page is below 250 kB; the largest is the delivery planner, at about 242 kB.
+- **How the budget is read:** the map library Leaflet (about 46 kB gzipped) loads _after_ the page appears, on the network overview and the delivery planner, so it is **not counted** in the 250 kB. `pnpm size` lists it separately. With Leaflet, the planner page totals about **290 kB**.
+- The **mock API** (Mock Service Worker plus all the sample data, about 196 kB gzipped) is only in the demo build.
 
-The same checks run automatically on GitHub on every pull request into `main` and every push to `main` ([.github/workflows/ci.yml](.github/workflows/ci.yml)), as two jobs: **Web** (the checks above) and **API** (the backend's checks and tests, section 7).
+The same checks run automatically on GitHub on every pull request into `main` and every push to `main` ([.github/workflows/ci.yml](.github/workflows/ci.yml)), in several jobs: **Web** (the checks above), **API** (the backend's checks and tests, section 7), **E2E** (the browser tests on the real API, one job per browser, and Lighthouse), **Demo** (the demo in Chrome), **Docker** (the containers) and **Security**. Before a release, run the demo in the three browsers by hand: on GitHub, Actions → CI → Run workflow.
 
-## 7. Backend (v1 API, in progress)
+## 7. Backend (v1 API)
 
-`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phases 1 to 7 are done: the foundation (configuration, logging, error handling, health check, Swagger, Docker, tests), the database, login and security, the data endpoints, the forecasts and risks, the delivery plans with their routes and costs, and the editing and approval of plans with the decision history. The web app still uses the mock API; it is connected to the server in the next phase (Phase 8).
+`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phases 1 to 8 are built: the foundation, the database, login and security, the data endpoints, the forecasts and risks, the delivery plans with their routes and costs, the editing and approval of plans with the decision history, and the connection of the web app with its containers and tests. Next come a new forecast model (Phase 9) and the release 1.0.0.
 
 ### What you need first
 
@@ -185,11 +245,11 @@ The same checks run automatically on GitHub on every pull request into `main` an
 cp .env.example .env   # makes your own settings file (works in PowerShell, macOS and Linux)
 ```
 
-Open `.env` and replace every `change-me` password with your own, using the same values inside the URLs below them. `.env` is never committed. The database roles are created only on the very first `pnpm db:up`, so changing a password later needs a fresh database volume.
+Open `.env` and replace every `change-me` password with your own (letters and digits only), using the same values inside the URLs below them. `.env` is never committed. The database roles are created only on the very first `pnpm db:up`, so changing a password later needs a fresh database volume.
 
 `PROVIDER_WEATHER`, `PROVIDER_EVENTS` and `PROVIDER_DIST` choose where weather, local events and road distances come from. Version 1 only has `simulated` (the sample data in the database), so leave them as they are.
 
-`DEMO_PASSWORD` is the password of every sample account (`sara.m`, `karim.b`, `nadia.a`, …) once the database is seeded: at least 10 characters, stored only as an Argon2id hash, never printed. Choose your own; the browser-only MVP keeps its documented demo password.
+`DEMO_PASSWORD` is the password of every sample account (`sara.m`, `karim.b`, `nadia.a`, …) once the database is seeded: at least 10 characters, stored only as an Argon2id hash, never printed. Choose your own; the demo keeps its documented password.
 
 `JWT_SECRET` signs the login sessions (at least 32 characters; the API refuses to start without it, or with the `change-me` example value). Replace the `change-me` value with a random one of your own; this command prints one to paste in:
 
@@ -221,21 +281,24 @@ Changing it later logs everyone out. `SESSION_IDLE_MIN` (default 30) is how many
 | `pnpm db:reset`                       | Deletes the local dev database, rebuilds it from the migrations and seeds it. Refuses any other database.          |
 | `pnpm dev:api`                        | Runs the API on your computer with automatic reload, on port 3000. Needs `pnpm db:up` first.                       |
 | `pnpm dev:api:pretty`                 | The same, with easy-to-read logs.                                                                                  |
-| `pnpm stack:up:dev`                   | Builds and starts the whole backend in Docker in development mode (ports 3000 and 5433, on this computer only).    |
-| `pnpm stack:up`                       | The same in production mode: no port is opened on your computer and Swagger is off.                                |
+| `pnpm stack:up:dev`                   | Builds and starts everything in Docker in development mode (also ports 3000 and 5433, on this computer only).      |
+| `pnpm stack:up`                       | The same in production mode: only ports 8080 and 8443 (the pages), and Swagger is off.                             |
 | `pnpm stack:health`                   | Asks the running API container for its health check (useful in production mode).                                   |
-| `pnpm stack:logs` / `pnpm stack:down` | Follows the API container's logs (`Ctrl + C` to stop following) / stops the whole backend. The data is kept.       |
+| `pnpm stack:logs` / `pnpm stack:down` | Follows the logs of the pages and the API (`Ctrl + C` to stop following) / stops everything. The data is kept.     |
 | `pnpm test`                           | Unit tests of every package, including the API. No Docker needed.                                                  |
 | `pnpm test:api`                       | API tests against a real database. Needs `pnpm db:up`; uses the separate `venzini_test` database, never your data. |
-| `pnpm test:cov`                       | All API tests with a coverage report; open `apps/api/coverage/index.html` in a browser for the details.            |
+| `pnpm e2e:stack`                      | Builds the Docker images and tests a separate, temporary Venzini through nginx (ports 18080 and 18443).            |
+| `pnpm test:cov`                       | The tests of every package with their coverage; for the API open `apps/api/coverage/index.html` in a browser.      |
+| `pnpm check:same`                     | Proves that the same data still gives exactly the same plans and forecasts.                                        |
+| `pnpm knip` / `pnpm dup`              | Look for code that nobody uses / for copied code.                                                                  |
 
-**Quality gates (P2-T8).** `pnpm test:cov` fails below 80% of statements or 70% of branches in the API, or below 80% of lines in its `engine` folders (SDD 8.1, NFR-28). `pnpm lint` refuses any function with a cyclomatic complexity above 10; the older MVP functions above it carry a one-line `MVP baseline P2-T8` exception. In CI, the API job also applies all migrations to an empty database, checks that `schema.prisma` matches them (`pnpm --filter @venzini/api db:drift`), seeds it, checks the row counts (`db:check-seed`) and proves that a second seed changes nothing.
+**Quality gates (P2-T8).** `pnpm test:cov` fails below 80% of statements or 70% of branches in the API, or below 80% of lines in its `engine` folders (SDD 8.1, NFR-28), and below 28% of lines in the web app: its pages are tested in the browser ([quality report](docs/quality-report.md)). `pnpm lint` refuses any function with a cyclomatic complexity above 10; the older MVP functions above it carry a one-line `MVP baseline P2-T8` exception. In CI, the API job also applies all migrations to an empty database, checks that `schema.prisma` matches them (`pnpm --filter @venzini/api db:drift`), seeds it, checks the row counts (`db:check-seed`) and proves that a second seed changes nothing.
 
 `pnpm dev:api` and `pnpm stack:up:dev` both use port 3000: run only one at a time.
 
 **Scenarios.** `pnpm db:reset --scenario SC-02` (or `pnpm seed --scenario SC-02` on an empty database) loads a test scenario instead of the normal day: SC-02 tanker shortage, SC-03a/b/c missing drivers / tankers / stock, SC-04 tight windows and long distances, SC-05 edits, SC-06 data gaps, SC-07 risk boundaries, SC-08 fairness (SRS 16.1). The rules of the sample history are in [docs/sample-data-rules.md](docs/sample-data-rules.md).
 
-**Docker start.** The one-shot `migrate` container applies the migrations, then seeds the database only if it is empty (`SEED_ON_START=true`, scenario `SEED_SCENARIO`). **Set `SEED_ON_START=false` in any real deployment:** the seed loads demo accounts that all share the demo password.
+**Docker start.** The one-shot `migrate` container applies the migrations, then seeds the database only if it is empty **and** `.env` says `SEED_ON_START=true` (scenario `SEED_SCENARIO`). **Never set it in a real deployment:** the seed loads demo accounts that all share the demo password.
 
 ### Addresses (with `pnpm dev:api` or `pnpm stack:up:dev`)
 
@@ -258,19 +321,22 @@ venzini/
 │        ├─ components/ui/ # base UI components (buttons, dialogs, fields, station picker…)
 │        ├─ api/           # API client and data hooks (TanStack Query)
 │        ├─ stores/        # small view-state stores (Zustand)
-│        ├─ mocks/         # the browser mock API (MSW handlers, scenarios, forced errors)
+│        ├─ mocks/         # the mock API of the demo (MSW handlers, scenarios, forced errors)
 │        └─ lib/           # helpers: formats, Tunis time
 ├─ packages/
 │  ├─ contracts/           # shapes of every API request and response (Zod schemas), error messages, roles
 │  ├─ sample-data/         # generator of the fake sample data (seed 42) and the generated fixtures
 │  └─ config/              # shared ESLint, Prettier and TypeScript settings
 ├─ docker/db/init/         # database setup scripts run on the first start (roles, test database)
-├─ e2e/                    # end-to-end tests (Playwright) and the AC-21 checklist
+├─ docker/web/             # nginx settings and the script that makes the local HTTPS certificate
+├─ e2e/                    # browser tests (Playwright): tests/ of the demo, real/ on the real API, stack/ on the Docker containers, the AC-21 checklist
+├─ perf/                   # speed tests (k6); docker-compose.perf.yml holds their containers to fixed limits
+├─ .zap/                   # the ZAP security scans
 ├─ scripts/demo-video/     # the automated demo video pipeline (pnpm demo:video)
 ├─ docs/                   # project documents, backlog, AI usage log, prompt log
 ├─ .github/workflows/      # continuous integration (GitHub Actions)
 ├─ CLAUDE.md, AGENTS.md    # working rules for the AI coding assistants
-├─ docker-compose.yml      # the backend in Docker (docker-compose.dev.yml adds the dev profile)
+├─ docker-compose.yml      # the whole Venzini in Docker (docker-compose.dev.yml adds the dev profile)
 ├─ .env.example            # the settings to copy into your own .env
 ├─ .gitignore              # keeps out of Git: node_modules, builds, test reports, .env, private-data/, *.dump, demo-output/
 ├─ package.json            # root commands (pnpm dev, lint, test, build, e2e, demo:video…)
@@ -288,6 +354,9 @@ The project documents are in [docs/](docs/). [docs/README.md](docs/README.md) is
 - `Venzini 1 - Requirement Elicitation FV.pdf`: stakeholders, user needs, user stories and use cases.
 - `Venzini 2 - SRS FV.pdf`: the Software Requirements Specification (what the system must do).
 - `Venzini 3 - SDD FV.pdf`: the Software Design Document (how it is built). Chapter 7 describes this MVP.
+- [installation-guide.md](docs/installation-guide.md), [known-limits.md](docs/known-limits.md) and [sdd-deviations.md](docs/sdd-deviations.md): how to install it, what version 1 does not do, and where it differs from the design.
+- [quality-report.md](docs/quality-report.md), [performance-report.md](docs/performance-report.md) and [security-report.md](docs/security-report.md): the measured results.
+- [usability/](docs/usability/): the sheets for the tests with people, and the sentences to read.
 - [backlog.md](docs/backlog.md): the product backlog (user stories and requirements, MVP or version 1).
 - [ai-usage-log.md](docs/ai-usage-log.md) and [prompt_log.md](docs/prompt_log.md): how AI was used, and every prompt of the build.
 

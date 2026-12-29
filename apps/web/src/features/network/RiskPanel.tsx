@@ -2,16 +2,15 @@
 // Essentials first; medium, low and no-data stations open on demand.
 import * as Collapsible from '@radix-ui/react-collapsible';
 import type { Network, RiskLevel } from '@venzini/contracts';
-import { ChevronDown, CircleCheck, MapPinOff } from 'lucide-react';
+import { ChevronDown, CircleCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { RiskBadge } from '@/components/ui/risk-badge';
 import { EmptyState } from '@/components/ui/states';
-import { formatHours } from '@/lib/format';
-import { cn } from '@/lib/utils';
+import { useFuelName } from '@/features/planner/parts';
+import { formatHours, formatInstant } from '@/lib/format';
+import { DataGap } from './DataGap';
 
 type Station = Network['stations'][number];
-
-const FUEL: Record<string, string> = { P95: 'Petrol 95', DIESEL: 'Diesel' };
 
 function StationRow({
   station,
@@ -67,22 +66,35 @@ export function RiskList({
   network: Network;
   onSelect: (id: string) => void;
 }) {
+  const fuelName = useFuelName();
   const byLevel = (level: RiskLevel) =>
     network.stations.filter((s) => s.data_available && s.risk_level === level);
   const noData = network.stations.filter((s) => !s.data_available);
+  // A station keeps the risk of the fuel that is known, and says which one is not (FR-46).
+  const gap = (s: Station) => (
+    <DataGap
+      network={network}
+      stationId={s.station_id}
+      className="mt-1 gap-1.5 text-caption text-muted"
+      iconClassName="size-3.5"
+    />
+  );
 
   return (
     <div className="flex h-full flex-col">
       <div className="px-6 pb-4 pt-6">
         <h2 className="text-section text-ink">Stations at highest risk</h2>
         <p className="mt-1 text-caption text-muted">
-          High-risk fuel stocks, shortest time to stockout first.
+          High-risk fuel stocks, shortest time to stockout first. Levels as of{' '}
+          {formatInstant(network.as_of)}.
         </p>
       </div>
       <div className="flex-1 overflow-y-auto px-3 pb-4">
         {network.alerts.length === 0 ? (
           <EmptyState icon={CircleCheck} title="No stations at high risk" className="py-8">
-            Every station has more than 24 hours of fuel.
+            {network.data_unavailable.length === 0
+              ? 'Every station has more than 24 hours of fuel.'
+              : 'Every tank with known data has more than 24 hours of fuel.'}
           </EmptyState>
         ) : (
           <ol aria-label="Stockout alerts" className="mb-3 flex flex-col gap-1">
@@ -99,10 +111,11 @@ export function RiskList({
                       {formatHours(a.hours_to_stockout)}
                     </span>
                     <span className="text-caption text-muted">
-                      of {FUEL[a.fuel_type_id] ?? a.fuel_type_id} left
+                      of {fuelName(a.fuel_type_id)} left
                     </span>
                   </div>
                   <p className="mt-1 text-caption text-muted">{a.reason}</p>
+                  {gap(station)}
                 </StationRow>
               );
             })}
@@ -111,34 +124,29 @@ export function RiskList({
         <Group title="Medium risk" count={byLevel('medium').length}>
           <ul className="flex flex-col gap-1 pb-2">
             {byLevel('medium').map((s) => (
-              <StationRow key={s.station_id} station={s} onSelect={onSelect} />
+              <StationRow key={s.station_id} station={s} onSelect={onSelect}>
+                {gap(s)}
+              </StationRow>
             ))}
           </ul>
         </Group>
         <Group title="Low risk" count={byLevel('low').length}>
           <ul className="flex flex-col gap-1 pb-2">
             {byLevel('low').map((s) => (
-              <StationRow key={s.station_id} station={s} onSelect={onSelect} />
+              <StationRow key={s.station_id} station={s} onSelect={onSelect}>
+                {gap(s)}
+              </StationRow>
             ))}
           </ul>
         </Group>
         {noData.length > 0 ? (
           <Group title="Data unavailable" count={noData.length}>
             <ul className="flex flex-col gap-1 pb-2">
-              {noData.map((s) => {
-                const reason = network.data_unavailable.find(
-                  (d) => d.station_id === s.station_id,
-                )?.reason;
-                return (
-                  <StationRow key={s.station_id} station={s} onSelect={onSelect}>
-                    <p className={cn('mt-1 flex items-center gap-1.5 text-caption text-muted')}>
-                      <MapPinOff aria-hidden className="size-3.5" />
-                      Data unavailable for {s.station_id}
-                      {reason ? `: ${reason.toLowerCase()}` : ''}.
-                    </p>
-                  </StationRow>
-                );
-              })}
+              {noData.map((s) => (
+                <StationRow key={s.station_id} station={s} onSelect={onSelect}>
+                  {gap(s)}
+                </StationRow>
+              ))}
             </ul>
           </Group>
         ) : null}

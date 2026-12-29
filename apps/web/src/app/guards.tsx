@@ -1,14 +1,14 @@
 // Route guards (SDD 5.12.3): a guard reads GET /me; without a session the user goes to /login and
 // comes back to the requested address after login, if the role allows it (FR-01).
 import { ROLE_HOME, type Role } from '@venzini/contracts';
-import { ShieldAlert } from 'lucide-react';
+import { CloudOff, ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router';
-import { ApiError } from '@/api/client';
+import { ApiError, loginPath } from '@/api/client';
 import { useMe } from '@/api/hooks';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/panel';
-import { EmptyState, Skeleton } from '@/components/ui/states';
+import { EmptyState, LoadFailed, Skeleton } from '@/components/ui/states';
 import { ContentArea } from './Shell';
 
 export function RequireSession() {
@@ -21,11 +21,13 @@ export function RequireSession() {
       </div>
     );
   if (me.error) {
-    if (me.error instanceof ApiError && me.error.status === 401) {
-      const next = `${location.pathname}${location.search}`;
-      return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
-    }
-    throw me.error;
+    if (me.error instanceof ApiError && me.error.status === 401)
+      return <Navigate to={loginPath(`${location.pathname}${location.search}`)} replace />;
+    return (
+      <main className="flex h-full items-center justify-center">
+        <LoadFailed icon={CloudOff} title="Venzini could not be opened" queries={[me]} />
+      </main>
+    );
   }
   return <Outlet />;
 }

@@ -1,7 +1,7 @@
 // P5-T6 the TPL-RISK-H sentences (boundary values), moved with highRiskReason to MOD-EXPL in P6-T0.
 import { TEMPLATES } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
-import { dataUnavailableReason, highRiskReason, stopReason } from './risk-reasons';
+import { highRiskReason, stopReason } from './risk-reasons';
 
 const words = (s: string) => s.split(/\s+/).length;
 
@@ -98,26 +98,6 @@ describe('stopReason: FR-27 for every risk level', () => {
   it('never fills hours it does not have: no "0 hours" for a medium risk without a time', () => {
     expect(stopReason({ ...stop, riskLevel: 'medium', hours: null })).toBe(
       'ST002 is medium risk: more than 7 days to stockout.',
-    );
-  });
-});
-
-describe('dataUnavailableReason: the words of API-09 (ERR-DATA-01)', () => {
-  const level = (fuel: string) => ({ fuel, what: 'tank_level' as const });
-  const forecast = (fuel: string) => ({ fuel, what: 'forecast' as const });
-
-  it.each([
-    [[level('Petrol 95'), level('Diesel')], 'No tank level'],
-    [[level('Diesel')], 'No Diesel tank level'],
-    [[forecast('Petrol 95'), forecast('Diesel')], 'No forecast'],
-    [[level('Diesel'), forecast('Petrol 95')], 'No Diesel tank level; no Petrol 95 forecast'],
-  ])('%j', (missing, reason) => {
-    expect(dataUnavailableReason(missing, 2)).toBe(reason);
-  });
-
-  it('names both fuels when a third tank is fine', () => {
-    expect(dataUnavailableReason([level('Petrol 95'), level('Diesel')], 3)).toBe(
-      'No Petrol 95 and Diesel tank level',
     );
   });
 });

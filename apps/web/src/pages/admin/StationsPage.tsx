@@ -1,16 +1,17 @@
 // UI-08 Administration, Stations tab (UC-11; FR-06, D-15): admin and operations manager create,
 // edit, deactivate and reactivate stations, with tanks per fuel type and the delivery window.
-// The mock API checks every rule (SRS 8.1) and names the field; this screen only shows the answer.
+// The API checks every rule (SRS 8.1) and names the field; this screen only shows the answer.
 import type { CreateStationRequest, Station, UpdateStationRequest } from '@venzini/contracts';
 import { Building2, MapPinPlus, Pencil, Plus, RotateCcw, X } from 'lucide-react';
 import { useState } from 'react';
 import { useCreateStation, useReference, useStations, useUpdateStation } from '@/api/hooks';
+import { loadState } from '@/api/load-state';
 import { ContentArea } from '@/app/Shell';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { SelectField, TextField } from '@/components/ui/field';
 import { Panel } from '@/components/ui/panel';
-import { EmptyState, Skeleton } from '@/components/ui/states';
+import { LoadFailed, Skeleton } from '@/components/ui/states';
 import {
   AdminTabs,
   ConfirmDialog,
@@ -31,6 +32,9 @@ type Action =
 export function StationsPage() {
   const stations = useStations();
   const reference = useReference();
+  // The regions, fuels and warehouses fill the lists of the form.
+  const needed = [stations, reference];
+  const load = loadState(needed);
   const update = useUpdateStation();
   const fuelName = useFuelName();
   const [action, setAction] = useState<Action | null>(null);
@@ -71,18 +75,10 @@ export function StationsPage() {
 
         <ResultNote result={result} />
 
-        {stations.isPending ? (
+        {load === 'loading' ? (
           <Skeleton className="h-[460px] rounded-panel" />
-        ) : stations.isError ? (
-          <Panel className="mx-auto mt-6 w-[520px]">
-            <EmptyState
-              icon={Building2}
-              title="The stations could not be loaded"
-              action={<Button onClick={() => stations.refetch()}>Try again</Button>}
-            >
-              {stations.error.message}
-            </EmptyState>
-          </Panel>
+        ) : load === 'failed' ? (
+          <LoadFailed icon={Building2} title="The stations could not be loaded" queries={needed} />
         ) : (
           <Panel
             className="p-2 animate-in fade-in-0 duration-200"
@@ -207,6 +203,18 @@ export function StationsPage() {
   );
 }
 
+const STATION_FIELDS = [
+  'station_id',
+  'name',
+  'region',
+  'latitude',
+  'longitude',
+  'window_open',
+  'window_close',
+  'tanks',
+];
+const TANK_FIELDS = ['fuel_type_id', 'capacity_l', 'safety_stock_l', 'current_level_l'];
+
 /** A tank row as typed: text until it is sent, so an empty box stays empty. */
 interface TankDraft {
   key: number;
@@ -257,7 +265,10 @@ function StationDialog({
         }))
       : [{ key: 0, fuel_type_id: '', capacity_l: '', safety_stock_l: '', current_level_l: '' }],
   );
-  const { fields, form } = formErrors(mutation.error);
+  const { fields, form } = formErrors(mutation.error, [
+    ...STATION_FIELDS,
+    ...tanks.flatMap((_, i) => TANK_FIELDS.map((f) => `tanks[${i}].${f}`)),
+  ]);
   const regionOptions = region && !regions.includes(region) ? [region, ...regions] : regions;
   const unusedFuel = fuels.find((f) => !tanks.some((t) => t.fuel_type_id === f.fuel_type_id));
 

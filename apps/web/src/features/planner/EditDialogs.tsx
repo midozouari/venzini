@@ -128,7 +128,7 @@ export function MoveDialog({
   );
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (24)
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 25)
 export function QuantityDialog({
   view,
   stop,
@@ -149,7 +149,10 @@ export function QuantityDialog({
   const fuelName = useFuelName();
   const route = findStop(view, stop.stop_id)!.route;
   const limits = useLimits(view.plan.plan_id, stop.stop_id, fuel);
-  const current = stop.quantities.find((q) => q.fuel_type_id === fuel)!;
+  const current = stop.quantities.find((q) => q.fuel_type_id === fuel) ?? {
+    recommended_l: 0,
+    final_l: 0,
+  };
   const [value, setValue] = useState(String(current.final_l));
   const [confirmed, setConfirmed] = useState(false);
   const inputId = useId();

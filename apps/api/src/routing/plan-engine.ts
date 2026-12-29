@@ -13,8 +13,15 @@ export const createPlanner = (): RoutePlanner =>
 /** What the worker thread receives: plain data only, copied by Node.js. */
 export interface PlanJob {
   problem: RoutingProblem;
-  /** ROUTING_SEED, ROUTING_MAX_EVALS and ROUTING_TIME_LIMIT_MS (SDD 5.11.2). */
+  /** ROUTING_SEED and ROUTING_MAX_EVALS (SDD 5.11.2). */
   seed: number;
   maxEvals: number;
-  timeLimitMs: number;
+  /**
+   * When the search stops (ROUTING_TIME_LIMIT_MS), in ms of the epoch: a moment, not a duration, so that the time a
+   * slow computer needs to start the thread counts too.
+   */
+  stopAt: number;
 }
+
+/** The time now for `stopAt`: the same in every thread, and never moved by a change of the computer's clock. */
+export const steadyNow = (): number => performance.timeOrigin + performance.now();

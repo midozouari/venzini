@@ -5,6 +5,7 @@ import {
   hasFilters,
   rangeError,
   readFilters,
+  snapshotTrips,
   writeFilters,
 } from './history';
 
@@ -78,5 +79,53 @@ describe('snapshot comparison', () => {
 
   it('returns null for an unknown shape', () => {
     expect(compareSnapshots({ a: 1 }, { a: 1 }, fuelName)).toBeNull();
+  });
+});
+
+describe('the richer entries of the API (P8-T2)', () => {
+  const delivery = {
+    station_id: 'ST001',
+    station_name: 'Ariana Centre',
+    tanker_id: 'T-01',
+    est_arrival: '2026-11-03T05:00:00Z',
+    quantities: [{ fuel_type_id: 'P95', litres: 5000 }],
+  };
+
+  it('shows trip, driver and window when they were recorded, and nothing otherwise', () => {
+    const full = {
+      ...delivery,
+      trip_no: 2,
+      driver_name: 'Ali H.',
+      window_open: '05:00',
+      window_close: '20:00',
+    };
+    const rows = compareSnapshots(full, { ...full, driver_name: 'Sami B.' }, fuelName)!;
+    expect(rows.map((r) => [r.label, r.original, r.final]).slice(1, 4)).toEqual([
+      ['Trip', '2', '2'],
+      ['Driver', 'Ali H.', 'Sami B.'],
+      ['Delivery window', '05:00–20:00', '05:00–20:00'],
+    ]);
+    expect(compareSnapshots(delivery, delivery, fuelName)!.map((r) => r.label)).toEqual([
+      'Tanker',
+      'Estimated arrival',
+      'Petrol 95',
+    ]);
+  });
+
+  it('reads the trips of a whole plan', () => {
+    const plan = { routes: 1, stops: 1, total_litres: 5000 };
+    const trip = {
+      tanker_id: 'T-01',
+      trip_no: 1,
+      driver_name: 'Ali H.',
+      warehouse_name: 'Rives Depot',
+      est_departure: '2026-11-03T04:00:00Z',
+      est_return: '2026-11-03T06:00:00Z',
+      litres: 5000,
+      stops: [{ ...delivery, decision_status: 'approved' }],
+    };
+    expect(snapshotTrips({ ...plan, trips: [trip] })).toHaveLength(1);
+    expect(snapshotTrips(plan)).toEqual([]);
+    expect(snapshotTrips(delivery)).toEqual([]);
   });
 });

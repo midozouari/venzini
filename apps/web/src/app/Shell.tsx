@@ -1,8 +1,9 @@
 // Layout shell (SDD 5.12.1): the fixed navy canvas (body), with a floating navigation panel and a
 // floating top bar above it.
 import { ROLE_HOME } from '@venzini/contracts';
-import { LogOut, Wrench } from 'lucide-react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { LogOut } from 'lucide-react';
+import { lazy, Suspense } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useLogout, useMe, usePlanOfDay } from '@/api/hooks';
 import { Button } from '@/components/ui/button';
 import { DayPicker } from '@/components/ui/day-picker';
@@ -10,10 +11,15 @@ import { PlanStatusChip } from '@/components/ui/status-chip';
 import { ROLE_LABEL } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useDayStore } from '@/stores/day';
-import { useDevStore } from '@/stores/dev';
 import { MENU, screenFor } from './routes';
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (14)
+// The note of the developer toolbar, in the demo build only.
+const DevNote =
+  import.meta.env.VITE_USE_MOCKS === 'true'
+    ? lazy(() => import('@/features/dev/DevNote').then((m) => ({ default: m.DevNote })))
+    : null;
+
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 16)
 export function Shell() {
   const { data: me } = useMe();
   const location = useLocation();
@@ -23,8 +29,6 @@ export function Shell() {
   const screen = screenFor(location.pathname);
   const isManager = me?.user.role === 'manager';
   const plan = usePlanOfDay(day, isManager && !!screen?.day);
-  const devNote = useDevStore((s) => s.note);
-  const openDev = useDevStore((s) => s.setOpen);
   if (!me) return null;
 
   return (
@@ -38,9 +42,9 @@ export function Shell() {
         aria-label="Main"
         className="absolute bottom-[var(--vz-gap)] left-[var(--vz-gap)] top-[var(--vz-gap)] z-30 flex w-[var(--vz-nav-width)] flex-col rounded-panel border border-line bg-panel p-4 shadow-float animate-in fade-in-0 slide-in-from-left-2 duration-300"
       >
-        <a href={ROLE_HOME[me.user.role]} className="mb-8 block rounded-control px-2 pt-2">
+        <Link to={ROLE_HOME[me.user.role]} className="mb-8 block rounded-control px-2 pt-2">
           <img src="/logo.png" alt="Venzini" className="h-auto w-full" />
-        </a>
+        </Link>
         <ul className="flex flex-col gap-1">
           {me.pages.map((page) => {
             const item = MENU[page];
@@ -67,15 +71,24 @@ export function Shell() {
           })}
         </ul>
         <div className="mt-auto border-t border-line pt-4">
+          {logout.error ? (
+            <p role="alert" className="mb-2 px-3 text-caption font-medium text-ink">
+              You are still logged in. {logout.error.message}
+            </p>
+          ) : null}
           <Button
             variant="quiet"
             className="w-full justify-start px-3"
+            disabled={logout.isPending}
             onClick={() =>
-              logout.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) })
+              void logout.mutateAsync().then(
+                () => navigate('/login', { replace: true }),
+                () => undefined, // said above the button
+              )
             }
           >
             <LogOut aria-hidden />
-            Log out
+            {logout.isPending ? 'Logging out…' : 'Log out'}
           </Button>
         </div>
       </nav>
@@ -85,22 +98,22 @@ export function Shell() {
         {screen?.day ? (
           <div className="ml-4 flex items-center gap-3">
             <DayPicker />
-            {isManager ? <PlanStatusChip status={plan.data?.plan.status ?? null} /> : null}
+            {/* Nothing while the plan is not known: "No plan yet" would not be true. */}
+            {isManager && plan.data !== undefined ? (
+              <PlanStatusChip status={plan.data?.plan.status ?? null} />
+            ) : null}
           </div>
         ) : null}
-        {devNote ? (
-          <button
-            type="button"
-            onClick={() => openDev(true)}
-            className="ml-auto inline-flex h-7 items-center gap-1.5 rounded-full border border-dashed border-line-strong px-3 text-caption font-semibold text-ink transition-[background-color,transform] duration-150 ease-vz hover:bg-navy-tint active:scale-[0.98]"
-          >
-            <Wrench aria-hidden className="size-3.5" />
-            Dev: {devNote}
-          </button>
-        ) : null}
-        <div className={cn('text-right', !devNote && 'ml-auto')}>
-          <p className="text-body font-semibold leading-tight text-ink">{me.user.full_name}</p>
-          <p className="text-caption text-muted">{ROLE_LABEL[me.user.role]}</p>
+        <div className="ml-auto flex items-center gap-4">
+          {DevNote ? (
+            <Suspense fallback={null}>
+              <DevNote />
+            </Suspense>
+          ) : null}
+          <div className="text-right">
+            <p className="text-body font-semibold leading-tight text-ink">{me.user.full_name}</p>
+            <p className="text-caption text-muted">{ROLE_LABEL[me.user.role]}</p>
+          </div>
         </div>
       </header>
     </div>

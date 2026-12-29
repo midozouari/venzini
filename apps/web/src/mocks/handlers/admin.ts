@@ -2,11 +2,13 @@
 import {
   CreateStationRequest,
   CreateUserRequest,
+  haversineKm,
   PageQuery,
   StationQuery,
   UpdateStationRequest,
   UpdateUserRequest,
   type Station,
+  type Tank,
   type User,
 } from '@venzini/contracts';
 import { http } from 'msw';
@@ -44,6 +46,47 @@ function unknownFuel(tanks: { fuel_type_id: string }[]) {
       );
 }
 
+/** At least one active admin always remains (SRS 12). */
+function isLastAdmin(user: UserRecord): boolean {
+  const admins = store.state.users.filter((u) => u.role === 'admin' && u.status === 'active');
+  return admins.length === 1 && admins[0] === user;
+}
+
+/** Coordinates are kept with 6 decimals (TBL-06). */
+const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
+
+const fuelOrder = fixtures.reference.fuel_types.map((f) => f.fuel_type_id);
+
+/** The station's tanks with the listed ones added or changed; the others stay (as on the API). */
+function mergeTanks(current: Tank[], listed: Tank[]): Tank[] {
+  const kept = current.filter((t) => !listed.some((n) => n.fuel_type_id === t.fuel_type_id));
+  return [...kept, ...listed].sort(
+    (a, b) => fuelOrder.indexOf(a.fuel_type_id) - fuelOrder.indexOf(b.fuel_type_id),
+  );
+}
+
+/** The closest warehouse in a straight line: the mock has no roads (the API uses the driving distance, BR-17). */
+function closestWarehouse(s: { latitude: number; longitude: number }): string {
+  const here = { id: '', lat: s.latitude, lon: s.longitude };
+  const byDistance = fixtures.reference.warehouses
+    .map((w) => ({
+      id: w.warehouse_id,
+      km: haversineKm(here, { id: w.warehouse_id, lat: w.latitude, lon: w.longitude }),
+    }))
+    .sort((a, b) => a.km - b.km);
+  return byDistance[0]!.id;
+}
+
+/** The station's position after an edit; a station that moved gets its new closest warehouse. */
+function placeOf(station: Station, d: UpdateStationRequest) {
+  const place = {
+    latitude: round6(d.latitude ?? station.latitude),
+    longitude: round6(d.longitude ?? station.longitude),
+  };
+  const moved = place.latitude !== station.latitude || place.longitude !== station.longitude;
+  return moved ? { ...place, serving_warehouse_id: closestWarehouse(place) } : place;
+}
+
 export const adminHandlers = [
   http.get(
     api('/users'),
@@ -51,7 +94,7 @@ export const adminHandlers = [
       const q = readQuery(request, PageQuery);
       if ('error' in q) return q.error;
       const users = [...store.state.users]
-        .sort((a, b) => a.full_name.localeCompare(b.full_name))
+        .sort((a, b) => a.full_name.localeCompare(b.full_name) || a.id.localeCompare(b.id))
         .map(toUser);
       return json(page(users, q.data));
     }),
@@ -85,23 +128,20 @@ export const adminHandlers = [
     api('/users/:id'),
     // eslint-disable-next-line complexity -- MVP baseline P2-T8 (14)
     route('API-04', async ({ request, params, user: me }) => {
-      const user = store.state.users.find((u) => u.id === params.id);
-      if (!user) return fail('ERR-API-01');
       const body = await readBody(request, UpdateUserRequest);
       if ('error' in body) return body.error;
+      const user = store.state.users.find((u) => u.id === params.id);
+      if (!user) return fail('ERR-API-01');
       const d = body.data;
-      if (user.id === me!.id && d.status === 'inactive')
-        return fail('ERR-VAL-07', {}, { field: 'status' });
-      const revoke =
-        (d.status === 'inactive' && user.status === 'active') ||
-        (d.role !== undefined && d.role !== user.role);
-      Object.assign(user, {
-        ...(d.full_name !== undefined ? { full_name: d.full_name } : {}),
-        ...(d.role !== undefined ? { role: d.role } : {}),
-        ...(d.status !== undefined ? { status: d.status } : {}),
-        ...(d.password !== undefined ? { password: d.password } : {}),
-      });
-      // Deactivation and role change end the user's session at once (SDD 6.1.2).
+      const deactivated = d.status === 'inactive' && user.status === 'active';
+      const newRole = d.role !== undefined && d.role !== user.role;
+      const deactivatesSelf = deactivated && user.id === me!.id;
+      if (deactivatesSelf || ((deactivated || newRole) && isLastAdmin(user)))
+        return fail('ERR-VAL-07', {}, { field: deactivated ? 'status' : 'role' });
+      const revoke = deactivated || newRole || d.password !== undefined;
+      // The body holds only the given fields (UpdateUserRequest).
+      Object.assign(user, d);
+      // Deactivation, a new role and a new password end the user's session at once (SDD 6.1.2, API-04).
       if (revoke && store.state.sessionUserId === user.id) store.state.sessionUserId = null;
       return json(toUser(user));
     }),
@@ -112,7 +152,9 @@ export const adminHandlers = [
     route('API-05', ({ request }) => {
       const q = readQuery(request, StationQuery.extend(PageQuery.shape));
       if ('error' in q) return q.error;
-      const list = store.state.stations.filter((s) => !q.data.status || s.status === q.data.status);
+      const list = store.state.stations
+        .filter((s) => !q.data.status || s.status === q.data.status)
+        .sort((a, b) => a.station_id.localeCompare(b.station_id));
       return json(page(list, q.data));
     }),
   ),
@@ -127,8 +169,14 @@ export const adminHandlers = [
         return fail('ERR-VAL-03', { item: 'station ID' }, { field: 'station_id' });
       const bad = unknownFuel(d.tanks);
       if (bad) return bad;
-      // No distances exist for a new station in the MVP, so it has no serving warehouse yet (TBL-06).
-      const station: Station = { ...d, serving_warehouse_id: null, status: 'active' };
+      const place = { latitude: round6(d.latitude), longitude: round6(d.longitude) };
+      const station: Station = {
+        ...d,
+        ...place,
+        tanks: mergeTanks([], d.tanks),
+        serving_warehouse_id: closestWarehouse(place),
+        status: 'active',
+      };
       store.state.stations.push(station);
       return json(station, 201);
     }),
@@ -137,15 +185,11 @@ export const adminHandlers = [
   http.patch<{ id: string }>(
     api('/stations/:id'),
     route('API-05', async ({ request, params }) => {
-      const station = store.state.stations.find((s) => s.station_id === params.id);
-      if (!station) return fail('ERR-API-01');
       const body = await readBody(request, UpdateStationRequest);
       if ('error' in body) return body.error;
+      const station = store.state.stations.find((s) => s.station_id === params.id);
+      if (!station) return fail('ERR-API-01');
       const d = body.data;
-      if (d.tanks) {
-        const bad = unknownFuel(d.tanks);
-        if (bad) return bad;
-      }
       const open = d.window_open ?? station.window_open;
       const close = d.window_close ?? station.window_close;
       if (open >= close)
@@ -154,7 +198,11 @@ export const adminHandlers = [
           { field: 'Window close', rule: 'must be after the opening time' },
           { field: 'window_close' },
         );
-      Object.assign(station, d);
+      const bad = unknownFuel(d.tanks ?? []);
+      if (bad) return bad;
+      Object.assign(station, d, placeOf(station, d), {
+        tanks: mergeTanks(station.tanks, d.tanks ?? []),
+      });
       return json(station);
     }),
   ),

@@ -27,7 +27,7 @@ const LoginForm = z.object({
 });
 type LoginForm = z.infer<typeof LoginForm>;
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (14)
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 15)
 export function LoginPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -61,7 +61,7 @@ export function LoginPage() {
     login.error instanceof ApiError
       ? login.error.message
       : login.error
-        ? formatMessage('ERR-SYS-01')
+        ? formatMessage('ERR-SYS-01', {}, 'unexpected')
         : null;
   const notice = serverError ?? (expired ? formatMessage('ERR-AUTH-05') : null);
 
@@ -114,9 +114,11 @@ export function LoginPage() {
             </Button>
           </form>
         </div>
-        <p className="mt-6 text-center text-caption text-on-navy">
-          MVP prototype · fake sample data only
-        </p>
+        {import.meta.env.VITE_USE_MOCKS === 'true' ? (
+          <p className="mt-6 text-center text-caption text-on-navy">
+            MVP prototype · fake sample data only
+          </p>
+        ) : null}
       </div>
     </main>
   );

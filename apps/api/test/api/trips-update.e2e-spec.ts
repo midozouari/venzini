@@ -17,6 +17,7 @@ import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FixedClock } from '../../src/testing/fixed-clock';
 import { SM03_DEP, SM03_REQUESTS, SM03_RET, SM03_TABLE } from '../../src/testing/sm-03';
+import { DRAFT_ROUTE_ID, insertDraftPlan } from '../support/draft-plan';
 import { dayLockWaiters, holdDayLock, until } from '../support/day-lock';
 import { ACCOUNTS } from '../support/route-cases';
 import { useApiSuite, type Role } from '../support/api-suite';
@@ -353,8 +354,9 @@ describe('FR-79 precondition: a decided plan and at least one approved stop', ()
     expect((await patch(id, { actual_departure: DEP })).status).toBe(200);
   });
 
-  it("the seeded 03 Nov draft plan's trip R-01 → 409 (03 Nov 2026)", async () => {
-    const res = await patch('R-01', { actual_departure: DEP });
+  it('a trip of an open 03 Nov plan → 409 (03 Nov 2026)', async () => {
+    await insertDraftPlan(suite.db);
+    const res = await patch(DRAFT_ROUTE_ID, { actual_departure: DEP });
     expectError(res, 409, 'ERR-VAL-04');
     expect(res.body.error.message).toContain('03 Nov 2026');
   });

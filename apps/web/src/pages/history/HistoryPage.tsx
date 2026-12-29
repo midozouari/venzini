@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/panel';
 import { RiskBadge } from '@/components/ui/risk-badge';
 import { Select } from '@/components/ui/select';
-import { EmptyState, Skeleton } from '@/components/ui/states';
+import { EmptyState, LoadFailed, Skeleton } from '@/components/ui/states';
 import { EntryPanel, PLAN_LABEL, ViewOnly } from '@/features/history/EntryPanel';
 import {
   ACTION_FILTERS,
@@ -28,7 +28,7 @@ import { DecisionChip } from '@/features/planner/parts';
 import { formatCostDiff, formatInstant, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 14)
 export function HistoryPage() {
   const [params, setParams] = useSearchParams();
   const { entryId } = useParams();
@@ -62,16 +62,12 @@ export function HistoryPage() {
       <div className="flex min-h-full flex-col gap-[var(--vz-gap)]">
         <Filters filters={filters} rangeError={invalidRange} onChange={update} />
 
-        {decisions.isError ? (
-          <Panel className="mx-auto mt-6 w-[520px]">
-            <EmptyState
-              icon={History}
-              title="The decision history could not be loaded"
-              action={<Button onClick={() => decisions.refetch()}>Try again</Button>}
-            >
-              {decisions.error.message}
-            </EmptyState>
-          </Panel>
+        {decisions.error && !data ? (
+          <LoadFailed
+            icon={History}
+            title="The decision history could not be loaded"
+            queries={[decisions]}
+          />
         ) : !data ? (
           invalidRange ? null : (
             <Skeleton className="h-[460px] rounded-panel" />

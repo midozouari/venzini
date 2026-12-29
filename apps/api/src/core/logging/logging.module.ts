@@ -60,8 +60,24 @@ export function routeOf(req: IncomingMessage): string {
   return (express.originalUrl ?? req.url ?? '').split('?')[0] ?? '';
 }
 
-/** Rotated log files are kept this many days (SDD 5.5.5: application logs 90 days, log rotation). */
-const LOG_RETENTION_DAYS = 90;
+/** SDD 5.5.5: application logs 90 days. One file a day; a day over 50 MB has more, so a flood keeps fewer days. */
+const LOG_FILES_KEPT = 90;
+
+/** The newest 90 files stay, also those written before the last start of the API (SEC-P8-05). */
+export function logFile(dir: string, size = '50m') {
+  return pinoRoll({
+    file: join(dir, 'api'),
+    frequency: 'daily',
+    // A day beyond this size goes on in the next file, so the logs never fill the disk (SEC-P8-01).
+    size,
+    dateFormat: 'yyyy-MM-dd',
+    extension: '.log',
+    symlink: process.platform !== 'win32', // Windows refuses a link to a normal user
+    mkdir: true,
+    sync: true,
+    limit: { count: LOG_FILES_KEPT, removeOtherLogFiles: true },
+  });
+}
 
 /**
  * Where log lines go: stdout always; with LOG_FILE_DIR (the api-logs volume in Docker, SDD 6.3) also a
@@ -69,16 +85,7 @@ const LOG_RETENTION_DAYS = 90;
  */
 async function destination(config: AppConfig): Promise<DestinationStream | undefined> {
   if (!config.logFileDir) return undefined;
-  const file = await pinoRoll({
-    file: join(config.logFileDir, 'api'),
-    frequency: 'daily',
-    dateFormat: 'yyyy-MM-dd',
-    extension: '.log',
-    symlink: true,
-    mkdir: true,
-    sync: true,
-    limit: { count: LOG_RETENTION_DAYS },
-  });
+  const file = await logFile(config.logFileDir);
   // Each stream accepts every level; the logger's own level (LOG_LEVEL) does the filtering.
   return multistream([
     { level: 'trace', stream: pinoDestination(1) },

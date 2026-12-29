@@ -44,12 +44,13 @@ function stopIcon(
 }
 
 function arrowIcon(route: Route, degrees: number, dim: boolean) {
-  return L.divIcon({
-    className: '',
-    iconSize: [14, 14],
-    iconAnchor: [7, 7],
-    html: `<span class="vz-arrow ${routeClass(route)}" style="transform: rotate(${degrees.toFixed(1)}deg);${dim ? ' opacity: 0.22;' : ''}">${ARROW}</span>`,
-  });
+  // An element, not a text: the page policy refuses a style attribute written in HTML.
+  const arrow = document.createElement('span');
+  arrow.className = `vz-arrow ${routeClass(route)}`;
+  arrow.innerHTML = ARROW;
+  arrow.style.transform = `rotate(${degrees.toFixed(1)}deg)`;
+  if (dim) arrow.style.opacity = '0.22';
+  return L.divIcon({ className: '', iconSize: [14, 14], iconAnchor: [7, 7], html: arrow });
 }
 
 const unservedIcon = L.divIcon({

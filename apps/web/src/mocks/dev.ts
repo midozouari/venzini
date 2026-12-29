@@ -1,5 +1,5 @@
 // Developer controls of the MVP mock API (SDD 7.1 "Errors on demand"): scenario sets and forced
-// error responses, used by the hidden developer toolbar. MVP builds only; nothing here reaches v1.
+// error responses, used by the hidden developer toolbar. Demo build only; the real build has none of it.
 import { canCall, type EndpointId } from '@venzini/contracts';
 import { http, type HttpResponseResolver, type PathParams } from 'msw';
 import { fixtures } from './fixtures';

@@ -8,6 +8,7 @@ import {
   CSRF_VALUE,
   ERRORS,
   formatMessage,
+  toValidationFailure,
   type EndpointId,
   type ErrorCode,
   type ErrorVariant,
@@ -60,42 +61,10 @@ export function fail<C extends ErrorCode>(
   );
 }
 
-/** "stock_l" → "Stock", "fuel_type_id" → "Fuel type ID". */
-function label(key: string): string {
-  const text = key.replace(/_l$/, '').replace(/_id$/, ' ID').replace(/_/g, ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/** "stock.2.stock_l" style path → "stock[2].stock_l" (SDD 5.6.3). */
-function fieldPath(path: PropertyKey[]): string {
-  return path.reduce<string>(
-    (acc, p) => (typeof p === 'number' ? `${acc}[${p}]` : acc ? `${acc}.${String(p)}` : String(p)),
-    '',
-  );
-}
-
-/** A value that was not given: absent, or an empty text box (SRS 14.2 ERR-VAL-01). */
-function isMissing(issue: z.core.$ZodIssue): boolean {
-  return (
-    (issue.code === 'invalid_type' && issue.message.includes('received undefined')) ||
-    (issue.code === 'too_small' && issue.origin === 'string' && Number(issue.minimum) === 1)
-  );
-}
-
-/** Turns the first Zod issue into ERR-VAL-01 (missing) or ERR-VAL-02 (rule broken), naming the field. */
-export function validationError(error: z.ZodError) {
-  const issue = error.issues[0]!;
-  if (issue.code === 'unrecognized_keys') {
-    const key = issue.keys[0] ?? '';
-    const field = fieldPath([...issue.path, key]);
-    return fail('ERR-VAL-02', { field: label(key), rule: 'this field is not allowed' }, { field });
-  }
-  const last = [...issue.path].reverse().find((p) => typeof p === 'string');
-  const name = label(typeof last === 'string' ? last : 'Request');
-  const field = issue.path.length ? fieldPath(issue.path) : undefined;
-  const missing = isMissing(issue);
-  if (missing) return fail('ERR-VAL-01', { field: name }, field ? { field } : {});
-  return fail('ERR-VAL-02', { field: name, rule: issue.message }, field ? { field } : {});
+/** The first Zod issue as ERR-VAL-01 or ERR-VAL-02, naming the field: the API's own function. */
+function validationError(error: z.ZodError) {
+  const { code, params, field } = toValidationFailure(error);
+  return fail(code, { ...params }, field ? { field } : {});
 }
 
 export async function readBody<S extends z.ZodType>(

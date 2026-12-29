@@ -13,8 +13,8 @@ const TILE_SERVER = 'https://tile.openstreetmap.org';
 
 /**
  * Security headers (SDD 6.1.4 A05) on every API response: a strict Content-Security-Policy, nosniff,
- * no referrer and no framing. HSTS stays off until HTTPS (Phase 8). The web page gets the same policy
- * from nginx in P8-T3.
+ * no referrer and no framing. HSTS comes from nginx, which knows if the request used HTTPS; the pages get
+ * their headers there too (docker/web/nginx.conf).
  */
 function securityHeaders(relaxedForSwaggerUi: boolean) {
   return helmet({
@@ -48,6 +48,9 @@ export async function setupApp(app: NestExpressApplication, config: AppConfig): 
   app.useLogger(app.get(Logger));
   // No X-Powered-By header: it only tells a client which framework runs here (OWASP A05).
   app.disable('x-powered-by');
+  // Behind nginx, the address of a request (rate limits, security log) is the one nginx saw. A number of
+  // proxies, not `true`: an address that the client itself wrote is never believed.
+  app.set('trust proxy', config.trustedProxies);
   // Replaces Nest's default JSON parser (Express's 100 KB limit).
   app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
   const strict = securityHeaders(false);

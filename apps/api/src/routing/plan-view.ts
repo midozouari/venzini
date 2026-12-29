@@ -1,6 +1,6 @@
 // The PlanView of a stored plan (API-11, API-12, API-P2; SDD 5.6.4). Pure. Stored costs have 3 decimals and
 // shown ones 2; the shown total is the sum of the shown route costs, so the screen always adds up (AC-16).
-import type { PlanNotes, PlanView } from '@venzini/contracts';
+import { dataUnavailableReason, type PlanNotes, type PlanView } from '@venzini/contracts';
 import {
   changePct,
   type Cost,
@@ -9,7 +9,6 @@ import {
 } from '../cost/engine/cost-calculator';
 import { whyNotOptimal } from '../explanation/edit-reasons';
 import { costNote, warehouseFallbackReason } from '../explanation/plan-reasons';
-import { dataUnavailableReason } from '../explanation/risk-reasons';
 import type { NewPlan, NewRoute, NewStop } from './plan-rows';
 
 type Header = PlanView['plan'];

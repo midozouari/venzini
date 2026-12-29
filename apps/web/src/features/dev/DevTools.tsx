@@ -1,4 +1,4 @@
-// Hidden developer toolbar (MVP builds only, SDD 7.1): scenario sets, forced error responses, the
+// Hidden developer toolbar (demo build only, SDD 7.1): scenario sets, forced error responses, the
 // set-up of the five README demo flows, and a reset of the demo data. Open it with Ctrl+Alt+D or
 // by adding ?dev to the address. It changes only the in-browser mock API; nothing is saved.
 import { PlanView } from '@venzini/contracts';
@@ -163,7 +163,7 @@ export function DevTools() {
                     aria-checked={active}
                     onClick={() => void chooseScenario(s.id)}
                     className={cn(
-                      'rounded-control border px-4 py-3 text-left transition-[background-color,border-color,transform] duration-150 ease-vz hover:-translate-y-px hover:bg-navy-tint active:scale-[0.98]',
+                      'rounded-control border px-4 py-3 text-left transition-[background-color,border-color,transform] duration-150 ease-vz vz-lift hover:-translate-y-px hover:bg-navy-tint active:scale-[0.98]',
                       active ? 'border-navy-900 bg-navy-tint' : 'border-line',
                     )}
                   >

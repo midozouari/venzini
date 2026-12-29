@@ -1,6 +1,6 @@
 // Fixed explanation sentences with typed blanks (ALG-08, D-11). No text is generated.
 
-export const TEMPLATE_CATALOG_VERSION = 'tpl-1.6.0';
+export const TEMPLATE_CATALOG_VERSION = 'tpl-1.7.0';
 
 export const TEMPLATES = {
   'TPL-FC-01': 'Recent {fuel} sales average {litres} per day on {weekday}s.',
@@ -75,6 +75,13 @@ export const TEMPLATES = {
   'TPL-UNS-DATA': 'no data is available for this tank',
   // A full sentence of its own: a rejected delivery is not promised for tomorrow (FR-82).
   'TPL-UNS-02': 'Not dispatched: the manager rejected this delivery.',
+  // tpl-1.7.0 (P8-T2): a station that gets its other fuel is served today, so TPL-UNS-01 would be false.
+  'TPL-UNS-03': '{station} gets no {fuel} today: {reason}.',
+  // tpl-1.7.0 (P8-T2): what the manager should know about a plan, from the fields of PlanView.
+  'TPL-NOTE-PARTLY': '{station} gets {delivered} of the {requested} of {fuel} it needs.',
+  'TPL-NOTE-PAIR': 'Tanker {tanker} is not used: no driver is available at its warehouse.',
+  'TPL-NOTE-TIME':
+    'The calculation reached its time limit: this is the best plan found until then.',
   'TPL-FB-01': '{station} gets {fuel} from {warehouse} today: {nearest} has none left.',
   'TPL-TRIP-01': 'Plan for {date} decided: {n} trips to record.',
   'TPL-TRIP-02': 'Tanker {tanker} makes a second trip, leaving at {time} after reloading.',

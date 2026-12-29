@@ -4,7 +4,7 @@
 # Node 26, not the SDD's node:24: the project moved to Node 26 in P1-T1.
 
 # ---- build: install the workspace, build contracts + Prisma client + API ----
-FROM node:26-alpine AS build
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
 # Node 26 no longer ships Corepack, so pnpm is installed with npm (same version as packageManager).
 RUN npm install -g pnpm@12.30.1
 WORKDIR /repo
@@ -53,7 +53,7 @@ RUN cd /out/node_modules/.pnpm \
      done
 
 # ---- migrate: one-shot container: prisma migrate deploy, then the seed of an empty database ----
-FROM node:26-alpine AS migrate
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS migrate
 # Prisma's migration engine needs OpenSSL on Alpine.
 RUN apk add --no-cache openssl
 WORKDIR /app
@@ -62,7 +62,7 @@ USER node
 CMD ["sh", "./docker-migrate.sh"]
 
 # ---- api: Node, the deployed API, a non-root user ----
-FROM node:26-alpine AS api
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS api
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=deploy-api --chown=node:node /out ./

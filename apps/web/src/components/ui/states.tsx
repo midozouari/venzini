@@ -1,6 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { Button } from './button';
+import { Panel } from './panel';
 
 /** Loading placeholder, shown only after 300 ms so fast answers never flicker (SDD 5.12.5). */
 export function Skeleton({ className }: { className?: string }) {
@@ -44,6 +46,31 @@ export function EmptyState({
       {children ? <div className="mt-2 max-w-sm text-body text-muted">{children}</div> : null}
       {action ? <div className="mt-6">{action}</div> : null}
     </div>
+  );
+}
+
+/** The page has nothing to show because loading failed: what happened, and a way to try again. */
+export function LoadFailed({
+  icon,
+  title,
+  queries,
+}: {
+  icon: LucideIcon;
+  title: string;
+  /** What the page needs: the message is that of the first one that failed. */
+  queries: { error: Error | null; refetch: () => unknown }[];
+}) {
+  const failed = queries.filter((q) => q.error);
+  return (
+    <Panel className="mx-auto mt-6 w-[520px] animate-in fade-in-0 duration-200" role="alert">
+      <EmptyState
+        icon={icon}
+        title={title}
+        action={<Button onClick={() => failed.forEach((q) => void q.refetch())}>Try again</Button>}
+      >
+        {failed[0]?.error?.message}
+      </EmptyState>
+    </Panel>
   );
 }
 

@@ -50,6 +50,20 @@ export function splitSchema(databaseUrl: string): { connectionString: string; sc
 }
 
 /**
+ * SEC-P6-03: the time limits of the database, in ms. A query that takes longer, or waits longer for a lock, is stopped
+ * by PostgreSQL itself, so it never keeps its connection. Prisma's own limits (2 s to get a connection, 5 s for a
+ * transaction) were too short on a slow computer.
+ */
+export const DATABASE_LIMITS = { connection: 10_000, query: 10_000, transaction: 20_000 } as const;
+
+/** Was it one of DATABASE_LIMITS? P2024 and P2028 are Prisma's, 57014 is PostgreSQL's stopped query. */
+export function isDatabaseTimeLimit(error: unknown): boolean {
+  const { code, meta, cause } = (error ?? {}) as Record<'code' | 'meta' | 'cause', unknown>;
+  if (code === 'P2024' || code === 'P2028') return true;
+  return /\b57014\b/.test(JSON.stringify([code, meta, cause]) ?? '');
+}
+
+/**
  * The only database client of the API (SDD 5.5, ADR-03). Connects as the runtime role venzini_app
  * through DATABASE_URL, with a pool of 10 connections (SDD 5.10). Checked once at start; closed on shutdown.
  */
@@ -61,9 +75,18 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     const { connectionString, schema } = splitSchema(config.databaseUrl);
     super({
       adapter: new PrismaPg(
-        { connectionString, max: 10, connectionTimeoutMillis: 5000 },
+        {
+          connectionString,
+          max: 10,
+          connectionTimeoutMillis: DATABASE_LIMITS.connection,
+          statement_timeout: DATABASE_LIMITS.query,
+        },
         schema ? { schema } : undefined,
       ),
+      transactionOptions: {
+        maxWait: DATABASE_LIMITS.connection,
+        timeout: DATABASE_LIMITS.transaction,
+      },
     });
   }
 

@@ -317,8 +317,8 @@ describe('a refused or failed rejection leaves every table as it was', () => {
       const error = await refused(plan, first!.stop_id, 422, {
         code: 'ERR-PLAN-03',
         message:
-          'The delivery was not rejected: no plan can be made without it (this plan is for 03 Nov 2026; ' +
-          'a new plan can only be made for 04 Nov 2026 to 10 Nov 2026).',
+          'The delivery was not rejected: no plan can be made without it ' +
+          '(new plans only cover 04 Nov 2026 to 10 Nov 2026).',
       });
       expect(error).not.toHaveProperty('field');
     });

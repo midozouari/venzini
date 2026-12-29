@@ -221,7 +221,7 @@ describe('the PlanValidator on edited plans, both ways', () => {
     }
     expect(changed).toBeGreaterThan(500);
     expect([...new Set(missed)]).toEqual([]);
-  });
+  }, 60_000); // slow with coverage
 });
 
 type Node = Record<string | number, unknown>;

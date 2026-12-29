@@ -54,7 +54,7 @@ describe('seed SC-01 (base set)', () => {
               next_stop_id() AS stop, next_risk_id() AS risk, next_plan_edit_id() AS edit`,
     );
     expect(rows[0]).toEqual({
-      plan: 'PL-2212',
+      plan: 'PL-2205',
       rv: 'RV-0193',
       route: 'R-40',
       stop: 'S-57',
@@ -97,11 +97,11 @@ describe('seed SC-01 (base set)', () => {
     expect((error as DatabaseError).constraint).toBe('resource_day_locked');
   });
 
-  it('stores past plans as decided (P2-T4) and PL-2211 as the open plan of 03 Nov', async () => {
+  it('stores past plans as decided (P2-T4), and no plan for 03 Nov (P8-T1)', async () => {
     const { rows } = await app.query<{ plan_id: string; status: string; is_current: boolean }>(
-      "SELECT plan_id, status, is_current FROM plan WHERE status <> 'decided'",
+      "SELECT plan_id, status, is_current FROM plan WHERE status <> 'decided' OR delivery_day >= '2026-11-03'",
     );
-    expect(rows).toEqual([{ plan_id: 'PL-2211', status: 'draft', is_current: true }]);
+    expect(rows).toEqual([]);
     const error = await app
       .query("UPDATE route SET km = 1 WHERE plan_id = 'PL-2204'")
       .catch((e: DatabaseError) => e);

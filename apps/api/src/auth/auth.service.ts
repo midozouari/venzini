@@ -35,6 +35,9 @@ export interface LoginResult {
 export class AuthService {
   private readonly lockout = new LockoutPolicy();
 
+  /** The end of the last check of each login that is being checked. */
+  private readonly checking = new Map<string, Promise<void>>();
+
   constructor(
     private readonly attempts: LoginAttemptRepository,
     private readonly hasher: PasswordHasher,
@@ -77,11 +80,27 @@ export class AuthService {
    * 3. A deactivated account gives ERR-AUTH-02, but only after the right password, so the state of an
    *    account is never shown to someone who does not know its password.
    * Every checked attempt is recorded in login_attempt; the 5th failure stores the lock on the account.
+   *
+   * One check at a time for a login (SEC-P8-02): passwords sent together would all be checked before the first
+   * failure is recorded, so more than 5. In memory, like the rate limits: v1 runs one API instance.
    */
-  async verifyCredentials(typed: string, password: string, ip?: string): Promise<VerifiedUser> {
-    // PostgreSQL text cannot hold a NUL character, so no account has such a login (without this: a 500).
-    // Read as U+FFFD, it goes the way of any other login: same answer, same time, same lockout.
-    const login = typed.replaceAll('\0', '\uFFFD');
+  async verifyCredentials(login: string, password: string, ip?: string): Promise<VerifiedUser> {
+    const key = login.toLowerCase();
+    const before = this.checking.get(key) ?? Promise.resolve();
+    const check = before.then(() => this.checkOnce(login, password, ip));
+    const ended = check.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.checking.set(key, ended);
+    try {
+      return await check;
+    } finally {
+      if (this.checking.get(key) === ended) this.checking.delete(key);
+    }
+  }
+
+  private async checkOnce(login: string, password: string, ip?: string): Promise<VerifiedUser> {
     const now = this.clock.now();
     const account = await this.attempts.findAccount(login);
     const recent = await this.attempts.recentAttempts(login, this.lockout.historyStart(now));

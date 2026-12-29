@@ -10,6 +10,7 @@ import { editRiskReason, whyNotOptimal } from '../../src/explanation/edit-reason
 import { moveStop, type StopMove } from '../../src/routing/engine/recalculate';
 import type { RoutingProblem, RoutingResult } from '../../src/routing/engine/routing-types';
 import { readable } from '../ai/plan-rows-kit';
+import { DRAFT_PLAN_ID, insertDraftPlan } from '../support/draft-plan';
 import { engineFields, routeFields, tunisMin } from '../support/plan-fields';
 import { DAY, usePlanSuite } from '../support/plan-suite';
 
@@ -731,7 +732,6 @@ describe('API-14 limits (FR-75, BR-28)', () => {
       ['PL-none', stop.stop_id, fuel],
       [plan.plan.plan_id, 'S-none', fuel],
       [plan.plan.plan_id, stop.stop_id, missing[0]],
-      [plan.plan.plan_id, stop.stop_id, 'no\0fuel'],
     ] as const) {
       const res = await limits(planId, stopId, fuelId);
       expect([res.status, res.body.error.code]).toEqual([404, 'ERR-API-01']);
@@ -739,26 +739,32 @@ describe('API-14 limits (FR-75, BR-28)', () => {
   });
 });
 
-describe('a plan made before its inputs were kept, as PL-2211 (Q5)', () => {
+describe('a plan made before its inputs were kept (Q5)', () => {
   const message = "This plan can't be edited. Make a new plan first.";
 
   it('422 ERR-PLAN-03 for every edit and for the limits; a new plan can be made', async () => {
     await suite.db.query('UPDATE plan SET is_current = false WHERE delivery_day = $1', [DAY]);
-    await suite.db.query(`UPDATE plan SET is_current = true WHERE plan_id = 'PL-2211'`);
-    const seeded = (await get('/PL-2211')).body as PlanView;
+    await insertDraftPlan(suite.db);
+    const seeded = (await get(`/${DRAFT_PLAN_ID}`)).body as PlanView;
     const [stop] = stopsOf(seeded);
     const rows = await everyRow();
     const base = { expected_version: seeded.plan.version };
     for (const body of [
       { ...base, kind: 'reorder', stop_id: stop!.stop_id, position: 1 },
-      { ...base, kind: 'move', stop_id: stop!.stop_id, to_route_id: 'R-02', position: 1 },
+      {
+        ...base,
+        kind: 'move',
+        stop_id: stop!.stop_id,
+        to_route_id: seeded.routes[1]!.route_id,
+        position: 1,
+      },
       { ...base, kind: 'reset' },
     ]) {
-      const res = await postEdit('PL-2211', body);
+      const res = await postEdit(DRAFT_PLAN_ID, body);
       expect([res.status, res.body.error]).toEqual([422, { code: 'ERR-PLAN-03', message }]);
     }
     const { fuel_type_id } = stop!.quantities[0]!;
-    const res = await get(`/PL-2211/limits?stop=${stop!.stop_id}&fuel=${fuel_type_id}`);
+    const res = await get(`/${DRAFT_PLAN_ID}/limits?stop=${stop!.stop_id}&fuel=${fuel_type_id}`);
     expect([res.status, res.body.error]).toEqual([422, { code: 'ERR-PLAN-03', message }]);
     expect(await everyRow()).toEqual(rows);
     await generate();

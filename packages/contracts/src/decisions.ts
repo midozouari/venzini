@@ -25,7 +25,7 @@ export const DecisionQuery = PageQuery.extend({
   to: LocalDate.optional(),
   type: DecisionTypeFilter.optional(),
   station: noNul(z.string().max(ID_MAX_LENGTH)).optional(),
-  user: z.string().max(ID_MAX_LENGTH).optional(),
+  user: noNul(z.string().max(ID_MAX_LENGTH)).optional(),
   q: noNul(z.string().max(80)).optional(),
 }).refine((v) => !v.from || !v.to || v.from <= v.to, {
   path: ['to'],

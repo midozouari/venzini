@@ -68,6 +68,24 @@ export const TotalsFixture = z.object({
   warehouse: z.record(z.string(), ForecastTotals),
 });
 
+/** The days of the decision history, as the API's seed has them (P8-T1). */
+export const HistoryFixture = z.object({
+  /** What differs from the resources of 01 Nov, of which each day is a locked copy. */
+  resources: z.array(
+    Resources.pick({
+      delivery_day: true,
+      resource_version_id: true,
+      version_no: true,
+      updated_by: true,
+      updated_at: true,
+      locked: true,
+    }),
+  ),
+  /** Every past route; `listed` when it is a trip: of the day's current plan, with an approved delivery. */
+  trips: z.array(Trip.extend({ listed: z.boolean() })),
+});
+export type HistoryFixture = z.infer<typeof HistoryFixture>;
+
 export const Fixtures = z.object({
   demo: DemoFixture,
   reference: Reference,

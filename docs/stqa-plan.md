@@ -16,7 +16,7 @@ The test and quality plan of the Venzini v1 backend, used by the review agent **
 | Snyk                    | SAST and dependencies                   | Phase 3           |
 | OWASP ZAP               | DAST: baseline scan / full scan         | Phase 3 / Phase 8 |
 | k6                      | Load, stress, spike and soak tests      | Phase 8           |
-| Lighthouse CI           | Front-end quality                       | Phase 8           |
+| Lighthouse CI           | Front-end quality                       | now               |
 
 ## Techniques
 
@@ -33,6 +33,7 @@ The test and quality plan of the Venzini v1 backend, used by the review agent **
 | Statements coverage          | ≥ 80%                                  |
 | Branches coverage            | ≥ 70%                                  |
 | Engine lines coverage        | ≥ 80% (`src/**/engine/**`, SDD 8.1)    |
+| Web app lines (unit tests)   | ≥ 70% (SDD 8.1); gate 28% until B7     |
 | Cyclomatic complexity        | ≤ 10 per function                      |
 | Duplication                  | < 3%                                   |
 | Vulnerabilities              | 0 critical / high                      |
@@ -46,7 +47,7 @@ The test and quality plan of the Venzini v1 backend, used by the review agent **
 - Cyclomatic complexity **V(G) = E − N + 2P** (edges, nodes, connected components of the control-flow
   graph).
 - Duplication %.
-- Defect density = defects / KLOC per module (defects tracked as GitHub Issues labelled `defect`).
+- Defect density = defects / KLOC per module (no GitHub Issue was made: counted from the reviews and the `fix` commits, `docs/quality-report.md`).
 - Throughput, p95 latency, error rate, availability (soak test).
 - Vulnerabilities by severity.
 - MAPE, bias and 80% band coverage of the forecast on the held-back data (TC-AI-01, `docs/ai-evaluation.md`).

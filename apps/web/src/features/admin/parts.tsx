@@ -49,10 +49,17 @@ export function ResultNote({ result }: { result: Result }) {
   );
 }
 
-/** Errors of a form: the field the API named, or the whole form. */
-export function formErrors(error: unknown): { fields: Record<string, string>; form?: string } {
+/**
+ * Errors of a form: the field the API named, or the whole form. `shown` lists the fields that this form
+ * has; an error of any other field is shown under the form, never hidden.
+ */
+export function formErrors(
+  error: unknown,
+  shown: readonly string[],
+): { fields: Record<string, string>; form?: string } {
   if (!error) return { fields: {} };
-  if (error instanceof ApiError && error.field) return { fields: { [error.field]: error.message } };
+  if (error instanceof ApiError && error.field && shown.includes(error.field))
+    return { fields: { [error.field]: error.message } };
   return { fields: {}, form: error instanceof Error ? error.message : String(error) };
 }
 

@@ -41,7 +41,7 @@ async function timed<T>(work: () => Promise<T>): Promise<{ ms: number; value: T 
   return { ms: performance.now() - started, value };
 }
 
-const report = (label: string, target_ms: number | null, ms: number[], extra: object = {}) =>
+const report = (label: string, target_ms: number | null, ms: number[], extra: object = {}) => {
   console.log(
     JSON.stringify({
       label,
@@ -53,6 +53,8 @@ const report = (label: string, target_ms: number | null, ms: number[], extra: ob
       ...extra,
     }),
   );
+  if (target_ms !== null) expect(quantile(ms, 0.95), label).toBeLessThanOrEqual(target_ms);
+};
 
 const health = () => {
   resetRateLimits(suite.app);

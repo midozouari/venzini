@@ -103,7 +103,7 @@ export const ROUTE_CASES: Record<string, (ctx: CaseContext) => RouteCase> = {
   }),
   'PlansController.generate': () => ({ body: { delivery_day: '2026-11-03' } }),
   'PlansController.ofDay': () => ({ query: { day: '2026-11-03' } }),
-  'PlansController.byId': () => ({ params: { id: 'PL-2211' } }),
+  'PlansController.byId': (c) => ({ params: { id: c.plan?.plan.plan_id ?? 'x' } }),
   // A stop dropped where it is: always valid, and it changes nothing, so the case can be sent again.
   'EditsController.edit': (c) => {
     const stop = firstStop(c);

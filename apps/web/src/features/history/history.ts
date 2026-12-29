@@ -77,11 +77,35 @@ const ActionSnapshot = z.object({
   tanker_id: z.string(),
   est_arrival: z.string(),
   quantities: z.array(z.object({ fuel_type_id: z.string(), litres: z.number() })),
+  // Only in the entries of the API, not in the older sample ones.
+  driver_name: z.string().optional(),
+  trip_no: z.number().optional(),
+  window_open: z.string().optional(),
+  window_close: z.string().optional(),
 });
+const Trip = z.object({
+  tanker_id: z.string(),
+  trip_no: z.number(),
+  driver_name: z.string(),
+  warehouse_name: z.string(),
+  est_departure: z.string(),
+  est_return: z.string(),
+  litres: z.number(),
+  stops: z.array(
+    z.object({
+      station_id: z.string(),
+      station_name: z.string(),
+      est_arrival: z.string(),
+      decision_status: z.enum(['approved', 'rejected']).optional(),
+    }),
+  ),
+});
+export type SnapshotTrip = z.infer<typeof Trip>;
 const PlanSnapshot = z.object({
   routes: z.number(),
   stops: z.number(),
   total_litres: z.number(),
+  trips: z.array(Trip).optional(),
 });
 
 export interface CompareRow {
@@ -90,6 +114,8 @@ export interface CompareRow {
   final: string;
   changed: boolean;
 }
+
+const tripText = (n: number | undefined) => (n === undefined ? '–' : String(n));
 
 /**
  * Original recommendation and final version, line by line. A fuel missing on one side shows "–".
@@ -117,8 +143,15 @@ export function compareSnapshots(
       const q = s.quantities.find((x) => x.fuel_type_id === fuel);
       return q ? formatLitres(q.litres) : '–';
     };
+    const window = (s: typeof o) =>
+      s.window_open && s.window_close ? `${s.window_open}–${s.window_close}` : '–';
+    const known = (label: string, a: string, b: string) =>
+      a === '–' && b === '–' ? [] : [row(label, a, b)];
     return [
       row('Tanker', o.tanker_id, f.tanker_id),
+      ...known('Trip', tripText(o.trip_no), tripText(f.trip_no)),
+      ...known('Driver', o.driver_name ?? '–', f.driver_name ?? '–'),
+      ...known('Delivery window', window(o), window(f)),
       row('Estimated arrival', formatInstant(o.est_arrival), formatInstant(f.est_arrival)),
       ...fuels.map((fuel) => row(fuelName(fuel), litres(o, fuel), litres(f, fuel))),
     ];
@@ -142,4 +175,10 @@ export function compareSnapshots(
 export function snapshotStationName(snapshot: Record<string, unknown>): string | null {
   const parsed = ActionSnapshot.safeParse(snapshot);
   return parsed.success ? parsed.data.station_name : null;
+}
+
+/** The trips of a whole plan, as recorded; empty for a delivery and for the older sample entries. */
+export function snapshotTrips(snapshot: Record<string, unknown>): SnapshotTrip[] {
+  const parsed = PlanSnapshot.safeParse(snapshot);
+  return parsed.success ? (parsed.data.trips ?? []) : [];
 }

@@ -9,20 +9,10 @@
 //
 // To add an endpoint or a status, add its cases here and its statuses to PARITY_STATUSES; the guard test
 // (phase-4.test.ts) fails while any endpoint lacks a case for a status it can return.
-import type { PlanView } from '@venzini/contracts';
+import type { EndpointId, PlanView } from '@venzini/contracts';
 
 type Phase4Endpoint = 'API-06' | 'API-07' | 'API-08' | 'API-P3';
-export type ParityEndpoint =
-  | Phase4Endpoint
-  | 'API-11'
-  | 'API-12'
-  | 'API-13'
-  | 'API-14'
-  | 'API-15'
-  | 'API-16'
-  | 'API-17'
-  | 'API-18'
-  | 'API-P2';
+export type ParityEndpoint = EndpointId;
 export type ParityCaller = 'none' | 'manager' | 'dispatcher' | 'admin';
 
 export interface ParityCase {
@@ -44,6 +34,8 @@ export interface ParityCase {
   writes?: boolean;
   /** `message` only where the reason matters (the same code and field can come from another rule). */
   expect: { status: number; code?: string; field?: string; message?: string };
+  /** A part of the good answer that both sides must give with the same values (checked with toMatchObject). */
+  content?: Record<string, unknown>;
 }
 
 /** Every status each endpoint can return (SDD 5.6.1, 5.6.3, 6.1.1); the guard test checks each has a case. */
@@ -224,7 +216,6 @@ const API_08: ParityCase[] = [
     { actual_return: FUTURE },
     { ...invalid('actual_return'), message: "Actual return: can't be in the future" },
   ),
-  patch('a trip of a plan not decided', 'dispatcher', 'R-01', DEPART, decided),
   patch('a returned trip is read-only', 'dispatcher', 'R-07', DEPART, decided),
   patch(
     'cancel a planned trip',

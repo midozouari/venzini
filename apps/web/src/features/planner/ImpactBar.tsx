@@ -25,7 +25,7 @@ import { formatDuration } from './RouteList';
 const usdText = (n: number | null) => (n === null ? 'Not available' : formatUsd(n));
 const signedUsd = (n: number) => `${n < 0 ? '−' : '+'}${formatUsd(Math.abs(n))}`;
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (11)
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 13)
 export function ImpactBar({
   view,
   pending,
@@ -86,6 +86,7 @@ export function ImpactBar({
           {totals.km.toFixed(1)} km · {formatDuration(totals.minutes)} ·{' '}
           {formatLitres(totals.litres)}
         </p>
+        {view.cost_note ? <p className="mt-1 text-caption text-ink">{view.cost_note}</p> : null}
       </div>
 
       <div

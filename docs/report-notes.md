@@ -247,3 +247,42 @@ The six choices of the decision history (Build 4b) are approved. The list and th
 - Phase review: 0 blockers and 22 findings (5 should fix, 17 nice to have), verdict "Ready to merge"; at this commit no finding is fixed and the phase is not merged (`docs/reviews/phase-7/phase-review.md`).
 
 **Feeds:** human oversight and decision support (edits, risks, limits, approvals, D-23), routing and optimisation (fixed litres, new plans after a quantity edit or a rejection), backend architecture (edit and decision modules, shared write path, locks, queue limits), API design and contracts (API-13 to API-18, error codes, strict snapshots), database design (`plan.inputs`, `plan.constraints`, append-only decision log, one transaction per decision), explainability (tpl-1.5.0 and tpl-1.6.0, TPL-WHY-01), security and audit (roles, log immutability, no personal data in logs), testing and quality (decision table, state transitions, race and failure tests, TC-AI-04, flows, parity, coverage), performance (NFR-01, NFR-19, NFR-20), SDD deviations and decisions, and the review process (Phase 7 verdict).
+
+## Phase 8 – Connect, test, deliver (29 Dec 2026, 474f7ac)
+
+**Built:**
+
+- P8-T1: one shared request table for all 23 endpoints, run on the mock and on the API, comparing status, error code and field. `pnpm check:same` keeps one fingerprint for each of 154 plans and 40 forecasts. The sample plan PL-2211 left the seed, so 03 Nov starts without a plan.
+- P8-T2: every screen works on the real API. `pnpm dev` and `pnpm build` use it by default (`VITE_USE_MOCKS=false`); the demo is a build of its own. Template catalogue tpl-1.7.0 adds four sentences for partly served plans.
+- P8-T3, P8-T8: the whole product starts in Docker with one command, behind nginx (HTTPS with TLS 1.2 or newer, HSTS, strict page policy). A Docker job in CI tests the running containers; actions and images are pinned by commit and digest.
+- P8-T4: browser tests of UC-01 to UC-11 and of the acceptance criteria on the real API, in Chrome, Firefox and Edge, each test with its own database and API; also accessibility, keyboard-only and Lighthouse checks.
+- P8-T5, P8-T6: k6 load, stress, spike and soak tests, browser timings TC-PERF-01 to TC-PERF-04, time and memory limits on queries and plans, a security review of the whole application, full ZAP scans, and the report on the 27 security items.
+- P8-T7 and the first part of P8-T10: the quality report (coverage, complexity, duplication, defect density, ISO/IEC 25010), a coverage gate for the web app, length checks for sentences (NFR-09), usability sheets, the installation guide and the known limits.
+
+**Decisions (final):**
+
+- The real API uses the real date, because a false server date would also falsify the decision log, the sessions and the locks. The first delivery day shown stays 03 Nov 2026, because the sample data ends on 02 Nov.
+- The switch from the mock to the API is made for the whole app at once, because the session, the plan and the decisions cross all screens. The demo stays a separate build.
+- Two ports, on this computer only: 8080 plain and 8443 HTTPS with a home-made certificate. HSTS is sent on HTTPS only.
+- Nothing is seeded unless `SEED_ON_START` is set, so a forgotten setting never leaves a working admin account.
+- The API trusts exactly one proxy, so the limits for each address still work behind nginx.
+- On each change, the real API suite runs in three browsers and the demo suite in Chrome only, because the demo is no longer the product.
+- A plan that takes too long or needs too much memory answers 422 ERR-PLAN-03 with a clear sentence, not an error 500. The routing worker may use 128 MB.
+- The speed tests run on GitHub with the containers held to fixed limits. 20 users stand for normal use and 100 for the extreme; no document gives a number.
+- The web coverage gate is the measured value (28% of lines), without the mock. It may rise, never fall.
+- The forecast clean-up, the final model numbers, the last long runs and the tag v1.0.0 wait until after Phase 9, so that v1.0.0 is tagged once.
+
+**Key numbers:**
+
+- Coverage: the **web app is at 28.1% of lines, against the 70% of SDD 8.1: this gate fails**. The API is at 98.52% of statements and 95.79% of branches (`docs/quality-report.md`; API from CI run 52535148029, on commit 455a1b5).
+- Soak test, 20 users for 4 hours: 287,728 requests, 0 errors, 0 restarts, 95th percentile 183 ms (NFR-03). In the stress test the limit is about 30 requests a second, reached between 20 and 40 users (`docs/performance-report.md`).
+- Phase review: 0 blockers, 18 findings (3 should fix, 15 nice to have), verdict "Ready to merge", for commit 474f7ac (`docs/reviews/phase-8/phase-review.md`).
+
+**Still open at this commit:**
+
+- Security item 26: 20 of the 21 parts of the full ZAP scan are complete, with findings of level "Information" only. The pages as the manager reached our 120-minute limit and run again (run 52583694320). A High or Medium finding there would have to be judged before the review verdict can stand.
+- TC-USE-01: the test with 5 people is not done.
+- TC-USE-02: tests check the sentence lengths, but a person must still read the words. One refusal message can still pass 25 words and is not in the check (QA-P8-03).
+- AC-21: the signature is missing.
+
+**Feeds:** system integration (from the mock to the real API), deployment and DevOps (Docker, nginx, CI), testing and quality (browser tests, coverage and its gap, defect density, ISO/IEC 25010), performance (load, stress, spike, soak, limits), security (27 items, ZAP, whole-application review), usability and acceptance (TC-USE-01, TC-USE-02, AC-21), SDD deviations and known limits, and the review process.

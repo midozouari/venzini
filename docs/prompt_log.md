@@ -4331,5 +4331,391 @@ Entry 131 – Phase 7 review: 13 findings fixed, and the merge
   ```
 
 * What Claude Code gave back (1–2 lines): the 13 findings fixed: new tests for plans without a cost and for the delivery window in the log, a trimmed note, a clear refusal when the day of a plan is over, a true reset dialog, a simpler re-plan, `plan_edit` append-only by database rights, IDs of 40 characters at most; one accepted risk and the names of the SDD written down; nine findings in the backlog for Phase 8.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted.
 * How I verified it (tests, manual trace, diff): each test written first and seen failing where the code was wrong; the window code broken on purpose in two ways (without the plan's own window, open and close swapped): 2 tests fail each time, then put back. The first full run had 2 failures in the SQL injection tests: a payload of more than 40 characters used as an ID now answers 400 instead of 404 or an empty list; the expectation was corrected, no bug. API tests 1,487, unit tests 1,790 (1,317 of the API), e2e 263 in three browsers (1 skipped), coverage of the API 98.33% of statements and 95.61% of branches; lint, format, typecheck, knip and build pass; gitleaks on each commit.
+
+
+Entry 132 – Phase 8 plan: connect, test, deliver
+
+* Prompt (exact):
+
+  ```text
+  New chat, on an up-to-date main (merge commit 5865dec). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Create the branch phase-8-connect.
+
+  PLAN ONLY. Write docs/phase-8-plan.md, then STOP and wait for my OK. Build nothing, change no code. Log this as Entry 132 (append only; fill the "accepted" line of Entry 131: accepted).
+
+  THE TASKS (keep these numbers everywhere)
+  - P8-T1 Contract tests: the same examples through MSW and the API.
+  - P8-T2 Switch the screens from the mock to the real API, slice by slice.
+  - P8-T3 Web container: Vite build behind nginx, port 8080, HTTPS, HSTS, exposed files blocked.
+  - P8-T4 End-to-end: Playwright use-case and acceptance flows per role on the real API, Lighthouse CI.
+  - P8-T5 Performance: k6 load, stress, spike and soak tests; throughput, p95, error rate.
+  - P8-T6 Security: full ZAP scan, Snyk, full security review; a 27-item report (fixed, open, verified).
+  - P8-T7 Quality metrics: coverage, complexity, duplication, defect density; ISO 25010 mapping.
+  - P8-T8 CD: CI builds the Docker images and starts the stack.
+  - P8-T9 Ponytail pass on its own branch optimize-ponytail: slim module by module, all tests green, metrics before and after.
+  - P8-T10 Release: README, final docs, tag v1.0.0.
+  Phase 9 (a forecast model trained on real data) comes after. Say what of T9 and T10 must wait for it, so that v1.0.0 is tagged once, at the very end.
+
+  DEADLINE: everything is handed in on 31 December 2026, and Phase 9 and the report still come after this phase. Phase 8 has to be finished on Monday 28 December. Nothing is dropped, so the plan must say how the work fits.
+
+  READ ONLY: SDD 5.11, 7.4, chapter 8 (tests, performance, acceptance AC-01 to AC-21) and the NFR table, docs/stqa-plan.md, the open items for Phase 8 and P8-T9 in docs/backlog.md (with grep), main.tsx, the API client and the mock set-up of apps/web, the e2e configuration, docker-compose and ci.yml.
+
+  THE PLAN CONTAINS
+  1. The state today: which screens and which endpoints are on the mock, and a table of every known difference between the mock and the real API, screen by screen, with its fix.
+  2. How the switch works: one setting, no handler active at runtime with the real API, the mock kept for the unit tests and for a demo without a server. Say what happens to the developer toolbar, the demo clock and the public demo, if there is one.
+  3. A table of ALL open backlog items for Phase 8, one line each: ID, what the user would see or risk without it, size (small, medium, large), and your proposal: which build does it, or "known limit, written in the docs" with the reason. I decide; do not close any yourself.
+  4. T5: the scenarios with their numbers of users and duration, the targets from the NFRs, the machine they run on, and what happens with our own rate limits during the test, without weakening them in the product. Say how long the soak test lasts and that it can run while I am away.
+  5. T6: where the 27 items come from, one line each, with their state today.
+  6. T4: the table use case and acceptance criterion → test, with the holes. Say how the e2e tests run on the real API in three browsers without disturbing each other, and how long CI will take.
+  7. T9: how you measure before and after, what you will not touch, and how you prove that nothing changed (the same 154 plans, the same forecasts).
+  8. The builds: as few as possible, each one for one chat, with its tasks, its files, its tests, what I can try at the end of it, and which tasks it finishes. Say which long runs can go on without me, and what can run at the same time as what.
+  9. The risks, and the questions that only I can answer, each with your recommendation. At most 10, in simple words.
+  10. The exact number of tests today, per package and per command (unit, API, e2e). The last two reports said 1,857 and 1,790 unit tests, and no test was removed: explain the difference.
+
+  Before you finish, check the plan against the list of tasks and against the backlog: nothing forgotten. Give me a short summary in simple words, with the questions first. Commit the plan and the log entry on the branch, but do not open a pull request yet.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): `docs/phase-8-plan.md`: 7 builds for the ten tasks until Monday 28 Dec, every difference between the mock and the real API, a proposal for each open backlog item, the load, security and browser test plans, the test counts, and 9 questions. No code changed.
+* What I accepted / rejected / changed: the plan approved. Answers to the 9 questions: the real date; both addresses, 8080 plain and 8443 HTTPS; yes to 3, 4, 7 and 8; yes to the known limits; the people for the user test later; no to load tests on the laptop: all k6 tests run on GitHub Actions, started by hand. Two changes: B2 and B3 one after the other, and the calendar one day later.
+* How I verified it (tests, manual trace, diff): the plan compared by a script with every open line of the backlog and with the ten tasks; the counts on 5865dec: 1,874 tests in `pnpm test` (1,790 of the product, 84 of the lint rules and the agent guard) and 1,487 API tests, all run and passed today; 88 e2e tests in three browsers, listed today and run by CI on this commit, not again here. The gap between 1,857 and 1,790 explained from the CI logs of 23f9e42 and 8d33c56: the first report counted the 84, the second did not; 17 tests were added, none removed.
+
+
+Entry 133 – Phase 8, B1: the same answers on the mock and on the API
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-8-connect (last commit 652547d). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-8-plan.md first (sections 1.1, 1.2, 3.2, 3.6, 7 for check:same, 8, 9.2), then only the backlog lines and the files this build needs.
+
+  The plan is approved. My answers: 1 the real date; 2 both, 8080 plain and 8443 HTTPS; 3 yes; 4 yes; 5 yes, with these known limits; 6 I will look for the people, answer later; 7 yes; 8 yes; 9 no: all the k6 tests of B5 (load, stress, spike, soak) run on GitHub Actions, not on my laptop, started by hand, each in its own job, the short ones twice.
+  Two changes: B2 and B3 run one after the other; and the calendar moves by one day: tonight B1 and B2, Tuesday B3 to B5, Wednesday B6 then Phase 9, Thursday B7 and the release. Write the answers and the changes in the plan (sections 4, 8 and 9). Log this as Entry 133 (append only; fill the "accepted" line of Entry 132).
+
+  DIRECT BUILD of B1 only: "Same answers" (P8-T1).
+
+  ORDER
+  1. pnpm check:same, before anything else changes: one fingerprint for each of the 154 plans and each forecast (every station and fuel), kept in Git. Prove that it works: change one cost or one litre on purpose, see it fail and name the plan, then put it back.
+  2. PL-2211 leaves the seed, with the tests that used it.
+  3. The shared request table for all 23 endpoints, on both sides: status, error code, field, and the content of the good answers checked by the same schemas.
+  4. The mock follows the API: backlog items 20 to 24 of the plan, and the network differences of section 1.2.
+  5. Backlog items 12, 15 and 29.
+
+  POINTS I WILL CHECK
+  - A table: the 23 endpoints, how many cases each has, and that all of them pass on the mock and on the API. Refused cases too: no session, wrong role, wrong input, unknown ID, conflict where it exists.
+  - Every difference the new table finds that section 1.2 did not know, and which side was wrong. The API is right by default; if you think the API is wrong, compare with the SDD and tell me.
+  - Every remaining difference is written down with its reason, none is hidden by a weaker test.
+  - The five scripted scenes of the demo still work.
+  - NUL character: 400 with a clear message on every free-text field of every endpoint, and a test that finds a new text field that forgets it.
+  - Temporary tables: refused for venzini_app, on a new database and on mine; tell me if I have a command to run.
+  - check:same is identical at the end of the build: no plan and no forecast changed.
+  - No test is weakened or deleted without telling me why.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same and the FULL e2e tests, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), push, open the draft pull request of Phase 8, and watch its checks.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, test counts (the product's unit tests, the 84 others apart), coverage, commits, the CI result, new deviations, and anything done differently.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): one shared request table for all 23 endpoints (367 cases, run on the mock and on the real API, good answers read by the same strict schemas), `pnpm check:same` with 154 plans and 40 forecasts, PL-2211 out of the seed, the mock corrected to follow the API, a NUL character refused with 400 everywhere, no temporary tables for `venzini_app`.
+* What I accepted / rejected / changed: accepted Build 1 with its deviations; ran `pnpm db:reset` on the dev database; asked for Build 2.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same and the e2e tests in three browsers, one after the other; every GET answer of 30 days compared in full between the two sides; one litre, one cent and one forgotten text field changed on purpose, each found by its test, then put back.
+
+
+Entry 134 – Phase 8, B2: the screens on the real API
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-8-connect (last commit a32e098). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-8-plan.md first (sections 1.2, 1.3, 2, 3.1 items 1 to 7, 3.6, 8), the P8-T1 rows of sdd-deviations.md, then only the files this build needs.
+
+  Build 1 is accepted, with its deviations: mark them approved. Log this as Entry 134 (append only; fill the "accepted" line of Entry 133). I ran pnpm db:reset.
+
+  DIRECT BUILD of B2 only: "Screens on the API" (P8-T2).
+
+  ORDER
+  1. The switch of section 2: VITE_USE_MOCKS false by default, the dev server passes /api to port 3000, dev:demo and build:demo keep the mock. With false: no mock code, no sample data, no service worker in the build, and an old service worker is removed at the start.
+  2. Slice by slice on the real API, each one finished before the next: login and administration; resources and trips; network and forecast; planner; approvals and history. For each: open the pages in a real browser on the real API, use every button, and write a few browser tests.
+  3. The screen changes: backlog items 1 to 7 of the plan, the missing sentence of the reject dialog (3.6), and every "Screen" line of section 1.2.
+  4. The commands and the README lines to start the real Venzini.
+
+  POINTS I WILL CHECK
+  - A reload keeps the session and the data. After a logout, the back button shows nothing. An expired session brings the user to the login page without losing the reason.
+  - When the API is stopped, slow, or answers 409, 422, 429 or 500: each page says it clearly, no white page, no endless spinner, and what the user typed is not lost.
+  - A double click never sends two decisions or two plans.
+  - Two browsers with two managers: the second one is told that the plan has changed, and sees the new one.
+  - no_longer_served is shown after a rejection, with the risk level.
+  - No sentence on the screens is false with a real database or the real date. List what looks strange with the real date, and what you did about it.
+  - Nothing of the mock is in the real build: the test searches the built files. Give me the size of the pages before and after.
+  - The demo works exactly as before: the full e2e suite on dev:demo or build:demo.
+  - The test "edit a delivery window" failed once in Build 1 without a known cause. If it fails again, keep its trace and find the cause.
+  - Every difference between the pages and the API that nobody had listed: what it was, which side was wrong, how it is fixed.
+  - No test is weakened or deleted without telling me why. The full browser suite on the real API is Build 4, not this one.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same, the new browser tests on the real API and the FULL e2e tests of the demo, with nothing else running, and gitleaks on the staged files. Make sure that CI runs the demo suite with the right setting.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 31.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, a screenshot of each main page on the real API, test counts, commits, the CI result, new deviations, and anything done differently. At the end, tell me step by step how to start the real Venzini on my computer and what to try first, with which account.
+
+  Notify me on my phone only when everything is finished, checks included, or when you stop or need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): `pnpm dev` and `pnpm build` now give the real Venzini and `pnpm dev:demo` the demo; every page works on the real API with clear errors, a session that survives a reload, the screen changes of backlog items 1 to 7, and a first browser suite on the real API (`pnpm e2e:real`).
+* What I accepted / rejected / changed: accepted Build 2 with its six deviations; closed backlog item 7 (one decimal is right); asked for Build 3.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same, the browser tests on the real API and the full demo suite in three browsers, one after the other; a test builds both versions and searches the built files for the mock; a look at every main page on the real API.
+
+
+Entry 135 – Phase 8, B3: containers
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-8-connect (last commit f4e2d2f). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-8-plan.md first (sections 1.4, 3.1 items 10, 11, 16, 17 and 19, 3.3 item 27, 5 items 4, 7, 12, 14 and 23, 8), then SDD 5.11 only, then only the files this build needs.
+
+  Build 2 is accepted with its six deviations: mark them approved. Close backlog item 7: one decimal is right. Log this as Entry 135 (append only; fill the "accepted" line of Entry 134).
+
+  DIRECT BUILD of B3 only: "Containers" (P8-T3, P8-T8).
+
+  ORDER
+  1. The page policy (CSP) first, because it can break pages: the real build behind nginx, every page and every dialog opened in a real browser, the map included, with no violation in the console. Inline styles only if really needed; never inline scripts, never eval.
+  2. The web image: build, then nginx, not as root, with only what it needs to serve the pages.
+  3. nginx: 8080 plain and 8443 HTTPS, as decided (question 2); HSTS on HTTPS only; the reload of a deep address like /planner works; /api goes to the API with a wait of 75 s; compression and cache (hashed files long, index.html never).
+  4. The address behind the proxy: the API trusts exactly one proxy, and nginx overwrites the address header.
+  5. The start of the whole stack with one command, and items 10, 11, 19 and 27.
+  6. The Docker job of CI (T8): it builds the images, starts the stack from nothing, waits until it is healthy, logs in, makes a plan, approves a delivery, reads the history, through nginx.
+
+  POINTS I WILL CHECK
+  - From a fresh clone and an empty volume: one command, then http://localhost:8080 works. Give me the exact commands and the time it takes.
+  - Behind nginx, two different addresses have their own login limit; a false X-Forwarded-For header changes nothing; ten failed logins of one person do not block the others.
+  - The cookie has Secure on HTTPS, and login still works on http://localhost:8080 in Chrome, Edge and Firefox. Explain how, without weakening it for a real server.
+  - From outside: /.env, /.git, source maps, the nginx version, Swagger and the database port are not reachable, on 8080 and on 8443. Only the web container has open ports, and only on this computer.
+  - TLS 1.2 and 1.3 only. The certificate and its key are made on the computer, never in Git and never in an image.
+  - No secret in an image: checked in the layers and the history of each image.
+  - The security headers of the pages and of the API, one table, without a header sent twice.
+  - A refused or failed answer of nginx itself (502, 504, 413) is shown by the pages as a clear sentence.
+  - When a container stops: the API restarts and the pages recover without a rebuild; a restart of the stack keeps the data.
+  - Demo accounts are created only when asked. Tell me if I must change my own .env, line by line, without showing me any secret.
+  - The Docker job fails when the image is broken: prove it once on purpose, then put it back.
+  - Sizes of the images, memory of each container, and how long CI takes now.
+  - check:same is identical, and pnpm dev, pnpm dev:api and pnpm dev:demo work as before.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same, the browser tests on the real API and the FULL e2e tests of the demo, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 31, the new Docker job included.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, test counts, commits, the CI result, new deviations, and anything done differently. At the end, the exact steps to start Venzini with one command on my computer, and what to do about the warning of the browser on 8443.
+
+  Notify me on my phone only when everything is finished, checks included, or when you stop or need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): one command (`docker compose up -d --build --wait web`) starts the whole Venzini behind nginx, on http://localhost:8080 and https://localhost:8443, with a strict page policy, demo accounts only when asked, versions pinned, and a new CI job "Docker" that builds and tests it from outside.
+* What I accepted / rejected / changed: accepted Build 3 with its six deviations; the limit "no first administrator without demo data" goes to the backlog and the README as a known limit of v1; asked for Build 4.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck (one import of a new test fixed after its first run), unit tests, test:api, test:cov, knip, build, check:same, the browser tests on the real API, on the containers and on the demo; every page and dialog opened under the page policy; the secret values of `.env` searched in every layer of the four images; a start from a new folder holding only the files of Git, with an empty database and no build cache; the nginx settings broken on purpose on this computer: the command of the Docker job failed, and passed again once they were put back.
+
+
+Entry 136 – Phase 8, B4: browser tests
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-8-connect (last commit 7387e4f). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-8-plan.md first (sections 3.3 item 26, 6, 8), then e2e/real/fixtures.ts and the lists of the tests that exist, then only the files this build needs.
+
+  Build 3 is accepted with its six deviations: mark them approved. The limit "no first administrator without demo data" goes to the backlog as a known limit of v1, and in the README. Log this as Entry 136 (append only; fill the "accepted" line of Entry 135).
+
+  DIRECT BUILD of B4 only: "Browser tests" (P8-T4).
+
+  ORDER
+  1. The base of section 6.4: each test has its own copy of the database and its own API process, removed after the test, also when the test fails.
+  2. Table 6.1: UC-01 to UC-11 on the real API, with the right role, the refusals included. Build on the 28 tests of Build 2, don't write them twice.
+  3. Table 6.2: every hole marked B4. Then TC-SCAL-01 and TC-OBS-01 of 6.3.
+  4. Accessibility on the real API: axe on every page and dialog, the keyboard only for UC-03 to UC-07, grayscale.
+  5. Three browsers here and in CI. Item 26 (Firefox): one hour at most, then a limit with the evidence.
+  6. Lighthouse CI on the login, network, planner and history pages.
+  7. The CI changes: the API tests run once and not twice, with the proof that no test is lost; the demo suite in Chrome only on each change, in the three browsers by hand before the release (answer 3).
+
+  POINTS I WILL CHECK
+  - The two tables 6.1 and 6.2, filled: each use case and each acceptance criterion with the name of its test. Nothing marked done without a test.
+  - Page = answer: the numbers on the screen are compared with the answer of the API, and some with the database, not only "something is shown".
+  - The scenarios SC-02, SC-03, SC-06 and SC-07 are really used in the browser.
+  - After each test that changes something, the test reloads the page and finds the change again.
+  - Five tests, each proven able to fail: break the product on purpose, see it red, put it back. Say which ones.
+  - Every page × every role, by the menu and by typing the address.
+  - The full real suite 3 times in a row in the three browsers: how many tests failed, and why. A test is never repeated in silence: a retry is counted and reported.
+  - No fixed waiting time in a test, and no test that needs another one.
+  - The time of the suite per browser here and in CI, and of the whole CI. If CI goes over 15 minutes, tell me what you propose.
+  - Every bug of the product that the tests find: what it was, and its fix. A big one: STOP and tell me.
+  - Lighthouse: accessibility at least 95 on the four pages, and the other scores as they are.
+  - check:same is identical, and nothing is left on the computer after the tests: no database, no process, no container.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same, the real suite in three browsers, the demo suite in three browsers and the container tests, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 31.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: the two tables, each point above with its proof, test counts, commits, the CI result and its time, new deviations, and anything done differently. At the end, the command to watch the tests play in a visible browser.
+
+  Notify me on my phone only when everything is finished, checks included, or when you stop or need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): 80 browser tests on the real API, each with its own copy of the database and its own API process, in Chrome, Firefox and Edge; the 11 use cases and every hole "B4" of the plan filled; accessibility tests, Lighthouse on four pages, and a CI that runs the API tests once. The tests found seven small bugs of the product, all fixed.
+* What I accepted / rejected / changed: the long runs are not repeated after the last fix; they move to the release (P8-T10), on the final code.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same; the full real suite ran to its end 10 times in three browsers: 6 times without a failure (3 in a row on 623686d, 1 on 81c9342, 2 on 7c2bb75) and 4 times with failures (1 test; 32 tests on the battery of the laptop; 2 tests, which showed the seventh bug; 1 keyboard test after its fix); no retry; the demo suite in three browsers; the container tests; Lighthouse; five parts of the product broken on purpose, each seen by its test, then put back (same checksums); the API tests compared name by name with those of the coverage run (none missing).
+
+
+Entry 137 – P8-T4: the end of Build 4, the long runs move to the release
+
+* Prompt (exact):
+
+  ```text
+  I had to shut down the PC, so the long runs stopped. It is plugged in and Docker is running. Your last fix is not committed yet: check git status.
+
+  Don't repeat the long runs: they move to the release (P8-T10), on the final code. Write that in the plan.
+
+  Do only this:
+  1. Remove what the stopped runs left behind: processes, test databases, containers. Never touch my own database or its volume.
+  2. Run lint, format:check, typecheck, the web unit tests, and the new test and the planner tests in the three browsers. Then gitleaks.
+  3. Commit, push, and wait for the checks of PR 31.
+  4. When they are green, give me the final report. Say honestly how many full runs passed, on which commit, and what was not repeated on the last one.
+
+  No other new test or fix, unless a check fails. If you know another problem, put it in the report and I decide.
+
+  Notify me on my phone when the report is ready or when you need an answer.
+  ```
+
+* What Claude Code gave back (1–2 lines): the test databases of the stopped runs removed, the seventh fix committed (nothing moves behind the blur of a dialog), the long runs written in the plan under P8-T10, and the final report of Build 4.
+* What I accepted / rejected / changed: accepted Build 4 with its two deviations; "Docker" and "Demo (chromium)" become required checks before a merge into main; asked for Build 5, with 2 hours of work at most.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, the web unit tests, the planner tests in the three browsers, gitleaks, and the checks of PR 31. The full suites were not repeated here on the last commit.
+
+
+Entry 138 – Phase 8, B5: speed and security
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-8-connect (last commit 2d581cd). Check that the tree is clean; if not, STOP and tell me. Follow rule 6 of CLAUDE.md. Read docs/phase-8-plan.md first (sections 3.1 items 13, 14 and 18, 4, 5, 8), then only the files this build needs.
+
+  Build 4 is accepted: mark its two deviations approved. "Docker" and "Demo (chromium)" become required checks before a merge into main. Check that the names of all the required checks still exist; tell me what you changed. Log this as Entry 138 (append only; fill the "accepted" line of the last entry).
+
+  TIME LIMIT: 2 hours of work. If you are not finished by then, commit what is green and list exactly what is left, so that the next build can finish it. Each test suite runs once on this computer, at the end; GitHub does the rest. Never repeat a full suite to be sure.
+
+  DIRECT BUILD of B5 only: "Speed and security" (P8-T5, P8-T6).
+
+  ORDER
+  1. The keyboard drag (an arrow key that sometimes does nothing): 30 minutes at most in this build to find the cause. Found: fix it with a test. Not found: do not guess a fix. Write it in the backlog as OPEN, to finish in Build 6, with what you tried, what you ruled out, and what to try next.
+  2. Items 13 (time limit on database queries) and 14 (memory limit of the routing worker, from a measurement). And the backlog item "two answers ERR-SYS-01 on a very slow computer": a plan that takes too long must end with the best plan found, or with its own clear error, never with a 500. Prove it with a slowed-down worker.
+  3. The k6 scripts, docker-compose.perf.yml and the GitHub workflow of section 4. No k6 test on this laptop, except the 1-minute smoke test. A new workflow cannot be started by hand while its file is not on main: start it another way, for example by pushing a branch named perf/..., and never by merging early.
+  4. Smoke, then load, stress and spike, twice each, on GitHub.
+  5. TC-PERF-01 to 04, on GitHub too.
+  6. The full ZAP scan of section 5 on GitHub: pages and API through nginx, on HTTPS, without a login and as each of the three roles (item 18). Only our own throwaway copy is ever attacked.
+  7. Snyk, the scan of the Git history, and one full security review of the whole application by the firewall agent, once.
+  8. docs/security-report.md: the 27 items, each one fixed, open or verified, with its proof. docs/performance-report.md: the tables and the machine used.
+  9. The soak test LAST, on the final commit of this build: start it, check after 10 minutes that it runs well, then give me the report. Do not wait the 4 hours. Its results are read in Build 6.
+
+  POINTS I WILL CHECK
+  - A table: scenario, users, requests per second, median, p95, maximum, errors, for both runs. Never only the better one.
+  - Each target of section 4.3: met or not, with the number. A target that is missed is written as missed.
+  - Under stress: where it slows down, and what is full first (processor, memory, database connections).
+  - After the spike: how long until the speed is normal again, without a restart.
+  - Our own limits were not weakened, and no user of the test got a 429 by accident.
+  - A blocked query is stopped by the time limit, and a plan too big for memory gives a clear error while the API stays alive.
+  - ZAP: every finding with its level; each false alarm with its reason. High or Medium: fix it, or STOP and tell me.
+  - The 27 items: nothing marked verified without a test, a command or a file that proves it.
+  - The results of k6 and ZAP are kept as files of the GitHub runs, with their links, and the numbers of the reports come from these files.
+  - No secret in the scripts, the workflows or the results.
+  - check:same is identical.
+
+  A small and clear problem: fix it, with a test. A speed problem that needs a big change: measure it, write it down, tell me, and do not start the change.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the last commit.
+
+  BEFORE the last commit, once: lint, format:check, typecheck, unit tests, test:api, knip, build, check:same, and gitleaks on the staged files. Commit in logical commits (no AI attribution), push, and watch the checks of PR 31.
+
+  Report: each point above with its proof, the tables, commits, the CI result, new deviations, anything left unfinished, what is still running on GitHub with its link and its expected end, and whether I can turn off the computer now.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the keyboard drag and the time and memory limits fixed, the k6 and full ZAP workflows, load, stress and spike twice each on GitHub, the security review (4 Low, all fixed) and the two reports. The first ZAP scan was not complete, so it runs again; its results and those of the soak test are read in Build 6.
+* What I accepted / rejected / changed: accepted Build 5 with its three deviations; asked for Build 6 with no time limit, each test suite once on this computer at the end, the failed ZAP part first, and no merge before my own review.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, knip, build and check:same once on this computer, gitleaks before each commit, the checks of PR 31, and the files of the k6 and ZAP runs on GitHub, from which the numbers of the reports come.
+
+
+Entry 139 – Phase 8, B6: quality, documents and the phase review
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-8-connect (last commit 455a1b5). Check that the tree is clean; if not, STOP and tell me. Follow rule 6 of CLAUDE.md. Read docs/phase-8-plan.md first (the table "What of T9 and T10 waits for Phase 9", sections 3.3, 3.6, 6.3, 8), then only the files this build needs.
+
+  Build 5 is accepted: mark its three deviations approved. Log this as Entry 139 (append only; fill the "accepted" line of Entry 138).
+
+  NO TIME LIMIT: take the time you need and finish everything in this build. But each test suite runs once on this computer, at the end; GitHub does the rest. Never repeat a full suite to be sure. If something is stuck for more than 30 minutes without progress, tell me on my phone what it is, and go on with the rest meanwhile.
+
+  DIRECT BUILD of B6: "Quality and merge" (P8-T7, first part of P8-T10, backlog item 28, the phase review).
+
+  ORDER
+  1. The part of the ZAP scan that failed: "manager pages" of run 52531343620 (the 20 other parts passed). First read its files and find the real cause: our 2-hour limit, an answer 5xx, or a session that ended.
+     - Our limit: start this part again alone, on GitHub, on its own zap/... branch, with 330 minutes for the attacks and 355 for the job (GitHub stops a job at 6 hours).
+     - Another cause: fix it with a test, then start it again the same way.
+     - Do this first and do not wait for it: go on with the rest, and read its result at the end. If it is still running when you have finished, give me its link and its expected end; item 26 then stays open.
+  2. Read the results of the runs that passed: soak test 52535134667, the 20 parts of 52531343620, ZAP login 52535134691.
+     - Soak: the table of the other scenarios, plus the speed and the memory of the first hour against the last hour, errors, restarts. Write it in docs/performance-report.md.
+     - ZAP: every finding with its level and its reason, in docs/security-report.md. High or Medium: fix it, or STOP and tell me. Close item 26 only when the 21 parts are complete.
+     - Once the numbers are in the reports: delete the perf/... and zap/... branches on GitHub, except the one still running.
+  3. Small corrections in the documents: the memory of a plan of 300 stations (16 MB in the performance report, 24 MB in the security report and the backlog) and the processor of the slow test (5% or 15%). One true number everywhere.
+  4. T7: coverage of the API and of the web app (measure first, then the gate as section 3.6 says), complexity, duplication, defect density, and the ISO/IEC 25010 mapping, in docs/quality-report.md. Every number with the command or the file it comes from. A weak number is written as it is.
+  5. Backlog item 28. TC-USE-02: the check of the sentence lengths, and the list for me to read. TC-USE-01: a one-page sheet for the testers and one for me (what to say, what to time, what counts as a success). AC-21: what I must record and sign, in a short list.
+  6. First part of T10: README, installation guide, deviations, known limits. Then follow the README alone in a fresh clone in another folder, as a stranger would, with its own project name, ports and volumes; correct what is missing; delete that copy. Never touch my database or its volume.
+  7. Commit, then the phase review of Phase 8 (.claude/commands/phase-review.md), once. The firewall agent already reviewed the whole application at commit 6a0c06e: this time it reads only what changed since. Fix the blockers and the small clear findings, each with a test when it can break again; the others go to the backlog with their reason. No second full review.
+
+  POINTS I WILL CHECK
+  - The failed ZAP part: its real cause with the proof, and the result of the new run or its link.
+  - The results of the soak test and of the ZAP scans, with their links, even if they are bad.
+  - The coverage of the web app: the measured value, and the gate chosen.
+  - Defect density: how the defects were counted, with their source.
+  - The README followed in a fresh clone: each step, and what you had to correct.
+  - Every finding of the review: fixed, or in the backlog with its reason.
+  - No document says something that is no longer true (test counts, open items, "read in Build 6").
+  - check:same is identical.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the last commit.
+
+  BEFORE the last commit, once: lint, format:check, typecheck, unit tests, test:cov, knip, build, check:same, and gitleaks on the staged files. gitleaks runs BEFORE each commit, the first one included. Commit in logical commits (no AI attribution), push, and watch the checks of PR 31.
+
+  DO NOT MERGE. When all the checks are green, give me the report and wait: I answer "merge" after my own review.
+
+  Report: each point above with its proof, commits, the CI result, new deviations, anything left unfinished, what is still running on GitHub, and whether I can turn off the computer now.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the results of the soak test and of the full ZAP scan in the reports, the failed ZAP part started again with a longer limit, the quality report with a gate on the web app, the usability sheets, an installation guide tried in a fresh clone, and the phase review with its fixes.
+* What I accepted / rejected / changed: accepted. Both deviations approved; the 28% gate of the web app is temporary, the next build raises it to 70%.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:cov, knip, build and check:same once on this computer, gitleaks before each commit, the README followed in a fresh clone, and the checks of PR 31.
+
+
+Entry 140 – Phase 8: the merge
+
+* Prompt (exact):
+
+  ```text
+  merge
+
+  Both deviations are approved; the 28% gate is temporary, the next build raises it to 70%. The merge doesn't wait for the ZAP scan: item 26 stays open and the branch zap/manager-pages is not touched. After the merge, check that the checks on main are green, then tell me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the two approvals and the temporary gate written in the documents, then the merge of PR 31 into main. Item 26 stays open.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): the checks of PR 31 before the merge, and the checks on main after it.
