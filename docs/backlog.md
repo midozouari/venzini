@@ -140,11 +140,11 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Closed in P8-T1 (P3-T9).** PostgreSQL lets every role create temporary tables by default (`TEMPORARY` on the database for `PUBLIC`), so `venzini_app` can too. The API never uses them, so it is harmless, but least privilege says remove it: add `REVOKE TEMPORARY ON DATABASE ... FROM PUBLIC` to `docker/db/init/01-roles.sh` and `02-test-db.sh`, and add the check to `database-roles.e2e-spec.ts` (`has_database_privilege(current_database(), 'TEMP')` false). Existing local data volumes keep the old right until they are recreated (`pnpm db:down` and `pnpm db:up` with a new volume). **Done:** in both init scripts and in the migration `20261228090000_no_temporary_tables`, so an existing database loses the right with its next migration, without a new volume; tested in `database-roles.e2e-spec.ts`.
 
-**Open for Phase 8 (P3 review, SEC-P3-02).** The demo seed is on by default (`SEED_ON_START` defaults to `true` in `docker-compose.yml` and `apps/api/docker-migrate.sh`). Since Phase 3 the seeded accounts can really log in, including the admin `nadia.a`, all with the shared `DEMO_PASSWORD`. A deployment that forgets `SEED_ON_START=false` has a working admin account (OWASP A05). Default to `false` in compose and the script, and set `true` only in the development `.env.example`, or print a loud warning when the seed runs with `NODE_ENV=production`. Check SDD 5.11.2 first, because it names this option.
+**Closed in P8-T3 (P3 review, SEC-P3-02): off unless `SEED_ON_START=true`.** The demo seed is on by default (`SEED_ON_START` defaults to `true` in `docker-compose.yml` and `apps/api/docker-migrate.sh`). Since Phase 3 the seeded accounts can really log in, including the admin `nadia.a`, all with the shared `DEMO_PASSWORD`. A deployment that forgets `SEED_ON_START=false` has a working admin account (OWASP A05). Default to `false` in compose and the script, and set `true` only in the development `.env.example`, or print a loud warning when the seed runs with `NODE_ENV=production`. Check SDD 5.11.2 first, because it names this option.
 
-**Open for Phase 8 (P3 review, SEC-P3-03).** CI actions and Docker images are pinned by exact tag, not by commit SHA or digest (`.github/workflows/ci.yml`, `zap.yml`: SonarQube scan, pnpm, upload-artifact, cache, gitleaks, ZAP). A tag can be moved, and the new code would run with `SONAR_TOKEN` and `SNYK_TOKEN` (OWASP A08). Pin third-party actions to commit SHAs and the images to digests, with the version in a comment, and let Dependabot keep them current.
+**Closed in P8-T3 (P3 review, SEC-P3-03): actions pinned by commit, images by digest, both followed by Dependabot.** CI actions and Docker images are pinned by exact tag, not by commit SHA or digest (`.github/workflows/ci.yml`, `zap.yml`: SonarQube scan, pnpm, upload-artifact, cache, gitleaks, ZAP). A tag can be moved, and the new code would run with `SONAR_TOKEN` and `SNYK_TOKEN` (OWASP A08). Pin third-party actions to commit SHAs and the images to digests, with the version in a comment, and let Dependabot keep them current.
 
-**Open for Phase 8 (P3 review, QA-P3-01).** The API start-up path has no test: `getConfig` and `loadDotEnv` in `apps/api/src/core/config/config.ts` (57% statements; the cached value and "production skips `.env`" branches) and `apps/api/src/main.ts` (0%). Add a unit test for `getConfig` and a small boot test of `main.ts`, or exclude `main.ts` from coverage on purpose with a comment.
+**Closed in P8-T3 (P3 review, QA-P3-01): unit tests of `getConfig`; the Docker job of CI starts the real `main.ts`.** The API start-up path has no test: `getConfig` and `loadDotEnv` in `apps/api/src/core/config/config.ts` (57% statements; the cached value and "production skips `.env`" branches) and `apps/api/src/main.ts` (0%). Add a unit test for `getConfig` and a small boot test of `main.ts`, or exclude `main.ts` from coverage on purpose with a comment.
 
 **Open for Phase 8 (P3 review, QA-P3-02).** A few defensive branches are never taken by the tests: the absent-method and absent-IP fallbacks in `apps/api/src/core/security/csrf.guard.ts` and `apps/api/src/auth/session.guard.ts`, and the no-transaction default of `revokeAllForUser` in `apps/api/src/auth/session.repository.ts`. Add one unit case each (a request with no `ip`, a repository call without a transaction).
 
@@ -206,7 +206,7 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Closed in P8-T2 (P6-T5, Entry 119).** The screens do not show the new plan fields yet: the wait at each stop, tankers without a driver, missing cost, data unavailable, another warehouse, partly served. The unserved list also needs a second sentence for a station that receives only one of its fuels: TPL-UNS-01 says "is not served today", which is not true for it.
 
-**Checked in P8-T2, waiting for Mohamed's word to close (P6-T3, Entry 107).** The planner already shows one decimal. Distance totals are stored in hundredths of a km; the screens show them with 1 decimal ("123.4 km").
+**Closed in P8-T3 (P6-T3, Entry 107): one decimal is right (Entry 135).** The planner already shows one decimal. Distance totals are stored in hundredths of a km; the screens show them with 1 decimal ("123.4 km").
 
 **Open for Phase 8 (P6-T3, Entry 107).** There are 8 route color tokens; with more than 8 tankers in a plan the colors repeat. Decide how a 9th route is told apart (label or pattern).
 
@@ -261,7 +261,7 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 - Dependabot alert #5 (minimatch, low, build tools only): add the pnpm override `minimatch@>=11.0.6 <11.0.10` → `^11.0.10`, in its own `chore(deps)` commit.
 - #11 `@hookform/resolvers` 6 → 7 (major, runs in the web forms): read the v7 release notes, rebase, then a manual pass through the forms.
 - #10 `jsdom` 30 → 31 and #9 `@testing-library/jest-dom` 7 → 8 (major, test only): read the release notes, rebase, rerun CI.
-- `semver` GHSA-rfgr-cjwv-66j6 (moderate, 2 advisories in `pnpm audit`, lint tools only): 7.8.5 via `typescript-eslint` › `@typescript-eslint/typescript-estree` (patched in 7.8.6) and 6.3.1 via `eslint-plugin-react-hooks` › `@babel/core` (patched in 6.3.2). The Security job only blocks high or critical, so no override yet; take the fixed versions when Dependabot's minor/patch group brings them, or add overrides in Phase 8.
+- **Closed in P8-T3 (overrides in `pnpm-workspace.yaml`):** `semver` GHSA-rfgr-cjwv-66j6 (moderate, 2 advisories in `pnpm audit`, lint tools only): 7.8.5 via `typescript-eslint` › `@typescript-eslint/typescript-estree` (patched in 7.8.6) and 6.3.1 via `eslint-plugin-react-hooks` › `@babel/core` (patched in 6.3.2). The Security job only blocks high or critical, so no override yet; take the fixed versions when Dependabot's minor/patch group brings them, or add overrides in Phase 8.
 
 ## 3. Not planned (SRS §20)
 
@@ -277,7 +277,7 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 
 **Done in Phase 7 (P6-T5, Entry 120; Build 4a).** The mock/API parity table of the plans has the 409 cases of decided and partly decided days, with API-15 and API-16.
 
-**Open for Phase 8 (P6-T5, Entry 120).** Plans are calculated one at a time, so a request can wait for its turn. Set the proxy's waiting time above the longest wait expected.
+**Closed in P8-T3 (P6-T5, Entry 120): nginx waits 75 s.** Plans are calculated one at a time, so a request can wait for its turn. Set the proxy's waiting time above the longest wait expected.
 
 **Open for later (P6-T5, Entry 120).** A partly served fuel does not say why (stock or tanker size): the engine does not give the cause.
 
@@ -285,7 +285,7 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 
 **Closed in P8-T2 (P6-T5, Entry 122).** On a plan of a later day, the page says from which day the hours to stockout are counted: the plan ranks by the hours left on the delivery day, but shows the hours of API-09, counted from the first forecast day.
 
-**Open for later (P6-T6, Entry 122).** CI never builds the Docker images. The `migrate` image could not seed an empty database from P3-T2 until P6-T6 (the seed imports a file of `src` that the image deleted), and no check saw it. Add a CI job that builds the stack, waits for it and logs in.
+**Closed in P8-T8 (P6-T6, Entry 122): the CI job Docker.** CI never builds the Docker images. The `migrate` image could not seed an empty database from P3-T2 until P6-T6 (the seed imports a file of `src` that the image deleted), and no check saw it. Add a CI job that builds the stack, waits for it and logs in.
 
 **Open after the Phase 6 review (Entry 124).** Findings left for later; details in `docs/reviews/phase-6/`.
 

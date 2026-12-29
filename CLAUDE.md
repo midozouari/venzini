@@ -12,7 +12,8 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 
 ## Scope: MVP built, v1 backend in progress (SDD ch. 7, AC-21, D-26)
 
-- One frontend, two builds (P8-T2): `pnpm dev` / `pnpm build` = **the real API** (`VITE_USE_MOCKS=false`, the default, nothing of the mock inside); `pnpm dev:demo` / `pnpm build:demo` = **the demo**, answered by **Mock Service Worker** with fake fixtures, where nothing is saved and a reload resets the state. `pnpm e2e` tests the demo, `pnpm e2e:real` the real API.
+- One frontend, two builds (P8-T2): `pnpm dev` / `pnpm build` = **the real API** (`VITE_USE_MOCKS=false`, the default, nothing of the mock inside); `pnpm dev:demo` / `pnpm build:demo` = **the demo**, answered by **Mock Service Worker** with fake fixtures, where nothing is saved and a reload resets the state. `pnpm e2e` tests the demo, `pnpm e2e:real` the real API, `pnpm e2e:stack` the Docker containers (its own temporary stack).
+- `pnpm stack:up` starts everything in Docker: http://localhost:8080 and https://localhost:8443. nginx applies a strict page policy (`docker/web/nginx.conf`): no inline script, no `eval`, no `style="…"` in an HTML string (set `element.style` instead).
 - **v1 backend in progress**, built phase by phase (Phases 1 to 7 ✅ merged; Phase 8 is next; each phase on its own branch) in `apps/api`.
 - The mock handlers do no real calculations: they return scripted outcomes (SDD 7.1, 7.2).
 - Never implement (SRS §20): price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or stock; loading at another warehouse; split deliveries; mobile, live tracking or real integrations; FR-10; plan handover to drivers.

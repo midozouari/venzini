@@ -4470,5 +4470,55 @@ Entry 134 – Phase 8, B2: the screens on the real API
   ```
 
 * What Claude Code gave back (1–2 lines): `pnpm dev` and `pnpm build` now give the real Venzini and `pnpm dev:demo` the demo; every page works on the real API with clear errors, a session that survives a reload, the screen changes of backlog items 1 to 7, and a first browser suite on the real API (`pnpm e2e:real`).
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted Build 2 with its six deviations; closed backlog item 7 (one decimal is right); asked for Build 3.
 * How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same, the browser tests on the real API and the full demo suite in three browsers, one after the other; a test builds both versions and searches the built files for the mock; a look at every main page on the real API.
+
+
+Entry 135 – Phase 8, B3: containers
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-8-connect (last commit f4e2d2f). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-8-plan.md first (sections 1.4, 3.1 items 10, 11, 16, 17 and 19, 3.3 item 27, 5 items 4, 7, 12, 14 and 23, 8), then SDD 5.11 only, then only the files this build needs.
+
+  Build 2 is accepted with its six deviations: mark them approved. Close backlog item 7: one decimal is right. Log this as Entry 135 (append only; fill the "accepted" line of Entry 134).
+
+  DIRECT BUILD of B3 only: "Containers" (P8-T3, P8-T8).
+
+  ORDER
+  1. The page policy (CSP) first, because it can break pages: the real build behind nginx, every page and every dialog opened in a real browser, the map included, with no violation in the console. Inline styles only if really needed; never inline scripts, never eval.
+  2. The web image: build, then nginx, not as root, with only what it needs to serve the pages.
+  3. nginx: 8080 plain and 8443 HTTPS, as decided (question 2); HSTS on HTTPS only; the reload of a deep address like /planner works; /api goes to the API with a wait of 75 s; compression and cache (hashed files long, index.html never).
+  4. The address behind the proxy: the API trusts exactly one proxy, and nginx overwrites the address header.
+  5. The start of the whole stack with one command, and items 10, 11, 19 and 27.
+  6. The Docker job of CI (T8): it builds the images, starts the stack from nothing, waits until it is healthy, logs in, makes a plan, approves a delivery, reads the history, through nginx.
+
+  POINTS I WILL CHECK
+  - From a fresh clone and an empty volume: one command, then http://localhost:8080 works. Give me the exact commands and the time it takes.
+  - Behind nginx, two different addresses have their own login limit; a false X-Forwarded-For header changes nothing; ten failed logins of one person do not block the others.
+  - The cookie has Secure on HTTPS, and login still works on http://localhost:8080 in Chrome, Edge and Firefox. Explain how, without weakening it for a real server.
+  - From outside: /.env, /.git, source maps, the nginx version, Swagger and the database port are not reachable, on 8080 and on 8443. Only the web container has open ports, and only on this computer.
+  - TLS 1.2 and 1.3 only. The certificate and its key are made on the computer, never in Git and never in an image.
+  - No secret in an image: checked in the layers and the history of each image.
+  - The security headers of the pages and of the API, one table, without a header sent twice.
+  - A refused or failed answer of nginx itself (502, 504, 413) is shown by the pages as a clear sentence.
+  - When a container stops: the API restarts and the pages recover without a rebuild; a restart of the stack keeps the data.
+  - Demo accounts are created only when asked. Tell me if I must change my own .env, line by line, without showing me any secret.
+  - The Docker job fails when the image is broken: prove it once on purpose, then put it back.
+  - Sizes of the images, memory of each container, and how long CI takes now.
+  - check:same is identical, and pnpm dev, pnpm dev:api and pnpm dev:demo work as before.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same, the browser tests on the real API and the FULL e2e tests of the demo, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 31, the new Docker job included.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: each point above with its proof, test counts, commits, the CI result, new deviations, and anything done differently. At the end, the exact steps to start Venzini with one command on my computer, and what to do about the warning of the browser on 8443.
+
+  Notify me on my phone only when everything is finished, checks included, or when you stop or need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): one command (`docker compose up -d --build --wait web`) starts the whole Venzini behind nginx, on http://localhost:8080 and https://localhost:8443, with a strict page policy, demo accounts only when asked, versions pinned, and a new CI job "Docker" that builds and tests it from outside.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck (one import of a new test fixed after its first run), unit tests, test:api, test:cov, knip, build, check:same, the browser tests on the real API, on the containers and on the demo; every page and dialog opened under the page policy; the secret values of `.env` searched in every layer of the four images; a start from a new folder holding only the files of Git, with an empty database and no build cache; the nginx settings broken on purpose on this computer: the command of the Docker job failed, and passed again once they were put back.

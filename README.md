@@ -71,7 +71,30 @@ pnpm dev:demo
 
 Then open **http://localhost:5173** in Chrome, Firefox or Edge, in a window at least **1366 px wide**. To stop it, go back to the terminal and press `Ctrl + C`.
 
-### Start the real Venzini
+### Start the real Venzini with one command (Docker)
+
+You need Git and Docker Desktop only. The first time, make your settings file:
+
+```bash
+git clone https://github.com/midozouari/venzini.git
+cd venzini
+cp .env.example .env
+```
+
+Open `.env` and replace every `change-me` value (section 7, "First-time setup"). Then, the first time and every time after:
+
+```bash
+docker compose up -d --build --wait web
+```
+
+(`pnpm stack:up` is the same.) The first time takes a few minutes; it comes back when Venzini is ready. Open **http://localhost:8080** and log in as `sara.m`, `karim.b` or `nadia.a` with the `DEMO_PASSWORD` of your `.env` file. `docker compose down` stops it and keeps the data.
+
+- **https://localhost:8443** is the same Venzini over HTTPS. The browser shows a warning, because the certificate was made on your own computer and nobody else has signed it: choose "Advanced", then "Continue to localhost". Do not install the certificate in Windows.
+- Both addresses answer on this computer only.
+- **Demo accounts** exist only when `.env` says `SEED_ON_START=true` (as `.env.example` does) and the database was empty. Never use it on a real server.
+- It uses the same database as `pnpm db:up`, so what you do here is there too.
+
+### Start the real Venzini for development
 
 The first time only: install Docker Desktop and make your settings file (section 7, "First-time setup"), then run:
 
@@ -255,12 +278,13 @@ Changing it later logs everyone out. `SESSION_IDLE_MIN` (default 30) is how many
 | `pnpm db:reset`                       | Deletes the local dev database, rebuilds it from the migrations and seeds it. Refuses any other database.          |
 | `pnpm dev:api`                        | Runs the API on your computer with automatic reload, on port 3000. Needs `pnpm db:up` first.                       |
 | `pnpm dev:api:pretty`                 | The same, with easy-to-read logs.                                                                                  |
-| `pnpm stack:up:dev`                   | Builds and starts the whole backend in Docker in development mode (ports 3000 and 5433, on this computer only).    |
-| `pnpm stack:up`                       | The same in production mode: no port is opened on your computer and Swagger is off.                                |
+| `pnpm stack:up:dev`                   | Builds and starts everything in Docker in development mode (also ports 3000 and 5433, on this computer only).      |
+| `pnpm stack:up`                       | The same in production mode: only ports 8080 and 8443 (the pages), and Swagger is off.                             |
 | `pnpm stack:health`                   | Asks the running API container for its health check (useful in production mode).                                   |
-| `pnpm stack:logs` / `pnpm stack:down` | Follows the API container's logs (`Ctrl + C` to stop following) / stops the whole backend. The data is kept.       |
+| `pnpm stack:logs` / `pnpm stack:down` | Follows the logs of the pages and the API (`Ctrl + C` to stop following) / stops everything. The data is kept.     |
 | `pnpm test`                           | Unit tests of every package, including the API. No Docker needed.                                                  |
 | `pnpm test:api`                       | API tests against a real database. Needs `pnpm db:up`; uses the separate `venzini_test` database, never your data. |
+| `pnpm e2e:stack`                      | Builds the Docker images and tests a separate, temporary Venzini through nginx (ports 18080 and 18443).            |
 | `pnpm test:cov`                       | All API tests with a coverage report; open `apps/api/coverage/index.html` in a browser for the details.            |
 
 **Quality gates (P2-T8).** `pnpm test:cov` fails below 80% of statements or 70% of branches in the API, or below 80% of lines in its `engine` folders (SDD 8.1, NFR-28). `pnpm lint` refuses any function with a cyclomatic complexity above 10; the older MVP functions above it carry a one-line `MVP baseline P2-T8` exception. In CI, the API job also applies all migrations to an empty database, checks that `schema.prisma` matches them (`pnpm --filter @venzini/api db:drift`), seeds it, checks the row counts (`db:check-seed`) and proves that a second seed changes nothing.
@@ -269,7 +293,7 @@ Changing it later logs everyone out. `SESSION_IDLE_MIN` (default 30) is how many
 
 **Scenarios.** `pnpm db:reset --scenario SC-02` (or `pnpm seed --scenario SC-02` on an empty database) loads a test scenario instead of the normal day: SC-02 tanker shortage, SC-03a/b/c missing drivers / tankers / stock, SC-04 tight windows and long distances, SC-05 edits, SC-06 data gaps, SC-07 risk boundaries, SC-08 fairness (SRS 16.1). The rules of the sample history are in [docs/sample-data-rules.md](docs/sample-data-rules.md).
 
-**Docker start.** The one-shot `migrate` container applies the migrations, then seeds the database only if it is empty (`SEED_ON_START=true`, scenario `SEED_SCENARIO`). **Set `SEED_ON_START=false` in any real deployment:** the seed loads demo accounts that all share the demo password.
+**Docker start.** The one-shot `migrate` container applies the migrations, then seeds the database only if it is empty **and** `.env` says `SEED_ON_START=true` (scenario `SEED_SCENARIO`). **Never set it in a real deployment:** the seed loads demo accounts that all share the demo password.
 
 ### Addresses (with `pnpm dev:api` or `pnpm stack:up:dev`)
 
@@ -299,12 +323,13 @@ venzini/
 │  ├─ sample-data/         # generator of the fake sample data (seed 42) and the generated fixtures
 │  └─ config/              # shared ESLint, Prettier and TypeScript settings
 ├─ docker/db/init/         # database setup scripts run on the first start (roles, test database)
-├─ e2e/                    # browser tests (Playwright): tests/ of the demo, real/ on the real API, the AC-21 checklist
+├─ docker/web/             # nginx settings and the script that makes the local HTTPS certificate
+├─ e2e/                    # browser tests (Playwright): tests/ of the demo, real/ on the real API, stack/ on the Docker containers, the AC-21 checklist
 ├─ scripts/demo-video/     # the automated demo video pipeline (pnpm demo:video)
 ├─ docs/                   # project documents, backlog, AI usage log, prompt log
 ├─ .github/workflows/      # continuous integration (GitHub Actions)
 ├─ CLAUDE.md, AGENTS.md    # working rules for the AI coding assistants
-├─ docker-compose.yml      # the backend in Docker (docker-compose.dev.yml adds the dev profile)
+├─ docker-compose.yml      # the whole Venzini in Docker (docker-compose.dev.yml adds the dev profile)
 ├─ .env.example            # the settings to copy into your own .env
 ├─ .gitignore              # keeps out of Git: node_modules, builds, test reports, .env, private-data/, *.dump, demo-output/
 ├─ package.json            # root commands (pnpm dev, lint, test, build, e2e, demo:video…)
