@@ -10,7 +10,7 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 - **Precedence: the SDD wins** over the SRS, as the SDD itself states ("Where this SDD and the SRS differ, this SDD applies"). Always tell the user when they differ.
 - Never invent features that are in neither document. If something is unclear, **ask first**.
 
-## Scope: MVP built, v1 backend in progress (SDD ch. 7, AC-21, D-26)
+## Scope: MVP and v1 backend built (SDD ch. 7, AC-21, D-26)
 
 - One frontend, two builds (P8-T2): `pnpm dev` / `pnpm build` = **the real API** (`VITE_USE_MOCKS=false`, the default, nothing of the mock inside); `pnpm dev:demo` / `pnpm build:demo` = **the demo**, answered by **Mock Service Worker** with fake fixtures, where nothing is saved and a reload resets the state. `pnpm e2e` tests the demo, `pnpm e2e:real` the real API (each test has its own database and API; the three browsers in CI, where the demo runs in Chrome only), `pnpm lighthouse` four pages with Lighthouse, `pnpm e2e:stack` the Docker containers (its own temporary stack).
 - `pnpm stack:up` starts everything in Docker: http://localhost:8080 and https://localhost:8443. nginx applies a strict page policy (`docker/web/nginx.conf`): no inline script, no `eval`, no `style="…"` in an HTML string (set `element.style` instead).
@@ -64,7 +64,7 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 
 ## Stack and structure (MVP subset of SDD Appendix B)
 
-- A pnpm monorepo (pnpm 12, Node LTS ≥ 24, TypeScript 6.0, ESLint 9):
+- A pnpm monorepo (pnpm 12, Node ≥ 26, TypeScript 6.0, ESLint 9):
   - `apps/web`: React 19, Vite, Tailwind v4, shadcn/ui, TanStack Query (server data), Zustand (view state), React Router, MSW. Handlers live in `src/mocks/handlers/`.
   - `packages/contracts`: Zod schemas for every endpoint. Handlers parse requests and return responses with these schemas.
   - `packages/sample-data`: the generator.

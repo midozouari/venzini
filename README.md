@@ -289,6 +289,8 @@ Changing it later logs everyone out. `SESSION_IDLE_MIN` (default 30) is how many
 | `pnpm test:api`                       | API tests against a real database. Needs `pnpm db:up`; uses the separate `venzini_test` database, never your data. |
 | `pnpm e2e:stack`                      | Builds the Docker images and tests a separate, temporary Venzini through nginx (ports 18080 and 18443).            |
 | `pnpm test:cov`                       | The tests of every package with their coverage; for the API open `apps/api/coverage/index.html` in a browser.      |
+| `pnpm check:same`                     | Proves that the same data still gives exactly the same plans and forecasts.                                        |
+| `pnpm knip` / `pnpm dup`              | Look for code that nobody uses / for copied code.                                                                  |
 
 **Quality gates (P2-T8).** `pnpm test:cov` fails below 80% of statements or 70% of branches in the API, or below 80% of lines in its `engine` folders (SDD 8.1, NFR-28), and below 28% of lines in the web app: its pages are tested in the browser ([quality report](docs/quality-report.md)). `pnpm lint` refuses any function with a cyclomatic complexity above 10; the older MVP functions above it carry a one-line `MVP baseline P2-T8` exception. In CI, the API job also applies all migrations to an empty database, checks that `schema.prisma` matches them (`pnpm --filter @venzini/api db:drift`), seeds it, checks the row counts (`db:check-seed`) and proves that a second seed changes nothing.
 
@@ -328,6 +330,8 @@ venzini/
 ├─ docker/db/init/         # database setup scripts run on the first start (roles, test database)
 ├─ docker/web/             # nginx settings and the script that makes the local HTTPS certificate
 ├─ e2e/                    # browser tests (Playwright): tests/ of the demo, real/ on the real API, stack/ on the Docker containers, the AC-21 checklist
+├─ perf/                   # speed tests (k6); docker-compose.perf.yml holds their containers to fixed limits
+├─ .zap/                   # the ZAP security scans
 ├─ scripts/demo-video/     # the automated demo video pipeline (pnpm demo:video)
 ├─ docs/                   # project documents, backlog, AI usage log, prompt log
 ├─ .github/workflows/      # continuous integration (GitHub Actions)

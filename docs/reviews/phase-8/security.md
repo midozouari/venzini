@@ -1,8 +1,93 @@
 # Security review of the whole application – Phase 8
 
-| Agent    | Phase | Date        | Commit reviewed |
-| -------- | ----- | ----------- | --------------- |
-| firewall | 8     | 29 Dec 2026 | 6a0c06e         |
+| Agent    | Phase | Date        | Commit reviewed                              |
+| -------- | ----- | ----------- | -------------------------------------------- |
+| firewall | 8     | 29 Dec 2026 | 6a0c06e (whole application)                  |
+| firewall | 8     | 29 Dec 2026 | 474f7ac (second pass: only the changes since) |
+
+## Second pass: the changes since 6a0c06e (commit 474f7ac)
+
+| Metric               | Value                     |
+| -------------------- | ------------------------- |
+| Findings by severity | High 0 / Medium 0 / Low 2 |
+| Secrets found        | 0                         |
+
+Read: `git diff 6a0c06e...474f7ac` (57 files) and the code it touches. It is a review by reading: no test, build, scan or
+request was run.
+
+### The four fixes
+
+| ID        | State | Proof |
+| --------- | ----- | ----- |
+| SEC-P8-01 | Fixed, but for the total size of the API log files (SEC-P8-05) | `nginx.conf:44-46,93`: 200 requests a second for each address, then 429; `docker-compose.yml:10-14`: 50 MB of Docker logs for `db`, `api` and `web`; test in `e2e/stack/outside.spec.ts` |
+| SEC-P8-02 | Fixed | `auth.service.ts:87-101`: one check at a time for a login, in any case; the test sends 10 wrong passwords at once and expects 5, 5 and one `login.lockout` |
+| SEC-P8-03 | Fixed, but for the health check at the end (SEC-P8-06) | `.zap/full.sh:80,93-105`, `.zap/full-report.mjs:8` |
+| SEC-P8-04 | Fixed | `ci.yml:28` gives read access only; the tokens are set only on the two Snyk steps (79, 86) and the Sonar step (416). The other steps see only "is it there?" (39, 300) |
+
+### New findings
+
+#### SEC-P8-05 – The API log files have no limit across restarts, and a flood can push out the older security log
+
+- **Severity:** Low
+- **Where:** `apps/api/src/core/logging/logging.module.ts:75-82`
+- **Evidence:** `size: '50m'` and `limit: { count: LOG_RETENTION_DAYS }`, under the comment "so the logs never fill the disk".
+  1. Without `removeOtherLogFiles`, pino-roll removes only files that the running process made itself
+     (`node_modules/pino-roll/lib/utils.js:206-211`; its list starts with the current file only, `pino-roll.js:98`). After each
+     restart, the older files in the volume `venzini-api-logs` are never removed.
+  2. `count: 90` counts files. With the new `size`, one day can take many files, so 90 is no longer a number of days. In one run
+     the files can reach about 4.5 GB, then the oldest go first.
+- **Why it matters:** OWASP A09, SDD 5.5.5 and 6.3 (application and security logs kept 90 days). Somebody without an account can
+  still send 200 refused requests a second: by my estimate (three lines each) that fills 90 files in some hours, and
+  removes the logins and lockouts of the days before. With restarts, the files also grow without a limit. Only this computer
+  reaches the ports, hence Low.
+- **Suggested fix:** set `removeOtherLogFiles: true`, so the limit also holds after a restart. Write the true rule ("90 files of
+  50 MB, so 90 days in normal use") in the comments (here and `docker-compose.yml:92`) and in the known limits. To protect the
+  security log from a flood, lower the nginx rate or write the security events to a file of their own. Add a test with
+  old files already in the folder.
+
+#### SEC-P8-06 – The full ZAP scan prints the health check at the end but does not use it
+
+- **Severity:** Low
+- **Where:** `.zap/full.sh:86`, `.zap/full.sh:93-105`
+- **Evidence:** the script now fails on the time limit, a 5xx and an ended session. "Health at the end" (86) is only printed. In
+  the parts `nobody …` there is no session to ask (102), so if nginx itself no longer answers (code 000, no line in its log),
+  no check fails.
+- **Why it matters:** OWASP A08. It is the part of the fix suggested in SEC-P8-03 that is missing. A weekly scan without a login
+  could be green although Venzini had stopped. If only the API stops, nginx logs a 502 and the job does fail. The
+  results in `docs/security-report.md` are not in doubt for this reason: it says that the health check answered 200.
+- **Suggested fix:** also fail when `end.txt` has no line `Health at the end: 200`.
+
+### Checked and found fine in this pass
+
+- **nginx:** the flood limit counts `$binary_remote_addr`, which a client cannot forge; it is only on `/api/`, far above a page. The
+  limits of the API stay behind it. `Cache-Control: no-store` is on every answer of `/api/`, errors included. Note: through
+  the ports of Docker, all clients can appear as one address, so on a real server the limit may be shared by everybody.
+- **Login search:** `literally` (`login-attempt.repository.ts:25`) escapes `\`, `%` and `_`, in both searches; they are the only
+  case-insensitive searches of the API. The value stays a bound parameter, and the exact comparison after it is kept. Three
+  tests cover a `\` in the middle, at the end, and with wildcards.
+- **One password check at a time:** an error of one check does not block the next, the entry is removed after the last one, and the
+  time is read when the check starts. It waits only for the same login. It holds for one API instance, as the comment says,
+  like the rate limits.
+- **Compose:** the API is now read-only, without rights (`cap_drop: ALL`, `no-new-privileges`), and writes only its log volume
+  and `/tmp`. Ports still on `127.0.0.1`. Note: `db` does not have these settings.
+- **Workflows:** no new secret, no `pull_request_target`, actions still pinned. In `zap.yml` the branch name goes into the
+  shell through an environment variable, and `full.sh` refuses an unknown part; only somebody who can push may start it.
+  `perf.yml` still uses a fixed list.
+- **`.zap/`:** the session is masked and its plan file deleted. The login has its own part, under our limit; the limits are not raised.
+- **Messages:** the shorter ERR-PLAN-03 text holds only dates. The new sentence of the approvals page is fixed text.
+- **Tests:** they use fake values only (`wrong-password`), and the lock test cleans its own rows with constant SQL.
+- **Packages:** one new development package, `@vitest/coverage-istanbul`, with an exact version, already used by the API.
+- **Documents:** the installation guide asks for own passwords and a random `JWT_SECRET`, and gives no real value. Note: its
+  `node:26-alpine` command has no digest, unlike the images of the project.
+- **Secrets (0):** no token or private key pattern in the files at head; `.env.example`, `e2e/stack/test.env`, `.gitleaksignore` and
+  the database roles did not change. The demo password in the documents is the public one.
+
+### Not checked in this pass
+
+- The results of the GitHub runs named in the reports were not opened.
+- SEC-P8-05 comes from the code of pino-roll; a test should confirm it before the fix.
+
+## First pass: the whole application (commit 6a0c06e)
 
 | Metric               | Value                     |
 | -------------------- | ------------------------- |

@@ -7,7 +7,7 @@
 | Gate | Threshold | Measured | Met |
 | --- | --- | --- | --- |
 | API, statements | ≥ 80% | 98.5% | Yes |
-| API, branches | ≥ 70% | 95.8% | Yes |
+| API, branches | ≥ 70% | 95.9% | Yes |
 | API engines, lines | ≥ 80% | 98.6% to 100%, by engine folder | Yes |
 | **Web app, lines** (SDD 8.1) | ≥ 70% | **28.1%** | **No** |
 | Complexity of a function | ≤ 10 | 10 in the API; **34 older functions above** (web, mock, sample data) | API yes, the rest no |
@@ -21,7 +21,7 @@
 
 | Command | What | Tests |
 | --- | --- | --- |
-| `pnpm test` | Contracts, sample data, web app, API units | 2,188 (232 + 119 + 504 + 1,333) |
+| `pnpm test` | Contracts, sample data, web app, API units | 2,189 (232 + 119 + 504 + 1,334) |
 | | Lint rules and the guard of the review agents | 84 |
 | `pnpm test:api` | API through HTTP on PostgreSQL | 1,695 |
 | `pnpm e2e:real` | Browser, real API; each test in Chrome, Firefox and Edge | 80 |
@@ -36,10 +36,10 @@ Istanbul, `pnpm test:cov`. The files are `coverage/coverage-summary.json` in eac
 
 | Package | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- |
-| API (`apps/api/src`) | 98.52% | 95.79% | 99.00% | 98.78% |
+| API (`apps/api/src`) | 98.54% | 95.91% | 99.00% | 98.78% |
 | Contracts | 92.64% | 86.13% | 81.01% | 93.29% |
 | Sample data | 97.28% | 85.63% | 98.75% | 97.88% |
-| **Web app, without the mock** | 28.57% | 21.40% | 23.48% | 28.11% |
+| **Web app, without the mock** | 28.55% | 21.40% | 23.47% | 28.09% |
 
 **The web app is at 28.1% of lines, far under the 70% of SDD 8.1.** With the mock of the demo it would be 48.6%; the mock is not in the product, so it is left out. By folder (lines):
 
@@ -62,7 +62,8 @@ Istanbul, `pnpm test:cov`. The files are `coverage/coverage-summary.json` in eac
 ESLint rule `complexity`, limit 10 for each function (`pnpm lint`).
 
 - **API:** the highest is 10 (`apps/api/scripts/coverage-summary.mjs`, in the summary of the CI run). No exception.
-- **34 functions have an exception**, all written in the MVP: 19 in the pages and features of the web app, 6 in the mock, 8 in the sample data, 1 in the video script (`grep -rn "eslint-disable.*complexity"`). The highest are the mock's edit handler (43) and, in the product, `LineBandChart` and the station form (28 each).
+- **34 functions have an exception**, all written in the MVP: 19 in the pages and features of the web app, 6 in the mock, 8 in the sample data, 1 in the video script (`grep -rn "eslint-disable.*complexity"`). The highest are the mock's edit handler (43) and, in the product, `LineBandChart` and `Approvals` (29 each), the station form (28) and `Planner` (26).
+- **14 of the 19 in the web app have grown since the MVP**, `Planner` the most (18 to 26). An exception hides that, so the true values were measured with `npx eslint apps/web/src --no-inline-config`. To split them is in the [backlog](backlog.md).
 
 ## Duplication
 
@@ -88,16 +89,16 @@ Public measures of the project, 29 December 2026. **The gate passes on the pull 
 - the commits that begin with `fix`;
 - the [backlog](backlog.md) and the [prompt log](prompt_log.md), for the few found another way.
 
-**Not counted:** weak or missing tests, readability, documents, CI, and the differences between the mock and the API. A defect with two sources counts once.
+**Not counted:** weak or missing tests, readability, documents, CI, the scripts for developers, the differences between the mock and the API, and what a screen did not show yet because it was not built (the list `no_longer_served`). A defect with two sources counts once.
 
 **Lines:** production code without tests, empty lines and comments, 29 December 2026.
 
 | Module | Lines | Defects | Per 1,000 lines | Which |
 | --- | --- | --- | --- | --- |
-| Web app without the mock | 9,542 | 15 | 1.6 | Mock worker lost after a pause (Entry 8); two quick filters in the history (Entry 18); CQ-P7-01; hours rounded up to 24, a missing reason, a rejected station "tomorrow" (backlog, P5-T6 and P6); focus, landmark, table and forecast request (065dc5c); drag by keyboard (0d7fc6b, 1d90722); trembling button (7c2bb75); blur (d9752a3); a sentence of 34 words (P8-T7) |
+| Web app without the mock | 9,542 | 17 | 1.8 | Mock worker lost after a pause (Entry 8); two quick filters in the history (Entry 18); CQ-P7-01; hours rounded up to 24, a missing reason, a rejected station "tomorrow" (backlog, P5-T6 and P6); focus, landmark, table and forecast request (065dc5c); drag by keyboard (0d7fc6b, 1d90722); trembling button (7c2bb75); blur (d9752a3); a sentence of 34 words (P8-T7); a partly served station called "not served today" (P8-T2); CQ-P8-02 |
 | API, routing | 4,697 | 3 | 0.6 | SEC-P6-03 (queue), SEC-P6-04, time limit that began too late (P8-T6) |
 | API, forecast | 1,632 | 2 | 1.2 | SEC-P5-01, SEC-P5-02 (both accepted limits) |
-| API, core | 1,079 | 4 | 3.7 | SEC-P3-01, SEC-P6-02, SEC-P6-03 (queries), transaction limits (P8-T6) |
+| API, core | 1,079 | 5 | 4.6 | SEC-P3-01, SEC-P6-02, SEC-P6-03 (queries), transaction limits (P8-T6), SEC-P8-05 |
 | API, decision | 885 | 1 | 1.1 | QA-P7-04 |
 | API, edit | 837 | 1 | 1.2 | SEC-P7-01 (accepted limit) |
 | API, resources | 835 | 1 | 1.2 | QA-P4-01 |
@@ -111,7 +112,7 @@ Public measures of the project, 29 December 2026. **The gate passes on the pull 
 | Contracts | 1,708 | 4 | 2.3 | Impossible dates (5bbfcb3), SEC-P6-05, SEC-P7-03, QA-P7-03 |
 | Sample data | 6,013 | 1 | 0.2 | Levels of SC-07 and SC-08 (101b0c5) |
 | Docker and nginx | 139 | 4 | 28.8 | SEC-P2-01, migrate image (d8c32d1), SEC-P8-01, `no-store` (0443f1a) |
-| **Total** | **31,837** | **42** | **1.3** | |
+| **Total** | **31,837** | **45** | **1.4** | |
 
 - **The smaller the module, the less its density says:** Docker has 4 defects in 139 lines.
 - The web app has the most defects, and the weakest unit tests. Most were found when it met the real API and when the browser tests were written (Phase 8).
@@ -129,7 +130,7 @@ Public measures of the project, 29 December 2026. **The gate passes on the pull 
 | | Largest page | 242 kB of 250 kB | `pnpm size` |
 | Compatibility | Chrome, Firefox, Edge | 80 of 80 tests in each | CI, jobs E2E |
 | Interaction capability (usability) | Accessibility (Lighthouse, 4 pages) | 100 of 100 | CI, job E2E (Chrome) |
-| | Sentences under 25 words (TC-USE-02) | Checked by tests; **the words still have to be read** | [list](usability/tc-use-02-sentences.md) |
+| | Sentences under 25 words (TC-USE-02) | Checked by tests, except one refusal that can reach 33 words (ERR-PLAN-03, [backlog](backlog.md)); **the words still have to be read** | [list](usability/tc-use-02-sentences.md) |
 | | 4 of 5 people succeed (TC-USE-01) | **Not done yet** | [guide](usability/tc-use-01-guide.md) |
 | Reliability | 4 hours without interruption | 0 restarts, 0 errors | [performance-report.md](performance-report.md) |
 | | Same data, same plan | 154 plans and 40 forecasts identical | `pnpm check:same` |

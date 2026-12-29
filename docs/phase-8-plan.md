@@ -414,16 +414,3 @@ Counted on 5865dec: the unit and API tests by running them today, the browser te
 | Reported | 1,857 | **1,790** |
 
 Both lines come from the CI logs of the two commits. From now on every report gives the unit tests of the product (1,790 today) and names the 84 others apart.
-
-## Progress
-
-Build 6, Tuesday 29 December 2026. Removed before the last commit.
-
-- [x] ZAP, manager pages: cause found (our limit of 120 minutes), started again in run 52583694320
-- [x] Soak test and ZAP results in the reports; branches still to delete
-- [x] Memory and processor numbers corrected; the three deviations of Build 5 approved
-- [x] Item 28 (three branches), TC-USE-01, TC-USE-02, AC-21
-- [x] Coverage of the web app measured, gate at 28%; quality report (final counts to fill in)
-- [ ] README in a fresh clone
-- [ ] Phase review and its fixes
-- [ ] Final checks, commit, PR 31

@@ -21,6 +21,7 @@ What version 1 does not do, or does only up to a point. Everything here is known
 | Made for about 20 people at once | At about 30 requests a second the API is full; it stays alive with 100 users, only slower | [Performance report](performance-report.md) |
 | One plan is calculated at a time | From 40 users a new plan can take more than 10 s, and some are refused (429) | same |
 | With 20 users, an edit of a quantity can take more than 2 s | p95 2.6 s on the slower machine | same |
+| The logs of the API keep the newest 90 files, of 50 MB at most | On a normal day there is one file, so 90 days. After a flood, fewer days | SEC-P8-05 |
 | Old rows are not removed | Unused forecasts, undecided plans, old sessions and logins stay in the database | SEC-P5-01 |
 
 ## Security

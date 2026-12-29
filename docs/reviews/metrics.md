@@ -35,3 +35,8 @@ Written by `/phase-review`: one row per agent per run.
 | 7 | captain-drop | 27 Dec 2026 | 23f9e42 | Blockers: 0; Total findings: 22 (22 reported, no duplicates); Verdict: Ready to merge |
 | 7 | scribble | 27 Dec 2026 | 23f9e42 | notes: Phase 7 section appended; feeds: human oversight and decision support, routing and optimisation, backend architecture, API design and contracts, database design, explainability, security and audit, testing and quality, performance, SDD deviations and decisions, review process |
 | 8 | firewall | 29 Dec 2026 | 6a0c06e | Whole application (P8-T6): Findings by severity: High 0 / Medium 0 / Low 4 (all fixed); Secrets found: 0 |
+| 8 | firewall | 29 Dec 2026 | 474f7ac | Only the changes since 6a0c06e: Findings by severity: High 0 / Medium 0 / Low 2; Secrets found: 0 |
+| 8 | nitpick | 29 Dec 2026 | 474f7ac | Statements %: API 98.52% (4,817 / 4,889), web app 28.57%; Branches %: API 95.79% (2,368 / 2,472), web app 21.40%; Defects found: 6 (0 High, 2 Medium, 4 Low) |
+| 8 | tidy | 29 Dec 2026 | 474f7ac | Highest complexity: 10 without an exception; 43 under an exception (the mock's API-13 handler); Duplication %: 0.94% (819 of 86,871 lines, 89 clones); Findings: 10 (1 Medium, 9 Low) |
+| 8 | captain-drop | 29 Dec 2026 | 474f7ac | Blockers: 0; Total findings: 18 (18 reported, no duplicates); Verdict: Ready to merge |
+| 8 | scribble | 29 Dec 2026 | 474f7ac | notes: Phase 8 section appended; feeds: system integration, deployment and DevOps, testing and quality, performance, security, usability and acceptance, SDD deviations and known limits, review process |

@@ -5,7 +5,7 @@ how each one is verified. Updated in every Phase 3 task; reviewed at the end of 
 Sources: SDD 6.1 (security), 5.6.1 (common API rules) and 6.1.4 (OWASP Top 10 baseline).
 
 **Status:** `done` = built and verified · `Phase 8` = assigned to Phase 8 (deployment, HTTPS, final review)
-· `N/A` = does not apply to Venzini (reason given). Since P8-T3: 21 done, 2 Phase 8, 4 N/A.
+· `N/A` = does not apply to Venzini (reason given). Now: 22 done, 1 Phase 8 (item 26), 4 N/A.
 
 Last updated: P8-T6 (29 Dec 2026): items 1, 12, 24, 26 and 27. The state of the 27 items, each with its proof: [security-report.md](security-report.md).
 
@@ -100,11 +100,11 @@ named once; nothing is duplicated. The `describe` titles carry the ID, so `grep 
 
 | ID        | What (SRS §16)                                                       | Status  | Tests                                                                                                                                                       |
 | --------- | -------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TC-SEC-01 | Permission matrix: every endpoint × every role (AC-01)               | done (API); UI part in Phase 8 | `security-matrix.e2e-spec.ts` (generated from the route scan and `ENDPOINT_ACCESS`, response contracts); `production-app.e2e-spec.ts` (route scan); the per-endpoint decision tables of `security-guards`, `users`, `stations`, `reference` add "a refused call changes no row" |
+| TC-SEC-01 | Permission matrix: every endpoint × every role (AC-01)               | done    | Screens: `e2e/real/access.spec.ts`. API: `security-matrix.e2e-spec.ts` (generated from the route scan and `ENDPOINT_ACCESS`, response contracts); `production-app.e2e-spec.ts` (route scan); the per-endpoint decision tables of `security-guards`, `users`, `stations`, `reference` add "a refused call changes no row" |
 | TC-SEC-02 | Password storage (salted Argon2id, no plain text)                    | done    | `password-hasher.spec.ts` (salting, length BVA); `auth-credentials.e2e-spec.ts` (no plain-text password in any column after the seed)                       |
 | TC-SEC-03 | Lockout (5 failures in 15 min, 15 min)                               | done    | `lockout.policy.spec.ts` (BVA, state transition); `auth-credentials.e2e-spec.ts` (verifyCredentials and the stored lock on PostgreSQL)                     |
 | TC-SEC-04 | Session expiry (idle 30 min, 12 h, logout, revocation)               | done    | `session.service.spec.ts`; `auth-session.e2e-spec.ts` (state transition, idle BVA, tampering); `users.e2e-spec.ts` (revocation on role change, deactivation, reset) |
-| TC-SEC-05 | HTTPS                                                                | Phase 8 | P8-T3 (item 4)                                                                                                                                              |
+| TC-SEC-05 | HTTPS                                                                | done    | `e2e/stack/outside.spec.ts`                                                                                                                                            |
 | TC-SEC-06 | Log scan (no secret in any log line; security events)                | done    | `security-log.e2e-spec.ts` (each OBS-L3 event, the alerts, nothing secret); `auth-login.e2e-spec.ts` and `auth-session.e2e-spec.ts` (gray box on the logs) |
 | TC-SEC-07 | Log immutability (UPDATE/DELETE as each role and in the database)    | done    | Database: `decision-log-protection.e2e-spec.ts` (venzini_app has no right; the trigger stops the owner too); `database-roles.e2e-spec.ts` (exact rights). API: `security-attacks.e2e-spec.ts` (no route changes or deletes an entry, PUT/PATCH/DELETE → 404 for every role); `history.e2e-spec.ts` (the same on API-17 and API-18, and no row changed); `decision-log.e2e-spec.ts` (entries written by the API). API-15 to API-18 are in the matrix since Phase 7 |
 | TC-SEC-08 | No price/equipment functions; input fuzzing on all write endpoints   | done    | `production-app.e2e-spec.ts` (no route outside the matrix, no price or equipment path); `security-attacks.e2e-spec.ts` (SQL injection and XSS payloads in every string field of every write body); ZAP API scan in CI |

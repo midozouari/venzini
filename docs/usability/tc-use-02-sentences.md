@@ -5,7 +5,7 @@ For the author of Venzini. NFR-09 asks for two things: every sentence at most 25
 **The length is checked by a test on every change** and passes: `packages/contracts/src/sentence-length.test.ts` (the sentences below, blanks filled with long values), `apps/web/src/sentences.test.ts` (the texts of the pages) and `plan-reasons.spec.ts` (sentences made of two parts).
 **The words need a person.** Read the lists and ask for each line: would a station manager who has never seen Venzini understand it? Write the number of each line to change.
 
-Two long sentences were found and shortened in P8-T7: the blocked approval (34 words) and a plan whose day is over (30 and 36 words). One case can still be longer; it is in the [backlog](../backlog.md): the refusal of several quantities at once lists each station (ERR-PLAN-03).
+Two long sentences were found and shortened in P8-T7: the blocked approval (34 words) and a plan whose day is over (30 and 36 words). One case can still be longer; it is in the [backlog](../backlog.md): the refusal of a quantity (ERR-PLAN-03) can reach 33 words with one station, and more with several. The test does not check that one.
 
 Words to look at first: *feasible*, *stockout*, *uncertain*, *compartments*, *serving warehouse*, *optimal*, *Drag*.
 

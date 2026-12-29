@@ -84,4 +84,4 @@ Open **http://localhost:5173** and log in as `sara.m` with the password `venzini
 | The login of `sara.m` is refused | Another `DEMO_PASSWORD` was used at the first start | The same |
 | "Venzini could not be reached" | The API is not running | Look at terminal 1, or at `docker compose logs api` |
 
-Two copies of Venzini on the same computer need two names: write `COMPOSE_PROJECT_NAME=venzini2` and other ports in the `.env` of the second. Without it, both use the **same database**.
+Two copies of Venzini on the same computer need two names: write `COMPOSE_PROJECT_NAME=venzini2` and other ports in the `.env` of the second. Without it, both use the **same database**. The Docker images have the same names in both copies, so build again (`--build`) when you change from one to the other; no data is lost. For development, only one copy at a time: `pnpm db:reset` accepts only the database on port 5433.
