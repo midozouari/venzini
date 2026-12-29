@@ -98,15 +98,16 @@ test('TC-PERF-01: 100 drags, from the drop to the new plan on the screen', async
       page.getByRole('button', {
         name: `Drag ${s!.station_name} (${s!.station_id}) to reorder or move it`,
       });
-    if (!(await handle(first).isVisible()))
-      await routes(page)
-        .getByRole('listitem', { name: new RegExp(`^${route.tanker_id}, `) })
-        .getByRole('button')
-        .first()
-        .click();
+    const card = routes(page)
+      .getByRole('listitem', { name: new RegExp(`^${route.tanker_id}, `) })
+      .getByRole('button')
+      .first();
+    await expect(card).toBeVisible();
+    if ((await card.getAttribute('aria-expanded')) !== 'true') await card.click();
     await handle(second).scrollIntoViewIfNeeded();
     const from = (await handle(second).boundingBox())!;
     const to = (await handle(first).boundingBox())!;
+    await page.evaluate(() => ((window as unknown as { dropped: number }).dropped = 0));
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(to.x + to.width / 2, from.y - 10, { steps: 4 });
@@ -116,9 +117,9 @@ test('TC-PERF-01: 100 drags, from the drop to the new plan on the screen', async
     // Seen by the page itself, on each frame: the dragged station is first in its card, nothing is calculated any more.
     const shown = page.evaluate(
       ([a, b]) =>
-        new Promise<number>((done) => {
+        new Promise<number>((done, fail) => {
+          setTimeout(() => fail(new Error('the new order never appeared')), 20_000);
           const w = window as unknown as { dropped: number };
-          w.dropped = 0;
           const look = () => {
             const names = [...document.querySelectorAll('button[aria-label^="Drag "]')].map((e) =>
               e.getAttribute('aria-label')!,

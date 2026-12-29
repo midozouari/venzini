@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One k6 scenario on Venzini in Docker, held to 4 processors: perf/run.sh smoke|load|stress|spike|soak|limits|slow
-# or `pages`: TC-PERF-01 to 03 in a browser (e2e/perf).
+# or `pages`: TC-PERF-01 to 03 in a browser (e2e/perf); more words go to Playwright: pages -g TC-PERF-01.
 # The stack is a throwaway one with the fake settings of e2e/stack/test.env; its data is removed at the end.
 # Results: perf/results/<scenario>/. Only the smoke test runs on a laptop; the others run on GitHub (perf.yml).
 set -euo pipefail
@@ -66,7 +66,7 @@ if [ "$scenario" = slow ]; then docker update --cpus "${SLOW_CPUS:-0.05}" "$(com
 
 if [ "$scenario" = pages ]; then
   sizes > "$out/tables-after.csv"
-  PERF_RESULTS="$PWD/$out" pnpm --filter @venzini/e2e e2e:perf 2>&1 | tee "$out/pages.log"
+  PERF_RESULTS="$PWD/$out" pnpm --filter @venzini/e2e e2e:perf "${@:2}" 2>&1 | tee "$out/pages.log"
   exit
 fi
 
