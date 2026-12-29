@@ -6,6 +6,7 @@
 // - its table rights are exactly SELECT, INSERT, UPDATE, DELETE, except the decision log (SELECT and
 //   INSERT only, TC-SEC-07), the stored forecasts (the same, migration 20261223090000), the edits of a plan
 //   (the same, migration 20261227090000) and Prisma's migration history (none, migration 20261204120000).
+// - of the functions that work with the owner's rights, it has one, purge_old_rows (SDD 5.5.5), without a parameter.
 // The decision-log refusals of UPDATE, DELETE and TRUNCATE themselves (as venzini_app and as the
 // owner, trigger) are tested in decision-log-protection.e2e-spec.ts and not repeated here.
 import { Client } from 'pg';
@@ -134,6 +135,28 @@ describe('venzini_app has only the rights it needs (gray box)', () => {
           : ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
       expect(rights, table).toEqual(expected);
     }
+  });
+
+  it("one function with the owner's rights: the daily purge, no parameter, a fixed search_path, for venzini_app only", async () => {
+    const { rows } = await app.query(
+      `SELECT p.proname AS name, p.pronargs AS parameters, p.proconfig AS settings, r.rolname AS owner,
+              ARRAY(SELECT coalesce(g.rolname, 'PUBLIC') || ' ' || a.privilege_type
+                      FROM aclexplode(p.proacl) a LEFT JOIN pg_roles g ON g.oid = a.grantee
+                     ORDER BY 1)::text[] AS rights
+         FROM pg_proc p JOIN pg_roles r ON r.oid = p.proowner
+        WHERE p.pronamespace = current_schema()::regnamespace AND p.prosecdef`,
+    );
+    const owner = (rows[0] as { owner: string }).owner;
+    expect(owner).not.toBe('venzini_app');
+    expect(rows).toEqual([
+      {
+        name: 'purge_old_rows',
+        parameters: 0,
+        settings: [`search_path=${schema.name}, pg_temp`],
+        owner,
+        rights: [`${owner} EXECUTE`, 'venzini_app EXECUTE'].sort((a, b) => a.localeCompare(b)),
+      },
+    ]);
   });
 
   it('no right it holds can be passed on (no GRANT OPTION)', async () => {

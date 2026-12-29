@@ -7,6 +7,7 @@ import { setupApp } from '../../src/app.setup';
 import { APP_CONFIG } from '../../src/core/config/config.module';
 import type { AppConfig } from '../../src/core/config/config.schema';
 import { Clock } from '../../src/core/clock/clock';
+import { PURGE_TIMES, type PurgeTimes } from '../../src/core/purge/purge.service';
 import { pinoOptions } from '../../src/core/logging/logging.module';
 import { TsPlanWorkerStarter } from '../../src/testing/ts-plan-worker-starter';
 import { PlanWorkerStarter } from '../../src/routing/plan-worker-starter';
@@ -35,6 +36,11 @@ export interface TestAppOptions {
   trustedProxies?: number;
   /** Replaces the default stop rules of the routing search. */
   routing?: AppConfig['routing'];
+  /**
+   * When the daily purge runs (default: never while the tests run). It follows the real date, and many tests work on
+   * a fixed one, so it would delete their sessions.
+   */
+  purge?: PurgeTimes;
   /** Replaces more providers (for example the PlanSolver) before the app is built. */
   configure?: (builder: TestingModuleBuilder) => void;
 }
@@ -63,6 +69,7 @@ export async function createTestApp({
   testRoutes = true,
   trustedProxies = 0,
   routing = { seed: 42, maxEvals: 200_000, timeLimitMs: 8_000 },
+  purge = { first: 2_000_000_000, next: 2_000_000_000 },
   configure,
 }: TestAppOptions): Promise<NestExpressApplication> {
   const config: AppConfig = {
@@ -84,7 +91,9 @@ export async function createTestApp({
     .overrideProvider(ThrottlerStorage)
     .useValue(new ResettableThrottlerStorage())
     .overrideProvider(PlanWorkerStarter)
-    .useValue(new TsPlanWorkerStarter());
+    .useValue(new TsPlanWorkerStarter())
+    .overrideProvider(PURGE_TIMES)
+    .useValue(purge);
   if (clock) builder.overrideProvider(Clock).useValue(clock);
   if (logLines) {
     const options = pinoOptions({ ...config, logLevel: 'trace' });
