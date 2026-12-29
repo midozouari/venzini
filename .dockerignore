@@ -1,4 +1,4 @@
-# Kept out of every Docker build context (SDD Appendix B): secrets, Git data, installed libraries,
+# Kept out of the build context of the API images (the web images: apps/web/Dockerfile.dockerignore) (SDD Appendix B): secrets, Git data, installed libraries,
 # builds, tests, docs, reports, private data and local tool folders.
 
 # Secrets (only .env.example is shared, and the image does not need it either)
