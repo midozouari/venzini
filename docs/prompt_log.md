@@ -4595,5 +4595,58 @@ Entry 137 – P8-T4: the end of Build 4, the long runs move to the release
   ```
 
 * What Claude Code gave back (1–2 lines): the test databases of the stopped runs removed, the seventh fix committed (nothing moves behind the blur of a dialog), the long runs written in the plan under P8-T10, and the final report of Build 4.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted Build 4 with its two deviations; "Docker" and "Demo (chromium)" become required checks before a merge into main; asked for Build 5, with 2 hours of work at most.
 * How I verified it (tests, manual trace, diff): lint, format:check, typecheck, the web unit tests, the planner tests in the three browsers, gitleaks, and the checks of PR 31. The full suites were not repeated here on the last commit.
+
+
+Entry 138 – Phase 8, B5: speed and security
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-8-connect (last commit 2d581cd). Check that the tree is clean; if not, STOP and tell me. Follow rule 6 of CLAUDE.md. Read docs/phase-8-plan.md first (sections 3.1 items 13, 14 and 18, 4, 5, 8), then only the files this build needs.
+
+  Build 4 is accepted: mark its two deviations approved. "Docker" and "Demo (chromium)" become required checks before a merge into main. Check that the names of all the required checks still exist; tell me what you changed. Log this as Entry 138 (append only; fill the "accepted" line of the last entry).
+
+  TIME LIMIT: 2 hours of work. If you are not finished by then, commit what is green and list exactly what is left, so that the next build can finish it. Each test suite runs once on this computer, at the end; GitHub does the rest. Never repeat a full suite to be sure.
+
+  DIRECT BUILD of B5 only: "Speed and security" (P8-T5, P8-T6).
+
+  ORDER
+  1. The keyboard drag (an arrow key that sometimes does nothing): 30 minutes at most in this build to find the cause. Found: fix it with a test. Not found: do not guess a fix. Write it in the backlog as OPEN, to finish in Build 6, with what you tried, what you ruled out, and what to try next.
+  2. Items 13 (time limit on database queries) and 14 (memory limit of the routing worker, from a measurement). And the backlog item "two answers ERR-SYS-01 on a very slow computer": a plan that takes too long must end with the best plan found, or with its own clear error, never with a 500. Prove it with a slowed-down worker.
+  3. The k6 scripts, docker-compose.perf.yml and the GitHub workflow of section 4. No k6 test on this laptop, except the 1-minute smoke test. A new workflow cannot be started by hand while its file is not on main: start it another way, for example by pushing a branch named perf/..., and never by merging early.
+  4. Smoke, then load, stress and spike, twice each, on GitHub.
+  5. TC-PERF-01 to 04, on GitHub too.
+  6. The full ZAP scan of section 5 on GitHub: pages and API through nginx, on HTTPS, without a login and as each of the three roles (item 18). Only our own throwaway copy is ever attacked.
+  7. Snyk, the scan of the Git history, and one full security review of the whole application by the firewall agent, once.
+  8. docs/security-report.md: the 27 items, each one fixed, open or verified, with its proof. docs/performance-report.md: the tables and the machine used.
+  9. The soak test LAST, on the final commit of this build: start it, check after 10 minutes that it runs well, then give me the report. Do not wait the 4 hours. Its results are read in Build 6.
+
+  POINTS I WILL CHECK
+  - A table: scenario, users, requests per second, median, p95, maximum, errors, for both runs. Never only the better one.
+  - Each target of section 4.3: met or not, with the number. A target that is missed is written as missed.
+  - Under stress: where it slows down, and what is full first (processor, memory, database connections).
+  - After the spike: how long until the speed is normal again, without a restart.
+  - Our own limits were not weakened, and no user of the test got a 429 by accident.
+  - A blocked query is stopped by the time limit, and a plan too big for memory gives a clear error while the API stays alive.
+  - ZAP: every finding with its level; each false alarm with its reason. High or Medium: fix it, or STOP and tell me.
+  - The 27 items: nothing marked verified without a test, a command or a file that proves it.
+  - The results of k6 and ZAP are kept as files of the GitHub runs, with their links, and the numbers of the reports come from these files.
+  - No secret in the scripts, the workflows or the results.
+  - check:same is identical.
+
+  A small and clear problem: fix it, with a test. A speed problem that needs a big change: measure it, write it down, tell me, and do not start the change.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the last commit.
+
+  BEFORE the last commit, once: lint, format:check, typecheck, unit tests, test:api, knip, build, check:same, and gitleaks on the staged files. Commit in logical commits (no AI attribution), push, and watch the checks of PR 31.
+
+  Report: each point above with its proof, the tables, commits, the CI result, new deviations, anything left unfinished, what is still running on GitHub with its link and its expected end, and whether I can turn off the computer now.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the keyboard drag and the time and memory limits fixed, the k6 and full ZAP workflows, load, stress and spike twice each on GitHub, the security review (4 Low, all fixed) and the two reports. The first ZAP scan was not complete, so it runs again; its results and those of the soak test are read in Build 6.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, knip, build and check:same once on this computer, gitleaks before each commit, the checks of PR 31, and the files of the k6 and ZAP runs on GitHub, from which the numbers of the reports come.

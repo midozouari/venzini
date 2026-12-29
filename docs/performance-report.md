@@ -1,0 +1,196 @@
+# Performance report of Venzini v1 (P8-T5)
+
+29 December 2026, branch `phase-8-connect`. Every number comes from the files of the GitHub runs named below; nothing was measured on the laptop, except the memory table where it says so.
+
+## Summary
+
+- **Every target of the SRS that was measured is met**, with one user: edits, pages, new plans, 100 stations. The soak test (NFR-03) is read in Build 6.
+- **Up to 20 users at the same time** Venzini is quick and gives no error. On the slower of the two machines, the four budgets of SDD 5.10.1 are missed.
+- **Between 20 and 40 users** it reaches its limit, about 30 requests a second. The processor of the API is full first. It stays alive with 100 users, only slower: no error 500 and no restart.
+- **With 40 users and more, a new plan can take more than 10 s**, and a few are refused with 429 because the queue of plans is full.
+- **After a spike of 100 users** the normal speed is back in 10 s, without a restart.
+
+## How it was measured
+
+- **The product as it is delivered**: the containers of `docker-compose.yml` (nginx on HTTPS, the API, PostgreSQL), in a throwaway copy with the fake sample data.
+- **The machine**: a GitHub runner with 4 processors and 16 GB. GitHub gives a different processor each time, and the speed follows: it is written with each run.
+- **What Venzini may use** (`docker-compose.perf.yml`): API 2 processors and 512 MB, database 1.5 processors and 512 MB, nginx 0.5 processor and 128 MB.
+- **The users** (`perf/venzini.js`, k6 2.3.0): each has its own account, half managers and half dispatchers, and sends about one request a second: pages, new plans, edits, resources.
+- **Our own limits stay as they are**: 120 requests a minute for a user, 10 logins a minute for an address, 6 new plans a minute for a user, one plan calculation at a time.
+- **An error** is any answer that is not a success or a refusal by a business rule. A 429 counts as an error.
+- **The files** of each run (every request, the processor and memory each 5 s, the logs) are kept with the GitHub run.
+
+| Run | What | Commit |
+| --- | --- | --- |
+| [52525471651](https://github.com/midozouari/venzini/actions/runs/52525471651) | Load, stress and spike, twice each | b859846 |
+| [52528485170](https://github.com/midozouari/venzini/actions/runs/52528485170) | TC-PERF-01 to 04, our limits, a slow computer | b0492f0 |
+
+The product is the same in both: only tests changed between the two commits. After them, nginx got one more header (`Cache-Control: no-store` on the API); it is in the soak test. Two earlier runs are not used: their script sent wrong requests or ran three measurements at once.
+
+## Load, stress and spike
+
+| Scenario | Users | Run | Requests | Per second | Median ms | p95 ms | Max ms | Errors |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Load | 20 | 1 | 14,230 | 19.7 | 78 | 521 | 5,123 | 0 |
+| Load | 20 | 2 | 14,417 | 20 | 35 | 262 | 2,150 | 0 |
+| Stress | 20 | 1 | 3,601 | 19.9 | 77 | 503 | 2,855 | 0 |
+| Stress | 20 | 2 | 3,568 | 19.7 | 88 | 519 | 3,241 | 0 |
+| Stress | 40 | 1 | 5,928 | 30.7 | 735 | 1,574 | 16,578 | 0 |
+| Stress | 40 | 2 | 5,877 | 31.8 | 720 | 1,687 | 15,187 | 0 |
+| Stress | 60 | 1 | 6,216 | 30.6 | 1,426 | 2,644 | 23,453 | 11 (0.18%), all 429 |
+| Stress | 60 | 2 | 6,011 | 30.2 | 1,581 | 2,774 | 22,569 | 8 (0.13%), all 429 |
+| Stress | 80 | 1 | 6,294 | 31.5 | 2,225 | 3,618 | 27,174 | 8 (0.13%), all 429 |
+| Stress | 80 | 2 | 6,036 | 29.2 | 2,361 | 3,700 | 30,466 | 4 (0.07%), all 429 |
+| Stress | 100 | 1 | 6,290 | 34 | 2,888 | 4,565 | 30,008 | 8 (0.13%), all 429 |
+| Stress | 100 | 2 | 6,163 | 33.3 | 2,921 | 4,694 | 29,258 | 2 (0.03%), all 429 |
+| Spike: before | 10 | 1 | 1,205 | 10 | 12 | 116 | 829 | 0 |
+| Spike: before | 10 | 2 | 1,201 | 10 | 38 | 250 | 1,691 | 0 |
+| Spike: 10 to 100 users in 10 s | 100 | 1 | 3,487 | 43.6 | 1,398 | 3,048 | 20,389 | 2 (0.06%), all 429 |
+| Spike: 10 to 100 users in 10 s | 100 | 2 | 2,231 | 27.2 | 2,339 | 5,087 | 32,509 | 1 (0.04%), all 429 |
+| Spike: after | 10 | 1 | 1,986 | 11.8 | 31 | 1,224 | 8,823 | 1 (0.05%), all 429 |
+| Spike: after | 10 | 2 | 1,801 | 10.6 | 48 | 1,592 | 4,977 | 0 |
+
+Load lasts 12 minutes, each step of the stress 3 minutes, the spike 1 minute. No answer 5xx, no restart and no error in the log of the API in the six runs.
+
+| Run | Processor of the machine |
+| --- | --- |
+| Load 1 | AMD EPYC 7763 |
+| Load 2 | AMD EPYC 9V74 |
+| Stress 1 | AMD EPYC 7763 |
+| Stress 2 | AMD EPYC 7763 |
+| Spike 1 | Intel Xeon 6973P-C |
+| Spike 2 | AMD EPYC 7763 |
+
+### Where it slows down, and what is full first
+
+Up to 20 users the answers are quick. **Between 20 and 40 users** the speed stops growing: about 30 requests a second, whatever the number of users. From there each new user only makes all wait longer.
+
+**The processor of the API is full first.** The 200% are two processors: one for the thread that answers all requests, one for the thread that calculates plans. The first cannot use more than its own 100%, so around 170% it probably has nothing left (docker measures both threads together, not each one). The database stays under half of its processor, memory far under its 512 MB, and at most 7 of the 10 connections work at once.
+
+| Scenario | Users | Run | API processor (median, max; 200% = full) | API memory, max (512 MB = full) | Database processor (median, max; 150% = full) | Connections busy, max (10 = full) | Waiting for a lock, max |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Load | 20 | 1 | 122%, 197% | 252 MB | 29%, 73% | 5 | 0 |
+| Load | 20 | 2 | 96%, 195% | 257 MB | 23%, 38% | 4 | 0 |
+| Stress | 20 | 1 | 144%, 192% | 254 MB | 29%, 43% | 3 | 0 |
+| Stress | 20 | 2 | 135%, 193% | 245 MB | 31%, 47% | 4 | 1 |
+| Stress | 40 | 1 | 170%, 194% | 259 MB | 44%, 54% | 5 | 1 |
+| Stress | 40 | 2 | 167%, 194% | 251 MB | 47%, 56% | 6 | 0 |
+| Stress | 60 | 1 | 166%, 199% | 284 MB | 44%, 56% | 5 | 1 |
+| Stress | 60 | 2 | 167%, 194% | 264 MB | 46%, 57% | 4 | 0 |
+| Stress | 80 | 1 | 168%, 194% | 276 MB | 45%, 59% | 4 | 0 |
+| Stress | 80 | 2 | 166%, 191% | 270 MB | 44%, 60% | 5 | 0 |
+| Stress | 100 | 1 | 168%, 189% | 281 MB | 44%, 62% | 5 | 0 |
+| Stress | 100 | 2 | 168%, 199% | 271 MB | 44%, 57% | 7 | 0 |
+| Spike: before | 10 | 1 | 38%, 88% | 217 MB | 10%, 19% | 2 | 0 |
+| Spike: before | 10 | 2 | 62%, 147% | 222 MB | 14%, 26% | 2 | 0 |
+| Spike: 10 to 100 users in 10 s | 100 | 1 | 176%, 192% | 262 MB | 38%, 45% | 4 | 0 |
+| Spike: 10 to 100 users in 10 s | 100 | 2 | 169%, 177% | 268 MB | 50%, 56% | 7 | 0 |
+| Spike: after | 10 | 1 | 35%, 179% | 262 MB | 10%, 43% | 2 | 0 |
+| Spike: after | 10 | 2 | 56%, 178% | 268 MB | 18%, 36% | 3 | 0 |
+
+All 10 connections are open during every run; the table counts the ones that work.
+
+### After the spike
+
+The normal speed is the p95 before the spike, plus 20% or 50 ms. It is back **10 s after the users begin to leave, in both runs**, without a restart. These 10 s include the time the 90 users take to leave.
+
+| Run | Normal | p95 of each 5 s after the spike (ms) |
+| --- | --- | --- |
+| 1 | 166 ms or less | 2,240, 1,159, 86, 79, 98, 156, 83, 108 |
+| 2 | 300 ms or less | 4,830, 1,677, 173, 227, 247, 267, 142, 182 |
+
+Later, a few 5-second slices go over it again (up to 423 and 770 ms), when a plan is calculated; the same happens before the spike.
+
+The first version of the report said 5 s and 0 s. It counted from the end of the last slow request, which was too kind; `perf/report.mjs` now counts from the moment the users begin to leave. The table is calculated from the same files.
+
+### The 429 answers
+
+45 requests got a 429 in the stress and spike runs, none under load. **None comes from the limits per minute.** All are new plans or changes of a quantity, refused because the queue of the plan calculations was full: one runs, 5 wait, the next one is refused at once (SEC-P6-03). It is a real limit of Venzini under too many users, so they stay in the table as errors. The manager reads "Too many requests. Please wait a moment.".
+
+## The targets
+
+| Source | Target | Measured | Met |
+| --- | --- | --- | --- |
+| NFR-01 (TC-PERF-01) | 100 edits in the browser, from the drop to the screen: 95% within 1 s, all within 2 s | median 62, p95 91, max 100 ms | **Yes** |
+| NFR-02, NFR-20 (TC-PERF-02) | 50 loads of each page: 95% within 3 s | p95 929 ms (forecast), 954 (plan), 939 (network), 939 (history); max 968 ms | **Yes** |
+| NFR-19 (TC-PERF-03) | 20 new plans, each within 10 s | median 406, p95 438, max 773 ms | **Yes** |
+| NFR-24 (TC-PERF-04) | 100 stations: a plan within 30 s | 20 plans: p95 544, max 582 ms | **Yes** |
+| | 100 stations: an edit within 2 s | 100 edits: p95 64, max 124 ms | **Yes** |
+| Proposed: load | Under 1% errors, no 5xx | 0 errors in 28,647 requests, both runs | **Yes** |
+| NFR-03 | Soak: no interruption, no restart | Read in Build 6 | Not known yet |
+
+TC-PERF-01 to 03 run in Chrome through nginx on HTTPS, with one user (Intel Xeon 6975P-C, 4 processors). The edits of TC-PERF-01 put the second stop of a route in the first place. The 100 stations are not in the sample data, so TC-PERF-04 runs on the API and PostgreSQL without the browser, on the same kind of machine.
+
+**The budgets of SDD 5.10.1** are design estimates (p95) and name no number of users. Here with two numbers of users; the 10 are the ones of the limits test below.
+
+| Request | Budget | 10 users | 20 users, run 1 | 20 users, run 2 | Met |
+| --- | --- | --- | --- | --- | --- |
+| API-10 forecast | 200 ms | 115 ms | **418 ms** | 190 ms | With 10 users yes; with 20, missed in run 1 |
+| API-P2 plan | 300 ms | 134 ms | **409 ms** | 173 ms | With 10 users yes; with 20, missed in run 1 |
+| API-09 network | 400 ms | 224 ms | **569 ms** | 288 ms | With 10 users yes; with 20, missed in run 1 |
+| API-17 history | 200 ms | 71 ms | **227 ms** | 102 ms | With 10 users yes; with 20, missed in run 1 |
+
+Run 1 had a slower processor (AMD EPYC 7763) than run 2 (AMD EPYC 9V74). The 10 users had the slower one.
+
+**What the targets do not say.** They are measured with one user. With more users at the same time:
+
+- **An edit that changes a quantity** calculates the plan again. With 20 users its p95 is 2,617 and 1,227 ms, its maximum 5,123 and 2,150 ms: over the 2 s of NFR-01, under the 10 s of a new plan. A reorder or a move stays under 2 s (maximum 1,442 and 787 ms).
+- **A new plan** takes at most 4.1 s with 20 users. **From 40 users it can pass the 10 s of NFR-19**: up to 30 s with 100 users, because plans are calculated one at a time.
+
+**The cure is a bigger change, so it was not started**: find what the request thread spends its time on, then run more than one API or calculate two plans at a time. It is in the [backlog](backlog.md).
+
+## Each request under load
+
+Median / p95 / maximum, in ms, with 20 users.
+
+| Request | Run 1 | Run 2 |
+| --- | --- | --- |
+| API-06 resources | 45 / 353 / 905 | 10 / 151 / 466 |
+| API-07 save resources | 74 / 553 / 784 | 21 / 302 / 421 |
+| API-09 network | 194 / 569 / 1,033 | 103 / 288 / 531 |
+| API-10 forecast | 60 / 418 / 905 | 17 / 190 / 434 |
+| API-11 new plan | 1,136 / 2,696 / 4,091 | 633 / 1,458 / 2,036 |
+| API-13 quantity | 1,165 / 2,617 / 5,123 | 611 / 1,227 / 2,150 |
+| API-13 reorder or move | 139 / 697 / 1,442 | 62 / 323 / 787 |
+| API-17 history | 26 / 227 / 643 | 5 / 102 / 369 |
+| API-19 totals | 117 / 456 / 939 | 52 / 221 / 544 |
+| API-P2 plan | 49 / 409 / 867 | 13 / 173 / 541 |
+| API-P3 trips | 38 / 229 / 669 | 7 / 115 / 364 |
+
+## Our own limits still work
+
+One user goes over each limit on purpose, while 10 others work.
+
+| User | What | Result |
+| --- | --- | --- |
+| The one over the limit | 130 reads in a minute | 120 answered, 10 refused with 429 |
+| | 8 new plans in a minute | 6 made, 2 refused with 429 |
+| | 12 logins in a minute | 10 checked, 2 refused with 429 |
+| The 10 others | 1,610 requests, 10 a second | 0 errors, no 429; median 27, p95 198, max 1,234 ms |
+
+Measured on an AMD EPYC 7763. An earlier run ([52525478436](https://github.com/midozouari/venzini/actions/runs/52525478436)) gives the same counts.
+
+## A very slow computer
+
+The API gets 5% of one processor, and 10 plans are asked, one after the other. All 10 end with a plan (201), the best one found in the time, marked "time limited": 15.2 to 39.3 s. No error 500. An earlier run ([52523688718](https://github.com/midozouari/venzini/actions/runs/52523688718)) gives 10 of 10 too, in 14.2 to 37.5 s. A plan that finds nothing in time gets the sentence of ERR-PLAN-03 (`plans-worker.e2e-spec.ts`).
+
+## The memory of a plan
+
+Three plans for each limit; "3/3" means that all three ended.
+
+| Memory of the worker | 100 stations | 300 stations |
+| --- | --- | --- |
+| 8 MB | 0/3 | 0/3 |
+| 16 MB | 3/3 | 3/3 (2/3 in two earlier measurements, one on the laptop) |
+| 24, 32, 64 MB | 3/3 | 3/3 |
+| **128 MB, the limit chosen** | 3/3 | 3/3 |
+
+A plan of 20 stations is what v1 calculates. 128 MB leaves five times what 300 stations need, and stays far under the 512 MB of the container. Under the limit, a plan that is too large gets a clear error and the API goes on (`plans-worker.e2e-spec.ts`).
+
+## The soak test
+
+20 users for 4 hours, started last, on the final commit of this build. Its results are read in Build 6.
+
+## How to run it again
+
+`perf/run.sh smoke` is the one-minute test for a laptop. The others run on GitHub: push a branch named `perf/short`, `perf/checks` or `perf/soak`, or, once the workflow is on `main`, Actions → Speed → Run workflow.

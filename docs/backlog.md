@@ -190,6 +190,8 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Closed in P8-T6: an arrow key that sometimes did nothing after a stop was lifted by keyboard.** The drag library starts to listen to the keys in a timer, a moment after the lift; a key pressed before that was lost (36 of 148 fast drags; 0 of 2,720 after the fix, in Chrome and Firefox). Such a key is now kept and given to the drag (`stop-keyboard-sensor.ts`).
 
+**Open, speed with many users (P8-T5, measured, not started).** The API reaches about 30 requests a second, between 20 and 40 users, because its processor is full; the database is not. With 40 users and more, a new plan or a change of a quantity can wait more than 10 s, since plans are calculated one at a time, and the seventh is refused with 429. With 20 users, an edit of a quantity can take more than 2 s, and the four budgets of SDD 5.10.1 are missed on the slower of two machines. To try: measure where the request thread spends its time, then a second API (the rate limits and the plan queue are in memory, so they would need a shared store) or two plans at a time. Numbers: `docs/performance-report.md`.
+
 **Open, small (P8-T4).** The switches made of buttons ("Fuel type", "Network / By warehouse", the tanker filter) are read as radio buttons, but the arrow keys don't move between them; Tab and Enter do. Every action has a keyboard path, so AC-18 passes.
 
 **Closed in P6-T5, Build 3b (`plans-races.e2e-spec.ts`).** (P4-T3) Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).

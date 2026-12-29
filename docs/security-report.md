@@ -1,0 +1,107 @@
+# Security report of Venzini v1 (P8-T6)
+
+29 December 2026, branch `phase-8-connect`. The 27 items come from the security design approved at the start of Phase 3 and are kept in [security-checklist.md](security-checklist.md), with the details of each test.
+
+**Fixed**: something was wrong or missing and was repaired in Phase 8. **Verified**: it was already there, and the proof was run again in Phase 8. **Open**: known and not repaired. Nothing is "verified" without a test, a command or a file.
+
+## Summary
+
+| Fixed | Verified | Does not apply | Open |
+| --- | --- | --- | --- |
+| 7 | 15 | 4 | 1 (item 26) |
+
+**No High and no Medium finding is known.** The review of the whole application found 4 Low, all fixed. The full ZAP scan found one High, which is a false alarm, and otherwise only information, one of which led to a repair. But 11 of its 17 parts stopped at their time limit before the last rules, so it runs once more, complete, and item 26 stays open until its results are read (Build 6).
+
+## The 27 items
+
+The API tests are in `apps/api/test/api`, the container tests in `e2e/stack`. Both run in CI on every pull request (jobs API and Docker).
+
+| # | Item | State | Proof |
+| --- | --- | --- | --- |
+| 1 | Password rule, lock after 5 failures, session on the server | **Fixed** (SEC-P8-02) | `auth-credentials`, `auth-login`, `auth-session.e2e-spec.ts`. Ten wrong passwords sent together were all checked; now 5 are, then the login is locked (new test in `auth-login`) |
+| 2 | API keys on the server only | Verified | gitleaks in CI; the web build reads no secret (`apps/web/src/build.test.ts`) |
+| 3 | Roles refused by default, database rights | Verified | `security-matrix`, `security-guards`, `production-app` and `database-roles.e2e-spec.ts` |
+| 4 | HTTPS, TLS 1.2 or newer | **Fixed** (P8-T3) | `outside.spec.ts`, test "TLS 1.2 and 1.3 only" |
+| 5 | Argon2id passwords | Verified | `password-hasher.spec.ts`, `auth-credentials.e2e-spec.ts` |
+| 6 | Every request checked by the server | **Fixed** (NUL character, P8-T1) | `security-attacks.e2e-spec.ts` and the tests of each endpoint |
+| 7 | XSS | **Fixed** (policy of the pages, P8-T3) | `pages.spec.ts` opens every page and dialog under the policy; `security-attacks.e2e-spec.ts`; the lint ban on `dangerouslySetInnerHTML` (`packages/config/eslint.config.test.mjs`) |
+| 8 | Security log and login alerts | Verified | `security-log.e2e-spec.ts` |
+| 9 | Admin routes for admins only | Verified | `users.e2e-spec.ts`, `security-matrix.e2e-spec.ts` |
+| 10 | Safe SQL | Verified | `security-attacks.e2e-spec.ts` (injection in every parameter); ZAP below |
+| 11 | Secrets outside the code | Verified | gitleaks; Compose stops when a password is missing (`docker-compose.yml`) |
+| 12 | Rate limits | **Fixed** (SEC-P8-01) | `security-guards`, `auth-login.e2e-spec.ts`; `outside.spec.ts`, "a flood from one address stops at nginx" (new) and "each address has its own login limit"; the `limits` run of the [performance report](performance-report.md) |
+| 13 | No cross-origin access | Verified | `security-guards.e2e-spec.ts` |
+| 14 | Security headers | **Fixed** (HSTS, P8-T3; `no-store` on the API, P8-T6) | `outside.spec.ts`: every header once, on the pages and the API |
+| 15 | Safe cookies | Verified | `auth-login.e2e-spec.ts`, `login.spec.ts` |
+| 16 | CSRF | Verified | `csrf.guard.spec.ts`, `security-guards.e2e-spec.ts` |
+| 17 | Reset links | Does not apply | None exist: only the admin sets a new password |
+| 18 | Upload limits | Does not apply | No uploads |
+| 19 | Price checks | Does not apply | Venzini sets no price (SRS §20) |
+| 20 | No debug information | Verified | `swagger`, `errors` and `security-attacks.e2e-spec.ts` |
+| 21 | Dependencies watched | Verified | CI job Security: `pnpm audit` and Snyk (8 projects), 0 High or Critical, 29 Dec 2026; Dependabot |
+| 22 | Unused packages | Verified | `pnpm knip` in the same job |
+| 23 | Hidden files not served | **Fixed** (P8-T3) | `outside.spec.ts`, "hidden files, source maps, Swagger and versions are not there" |
+| 24 | Git history scanned | Verified | gitleaks 8.30.1 on the whole history, 29 Dec 2026: 231 commits, no leak |
+| 25 | Leaked keys revoked | Does not apply | Item 24 found none |
+| 26 | Full review and full ZAP scan | **Open**: the review is done, the scan is running again | [reviews/phase-8/security.md](reviews/phase-8/security.md) and the scan below |
+| 27 | Test and report | Verified | This report |
+
+## The review of the whole application
+
+The review agent read the whole application once: **0 High, 0 Medium, 4 Low, no secret**. All four are fixed.
+
+| Finding | What could happen | Repair |
+| --- | --- | --- |
+| SEC-P8-01 | Requests refused before the rate limit (401, 403) were not counted, and each wrote log lines: a flood could fill the disk | nginx lets through 200 requests a second from one address; container logs stop at 50 MB each, a log file of the API at 50 MB |
+| SEC-P8-02 | Passwords sent at the same moment were all checked before the lock | One check at a time for a login |
+| SEC-P8-03 | The ZAP script could be green without a real scan | It fails when ZAP did not finish, saw nothing, or lost its session |
+| SEC-P8-04 | In CI, the Snyk and Sonar tokens were readable by every step of their job | Each token goes only to its own step; CI may only read the code |
+
+The API container now has the same protection as the one of nginx: it can write only its logs and `/tmp`, and has no special right.
+
+Earlier findings: all fixed, except three accepted limits.
+
+| Finding | Accepted limit |
+| --- | --- |
+| SEC-P5-01 | The daily clean-up of old rows (unused forecasts, login attempts, ended sessions after 7 days, undecided plans after 30 days) is not built |
+| SEC-P5-02 | The total of a warehouse that served a single station would show the forecast of that station; every warehouse serves at least 6 |
+| SEC-P7-01 | An edit that calculates a new plan counts in the limit of 120 requests a minute, not in the 6 new plans a minute |
+
+## Two limits added in this build
+
+- **A blocked query** is stopped by PostgreSQL after 10 s, the wait for a lock included, and its connection is free again (`database-time-limit.e2e-spec.ts`: a page and a plan that wait for a locked table).
+- **A plan too large for the memory** ends only its own worker thread: the answer is ERR-PLAN-03, and the health check still answers (`plans-worker.e2e-spec.ts`). The limit is 128 MB; a plan of 100 stations needs 16 MB, one of 300 stations 24 MB (`pnpm --filter @venzini/api perf:memory`).
+
+## The full ZAP scan
+
+ZAP 2.17.1 attacks a throwaway copy of Venzini on a GitHub machine, through nginx on HTTPS: the pages and the API, without a login and as each of the three roles. The rate limits stay on, so it sends one request every 0.6 s.
+
+### First scan, not complete
+
+Run [52521971733](https://github.com/midozouari/venzini/actions/runs/52521971733), commit 6a0c06e, before the repairs of SEC-P8-01 to 04. Its reports are kept with the run.
+
+| Part | Without login | Manager | Dispatcher | Admin |
+| --- | --- | --- | --- | --- |
+| Pages | Complete | Stopped at 40 min | Complete | Stopped at 40 min |
+| A plan and its edits, decisions, limits | Complete | Complete | Complete | Complete |
+| Network, forecasts, history, resources, trips | Stopped at 40 min | Stopped at 40 min | Stopped at 40 min | Stopped at 40 min |
+| Users, stations, reference, health, me | Stopped at 40 min | Stopped at 40 min | Stopped at 40 min | Stopped at 40 min |
+| New plan | Not scanned | Stopped at 40 min | Not scanned | Not scanned |
+
+"Stopped" means that our own time limit ended the attacks before every rule had run. The job was green all the same; now it fails.
+
+In every part the session was still valid at the end, the health check answered 200, and no answer was a 5xx.
+
+| Level | Rule | Finding | What it is |
+| --- | --- | --- | --- |
+| **High** (medium confidence) | 40018 SQL Injection | `POST /auth/login`, once, without login | **False alarm.** ZAP sends a true and a false condition and compares the answers. It got 401 and 429, because its second try was over our 10 logins a minute. Without the limit both get the same 401 (`security-attacks.e2e-spec.ts`, "the pair of ZAP rule 40018 on the login"), and the login uses no SQL text of ours |
+| Information | 10111 Authentication Request Identified | `/auth/login`, `/users` | ZAP has recognised the login. Nothing to repair |
+| Information | 10027 Suspicious Comments | The JavaScript file of the pages | **False alarm:** the letters "DB" next to a web address inside a library, not a comment |
+| Information | 10109 Modern Web Application | The pages | Says that the pages need JavaScript |
+| Information | 10015 Cache-control | The pages and some answers of the API | The pages answer `no-store`. **The API sent no such header**, so the browser could keep an answer after the logout, for example the list of accounts. Repaired: nginx now adds `no-store` to every answer of the API (`outside.spec.ts`, "the API: every security header once") |
+| Information | 10104 User Agent Fuzzer | The start page and the plans | The answer differs with another browser name. For information |
+| Information | 10024 Sensitive Information in URL | `GET /decisions?user=…` | The word "user" is the name of a filter of the history. ZAP looks for that word; the value is a user's name or ID, never a password |
+
+### Second scan, complete
+
+Run [52531343620](https://github.com/midozouari/venzini/actions/runs/52531343620), with every repair, all 21 parts, new plans as each role, and 2 hours at most for each part. The login has a part of its own, slow enough for its limit. **Its results are read in Build 6.**
