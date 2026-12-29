@@ -179,10 +179,14 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Closed in P8-T2.** The demo test "edit a delivery window" failed once in P8-T1 and once in P8-T2 (Edge). Cause of the P8-T2 failure (the P8-T1 one left no trace), in the test only: it asked for the Stations page right after the click on "Log in"; when the login page made its own jump to `/network` a few milliseconds later, the test stayed on the network page. It now waits for that jump, as the other tests do (30 of 30 repeats passed). The screen was right.
 
-**Open for Phase 8, task: find the cause (P4-T5, P5-T3, P5-T8).** E2E on Firefox is sometimes slow or flaky:
+**Closed in P8-T4 (P4-T5, P5-T3, P5-T8): the cause is not Firefox.** In the 60 CI runs of December 2026 the Firefox tests always took 165 to 218 s. The three slow runs lost 821, 775 and 649 s in the step before them, where `apt` downloads system libraries (28 Dec 2026: 274 s in the step that installs the browser). GitHub's machine already has these libraries, so CI no longer downloads them. The station picker timed out once and never again. E2E on Firefox was sometimes slow or flaky:
 - the forecast-screen test timed out waiting for the station picker search box once (Dec 2026), and passed 5 of 5 on rerun;
 - about 17 minutes instead of the usual 3–4 on 23 Dec 2026 (P5-T3, pull request #22), and passed;
 - 14 min 40 s on 24 Dec 2026 (P5-T8 review fixes, commit 3a6f636), the third slow run, with the web app unchanged, and passed.
+
+**Known limit of v1 (P8-T3, Entry 136): no first administrator without the demo data.** With `SEED_ON_START=false` the database starts empty, so nobody can log in, and no page or command makes the first account. A real installation would need one, for example a command that asks for a login and a password.
+
+**Open, small (P8-T4).** The switches made of buttons ("Fuel type", "Network / By warehouse", the tanker filter) are read as radio buttons, but the arrow keys don't move between them; Tab and Enter do. Every action has a keyboard path, so AC-18 passes.
 
 **Closed in P6-T5, Build 3b (`plans-races.e2e-spec.ts`).** (P4-T3) Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).
 

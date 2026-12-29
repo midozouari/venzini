@@ -92,6 +92,7 @@ docker compose up -d --build --wait web
 - **https://localhost:8443** is the same Venzini over HTTPS. The browser shows a warning, because the certificate was made on your own computer and nobody else has signed it: choose "Advanced", then "Continue to localhost". Do not install the certificate in Windows.
 - Both addresses answer on this computer only.
 - **Demo accounts** exist only when `.env` says `SEED_ON_START=true` (as `.env.example` does) and the database was empty. Never use it on a real server.
+- **Known limit of version 1:** without the demo data there is no first administrator. The database starts empty, and no page or command makes the first account yet.
 - It uses the same database as `pnpm db:up`, so what you do here is there too.
 
 ### Start the real Venzini for development
@@ -205,27 +206,29 @@ It takes about 10 minutes. The video is saved as `demo-output/venzini-demo.mp4`;
 
 ## 6. Tests and checks
 
-| Command                                                                      | What it does                                                                                                                                                    |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm lint`                                                                  | Checks the code for mistakes and banned patterns.                                                                                                               |
-| `pnpm format:check`                                                          | Checks that every file is formatted the same way (Prettier). `pnpm format` fixes it.                                                                            |
-| `pnpm typecheck`                                                             | Checks that the TypeScript types are consistent.                                                                                                                |
-| `pnpm test`                                                                  | Runs the unit tests (Vitest): API contracts, sample data, the mock API, formats and screen logic.                                                               |
-| `pnpm build`                                                                 | Builds the real web app into `apps/web/dist/`. `pnpm build:demo` builds the demo into `apps/web/dist-demo/`.                                                    |
-| `pnpm size`                                                                  | After a build: checks that no page loads more than 250 kB of gzipped code (NFR-02). See below.                                                                  |
-| `pnpm --filter @venzini/e2e exec playwright install chromium firefox msedge` | One-time setup: downloads the browsers for the end-to-end tests.                                                                                                |
-| `pnpm e2e`                                                                   | Runs the end-to-end tests (Playwright) of the demo in Chrome, Firefox and Edge at 1366×768. Builds and starts the demo itself.                                  |
-| `pnpm e2e:real`                                                              | Browser tests on the real API, in Chrome. Needs `pnpm db:up`. Each test file gets its own API and its own tables in `venzini_test`: your data is never touched. |
+| Command                                                                      | What it does                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`                                                                  | Checks the code for mistakes and banned patterns.                                                                                                                                                                                                   |
+| `pnpm format:check`                                                          | Checks that every file is formatted the same way (Prettier). `pnpm format` fixes it.                                                                                                                                                                |
+| `pnpm typecheck`                                                             | Checks that the TypeScript types are consistent.                                                                                                                                                                                                    |
+| `pnpm test`                                                                  | Runs the unit tests (Vitest): API contracts, sample data, the mock API, formats and screen logic.                                                                                                                                                   |
+| `pnpm build`                                                                 | Builds the real web app into `apps/web/dist/`. `pnpm build:demo` builds the demo into `apps/web/dist-demo/`.                                                                                                                                        |
+| `pnpm size`                                                                  | After a build: checks that no page loads more than 250 kB of gzipped code (NFR-02). See below.                                                                                                                                                      |
+| `pnpm --filter @venzini/e2e exec playwright install chromium firefox msedge` | One-time setup: downloads the browsers for the end-to-end tests.                                                                                                                                                                                    |
+| `pnpm e2e`                                                                   | Runs the end-to-end tests (Playwright) of the demo in Chrome, Firefox and Edge at 1366×768. Builds and starts the demo itself.                                                                                                                      |
+| `pnpm e2e:real`                                                              | Browser tests on the real API, in Chrome, Firefox and Edge (about 16 minutes; one browser: add `--project=chromium`). Needs `pnpm db:up`. Each test has its own API and its own copy of the database, removed after it: your data is never touched. |
+| `pnpm e2e:real --project=chromium --headed --workers=1`                      | The same, in a browser you can watch. Add the name of a file, for example `plan.spec`, to see only that part.                                                                                                                                       |
+| `pnpm lighthouse`                                                            | Lighthouse on the login, network, planner and history pages: accessibility must reach 95; the other scores are shown. Needs `pnpm db:up`. The reports are in `e2e/test-results/lighthouse`.                                                         |
 
 The end-to-end suite clicks through every screen and use case for each role (AC-21) and checks every error state. It also runs automatic accessibility checks (axe-core, WCAG 2.1 AA) on every screen and dialog.
 
 **Page size (NFR-02).** Each page loads only when you open it (route-based code splitting).
 
-- `pnpm size` lists, for each page, the gzipped JavaScript and CSS the page needs before it appears. Every page is below 250 kB; the largest is the delivery planner, at about 237 kB.
-- **How the budget is read:** the map library Leaflet (about 46 kB gzipped) loads _after_ the page appears, on the network overview and the delivery planner, so it is **not counted** in the 250 kB. `pnpm size` lists it separately. With Leaflet, the planner page totals about **285 kB**.
+- `pnpm size` lists, for each page, the gzipped JavaScript and CSS the page needs before it appears. Every page is below 250 kB; the largest is the delivery planner, at about 242 kB.
+- **How the budget is read:** the map library Leaflet (about 46 kB gzipped) loads _after_ the page appears, on the network overview and the delivery planner, so it is **not counted** in the 250 kB. `pnpm size` lists it separately. With Leaflet, the planner page totals about **290 kB**.
 - The **mock API** (Mock Service Worker plus all the sample data, about 196 kB gzipped) is only in the demo build.
 
-The same checks run automatically on GitHub on every pull request into `main` and every push to `main` ([.github/workflows/ci.yml](.github/workflows/ci.yml)), as two jobs: **Web** (the checks above) and **API** (the backend's checks and tests, section 7).
+The same checks run automatically on GitHub on every pull request into `main` and every push to `main` ([.github/workflows/ci.yml](.github/workflows/ci.yml)), in several jobs: **Web** (the checks above), **API** (the backend's checks and tests, section 7), **E2E** (the browser tests on the real API, one job per browser, and Lighthouse), **Demo** (the demo in Chrome), **Docker** (the containers) and **Security**. Before a release, run the demo in the three browsers by hand: on GitHub, Actions → CI → Run workflow.
 
 ## 7. Backend (v1 API, in progress)
 

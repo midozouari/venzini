@@ -16,7 +16,7 @@ The test and quality plan of the Venzini v1 backend, used by the review agent **
 | Snyk                    | SAST and dependencies                   | Phase 3           |
 | OWASP ZAP               | DAST: baseline scan / full scan         | Phase 3 / Phase 8 |
 | k6                      | Load, stress, spike and soak tests      | Phase 8           |
-| Lighthouse CI           | Front-end quality                       | Phase 8           |
+| Lighthouse CI           | Front-end quality                       | now               |
 
 ## Techniques
 

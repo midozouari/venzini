@@ -4520,5 +4520,55 @@ Entry 135 – Phase 8, B3: containers
   ```
 
 * What Claude Code gave back (1–2 lines): one command (`docker compose up -d --build --wait web`) starts the whole Venzini behind nginx, on http://localhost:8080 and https://localhost:8443, with a strict page policy, demo accounts only when asked, versions pinned, and a new CI job "Docker" that builds and tests it from outside.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted Build 3 with its six deviations; the limit "no first administrator without demo data" goes to the backlog and the README as a known limit of v1; asked for Build 4.
 * How I verified it (tests, manual trace, diff): lint, format:check, typecheck (one import of a new test fixed after its first run), unit tests, test:api, test:cov, knip, build, check:same, the browser tests on the real API, on the containers and on the demo; every page and dialog opened under the page policy; the secret values of `.env` searched in every layer of the four images; a start from a new folder holding only the files of Git, with an empty database and no build cache; the nginx settings broken on purpose on this computer: the command of the Docker job failed, and passed again once they were put back.
+
+
+Entry 136 – Phase 8, B4: browser tests
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-8-connect (last commit 7387e4f). Follow rule 6 of CLAUDE.md. Check that the tree is clean; if not, STOP and tell me. Read docs/phase-8-plan.md first (sections 3.3 item 26, 6, 8), then e2e/real/fixtures.ts and the lists of the tests that exist, then only the files this build needs.
+
+  Build 3 is accepted with its six deviations: mark them approved. The limit "no first administrator without demo data" goes to the backlog as a known limit of v1, and in the README. Log this as Entry 136 (append only; fill the "accepted" line of Entry 135).
+
+  DIRECT BUILD of B4 only: "Browser tests" (P8-T4).
+
+  ORDER
+  1. The base of section 6.4: each test has its own copy of the database and its own API process, removed after the test, also when the test fails.
+  2. Table 6.1: UC-01 to UC-11 on the real API, with the right role, the refusals included. Build on the 28 tests of Build 2, don't write them twice.
+  3. Table 6.2: every hole marked B4. Then TC-SCAL-01 and TC-OBS-01 of 6.3.
+  4. Accessibility on the real API: axe on every page and dialog, the keyboard only for UC-03 to UC-07, grayscale.
+  5. Three browsers here and in CI. Item 26 (Firefox): one hour at most, then a limit with the evidence.
+  6. Lighthouse CI on the login, network, planner and history pages.
+  7. The CI changes: the API tests run once and not twice, with the proof that no test is lost; the demo suite in Chrome only on each change, in the three browsers by hand before the release (answer 3).
+
+  POINTS I WILL CHECK
+  - The two tables 6.1 and 6.2, filled: each use case and each acceptance criterion with the name of its test. Nothing marked done without a test.
+  - Page = answer: the numbers on the screen are compared with the answer of the API, and some with the database, not only "something is shown".
+  - The scenarios SC-02, SC-03, SC-06 and SC-07 are really used in the browser.
+  - After each test that changes something, the test reloads the page and finds the change again.
+  - Five tests, each proven able to fail: break the product on purpose, see it red, put it back. Say which ones.
+  - Every page × every role, by the menu and by typing the address.
+  - The full real suite 3 times in a row in the three browsers: how many tests failed, and why. A test is never repeated in silence: a retry is counted and reported.
+  - No fixed waiting time in a test, and no test that needs another one.
+  - The time of the suite per browser here and in CI, and of the whole CI. If CI goes over 15 minutes, tell me what you propose.
+  - Every bug of the product that the tests find: what it was, and its fix. A big one: STOP and tell me.
+  - Lighthouse: accessibility at least 95 on the four pages, and the other scores as they are.
+  - check:same is identical, and nothing is left on the computer after the tests: no database, no process, no container.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the commit.
+
+  THEN run lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same, the real suite in three browsers, the demo suite in three browsers and the container tests, with nothing else running, and gitleaks on the staged files.
+  - If everything passes: commit in logical commits (no AI attribution), push, and watch the checks of PR 31.
+  - If the approved plan has to change, or a failure is not small and clear: STOP before committing and tell me.
+
+  Report: the two tables, each point above with its proof, test counts, commits, the CI result and its time, new deviations, and anything done differently. At the end, the command to watch the tests play in a visible browser.
+
+  Notify me on my phone only when everything is finished, checks included, or when you stop or need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): 78 browser tests on the real API, each with its own copy of the database and its own API process, in Chrome, Firefox and Edge; the 11 use cases and every hole "B4" of the plan filled; accessibility tests, Lighthouse on four pages, and a CI that runs the API tests once. The tests found four small bugs of the product, all fixed.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same; the real suite 3 times in a row in three browsers without a failure or a retry; the demo suite in three browsers; the container tests; Lighthouse; five parts of the product broken on purpose, each seen by its test, then put back (same checksums); the API tests compared name by name with those of the coverage run (none missing).

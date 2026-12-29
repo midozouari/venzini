@@ -128,7 +128,7 @@ Size: S under 30 minutes, M about an hour, L more. **You decide; nothing is clos
 
 | # | Item | Without it | Size | Proposal |
 | --- | --- | --- | --- | --- |
-| 26 | Firefox slow or flaky | A red or a 17-minute check for no reason | M | **B4**, one hour at most; then a limit with the evidence |
+| 26 | Firefox slow or flaky | A red or a 17-minute check for no reason | M | **B4: cause found.** Firefox is not slow: in 60 CI runs its tests always took 165 to 218 s. The lost time (821, 775 and 649 s) was `apt` downloading system libraries that the machine already has; CI no longer does it |
 | 27 | QA-P3-01, start-up path | A start-up fault is found late | S | **B3**: the Docker job starts the real thing; a unit test for `getConfig` |
 | 28 | QA-P3-02, defensive branches | Three lines without a test | S | **B6** |
 | 29 | QA-P4-03, one error message | One line without a test | S | **B1** |
@@ -252,45 +252,45 @@ They come from the security design approved at the start of Phase 3 (SDD 6.1, 5.
 
 ### 6.1 Use cases
 
-All 11 use cases have a test on the mock (`e2e/AC-21.md`), and **none in a browser on the real API**. Seven API test files follow a use case without a browser. B4 fills the last column.
+All 11 use cases have a test on the mock (`e2e/AC-21.md`) and, since B4, **in a browser on the real API** (`e2e/real/<name>.spec.ts`, in Chrome, Firefox and Edge). The last column gives the file, then the beginning of the name of the test.
 
 | Use case | Role | Mock, browser | Real API, no browser | Real API, browser |
 | --- | --- | --- | --- | --- |
-| UC-01 Log in | all | `login` | `auth-login`, `auth-session` | B4 |
-| UC-02 Upload resources | dispatcher | `resources` | `uc-02` | B4 |
-| UC-03 Monitor network | manager | `network` | `uc-03-04` | B4 |
-| UC-04 Station forecast | manager; dispatcher: totals | `forecast` | `uc-03-04` | B4 |
-| UC-05 Generate plan | manager | `planner` | `uc-05` | B4 |
-| UC-06 Edit | manager | `planner` | `uc-06` | B4 |
-| UC-07 Approve | manager | `approvals` | `uc-07` | B4 |
-| UC-08 History | all | `history` | `uc-08` | B4 |
-| UC-09 Users | admin | `admin` | `users` | B4 |
-| UC-10 Trips | dispatcher | `resources` | `uc-10` | B4 |
-| UC-11 Stations | manager, admin | `admin` | `stations` | B4 |
+| UC-01 Log in | all | `login` | `auth-login`, `auth-session` | `access`: the first page and the menu of each role; a deactivated account and an unknown one. `login-refused`: 5 wrong passwords, too many tries. `session`: reload, logout, expiry, two tabs |
+| UC-02 Upload resources | dispatcher | `resources` | `uc-02` | `resources`: the dispatcher saves tankers, drivers and stock; a day decided meanwhile. Refused to the manager: `read-only`: the resources saved by the dispatcher |
+| UC-03 Monitor network | manager | `network` | `uc-03-04` | `network`: the page shows the answer of the API. `growth`: one marker per active station. `keyboard`: UC-03. Refused to the others: `access`: every address typed |
+| UC-04 Station forecast | manager; dispatcher: totals | `forecast` | `uc-03-04` | `forecast`: 7 days of a station; totals; the dispatcher sees the totals of the warehouses and never one of a station. `keyboard`: UC-04 |
+| UC-05 Generate plan | manager | `planner` | `uc-05` | `plan`: the page shows the plan of the API. `planner`: a double click makes one plan. `shortage`: SC-02 and SC-03. `keyboard`: UC-05 and UC-06 |
+| UC-06 Edit | manager | `planner` | `uc-06` | `plan`: dragged onto a full tanker; onto a tanker of another warehouse; the exact maximum. `planner`: reorder, move and reset; a quantity. `keyboard`: UC-05 and UC-06 |
+| UC-07 Approve | manager | `approvals` | `uc-07` | `decide`: one approval, then the rest; reject all; the dispatcher and the admin cannot decide. `approvals`: approve, reject with new resources. `two-managers`: both tests. `keyboard`: UC-07 |
+| UC-08 History | all | `history` | `uc-08` | `decide`: sara.m, karim.b and nadia.a read the history (three tests); the entry of an edited delivery |
+| UC-09 Users | admin | `admin` | `users` | `admin`: users: create, change, new password, deactivate, reactivate. Refused to the others: `access`: every address typed |
+| UC-10 Trips | dispatcher | `resources` | `uc-10` | `resources`: trips: departure, return and cancellation. Refused to the manager: `read-only`: the trips of the page |
+| UC-11 Stations | manager, admin | `admin` | `stations` | `admin`: stations (manager). `growth`: TC-SCAL-01 (admin) |
 
 ### 6.2 Acceptance criteria
 
 | AC | Tested today by | Hole to fill |
 | --- | --- | --- |
-| AC-01 Access | `security-matrix` (API), mock role tests | Every page × every role on the real API (B4) |
-| AC-02 Resources | `resources-*`, `uc-02` | Browser (B4) |
-| AC-03 Network | `network` | Browser: markers = active stations (B4) |
-| AC-04 Forecast | `forecasts`, `forecast-totals` | Browser: page = answer (B4) |
-| AC-05 Uncertain | TC-AI-02, unit | The flag on three pages, on SC-06 and SC-07 (B4) |
-| AC-06 Risk | TC-AI-02 | None |
+| AC-01 Access | `security-matrix` (API), mock role tests | Done: `access`: "every address typed, and the API behind it" and "every page of the menu", for each of the three roles; "without a login" |
+| AC-02 Resources | `resources-*`, `uc-02` | Done: `resources`: "the dispatcher saves…"; `read-only`: "the resources saved by the dispatcher…" |
+| AC-03 Network | `network` | Done: `growth`: "one marker per active station…", compared with the database, also after a station is closed |
+| AC-04 Forecast | `forecasts`, `forecast-totals` | Done: `forecast`: "7 days of a station…" and "totals…", compared with the API and the database |
+| AC-05 Uncertain | TC-AI-02, unit | Done: `uncertain`: "the flag on the forecast, the plan and the approvals", once on SC-06 and once on SC-07; "a station without sales…" |
+| AC-06 Risk | TC-AI-02 | None. Also in the browser: `uncertain`: "23 h is high, 24 h and 72 h are medium, 73 h is low" (SC-07) |
 | AC-07 Explanations | TC-AI-04b, 04c | None |
 | AC-08 Constraints | TC-AI-03, 100 plans | None |
-| AC-09 Shortages | TC-AI-03, SC-03 | SC-02 and SC-03 in the browser (B4) |
-| AC-10 Map and edits | `plan-edits`, `uc-06` | Drag, keyboard and reset in the browser (B4); speed (B5) |
-| AC-11 Quantities | `plan-quantities` | Maximum and maximum + 1 L on the page (B4) |
-| AC-12 Risk analysis | TC-AI-04 | One risk and one "no risk" on the page (B4) |
-| AC-13 Overload | `decisions`, 1 L | Buttons disabled on the page (B4) |
-| AC-14 Approval | `decisions`, `plan-rejections` | Browser (B4) |
-| AC-15 History | `history`, `decision-log*` | Browser, three roles (B4) |
+| AC-09 Shortages | TC-AI-03, SC-03 | Done: `shortage`: "the least urgent station is left out…" (SC-02), "no plan and the reason…" (SC-03) |
+| AC-10 Map and edits | `plan-edits`, `uc-06` | Done: `plan`: "dragged onto a full tanker…, then reset"; `keyboard`: "UC-05 and UC-06…" (drag by keyboard); `planner`: "reorder, move and reset". Speed: B5 |
+| AC-11 Quantities | `plan-quantities` | Done: `plan`: "the exact maximum is accepted and 1 L more is refused", for the tanker, the tank and the warehouse |
+| AC-12 Risk analysis | TC-AI-04 | Done: `plan`: "one edit without a risk and one with a risk, in the words of the API" |
+| AC-13 Overload | `decisions`, 1 L | Done: `plan`: "dragged onto a full tanker: overload, no approval on the page nor by the API…" |
+| AC-14 Approval | `decisions`, `plan-rejections` | Done: `decide`: "one approval, then the rest…", "reject all…"; `approvals`; `two-managers` |
+| AC-15 History | `history`, `decision-log*` | Done: `decide`: "sara.m / karim.b / nadia.a reads the history…", "the entry of an edited delivery…" |
 | AC-16 Cost | `cost-calculator`, `plan-view` | None |
 | AC-17 Speed | `perf:*`, API part only | TC-PERF-01 to 04 (B5) |
-| AC-18 Accessibility | axe on every screen, mock | Same on the real API; grayscale (TC-ACC-01); UC-03 to UC-07 with the keyboard only (B4) |
-| AC-19 Trips | `trips-*`, `uc-10` | Browser (B4) |
+| AC-18 Accessibility | axe on every screen, mock | Done: `a11y`: the eight "axe" tests (every page and dialog, no violation of any level), "TC-ACC-01: without colors…"; `keyboard`: the four tests, UC-03 to UC-07; Lighthouse: 100 on four pages |
+| AC-19 Trips | `trips-*`, `uc-10` | Done: `resources`: "trips: departure, return and cancellation…"; `approvals`; `read-only`: "the trips of the page…" |
 | AC-20 Same data, same result | seed tests, TC-REL-01 | None |
 | AC-21 MVP | the mock suite | Your signature and the recording (Q6) |
 
@@ -302,9 +302,9 @@ All 11 use cases have a test on the mock (`e2e/AC-21.md`), and **none in a brows
 | TC-USE-02 | Every sentence reviewed: under 25 words, no jargon | B6: a check of the lengths, and a list for you to read |
 | TC-AI-05 | 28 days: Venzini's plans against a simple rule | In no task and not in the backlog. It needs the final model: **Phase 9** (Q7) |
 | TC-PORT-01 | One command starts it on 3 systems | Windows (your laptop) and Linux (CI). **macOS: limit**, we have no machine for it |
-| TC-SCAL-01, TC-OBS-01 | A new station is planned without code; every action is logged | B4, one test each on the real API |
+| TC-SCAL-01, TC-OBS-01 | A new station is planned without code; every action is logged | Done: `growth`: "TC-SCAL-01…"; "TC-OBS-01…" (two tests) |
 | TC-MAINT-01 | A second engine passes the same tests | Phase 9's model is that proof |
-| TC-COMP-01 | Three browsers | B4 |
+| TC-COMP-01 | Three browsers | Done: the whole `e2e/real` suite in Chrome, Firefox and Edge |
 
 ### 6.4 Three browsers without disturbing each other
 
