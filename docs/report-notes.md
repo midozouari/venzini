@@ -269,12 +269,12 @@ The six choices of the decision history (Build 4b) are approved. The list and th
 - On each change, the real API suite runs in three browsers and the demo suite in Chrome only, because the demo is no longer the product.
 - A plan that takes too long or needs too much memory answers 422 ERR-PLAN-03 with a clear sentence, not an error 500. The routing worker may use 128 MB.
 - The speed tests run on GitHub with the containers held to fixed limits. 20 users stand for normal use and 100 for the extreme; no document gives a number.
-- The web coverage gate is the measured value (28% of lines), without the mock. It may rise, never fall.
+- The web coverage gate is the measured value (28% of lines), without the mock. It may rise, never fall. (Raised to the 70% of SDD 8.1 after Phase 8, Entry 141.)
 - The forecast clean-up, the final model numbers, the last long runs and the tag v1.0.0 wait until after Phase 9, so that v1.0.0 is tagged once.
 
 **Key numbers:**
 
-- Coverage: the **web app is at 28.1% of lines, against the 70% of SDD 8.1: this gate fails**. The API is at 98.52% of statements and 95.79% of branches (`docs/quality-report.md`; API from CI run 52535148029, on commit 455a1b5).
+- Coverage: the **web app is at 28.1% of lines, against the 70% of SDD 8.1: this gate fails** (90.7% after the coverage build that followed, Entry 141). The API is at 98.52% of statements and 95.79% of branches (`docs/quality-report.md`; API from CI run 52535148029, on commit 455a1b5).
 - Soak test, 20 users for 4 hours: 287,728 requests, 0 errors, 0 restarts, 95th percentile 183 ms (NFR-03). In the stress test the limit is about 30 requests a second, reached between 20 and 40 users (`docs/performance-report.md`).
 - Phase review: 0 blockers, 18 findings (3 should fix, 15 nice to have), verdict "Ready to merge", for commit 474f7ac (`docs/reviews/phase-8/phase-review.md`).
 
