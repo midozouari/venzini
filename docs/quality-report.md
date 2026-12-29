@@ -54,7 +54,7 @@ Istanbul, `pnpm test:cov`. The files are `coverage/coverage-summary.json` in eac
 | `features/network`, `features/dev`, `main.tsx` | 0% | | |
 
 - **Why:** the screens are tested by the 188 browser tests above, which open every page and dialog. Istanbul does not measure them, so how many lines they reach is **not known**.
-- **The gate:** 28% of lines and statements, 21% of branches (`apps/web/vitest.config.ts`), checked by `pnpm test:cov` and in CI. It stops a fall; it does not make the number good.
+- **The gate:** 28% of lines and statements, 21% of branches (`apps/web/vitest.config.ts`), checked by `pnpm test:cov` and in CI. It stops a fall; it does not make the number good. It is temporary: the next build raises it to 70%.
 - To reach 70%, about 770 more lines need a test: first the planner, the approvals and the network page. It is in the [backlog](backlog.md).
 
 ## Complexity

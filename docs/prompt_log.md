@@ -4702,5 +4702,20 @@ Entry 139 – Phase 8, B6: quality, documents and the phase review
   ```
 
 * What Claude Code gave back (1–2 lines): the results of the soak test and of the full ZAP scan in the reports, the failed ZAP part started again with a longer limit, the quality report with a gate on the web app, the usability sheets, an installation guide tried in a fresh clone, and the phase review with its fixes.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted. Both deviations approved; the 28% gate of the web app is temporary, the next build raises it to 70%.
 * How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:cov, knip, build and check:same once on this computer, gitleaks before each commit, the README followed in a fresh clone, and the checks of PR 31.
+
+
+Entry 140 – Phase 8: the merge
+
+* Prompt (exact):
+
+  ```text
+  merge
+
+  Both deviations are approved; the 28% gate is temporary, the next build raises it to 70%. The merge doesn't wait for the ZAP scan: item 26 stays open and the branch zap/manager-pages is not touched. After the merge, check that the checks on main are green, then tell me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the two approvals and the temporary gate written in the documents, then the merge of PR 31 into main. Item 26 stays open.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): the checks of PR 31 before the merge, and the checks on main after it.

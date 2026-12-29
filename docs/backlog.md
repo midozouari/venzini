@@ -192,13 +192,13 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Open, speed with many users (P8-T5, measured, not started).** The API reaches about 30 requests a second, between 20 and 40 users, because its processor is full; the database is not. With 40 users and more, a new plan or a change of a quantity can wait more than 10 s, since plans are calculated one at a time, and the seventh is refused with 429. With 20 users, an edit of a quantity can take more than 2 s, and the four budgets of SDD 5.10.1 are missed on the slower of two machines. To try: measure where the request thread spends its time, then a second API (the rate limits and the plan queue are in memory, so they would need a shared store) or two plans at a time. Numbers: `docs/performance-report.md`.
 
-**Open (P8-T7), the unit tests of the web app cover 28% of its lines;** SDD 8.1 asks for 70%. The gate holds the measured value. First: the planner, the approvals and the network page (`docs/quality-report.md`).
+**Open (P8-T7), the unit tests of the web app cover 28% of its lines;** SDD 8.1 asks for 70%. The gate holds the measured value for now: **the next build raises it to 70%** (Entry 140). First: the planner, the approvals and the network page (`docs/quality-report.md`).
 
 **Open, small (P8-T7), a sentence that can pass 25 words.** When a quantity can't be delivered, ERR-PLAN-03 lists every station and fuel with its reason, in one sentence (`fixedRefusalText`). With one station it can reach 33 words, with several more (QA-P8-03). The SRS fixes the beginning of the sentence; a list under it would be clearer.
 
 **Open, from the review of Phase 8 (`docs/reviews/phase-8/`), not blocking.** The other findings were fixed in P8-T7.
 
-- **QA-P8-01, the unit tests of the web app:** the item above. About 770 lines need a test, too many for the end of a phase.
+- **QA-P8-01, the unit tests of the web app:** the item above. About 770 lines need a test: the next build.
 - **CQ-P8-01, complex functions, for B7:** 19 functions of the web app are above 10, and 14 of them have grown since the MVP (`Planner` from 18 to 26). The numbers are now true. They are split after they have unit tests, so that nothing breaks unseen.
 - **QA-P8-06, scripts without a test:** `perf/report.mjs`, `.zap/full-report.mjs` and `.zap/full.sh` calculate reported numbers. They are not in the product, and to test them they must first be divided into functions. Before the last runs of Phase 9.
 - **SEC-P8-05, the rest:** the 90 newest log files are kept, 50 MB each at most. A flood for a long time could still push out older security events. They would need their own file; Venzini runs on one computer, so it can wait.

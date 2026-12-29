@@ -1,6 +1,6 @@
 # CLAUDE.md: working rules for Venzini
 
-Venzini is a fuel demand forecasting and delivery planning web platform. The MVP is built; the **v1 is built phase by phase, each on its own branch (Phases 1 to 7 ✅ merged; Phase 8 built, merged once the user says so; then B7, Phase 9 and the release)**.
+Venzini is a fuel demand forecasting and delivery planning web platform. The MVP is built; the **v1 is built phase by phase, each on its own branch (Phases 1 to 8 ✅ merged; then B7, Phase 9 and the release)**.
 
 ## Source documents (read before each step)
 
@@ -14,7 +14,7 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 
 - One frontend, two builds (P8-T2): `pnpm dev` / `pnpm build` = **the real API** (`VITE_USE_MOCKS=false`, the default, nothing of the mock inside); `pnpm dev:demo` / `pnpm build:demo` = **the demo**, answered by **Mock Service Worker** with fake fixtures, where nothing is saved and a reload resets the state. `pnpm e2e` tests the demo, `pnpm e2e:real` the real API (each test has its own database and API; the three browsers in CI, where the demo runs in Chrome only), `pnpm lighthouse` four pages with Lighthouse, `pnpm e2e:stack` the Docker containers (its own temporary stack).
 - `pnpm stack:up` starts everything in Docker: http://localhost:8080 and https://localhost:8443. nginx applies a strict page policy (`docker/web/nginx.conf`): no inline script, no `eval`, no `style="…"` in an HTML string (set `element.style` instead).
-- **v1 backend** in `apps/api`, built phase by phase (Phases 1 to 7 ✅ merged; Phase 8 built).
+- **v1 backend** in `apps/api`, built phase by phase (Phases 1 to 8 ✅ merged).
 - The mock handlers do no real calculations: they return scripted outcomes (SDD 7.1, 7.2).
 - Never implement (SRS §20): price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or stock; loading at another warehouse; split deliveries; mobile, live tracking or real integrations; FR-10; plan handover to drivers.
 
