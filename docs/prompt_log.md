@@ -4762,5 +4762,20 @@ Entry 141 – The unit tests of the web app reach the 70% of SDD 8.1
   ```
 
 * What Claude Code gave back (1–2 lines): 119 new unit tests for every screen, the shell and the session, from 28.1% to 90.7% of lines; the gate at 70% of lines, 89% of statements and 85% of branches, and the documents updated. No bug found in the product.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted, after my own review of PR 35.
 * How I verified it (tests, manual trace, diff): eight breaks made on purpose in the product, each caught by the right test; lint, format:check, typecheck, unit tests, test:cov of the web app, knip, build and check:same once on this computer, gitleaks before each commit, and the checks of the pull request.
+
+
+Entry 142 – The unit tests of the web app: the merge
+
+* Prompt (exact):
+
+  ```text
+  merge
+
+  After the merge, check that the checks on main are green, then tell me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the merge of PR 35 into main, and the result of the checks on main.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): the checks of PR 35 before the merge, and the checks on main after it.
