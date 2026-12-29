@@ -6,7 +6,6 @@ import { expect, it } from 'vitest';
 import { DATABASE_LIMITS } from '../../src/core/prisma/prisma.service';
 import { FixedClock } from '../../src/testing/fixed-clock';
 import { useApiSuite } from '../support/api-suite';
-import { holdDayLock } from '../support/day-lock';
 import { DAY, planCalls } from '../support/plan-suite';
 
 const logLines: string[] = [];
@@ -20,7 +19,7 @@ async function timed<T>(ask: () => PromiseLike<T>) {
   return { res, ms: performance.now() - start };
 }
 
-it('a locked table and a locked day: both are stopped at the limit, then everything works', async () => {
+it('a plan and a page that wait for a locked table: both are stopped at the limit, then everything works', async () => {
   const cookie = await suite.loginAs('manager');
   const network = () => suite.http().get('/api/v1/network').set('Cookie', cookie);
   expect((await network()).status).toBe(200);
@@ -28,11 +27,12 @@ it('a locked table and a locked day: both are stopped at the limit, then everyth
 
   const holder = new Client({ connectionString: suite.schema.ownerUrl });
   await holder.connect();
-  const day = await holdDayLock(suite.schema.ownerUrl, DAY);
-  // The plan first: it reads the stations, then waits for its day.
+  // Tables of this schema, never the lock of a day: the other test files share it.
+  await holder.query('BEGIN');
+  await holder.query(`LOCK TABLE ${suite.schema.name}.plan IN EXCLUSIVE MODE`);
+  // The plan first: it reads the stations and calculates, then waits to be stored.
   const plan = timed(() => post(DAY));
   await new Promise((r) => setTimeout(r, 4_000));
-  await holder.query('BEGIN');
   await holder.query(`LOCK TABLE ${suite.schema.name}.station IN ACCESS EXCLUSIVE MODE`);
   const read = timed(network);
   try {
@@ -59,7 +59,6 @@ it('a locked table and a locked day: both are stopped at the limit, then everyth
   } finally {
     await holder.query('ROLLBACK');
     await holder.end();
-    await day.release();
   }
   expect((await network()).status).toBe(200);
   expect(await everyRow()).toEqual(rows);

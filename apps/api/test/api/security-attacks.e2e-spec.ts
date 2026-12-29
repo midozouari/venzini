@@ -331,6 +331,28 @@ describe('A03 SQL injection: the login', () => {
   );
 });
 
+describe('the pair of ZAP rule 40018 on the login: a true and a false condition', () => {
+  // An injection would answer them differently. ZAP saw 401 and 429: its second try was the 11th in a minute.
+  it('both are only unknown logins, whatever comes before the condition', async () => {
+    for (const start of ['SInKUydW', 'karim.b', '']) {
+      resetRateLimits(app);
+      const answers = [];
+      for (const condition of ["'1'='1", "'1'='2"]) {
+        const login = `${start}' AND ${condition}' -- `;
+        const res = await http()
+          .post('/api/v1/auth/login')
+          .set(CSRF)
+          .send({ login, password: 'x' });
+        answers.push([res.status, res.body]);
+      }
+      expect(answers).toEqual([
+        [401, BAD_LOGIN],
+        [401, BAD_LOGIN],
+      ]);
+    }
+  });
+});
+
 describe('a NUL character in any text of a request (SEC-P6-05)', () => {
   /** Every text of the request, in the body and in the query, with the request that carries a NUL there. */
   const withNul = (base: RouteCase): [string, RouteCase][] => [
