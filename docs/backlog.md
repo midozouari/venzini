@@ -186,6 +186,8 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Known limit of v1 (P8-T3, Entry 136): no first administrator without the demo data.** With `SEED_ON_START=false` the database starts empty, so nobody can log in, and no page or command makes the first account. A real installation would need one, for example a command that asks for a login and a password.
 
+**Open for B5 (P8-T4): two answers ERR-SYS-01 when a plan was made on a very slow computer.** On 29 Dec 2026 the laptop ran on its battery, with three browsers and up to six APIs at once: everything was 2 to 6 times slower, a plan took 4 to 12 s, and 2 of about 150 plans got a 500 instead of a plan. Nothing was stored, and the page offers to try again. Not seen at normal speed (more than 1,600 tests), nor in 24 new tries on the battery, so the cause is not known. Look at the limits of the database pool and of the transactions with the load tests. A failed browser test now keeps the errors of its API.
+
 **Open, small (P8-T4).** The switches made of buttons ("Fuel type", "Network / By warehouse", the tanker filter) are read as radio buttons, but the arrow keys don't move between them; Tab and Enter do. Every action has a keyboard path, so AC-18 passes.
 
 **Closed in P6-T5, Build 3b (`plans-races.e2e-spec.ts`).** (P4-T3) Plan generation (8 s limit) must take the day lock only while writing its result, not while computing, or a resources save waiting behind it hits Prisma's 5 s transaction timeout (P2028 → 500).

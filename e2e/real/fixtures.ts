@@ -36,7 +36,7 @@ export const test = base.extend<{ scenario: string; venzini: Venzini }, { apis: 
     { scope: 'worker', timeout: 60_000 },
   ],
   venzini: [
-    async ({ apis, scenario }, use) => {
+    async ({ apis, scenario }, use, info) => {
       const api = await apis.take(scenario);
       const web = await serve(api.port);
       await use({
@@ -47,6 +47,16 @@ export const test = base.extend<{ scenario: string; venzini: Venzini }, { apis: 
         sql: (text) => apis.ask(api.port, { do: 'sql', text }),
         logs: () => apis.ask(api.port, { do: 'logs' }),
       });
+      // A failed test keeps what the API said about its own errors.
+      if (info.status !== info.expectedStatus) {
+        const errors = (await apis.ask(api.port, { do: 'logs' })).filter(
+          (l) => l.level === 'error' || l.level === 'fatal',
+        );
+        await info.attach('api-errors', {
+          body: JSON.stringify(errors, null, 1),
+          contentType: 'text/plain',
+        });
+      }
       await web.close();
       await apis.close(api);
     },
