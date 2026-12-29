@@ -414,3 +414,18 @@ Counted on 5865dec: the unit and API tests by running them today, the browser te
 | Reported | 1,857 | **1,790** |
 
 Both lines come from the CI logs of the two commits. From now on every report gives the unit tests of the product (1,790 today) and names the 84 others apart.
+
+## Progress
+
+Build 5, 29 December 2026, from 12:53. Removed before the last commit.
+
+- [x] Required checks: Docker and Demo (chromium) added to the rule "Protect main".
+- [x] 1. The keyboard drag: cause found and fixed, with a test.
+- [x] 2. Items 13 and 14, and the slow plan.
+- [x] 3. k6 scripts, docker-compose.perf.yml, Speed workflow; smoke test on the laptop.
+- [ ] 4. Load, stress, spike, twice (branch perf/short, run 52521956370).
+- [ ] 5. TC-PERF-01 to 04 (branch perf/checks).
+- [ ] 6. Full ZAP scan (branch zap/full, run 52521971733).
+- [ ] 7. Snyk, Git history, security review (running).
+- [ ] 8. The two reports.
+- [ ] 9. Soak test, last (branch perf/soak).
