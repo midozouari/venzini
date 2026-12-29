@@ -78,10 +78,12 @@ test('a quantity: over the limit, API stopped, then saved', async ({ page, venzi
   await page.goto(`/planner?station=${stop.station_id}`);
   const quantity = stop.quantities.find((q) => q.final_l > 1000)!;
   const box = page.getByRole('dialog').getByLabel('Litres');
-  await page
-    .getByRole('button', { name: new RegExp(`^Edit quantity .*${stop.station_id}`) })
-    .first()
-    .click();
+  const openQuantity = () =>
+    page
+      .getByRole('button', { name: new RegExp(`^Edit quantity .*${stop.station_id}`) })
+      .first()
+      .click();
+  await openQuantity();
   await expect(page.getByRole('dialog').getByText(/^Max/)).toBeVisible();
   await box.fill('999999');
   await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
@@ -94,7 +96,13 @@ test('a quantity: over the limit, API stopped, then saved', async ({ page, venzi
     'Venzini could not be reached. Please try again.',
   );
   await expect(box).toHaveValue(less);
+  // Closed: its refusal does not stay on the page.
+  await page.getByRole('dialog').getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await venzini.startApi();
+  await openQuantity();
+  await box.fill(less);
   await page.getByRole('button', { name: 'Save quantity' }).click();
   await expect(page.getByText(/New optimal plan made with the changed quantity/)).toBeVisible();
   await page.reload();

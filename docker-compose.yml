@@ -89,7 +89,7 @@ services:
       # P8-T3: only nginx (web) reaches this container, and it overwrites X-Forwarded-For.
       TRUSTED_PROXIES: 1
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      # SDD 6.3: log files in the api-logs volume (rotated daily, 90 kept).
+      # SDD 6.3: log files in the api-logs volume (a new one each day or 50 MB, the newest 90 kept).
       LOG_FILE_DIR: /app/logs
       # SDD 5.6.6: adapters behind IF-WEATHER, IF-EVENTS and IF-DIST (only "simulated" in v1).
       PROVIDER_WEATHER: ${PROVIDER_WEATHER:-simulated}

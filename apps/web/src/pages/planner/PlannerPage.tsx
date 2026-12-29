@@ -104,7 +104,7 @@ export function PlannerPage() {
 
 type Notice = { tone: 'alert' | 'status'; text: string } | null;
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (18)
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 26)
 function Planner({
   day,
   view: base,
@@ -442,7 +442,10 @@ function Planner({
           fuel={quantity.fuel}
           saving={pending}
           error={quantityError}
-          onClose={() => setQuantity(null)}
+          onClose={() => {
+            setQuantity(null);
+            setNotice(null);
+          }}
           onSave={(e) => {
             setQuantityError(null);
             run(e, () => {

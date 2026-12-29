@@ -1,7 +1,11 @@
 import type { IncomingMessage } from 'node:http';
+import { once, type EventEmitter } from 'node:events';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
-import { REDACT_PATHS, routeOf } from './logging.module';
+import { logFile, REDACT_PATHS, routeOf } from './logging.module';
 
 function request(fields: Record<string, unknown>): IncomingMessage {
   return fields as unknown as IncomingMessage;
@@ -72,5 +76,30 @@ describe('REDACT_PATHS (NFR-25)', () => {
         '*.headers["set-cookie"]',
       ]),
     );
+  });
+});
+
+describe('the log files (SDD 5.5.5, SEC-P8-05)', () => {
+  it('the newest 90 stay, and the files of an earlier start count too', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'venzini-logs-'));
+    const old = Array.from({ length: 95 }, (_, i) => `api.2026-01-01.${i + 1}.log`);
+    for (const name of old) writeFileSync(join(dir, name), 'x');
+    const file = (await logFile(dir, '1k')) as unknown as EventEmitter & {
+      write(line: string): void;
+      end(): void;
+    };
+    try {
+      const cleaned = once(file, 'cleanup-complete');
+      file.write(`${'x'.repeat(2_000)}\n`);
+      await cleaned;
+      const left = readdirSync(dir).filter((name) => name.startsWith('api.'));
+      expect(left).toHaveLength(90);
+      expect(left).not.toContain(old[0]);
+      expect(left).toContain(old[94]);
+    } finally {
+      file.end();
+      await once(file, 'close');
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
