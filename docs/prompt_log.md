@@ -4569,6 +4569,31 @@ Entry 136 – Phase 8, B4: browser tests
   Notify me on my phone only when everything is finished, checks included, or when you stop or need an answer from me.
   ```
 
-* What Claude Code gave back (1–2 lines): 79 browser tests on the real API, each with its own copy of the database and its own API process, in Chrome, Firefox and Edge; the 11 use cases and every hole "B4" of the plan filled; accessibility tests, Lighthouse on four pages, and a CI that runs the API tests once. The tests found six small bugs of the product, all fixed.
+* What Claude Code gave back (1–2 lines): 80 browser tests on the real API, each with its own copy of the database and its own API process, in Chrome, Firefox and Edge; the 11 use cases and every hole "B4" of the plan filled; accessibility tests, Lighthouse on four pages, and a CI that runs the API tests once. The tests found seven small bugs of the product, all fixed.
+* What I accepted / rejected / changed: the long runs are not repeated after the last fix; they move to the release (P8-T10), on the final code.
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same; the full real suite ran to its end 10 times in three browsers: 6 times without a failure (3 in a row on 623686d, 1 on 81c9342, 2 on 7c2bb75) and 4 times with failures (1 test; 32 tests on the battery of the laptop; 2 tests, which showed the seventh bug; 1 keyboard test after its fix); no retry; the demo suite in three browsers; the container tests; Lighthouse; five parts of the product broken on purpose, each seen by its test, then put back (same checksums); the API tests compared name by name with those of the coverage run (none missing).
+
+
+Entry 137 – P8-T4: the end of Build 4, the long runs move to the release
+
+* Prompt (exact):
+
+  ```text
+  I had to shut down the PC, so the long runs stopped. It is plugged in and Docker is running. Your last fix is not committed yet: check git status.
+
+  Don't repeat the long runs: they move to the release (P8-T10), on the final code. Write that in the plan.
+
+  Do only this:
+  1. Remove what the stopped runs left behind: processes, test databases, containers. Never touch my own database or its volume.
+  2. Run lint, format:check, typecheck, the web unit tests, and the new test and the planner tests in the three browsers. Then gitleaks.
+  3. Commit, push, and wait for the checks of PR 31.
+  4. When they are green, give me the final report. Say honestly how many full runs passed, on which commit, and what was not repeated on the last one.
+
+  No other new test or fix, unless a check fails. If you know another problem, put it in the report and I decide.
+
+  Notify me on my phone when the report is ready or when you need an answer.
+  ```
+
+* What Claude Code gave back (1–2 lines): the test databases of the stopped runs removed, the seventh fix committed (nothing moves behind the blur of a dialog), the long runs written in the plan under P8-T10, and the final report of Build 4.
 * What I accepted / rejected / changed:
-* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same; the real suite 3 times in a row in three browsers without a failure or a retry, then once more after the last fixes (a run on the battery of the laptop failed on its time limits); the demo suite in three browsers; the container tests; Lighthouse; five parts of the product broken on purpose, each seen by its test, then put back (same checksums); the API tests compared name by name with those of the coverage run (none missing).
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, the web unit tests, the planner tests in the three browsers, gitleaks, and the checks of PR 31. The full suites were not repeated here on the last commit.

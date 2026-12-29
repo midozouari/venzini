@@ -15,7 +15,7 @@ Where this plan says "B3", it means Build 3 of section 8.
 | Task | Now, in Phase 8 | After Phase 9 |
 | --- | --- | --- |
 | P8-T9 | Every module except the forecast | `apps/api/src/forecast`, the backtest and the new model code. Phase 9 needs the backtest switches to compare the new model with fc-stat-1.0.0; cleaning them first would mean writing them again |
-| P8-T10 | README, installation guide, deviations, known limits, security report, quality report | The model's name and accuracy in every document, last test counts, a short repeat of the speed and security checks, the demo video, **the tag v1.0.0 (once, at the very end)** |
+| P8-T10 | README, installation guide, deviations, known limits, security report, quality report | The model's name and accuracy in every document, last test counts, a short repeat of the speed and security checks, **the long runs on the final code, moved here from P8-T4 (Entry 137): the full real suite 3 times in a row in the three browsers, the demo suite in the three browsers, the container tests and `check:same`, laptop plugged in and nothing else running**, the demo video, **the tag v1.0.0 (once, at the very end)** |
 
 The part after Phase 9 is one last build, about 1 h 30, on Thursday 31 December, with B7 and the release. Phase 9 starts on Wednesday 30 December, after B6.
 
