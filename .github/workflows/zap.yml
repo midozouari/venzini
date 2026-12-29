@@ -176,7 +176,8 @@ jobs:
     name: ZAP full scan (${{ matrix.part }})
     if: ${{ startsWith(github.ref, 'refs/heads/zap/') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    # GitHub stops a job at 6 hours. The attacks may take 330 minutes; the rest of the job takes about 11.
+    timeout-minutes: 355
     strategy:
       fail-fast: false
       # The other machines stay free for the checks of a pull request.
@@ -186,6 +187,7 @@ jobs:
         part: ${{ fromJSON(startsWith(github.ref, 'refs/heads/zap/') && github.ref_name != 'zap/full' && format('["{0}"]', github.ref_name) || '["nobody pages","nobody login","nobody account","nobody read","nobody plans","nobody newplan","manager pages","manager account","manager read","manager plans","manager newplan","dispatcher pages","dispatcher account","dispatcher read","dispatcher plans","dispatcher newplan","admin pages","admin account","admin read","admin plans","admin newplan"]') }}
     env:
       PART: ${{ matrix.part }}
+      ZAP_MINUTES: '330'
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
