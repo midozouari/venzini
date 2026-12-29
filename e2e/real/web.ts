@@ -38,15 +38,19 @@ const readBuild = () =>
       }),
   );
 
-let files: Map<string, Buffer> | undefined;
+let build: Map<string, Buffer> | undefined;
 
 function toFile(own: Map<string, Buffer>, req: IncomingMessage, res: ServerResponse): void {
-  files ??= readBuild();
+  build ??= readBuild();
   const { pathname } = new URL(req.url!, 'http://localhost');
-  const type = TYPES[extname(pathname)];
-  const body = own.get(pathname) ?? files.get(type ? pathname : '/index.html');
-  if (body) res.writeHead(200, { 'Content-Type': type ?? TYPES['.html'] }).end(body);
-  else res.writeHead(404).end();
+  // An address without a file name is a page, and every page is index.html.
+  const wanted = TYPES[extname(pathname)] ? pathname : '/index.html';
+  for (const [path, body] of [...own, ...build])
+    if (path === wanted) {
+      res.writeHead(200, { 'Content-Type': TYPES[extname(path)] ?? 'text/plain' }).end(body);
+      return;
+    }
+  res.writeHead(404).end();
 }
 
 export interface Web {
