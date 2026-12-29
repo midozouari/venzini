@@ -2,7 +2,7 @@
 # its own throwaway stack (perf/run.sh), held to 4 processors. The files of each run are kept 90 days.
 # - every pull request: the smoke test (1 minute), to know that the scripts still work;
 # - by hand: Actions → Speed → Run workflow, and choose; or push a branch perf/smoke, perf/short (load, stress and spike,
-#   twice each), perf/checks (TC-PERF-01 to 04, our limits, a very slow computer) or perf/soak (4 hours).
+#   twice each), perf/checks (TC-PERF-01 to 04, our limits, a very slow computer), perf/slow (that computer alone) or perf/soak (4 hours).
 name: Speed
 
 on:
@@ -15,7 +15,7 @@ on:
       what:
         description: Which tests
         type: choice
-        options: [smoke, short, checks, soak]
+        options: [smoke, short, checks, slow, soak]
 
 concurrency:
   group: speed-${{ github.ref }}-${{ inputs.what }}
@@ -42,6 +42,7 @@ jobs:
             smoke) runs='["smoke 1"]' ;;
             short) runs='["load 1","load 2","stress 1","stress 2","spike 1","spike 2"]' ;;
             checks) runs='["pages 1","limits 1","slow 1"]' ;;
+            slow) runs='["slow 1"]' ;;
             soak) runs='["soak 1"]' ;;
             *) echo "Unknown: this branch starts nothing."; exit 1 ;;
           esac

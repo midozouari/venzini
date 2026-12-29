@@ -62,7 +62,7 @@ sizes > "$out/tables-before.csv"
 ) &
 sampler=$!
 
-if [ "$scenario" = slow ]; then docker update --cpus "${SLOW_CPUS:-0.15}" "$(compose ps -q api)"; fi
+if [ "$scenario" = slow ]; then docker update --cpus "${SLOW_CPUS:-0.05}" "$(compose ps -q api)"; fi
 
 if [ "$scenario" = pages ]; then
   sizes > "$out/tables-after.csv"
