@@ -59,11 +59,10 @@ The review agent read the whole application once: **0 High, 0 Medium, 4 Low, no 
 
 The API container now has the same protection as the one of nginx: it can write only its logs and `/tmp`, and has no special right.
 
-Earlier findings: all fixed, except three accepted limits.
+Earlier findings: all fixed, except two accepted limits. SEC-P5-01 (the daily clean-up of old rows) was the third one and is fixed since Entry 143.
 
 | Finding | Accepted limit |
 | --- | --- |
-| SEC-P5-01 | The daily clean-up of old rows (unused forecasts, login attempts, ended sessions after 7 days, undecided plans after 30 days) is not built |
 | SEC-P5-02 | The total of a warehouse that served a single station would show the forecast of that station; every warehouse serves at least 6 |
 | SEC-P7-01 | An edit that calculates a new plan counts in the limit of 120 requests a minute, not in the 6 new plans a minute |
 

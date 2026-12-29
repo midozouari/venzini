@@ -98,7 +98,7 @@ Public measures of the project, 29 December 2026. **The gate passes on the pull 
 | --- | --- | --- | --- | --- |
 | Web app without the mock | 9,542 | 17 | 1.8 | Mock worker lost after a pause (Entry 8); two quick filters in the history (Entry 18); CQ-P7-01; hours rounded up to 24, a missing reason, a rejected station "tomorrow" (backlog, P5-T6 and P6); focus, landmark, table and forecast request (065dc5c); drag by keyboard (0d7fc6b, 1d90722); trembling button (7c2bb75); blur (d9752a3); a sentence of 34 words (P8-T7); a partly served station called "not served today" (P8-T2); CQ-P8-02 |
 | API, routing | 4,697 | 3 | 0.6 | SEC-P6-03 (queue), SEC-P6-04, time limit that began too late (P8-T6) |
-| API, forecast | 1,632 | 2 | 1.2 | SEC-P5-01, SEC-P5-02 (both accepted limits) |
+| API, forecast | 1,632 | 2 | 1.2 | SEC-P5-01 (fixed in Entry 143), SEC-P5-02 (accepted limit) |
 | API, core | 1,079 | 5 | 4.6 | SEC-P3-01, SEC-P6-02, SEC-P6-03 (queries), transaction limits (P8-T6), SEC-P8-05 |
 | API, decision | 885 | 1 | 1.1 | QA-P7-04 |
 | API, edit | 837 | 1 | 1.2 | SEC-P7-01 (accepted limit) |

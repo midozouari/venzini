@@ -6,7 +6,6 @@ What version 1 does not do, or does only up to a point. Everything here is known
 
 | Limit | What it means | Source |
 | --- | --- | --- |
-| No first administrator without the demo data | With `SEED_ON_START=false` the database starts empty, and nobody can log in | Backlog, P8-T3 |
 | The sample data ends on 02 Nov 2026 | Plans can be made for 03 to 09 Nov 2026. Your own actions have the real date | Phase 8 plan, Q1 |
 | Simulated weather, events and distances | No connection to a real service; prices and levels are invented | SRS §20 |
 | Not a public site | It answers on your own computer only. A real installation needs a real address and certificate | P8-T3 |
@@ -22,7 +21,7 @@ What version 1 does not do, or does only up to a point. Everything here is known
 | One plan is calculated at a time | From 40 users a new plan can take more than 10 s, and some are refused (429) | same |
 | With 20 users, an edit of a quantity can take more than 2 s | p95 2.6 s on the slower machine | same |
 | The logs of the API keep the newest 90 files, of 50 MB at most | On a normal day there is one file, so 90 days. After a flood, fewer days | SEC-P8-05 |
-| Old rows are not removed | Unused forecasts, undecided plans, old sessions and logins stay in the database | SEC-P5-01 |
+| Some unused forecasts stay | The daily purge keeps every forecast that a stored plan *could* have used, because a plan does not store which ones it used | [Deviations](sdd-deviations.md), SDD 5.5.5 |
 
 ## Security
 

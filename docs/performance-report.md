@@ -218,7 +218,7 @@ No 5xx, no 429, no restart, no container out of memory, no error in the log of t
 
 - **Memory:** the API does not grow after the second hour, so no leak is seen. The database fills its cache in the first hour, then stays level.
 - **Speed:** the p95 is 26 ms (16%) higher in the last hour. It stays far under every target, but it rises.
-- **The database works harder:** its processor goes from 18% to 33%. In 4 hours the test stored 12,350 plans with their routes and stops, about 370 MB. Undecided plans are never removed, because the daily clean-up is not built (SEC-P5-01, a known limit). This is the probable cause; it was not proved. The test makes far more plans than a real day: about 3,100 an hour.
+- **The database works harder:** its processor goes from 18% to 33%. In 4 hours the test stored 12,350 plans with their routes and stops, about 370 MB. Undecided plans were never removed: the daily clean-up was not built yet (SEC-P5-01, built in Entry 143; it removes them after 30 days). This is the probable cause; it was not proved. The test makes far more plans than a real day: about 3,100 an hour.
 
 ## How to run it again
 
