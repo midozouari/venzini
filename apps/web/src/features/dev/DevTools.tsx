@@ -163,7 +163,7 @@ export function DevTools() {
                     aria-checked={active}
                     onClick={() => void chooseScenario(s.id)}
                     className={cn(
-                      'rounded-control border px-4 py-3 text-left transition-[background-color,border-color,transform] duration-150 ease-vz hover:-translate-y-px hover:bg-navy-tint active:scale-[0.98]',
+                      'rounded-control border px-4 py-3 text-left transition-[background-color,border-color,transform] duration-150 ease-vz vz-lift hover:-translate-y-px hover:bg-navy-tint active:scale-[0.98]',
                       active ? 'border-navy-900 bg-navy-tint' : 'border-line',
                     )}
                   >

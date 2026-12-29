@@ -4569,6 +4569,6 @@ Entry 136 – Phase 8, B4: browser tests
   Notify me on my phone only when everything is finished, checks included, or when you stop or need an answer from me.
   ```
 
-* What Claude Code gave back (1–2 lines): 78 browser tests on the real API, each with its own copy of the database and its own API process, in Chrome, Firefox and Edge; the 11 use cases and every hole "B4" of the plan filled; accessibility tests, Lighthouse on four pages, and a CI that runs the API tests once. The tests found five small bugs of the product, all fixed.
+* What Claude Code gave back (1–2 lines): 79 browser tests on the real API, each with its own copy of the database and its own API process, in Chrome, Firefox and Edge; the 11 use cases and every hole "B4" of the plan filled; accessibility tests, Lighthouse on four pages, and a CI that runs the API tests once. The tests found six small bugs of the product, all fixed.
 * What I accepted / rejected / changed:
 * How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, test:cov, knip, build, check:same; the real suite 3 times in a row in three browsers without a failure or a retry, then once more after the last fixes (a run on the battery of the laptop failed on its time limits); the demo suite in three browsers; the container tests; Lighthouse; five parts of the product broken on purpose, each seen by its test, then put back (same checksums); the API tests compared name by name with those of the coverage run (none missing).

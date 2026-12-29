@@ -1,7 +1,7 @@
 // UI-02 Network and UI-03 Forecasts on the real API (UC-03, UC-04): the pages say what the API answers, and
 // nothing false with the real date.
 import type { Forecast, ForecastTotals, Network } from '@venzini/contracts';
-import { answerTo, expect, login, menu, test } from './fixtures';
+import { answerTo, enter, expect, login, menu, still, test } from './fixtures';
 
 const litres = (n: number) => `${n.toLocaleString('en-US')} L`;
 
@@ -83,4 +83,25 @@ test('the forecast pages show the answers of the API', async ({ page }) => {
   await expect(main).not.toContainText('Tomorrow');
   await page.getByRole('radio', { name: 'By warehouse' }).click();
   await expect(page.getByRole('region', { name: /forecast total/ })).not.toHaveCount(1);
+});
+
+test('a button with the pointer on its lowest pixel stands still', async ({ page }) => {
+  await enter(page, 'sara.m');
+  const button = page.getByRole('link', { name: 'Plan deliveries' });
+  await expect(button).toBeVisible();
+  await still(page);
+  await page.mouse.move(5, 5);
+  const box = (await button.boundingBox())!;
+  // The last whole pixel of the button: a mouse stops on whole pixels only.
+  await page.mouse.move(Math.round(box.x + box.width / 2), Math.ceil(box.y + box.height) - 1);
+  // Of 60 images of the screen, the lift takes the first ones; the last 30 are all the same.
+  const tops = await button.evaluate(async (el) => {
+    const seen: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      await new Promise(requestAnimationFrame);
+      seen.push(el.getBoundingClientRect().top);
+    }
+    return seen;
+  });
+  expect(new Set(tops.slice(-30)).size).toBe(1);
 });

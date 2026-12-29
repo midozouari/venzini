@@ -70,7 +70,7 @@ export function PlanNoteButton({ view }: { view: PlanView }) {
       <DialogTrigger asChild>
         <button
           type="button"
-          className="-my-1 inline-flex items-center gap-1 whitespace-nowrap rounded-control text-caption font-semibold text-ink underline underline-offset-2 transition-transform duration-150 hover:-translate-y-px hover:text-navy-900 active:scale-[.98]"
+          className="-my-1 inline-flex items-center gap-1 whitespace-nowrap rounded-control text-caption font-semibold text-ink underline underline-offset-2 transition-transform duration-150 vz-lift hover:-translate-y-px hover:text-navy-900 active:scale-[.98]"
         >
           <Info aria-hidden className="size-3.5" /> Good to know ({notes.length})
         </button>
