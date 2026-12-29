@@ -49,7 +49,8 @@ export function ForecastPage() {
     ? fuelParam
     : (fuels[0]?.fuel_type_id ?? null);
   const fuelName = fuels.find((f) => f.fuel_type_id === fuelId)?.name ?? '';
-  const forecast = useForecast(stationId, fuelId);
+  // Asked only when the tanks of the station are known: before that the fuel may be one it doesn't sell.
+  const forecast = useForecast(stationId, stations.data ? fuelId : null);
   // Without the stations and the fuels there is no forecast to ask for.
   const needed = [stations, reference, forecast];
   const load = loadState(needed);

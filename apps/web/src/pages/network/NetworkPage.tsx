@@ -56,7 +56,7 @@ export function NetworkPage() {
   const station = data?.stations.find((s) => s.station_id === selected) ?? null;
 
   return (
-    <div className="absolute inset-0 grid grid-cols-[minmax(0,1fr)_380px] gap-[var(--vz-gap)] pb-[var(--vz-gap)] pl-[var(--vz-safe-left)] pr-[var(--vz-gap)] pt-[var(--vz-safe-top)]">
+    <main className="absolute inset-0 grid grid-cols-[minmax(0,1fr)_380px] gap-[var(--vz-gap)] pb-[var(--vz-gap)] pl-[var(--vz-safe-left)] pr-[var(--vz-gap)] pt-[var(--vz-safe-top)]">
       {/* Middle column: the map card on top (the main element), the KPI row below it. */}
       <div className="flex min-h-0 flex-col gap-[var(--vz-gap)]">
         <Panel
@@ -271,6 +271,6 @@ export function NetworkPage() {
           <RiskList network={data} onSelect={setSelected} />
         )}
       </Panel>
-    </div>
+    </main>
   );
 }

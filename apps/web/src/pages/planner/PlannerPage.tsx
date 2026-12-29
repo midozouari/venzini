@@ -51,10 +51,10 @@ export function PlannerPage() {
   const load = loadState([plan, network]);
   if (load === 'loading')
     return (
-      <div className="absolute inset-0 grid grid-cols-[400px_minmax(0,1fr)] gap-[var(--vz-gap)] pb-[var(--vz-gap)] pl-[var(--vz-safe-left)] pr-[var(--vz-gap)] pt-[var(--vz-safe-top)]">
+      <main className="absolute inset-0 grid grid-cols-[400px_minmax(0,1fr)] gap-[var(--vz-gap)] pb-[var(--vz-gap)] pl-[var(--vz-safe-left)] pr-[var(--vz-gap)] pt-[var(--vz-safe-top)]">
         <Skeleton className="rounded-panel" />
         <Skeleton className="rounded-panel" />
-      </div>
+      </main>
     );
 
   if (load === 'failed' || !network.data)
@@ -177,7 +177,7 @@ function Planner({
   const tankers = [...new Map(view.routes.map((r) => [r.tanker_id, r])).values()];
 
   return (
-    <div className="absolute inset-0 grid grid-cols-[400px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] gap-[var(--vz-gap)] pb-[var(--vz-gap)] pl-[var(--vz-safe-left)] pr-[var(--vz-gap)] pt-[var(--vz-safe-top)]">
+    <main className="absolute inset-0 grid grid-cols-[400px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] gap-[var(--vz-gap)] pb-[var(--vz-gap)] pl-[var(--vz-safe-left)] pr-[var(--vz-gap)] pt-[var(--vz-safe-top)]">
       {/* Left: where every edit happens. */}
       <Panel
         role="region"
@@ -455,6 +455,6 @@ function Planner({
           }}
         />
       ) : null}
-    </div>
+    </main>
   );
 }

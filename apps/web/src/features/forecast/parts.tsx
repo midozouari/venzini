@@ -73,7 +73,13 @@ export function ForecastTable({ forecast }: { forecast: Forecast }) {
     ...forecast.daily.map((d) => ({ date: d.date, actual: undefined, day: d })),
   ];
   return (
-    <div className="max-h-80 overflow-auto rounded-control border border-line">
+    <div
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keyboard scrolls it
+      tabIndex={0}
+      role="group"
+      aria-label="Forecast table"
+      className="max-h-80 overflow-auto rounded-control border border-line"
+    >
       <table className="w-full text-body">
         <caption className="sr-only">Daily forecast and recent actual sales</caption>
         <thead className="sticky top-0 bg-panel">
