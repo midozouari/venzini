@@ -44,3 +44,6 @@ private-data/
 
 # Graphify knowledge graph (local navigation aid, rebuilt on each machine)
 graphify-out/
+
+# Results of the speed tests (perf/run.sh); GitHub keeps them as files of the run.
+perf/results/

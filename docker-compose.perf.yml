@@ -1,0 +1,9 @@
+# The machine of the speed tests (P8-T5, docs/phase-8-plan.md 4.1): Venzini as it is delivered, held to the 4
+# processors of the SRS reference in all. The memory limits stay those of docker-compose.yml. Used by perf/run.sh.
+services:
+  db:
+    cpus: 1.5
+  api:
+    cpus: 2
+  web:
+    cpus: 0.5
