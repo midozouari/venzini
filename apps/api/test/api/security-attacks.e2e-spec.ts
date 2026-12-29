@@ -353,6 +353,25 @@ describe('the pair of ZAP rule 40018 on the login: a true and a false condition'
   });
 });
 
+describe('the characters of a LIKE pattern in a login (found by ZAP)', () => {
+  it.each(['back\\slash', 'at the end\\', 'ends%_\\'])(
+    '%j: five wrong passwords, then the lock, never a 500',
+    async (login) => {
+      const statuses = [];
+      for (let i = 0; i < 6; i++) {
+        resetRateLimits(app);
+        const res = await http()
+          .post('/api/v1/auth/login')
+          .set(CSRF)
+          .send({ login, password: 'x' });
+        statuses.push([res.status, res.body.error.code]);
+      }
+      expect(statuses.slice(0, 5)).toEqual(Array(5).fill([401, 'ERR-AUTH-01']));
+      expect(statuses[5]![1]).toBe('ERR-AUTH-03');
+    },
+  );
+});
+
 describe('a NUL character in any text of a request (SEC-P6-05)', () => {
   /** Every text of the request, in the body and in the query, with the request that carries a NUL there. */
   const withNul = (base: RouteCase): [string, RouteCase][] => [

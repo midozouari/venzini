@@ -19,8 +19,14 @@ function sameLogin(a: string, b: string): boolean {
 }
 
 /**
+ * Prisma's case-insensitive `equals` is an ILIKE: without this, `_` and `%` match other logins, and a `\` at the end is
+ * an error of PostgreSQL (found by ZAP, P8-T6).
+ */
+const literally = (login: string) => login.replace(/[\\%_]/g, '\\$&');
+
+/**
  * Reads and writes of the credential check: app_user by login and login_attempt (TBL-03, append-only).
- * Prisma's case-insensitive match is re-checked exactly, so `_` or `%` in a login never acts as a
+ * The case-insensitive match is also re-checked exactly, so `_` or `%` in a login never acts as a
  * wildcard.
  */
 @Injectable()
@@ -29,7 +35,7 @@ export class LoginAttemptRepository {
 
   async findAccount(login: string): Promise<LoginAccount | null> {
     const users = await this.prisma.appUser.findMany({
-      where: { login: { equals: login, mode: 'insensitive' } },
+      where: { login: { equals: literally(login), mode: 'insensitive' } },
       select: {
         id: true,
         full_name: true,
@@ -55,7 +61,7 @@ export class LoginAttemptRepository {
   /** The attempts on this login (any case) since `since`, oldest first. */
   async recentAttempts(login: string, since: Date): Promise<Attempt[]> {
     const rows = await this.prisma.loginAttempt.findMany({
-      where: { login: { equals: login, mode: 'insensitive' }, at: { gte: since } },
+      where: { login: { equals: literally(login), mode: 'insensitive' }, at: { gte: since } },
       select: { login: true, at: true, success: true },
       orderBy: { at: 'asc' },
     });
