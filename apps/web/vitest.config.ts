@@ -14,9 +14,9 @@ export default defineConfig((env) =>
         exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/**/*.d.ts', 'src/mocks/**'],
         reporter: ['text', 'text-summary', 'json-summary', ['lcov', { projectRoot: '../..' }]],
         reportsDirectory: 'coverage',
-        // SDD 8.1 asks for 70% of lines. These are the values measured in P8-T7 (docs/quality-report.md): they may
-        // rise, never fall. The pages are tested by Playwright, which is not counted here.
-        thresholds: { lines: 28, statements: 28, branches: 21 },
+        // SDD 8.1 asks for 70% of lines. Statements and branches are the values measured (docs/quality-report.md):
+        // they may rise, never fall.
+        thresholds: { lines: 70, statements: 89, branches: 85 },
       },
     },
   }),

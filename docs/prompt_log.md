@@ -4717,5 +4717,50 @@ Entry 140 – Phase 8: the merge
   ```
 
 * What Claude Code gave back (1–2 lines): the two approvals and the temporary gate written in the documents, then the merge of PR 31 into main. Item 26 stays open.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted: PR 31 merged (1b3ef71), and the next build is the unit tests of the web app.
 * How I verified it (tests, manual trace, diff): the checks of PR 31 before the merge, and the checks on main after it.
+
+
+Entry 141 – The unit tests of the web app reach the 70% of SDD 8.1
+
+* Prompt (exact):
+
+  ```text
+  New chat. Phase 8 is merged (PR 31, merge commit 1b3ef71). Check that main is clean and up to date; if not, STOP and tell me. Make the branch web-coverage from main. Follow rule 6 of CLAUDE.md. Read docs/quality-report.md (Coverage) and the open items P8-T7 and QA-P8-01 of docs/backlog.md first, then only the files this build needs. Log this as the next entry of docs/prompt_log.md, normally 141 (append only; fill the "accepted" line of the last entry if it is empty). Do not touch the branch zap/manager-pages: its scan is still running.
+
+  NO TIME LIMIT, but each full test suite runs once on this computer, at the end; GitHub does the rest. Never repeat a full suite to be sure. If something is stuck for more than 30 minutes without progress, tell me on my phone and go on with the rest.
+
+  DIRECT BUILD: the unit tests of the web app reach the 70% of lines of SDD 8.1, today 28.1%, measured the same way (Istanbul, without the mock).
+
+  ORDER
+  1. The planner (page, route list, dialogs, impact bar), the approvals, the network page. Then forecast, admin, history, login, the shell.
+  2. Raise the gate in apps/web/vitest.config.ts to 70% of lines. Statements and branches: the values measured.
+  3. Update the quality report, the known limits, the backlog and the deviation about the 28%.
+
+  RULES
+  - Vitest and Testing Library, with the tools and the mock that the existing tests use. No new dependency.
+  - Each test checks what a user sees or can do, or a rule of the SRS: what the page shows, what a click sends, what a refusal or a role changes. No test that only renders a page without checking anything, no snapshot, nothing written only to raise the number.
+  - Do not exclude more files from the coverage. If a file cannot be tested this way (for example the map), leave it in the count and say so.
+  - No change of the product, except a real bug: fix it with its test, and list it. Do not split the complex functions; that is B7.
+  - No fixed wait and no test that depends on another one.
+
+  POINTS I WILL CHECK
+  - Coverage before and after, by folder, and the gate.
+  - Five tests proven able to fail: break the product on purpose, see the right test go red, put it back.
+  - The time of the web tests before and after.
+  - Each bug found, with its fix.
+  - check:same is identical.
+  - If 70% is not reached: the real number, and why.
+
+  BEFORE the last commit, once: lint, format:check, typecheck, unit tests, test:cov of the web app, knip, build, check:same. gitleaks before EACH commit. Commit in logical commits (no AI attribution), push, open a pull request to main, and watch its checks.
+
+  DO NOT MERGE: give me the report and wait. I answer "merge" after my own review.
+
+  Report: each point above with its proof, commits, the CI result, new deviations, anything left unfinished, and whether I can turn off the computer now.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): 119 new unit tests for every screen, the shell and the session, from 28.1% to 90.7% of lines; the gate at 70% of lines, 89% of statements and 85% of branches, and the documents updated. No bug found in the product.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): eight breaks made on purpose in the product, each caught by the right test; lint, format:check, typecheck, unit tests, test:cov of the web app, knip, build and check:same once on this computer, gitleaks before each commit, and the checks of the pull request.

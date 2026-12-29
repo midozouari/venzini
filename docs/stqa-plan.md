@@ -33,7 +33,7 @@ The test and quality plan of the Venzini v1 backend, used by the review agent **
 | Statements coverage          | ≥ 80%                                  |
 | Branches coverage            | ≥ 70%                                  |
 | Engine lines coverage        | ≥ 80% (`src/**/engine/**`, SDD 8.1)    |
-| Web app lines (unit tests)   | ≥ 70% (SDD 8.1); gate 28% until B7     |
+| Web app lines (unit tests)   | ≥ 70% (SDD 8.1)                        |
 | Cyclomatic complexity        | ≤ 10 per function                      |
 | Duplication                  | < 3%                                   |
 | Vulnerabilities              | 0 critical / high                      |

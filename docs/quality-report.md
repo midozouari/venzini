@@ -1,6 +1,6 @@
 # Quality report of Venzini v1 (P8-T7)
 
-29 December 2026, branch `phase-8-connect`. The method is in [stqa-plan.md](stqa-plan.md). Each number names the command or the file it comes from. The forecast model changes in Phase 9, so its numbers will be measured again.
+29 December 2026, branch `phase-8-connect`; the web app's coverage was measured again on branch `web-coverage`. The method is in [stqa-plan.md](stqa-plan.md). Each number names the command or the file it comes from. The forecast model changes in Phase 9, so its numbers will be measured again.
 
 ## Summary
 
@@ -9,19 +9,19 @@
 | API, statements | ≥ 80% | 98.5% | Yes |
 | API, branches | ≥ 70% | 95.9% | Yes |
 | API engines, lines | ≥ 80% | 98.6% to 100%, by engine folder | Yes |
-| **Web app, lines** (SDD 8.1) | ≥ 70% | **28.1%** | **No** |
+| Web app, lines (SDD 8.1) | ≥ 70% | 90.7% | Yes |
 | Complexity of a function | ≤ 10 | 10 in the API; **34 older functions above** (web, mock, sample data) | API yes, the rest no |
 | Duplication | < 3% | 0.94% | Yes |
 | Known vulnerabilities, High or Critical | 0 | 0 | Yes |
 | Forecast error (MAPE) | ≤ 15% | 8.9% | Yes |
 
-**Weak points:** the unit tests of the web app, 34 complex functions from the MVP, and the three tests that need people (TC-USE-01, TC-USE-02, AC-21).
+**Weak points:** 34 complex functions from the MVP, and the three tests that need people (TC-USE-01, TC-USE-02, AC-21).
 
 ## Tests
 
 | Command | What | Tests |
 | --- | --- | --- |
-| `pnpm test` | Contracts, sample data, web app, API units | 2,189 (232 + 119 + 504 + 1,334) |
+| `pnpm test` | Contracts, sample data, web app, API units | 2,308 (232 + 119 + 623 + 1,334) |
 | | Lint rules and the guard of the review agents | 84 |
 | `pnpm test:api` | API through HTTP on PostgreSQL | 1,695 |
 | `pnpm e2e:real` | Browser, real API; each test in Chrome, Firefox and Edge | 80 |
@@ -39,23 +39,24 @@ Istanbul, `pnpm test:cov`. The files are `coverage/coverage-summary.json` in eac
 | API (`apps/api/src`) | 98.54% | 95.91% | 99.00% | 98.78% |
 | Contracts | 92.64% | 86.13% | 81.01% | 93.29% |
 | Sample data | 97.28% | 85.63% | 98.75% | 97.88% |
-| **Web app, without the mock** | 28.55% | 21.40% | 23.47% | 28.09% |
+| Web app, without the mock | 89.18% | 85.28% | 89.67% | 90.72% |
 
-**The web app is at 28.1% of lines, far under the 70% of SDD 8.1.** With the mock of the demo it would be 48.6%; the mock is not in the product, so it is left out. By folder (lines):
+**The web app is at 90.7% of lines (1,663 of 1,833); it was at 28.1% at the end of Phase 8.** The mock is not in the product, so it is left out. By folder (lines, before and after):
 
-| Folder | Lines | Folder | Lines |
-| --- | --- | --- | --- |
-| `lib` (formats, time) | 100% | `api` (client) | 52.4% |
-| `features/resources` | 96.0% | `components/ui` | 50.6% |
-| `features/charts` | 75.9% | `stores` | 47.1% |
-| `features/history` | 67.1% | `features/admin` | 30.8% |
-| `features/planner` | 27.2% | `app` (shell, routes) | 21.7% |
-| `features/forecast` | 11.4% | **`pages`** | **8.5%** |
-| `features/network`, `features/dev`, `main.tsx` | 0% | | |
+| Folder | Before | After | Folder | Before | After |
+| --- | --- | --- | --- | --- | --- |
+| `lib` (formats, time) | 100% | 100% | `api` (client) | 52.4% | 97.8% |
+| `features/resources` | 96.0% | 100% | `components/ui` | 50.6% | 97.4% |
+| `features/charts` | 75.9% | 96.6% | `stores` | 47.1% | 70.6% |
+| `features/history` | 67.1% | 100% | `features/admin` | 30.8% | 100% |
+| `features/planner` | 27.2% | 91.5% | `app` (shell, routes) | 21.7% | 90.8% |
+| `features/forecast` | 11.4% | 100% | `pages` | 8.5% | 96.3% |
+| `features/network` | 0% | 94.5% | `features/dev`, `main.tsx` | 0% | 0% |
 
-- **Why:** the screens are tested by the 188 browser tests above, which open every page and dialog. Istanbul does not measure them, so how many lines they reach is **not known**.
-- **The gate:** 28% of lines and statements, 21% of branches (`apps/web/vitest.config.ts`), checked by `pnpm test:cov` and in CI. It stops a fall; it does not make the number good. It is temporary: the next build raises it to 70%.
-- To reach 70%, about 770 more lines need a test: first the planner, the approvals and the network page. It is in the [backlog](backlog.md).
+- **How:** 119 new tests open the real app (routes, guards and shell) on the mock API, click as a user does, and check what is shown and what is sent. Eight breaks made on purpose in the product each turned the right test red.
+- **Not covered, and still counted:** the developer toolbar (`features/dev`, demo only) and the start file `main.tsx`.
+- **What these tests can't see:** the layout. jsdom has none, so the markers of the maps are checked, but not where they are drawn; for the drags, the test itself places the cards. The browser tests check both.
+- **The gate:** 70% of lines (SDD 8.1), 89% of statements, 85% of branches (`apps/web/vitest.config.ts`), checked by `pnpm test:cov` and in CI.
 
 ## Complexity
 
@@ -115,7 +116,7 @@ Public measures of the project, 29 December 2026. **The gate passes on the pull 
 | **Total** | **31,837** | **45** | **1.4** | |
 
 - **The smaller the module, the less its density says:** Docker has 4 defects in 139 lines.
-- The web app has the most defects, and the weakest unit tests. Most were found when it met the real API and when the browser tests were written (Phase 8).
+- The web app has the most defects, and had the weakest unit tests until the coverage build after Phase 8. Most were found when it met the real API and when the browser tests were written (Phase 8).
 - The routing engine is the largest module of the API and has few defects; its plans are also checked by a separate validator.
 - The count is a minimum: a bug repaired in the same commit as its code leaves no trace.
 
