@@ -2,10 +2,10 @@
 # The API runs here in production mode (Swagger off, strict headers) on a fresh, seeded database, and
 # ZAP's API scan (zap-api-scan.py) attacks every operation of the API's own OpenAPI document.
 # - public: no session. Runs on every pull request into main and every push to main.
-# - admin: signed in as the seeded admin (session cookie added to every request), with logout left out
-#   so the session survives, and ZAP slowed to one request every 600 ms so the scan stays under the
-#   120 requests per minute per user limit (the limits are never raised for tests). Weekly and on demand
-#   only (Actions → ZAP → Run workflow), never on pull requests.
+# - full (P8-T6): pages and API through nginx on HTTPS, without a login and as each of the three roles, on the
+#   containers as they are delivered (.zap/full.sh). Weekly, on demand (Actions → ZAP → Run workflow) or by pushing a
+#   branch zap/...; never on pull requests. The limits are never raised for tests: ZAP sends one request every
+#   600 ms, so the work is cut in parts, each with its own machine and account.
 # The job fails on any High risk finding. Rules may only be ignored in .zap/rules.tsv, by exact ID with
 # a reason. The HTML and JSON reports are kept as a workflow artifact for 14 days.
 name: ZAP
@@ -14,7 +14,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, 'zap/**']
   schedule:
     # Mondays 03:00 UTC (schedules run on main only).
     - cron: '0 3 * * 1'
@@ -29,13 +29,15 @@ permissions:
 
 jobs:
   zap:
+    # The name of this check is one of the rule "Protect main".
     name: ZAP API scan (${{ matrix.mode }})
+    if: ${{ !startsWith(github.ref, 'refs/heads/zap/') }}
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.mode == 'admin' && 100 || 30 }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        mode: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["public","admin"]' || '["public"]') }}
+        mode: [public]
     # Throwaway values for this CI database only, as in the CI workflow's API job; no GitHub secrets.
     env:
       POSTGRES_USER: venzini_owner
@@ -125,30 +127,10 @@ jobs:
       # Every request carries the CSRF header (X-Requested-With: venzini), so state-changing requests
       # reach validation and the handlers instead of stopping at the CSRF guard.
       - name: Prepare the scan (public)
-        if: matrix.mode == 'public'
         run: |
           cp zap/openapi.json zap/target.json
           {
             echo "ZAP_OPTIONS=-config replacer.full_list(0).description=csrf -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=X-Requested-With -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=venzini"
-          } >> "$GITHUB_ENV"
-
-      # Signed in as the seeded admin (nadia.a); the cookie value is masked in the logs. Logout is removed
-      # from the document so the scan never ends its own session.
-      - name: Prepare the scan (admin, signed in, slowed)
-        if: matrix.mode == 'admin'
-        run: |
-          jq 'del(.paths["/api/v1/auth/logout"])' zap/openapi.json > zap/target.json
-          token=$(curl -s -D - -o /dev/null -X POST "$API_URL/api/v1/auth/login" \
-            -H 'Content-Type: application/json' -H 'X-Requested-With: venzini' \
-            --data "{\"login\":\"nadia.a\",\"password\":\"$DEMO_PASSWORD\"}" \
-            | sed -n 's/^[Ss]et-[Cc]ookie: vz_session=\([^;]*\).*/\1/p' | tr -d '\r')
-          if [ -z "$token" ]; then echo "Admin login failed."; exit 1; fi
-          echo "::add-mask::$token"
-          {
-            printf 'ZAP_OPTIONS='
-            printf -- '-config replacer.full_list(0).description=csrf -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=X-Requested-With -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=venzini '
-            printf -- '-config replacer.full_list(1).description=session -config replacer.full_list(1).enabled=true -config replacer.full_list(1).matchtype=REQ_HEADER -config replacer.full_list(1).matchstr=Cookie -config replacer.full_list(1).regex=false -config replacer.full_list(1).replacement=vz_session=%s ' "$token"
-            printf -- '-config scanner.threadPerHost=1 -config scanner.delayInMs=600 -config scanner.maxScanDurationInMins=80\n'
           } >> "$GITHUB_ENV"
 
       # -I: warnings do not fail the scan; the next step fails on High findings instead.
@@ -189,3 +171,57 @@ jobs:
             zap/report.json
             zap/api.log
           retention-days: 14
+
+  full:
+    name: ZAP full scan (${{ matrix.part }})
+    if: ${{ startsWith(github.ref, 'refs/heads/zap/') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - nobody pages
+          - nobody account
+          - nobody read
+          - nobody plans
+          - manager pages
+          - manager account
+          - manager read
+          - manager plans
+          - manager newplan
+          - dispatcher pages
+          - dispatcher account
+          - dispatcher read
+          - dispatcher plans
+          - admin pages
+          - admin account
+          - admin read
+          - admin plans
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Scan (${{ matrix.part }})
+        run: .zap/full.sh ${PART}
+
+      - name: Name of the results
+        if: always()
+        run: echo "RESULTS=zap-full-${PART/ /-}" >> "$GITHUB_ENV"
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.RESULTS }}
+          path: |
+            zap/
+            !zap/**/plan.yaml
+          retention-days: 90

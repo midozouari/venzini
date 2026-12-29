@@ -47,3 +47,6 @@ graphify-out/
 
 # Results of the speed tests (perf/run.sh); GitHub keeps them as files of the run.
 perf/results/
+
+# Results of the full ZAP scan (.zap/full.sh)
+/zap/

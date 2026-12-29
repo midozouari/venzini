@@ -58,10 +58,7 @@ test('TC-PERF-02: 50 loads of four pages, 95% within 3 s', async ({ page }) => {
     [
       'forecast',
       '/forecast?station=ST005',
-      (p) =>
-        expect(
-          p.locator('main svg.recharts-surface, main svg[role="img"], main figure svg').first(),
-        ).toBeVisible(),
+      (p) => expect(p.locator('main svg[role="img"]').first()).toBeVisible(),
     ],
     ['plan', '/planner', (p) => expect(routes(p).getByRole('listitem').first()).toBeVisible()],
     ['history', '/history', (p) => expect(p.getByRole('row').nth(1)).toBeVisible()],
