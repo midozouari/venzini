@@ -4813,5 +4813,21 @@ Entry 143 – Two known limits: the daily purge and the first administrator
   ```
 
 * What Claude Code gave back (1–2 lines): the daily purge (one database function, called by a job in CoreModule, never too early for the sample data) and the command `first-admin`, for Docker and for development. Six deviation rows; both limits are closed in the documents.
-* What I accepted / rejected / changed:
-* How I verified it (tests, manual trace, diff): tests just before and just after each limit, of everything that must stay, of the exact rights, of two at the same moment and of a failure; 22,001 old rows removed in 2.4 s alone (12.8 s during the full suite) while requests were answered in 170 ms at most; 12,000 old plans measured by hand, at most 2.3 s a call with 500 plans, then the limit was set to 200. The command typed in a real terminal of an empty Docker stack: the password never appeared. Each suite once on this computer: lint (one finding, fixed), format:check, typecheck, unit tests, API tests with coverage (3,068), build, demo browser tests (263), Docker tests (21 of 22; the new one had a wrong label, corrected and run again alone); gitleaks before each commit.
+* What I accepted / rejected / changed: accepted: the code and the six deviations are approved. The last points, in a second message (exact):
+
+  ```text
+  My review is done: the code and the six deviations are approved. The end of my prompt was cut off. Do these last points, nothing more:
+
+  1. pnpm check:same (154 plans and 40 forecasts must be identical).
+  2. The firewall agent once, only on the changes of this branch. Fix a small clear finding with a test; High or Medium that is not simple: STOP and tell me.
+  3. docs/known-limits.md: what still cannot be done on a database without the demo data, after the first administrator is made (for example warehouses, tankers, drivers, sales history, so no forecast and no plan). Check it in the code before writing it.
+  4. Update Entry 143: this message, and its "accepted" line.
+
+  gitleaks before each commit, no AI attribution, push. No full test suite again on this computer: GitHub runs them.
+
+  When all the checks of PR 36 are green and nothing High or Medium is open: take it out of draft and merge it, delete the branch known-limits, check that the checks on main are green, then run pnpm db:migrate once on my development database. Do not touch zap/manager-pages.
+
+  Then tell me in a few lines: the result of each point, the merge commit, and whether I can turn off the computer. Notify me on my phone when you finish or when you stop.
+  ```
+
+* How I verified it (tests, manual trace, diff): tests just before and just after each limit, of everything that must stay, of the exact rights, of two at the same moment and of a failure; 22,001 old rows removed in 2.4 s alone (12.8 s during the full suite) while requests were answered in 170 ms at most; 12,000 old plans measured by hand, at most 2.3 s a call with 500 plans, then the limit was set to 200. The command typed in a real terminal of an empty Docker stack: the password never appeared. Each suite once on this computer: lint (one finding, fixed), format:check, typecheck, unit tests, API tests with coverage (3,068), build, demo browser tests (263), Docker tests (21 of 22; the new one had a wrong label, corrected and run again alone); gitleaks before each commit. For the second message: check:same (154 plans and 40 forecasts identical); the limits of an empty database asked of the API itself with a temporary test, and read in the code; the security review of the branch: nothing High or Medium, one Low, four Info. SEC-KL-04 fixed (how to make the password file, a sentence of the guide, so no test). SEC-KL-01 (Low) is open for the user to decide: with the database password of `venzini_app`, somebody could change the dates of an undecided plan and let the purge remove it with its edits; no request of the API can do it, and the fix would change the approved rule.

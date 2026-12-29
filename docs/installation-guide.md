@@ -56,7 +56,7 @@ It asks for the full name, the login and the password, twice. Nothing appears wh
 
 - The rules are those of the Users page: a login of 3 to 40 characters, a password of 10 to 200.
 - It works only while there is **no active administrator**. After that it refuses and changes nothing.
-- For a script, give the name and the login, and the password as the only line of a file. Delete the file afterwards. This is for a Linux or macOS terminal, or Git Bash; in PowerShell, use the questions.
+- For a script, give the name and the login, and the password as the only line of a file. Make the file with a text editor, outside the project folder: `echo` would leave the password in the history of the terminal. Delete it afterwards. This is for a Linux or macOS terminal, or Git Bash; in PowerShell, use the questions.
 
 ```bash
 docker compose exec -T api node dist/admin/first-admin.js --name "Full Name" --login your.login < password.txt

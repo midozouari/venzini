@@ -6,6 +6,7 @@ What version 1 does not do, or does only up to a point. Everything here is known
 
 | Limit | What it means | Source |
 | --- | --- | --- |
+| Without the demo data, only the accounts can be used | After the [first administrator](installation-guide.md#without-the-demo-data-the-first-administrator) is made, users can be added and can log in, but every page is empty. No page or command adds fuel types, warehouses, tankers, drivers, sales history, weather and events, or the settings of the calculations (TBL-26). A station needs a fuel type, so none can be added either: no forecast and no plan. "Generate plan" answers only "Something went wrong on our side". The data must first be put in the database by other means | Entry 143 |
 | The sample data ends on 02 Nov 2026 | Plans can be made for 03 to 09 Nov 2026. Your own actions have the real date | Phase 8 plan, Q1 |
 | Simulated weather, events and distances | No connection to a real service; prices and levels are invented | SRS §20 |
 | Not a public site | It answers on your own computer only. A real installation needs a real address and certificate | P8-T3 |
