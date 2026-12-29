@@ -38,7 +38,8 @@ test('accessibility is at least 95 on the four pages', async ({ page, context, v
         settings: {
           preset: 'desktop',
           onlyCategories: ['performance', 'accessibility', 'best-practices', 'seo'],
-          chromeFlags: '--headless=new',
+          // GitHub's Linux doesn't let this Chrome make its sandbox; it opens our own pages only.
+          chromeFlags: `--headless=new${process.env.CI ? ' --no-sandbox' : ''}`,
           ...(extraHeaders ? { extraHeaders: JSON.stringify(extraHeaders) } : {}),
         },
       },

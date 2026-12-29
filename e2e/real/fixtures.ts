@@ -12,6 +12,8 @@ export const DAY = '2026-11-03';
 
 export interface Venzini {
   url: string;
+  /** Files that only the web server of this test has, beside those of the build. */
+  files: Map<string, Buffer>;
   /** Stops the API process, as a crash or an update would. */
   stopApi(): Promise<void>;
   startApi(): Promise<void>;
@@ -39,6 +41,7 @@ export const test = base.extend<{ scenario: string; venzini: Venzini }, { apis: 
       const web = await serve(api.port);
       await use({
         url: web.url,
+        files: web.own,
         stopApi: async () => void (await apis.ask(api.port, { do: 'stop' })),
         startApi: async () => void (await apis.ask(api.port, { do: 'start' })),
         sql: (text) => apis.ask(api.port, { do: 'sql', text }),
@@ -87,6 +90,12 @@ export async function fillLogin(page: Page, who: string, password = PASSWORD) {
 export async function enter(page: Page, who: string) {
   await login(page, who);
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+}
+
+/** Waits for the end of the logout: an address opened in the same instant would cancel its request. */
+export async function logout(page: Page) {
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page.getByLabel('Login')).toBeVisible();
 }
 
 /** Another person, with their own browser window and session. */

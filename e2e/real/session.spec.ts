@@ -1,7 +1,5 @@
 // The session on the real API (FR-01 to FR-03, NFR-22): what a reload, a logout, an expiry and a stopped API
 // do to the page.
-import { rm, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { expect, fillLogin, login, menu, test } from './fixtures';
 
 test('a reload keeps the session, the page and the delivery day', async ({ page, context }) => {
@@ -24,21 +22,15 @@ test('a reload keeps the session, the page and the delivery day', async ({ page,
   expect(await page.evaluate(() => document.cookie)).toBe('');
 });
 
-test('an old service worker of the demo is removed at the start', async ({ page }) => {
+test('an old service worker of the demo is removed at the start', async ({ page, venzini }) => {
   // The same address may have served the demo before: its worker would go on answering for the API.
-  const worker = fileURLToPath(
-    new URL('../../apps/web/dist/mockServiceWorker.js', import.meta.url),
-  );
   await page.route('**/blank', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<title>blank</title>' }),
   );
   await page.goto('/blank');
-  await writeFile(worker, 'self.skipWaiting();');
-  try {
-    await page.evaluate(() => navigator.serviceWorker.register('/mockServiceWorker.js'));
-  } finally {
-    await rm(worker);
-  }
+  venzini.files.set('/mockServiceWorker.js', Buffer.from('self.skipWaiting();'));
+  await page.evaluate(() => navigator.serviceWorker.register('/mockServiceWorker.js'));
+  venzini.files.delete('/mockServiceWorker.js');
   const workers = () =>
     page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
   expect(await workers()).toBe(1);

@@ -1,9 +1,9 @@
 // A small web server for one browser test: the built pages, and /api passed on to the API of the test. The
 // real nginx is tested apart, in e2e/stack.
-import { readFile } from 'node:fs/promises';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createServer, request, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIST = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
@@ -27,22 +27,39 @@ function toApi(apiPort: number, req: IncomingMessage, res: ServerResponse): void
   req.pipe(onward);
 }
 
-async function toFile(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const path = normalize(decodeURIComponent(new URL(req.url!, 'http://localhost').pathname));
-  const type = TYPES[extname(path)];
-  const body = await readFile(join(DIST, type ? path : 'index.html')).catch(() => null);
+/** Every file of the build, read once: a request only chooses one of them, it never names a path. */
+const readBuild = () =>
+  new Map<string, Buffer>(
+    readdirSync(DIST, { recursive: true, withFileTypes: true })
+      .filter((f) => f.isFile())
+      .map((f) => {
+        const file = join(f.parentPath, f.name);
+        return [`/${relative(DIST, file).replaceAll('\\', '/')}`, readFileSync(file)] as const;
+      }),
+  );
+
+let files: Map<string, Buffer> | undefined;
+
+function toFile(own: Map<string, Buffer>, req: IncomingMessage, res: ServerResponse): void {
+  files ??= readBuild();
+  const { pathname } = new URL(req.url!, 'http://localhost');
+  const type = TYPES[extname(pathname)];
+  const body = own.get(pathname) ?? files.get(type ? pathname : '/index.html');
   if (body) res.writeHead(200, { 'Content-Type': type ?? TYPES['.html'] }).end(body);
   else res.writeHead(404).end();
 }
 
 export interface Web {
   url: string;
+  /** Files of this server alone, beside those of the build: address and content. */
+  own: Map<string, Buffer>;
   close(): Promise<void>;
 }
 
 export async function serve(apiPort: number): Promise<Web> {
+  const own = new Map<string, Buffer>();
   const answer = (req: IncomingMessage, res: ServerResponse) =>
-    req.url!.startsWith('/api/') ? toApi(apiPort, req, res) : void toFile(req, res);
+    req.url!.startsWith('/api/') ? toApi(apiPort, req, res) : toFile(own, req, res);
   const listen = (port: number, host: string) =>
     new Promise<ReturnType<typeof createServer>>((done, failed) => {
       const server = createServer(answer).once('error', failed);
@@ -54,6 +71,7 @@ export async function serve(apiPort: number): Promise<Web> {
   const six = await listen(port, '::1').catch(() => null);
   return {
     url: `http://localhost:${port}`,
+    own,
     close: async () => {
       for (const server of [four, six]) {
         if (!server) continue;

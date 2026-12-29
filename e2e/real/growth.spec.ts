@@ -8,6 +8,7 @@ import {
   expect,
   fillLogin,
   login,
+  logout,
   madePlan,
   menu,
   PASSWORD,
@@ -149,8 +150,7 @@ test('TC-OBS-01: every action of a page is in the log, with who, what, when and 
     .first()
     .click();
   await expect(page.getByText(/^ST\d+ approved\.$/)).toBeVisible();
-  await page.getByRole('button', { name: 'Log out' }).click();
-  await expect(page.getByLabel('Login')).toBeVisible();
+  await logout(page);
   const ended = Date.now();
   // The login page may still ask who is there: what comes after this moment is not checked.
   const seen = [...received];

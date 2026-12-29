@@ -1,7 +1,7 @@
 // One look at every main page of the real product: no error in the console, no wrong word about the demo, and
 // a picture of each in test-results/shots.
 import type { Page } from '@playwright/test';
-import { enter, expect, menu, test } from './fixtures';
+import { enter, expect, logout, menu, test } from './fixtures';
 
 async function visit(page: Page, name: string, ready: () => Promise<void>) {
   await ready();
@@ -54,7 +54,7 @@ test('every page of the manager, the dispatcher and the admin', async ({ page })
   await visit(page, '08-stations', () =>
     expect(page.getByRole('region', { name: 'Stations' })).toBeVisible(),
   );
-  await page.getByRole('button', { name: 'Log out' }).click();
+  await logout(page);
   await enter(page, 'karim.b');
   await visit(page, '09-resources', () =>
     expect(page.getByRole('region', { name: 'Tankers' })).toBeVisible(),
@@ -63,7 +63,7 @@ test('every page of the manager, the dispatcher and the admin', async ({ page })
   await visit(page, '10-warehouse-forecast', () =>
     expect(page.getByRole('region', { name: /forecast total/ }).first()).toBeVisible(),
   );
-  await page.getByRole('button', { name: 'Log out' }).click();
+  await logout(page);
   await enter(page, 'nadia.a');
   await visit(page, '11-users', () =>
     expect(page.getByRole('region', { name: 'Users' })).toBeVisible(),
