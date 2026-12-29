@@ -117,16 +117,19 @@ function machine(from, to) {
 const phases = grouped('phase');
 for (const p of Object.values(phases)) p.machine = machine(p.from, p.to);
 
-/** After the spike: the first 5 s from which three slices in a row are as fast as before it (p95 + 20%, at least 50 ms). */
+/**
+ * After the spike: the first 5 s from which three slices in a row are as fast as before it (p95 + 20%, at least 50 ms).
+ * Counted from the moment the users begin to leave, each request at its start: k6 writes the time of its end.
+ */
 function recovery() {
   const { before, spike } = phases;
   if (!before || !spike) return undefined;
   const limit = Math.max(before.p95_ms * 1.2, before.p95_ms + 50);
+  const begin = (r) => r.at - r.ms / 1000;
+  const after = requests.filter((r) => r.phase === 'after');
+  const left = after.reduce((least, r) => Math.min(least, begin(r)), Infinity);
   const slices = [];
-  for (const r of requests) {
-    if (r.at <= spike.to) continue;
-    (slices[Math.floor((r.at - spike.to - 1) / 5)] ??= []).push(r.ms);
-  }
+  for (const r of after) (slices[Math.floor((begin(r) - left) / 5)] ??= []).push(r.ms);
   const p95 = Array.from(slices, (s) =>
     Math.round(
       quantile(
