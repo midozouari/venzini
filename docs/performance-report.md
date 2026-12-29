@@ -4,7 +4,7 @@
 
 ## Summary
 
-- **Every target of the SRS that was measured is met**, with one user: edits, pages, new plans, 100 stations. The soak test (NFR-03) is read in Build 6.
+- **Every target of the SRS that was measured is met**, with one user: edits, pages, new plans, 100 stations. The soak test too: 4 hours with 20 users, no error, no interruption, no restart.
 - **Up to 20 users at the same time** Venzini is quick and gives no error. On the slower of the two machines, the four budgets of SDD 5.10.1 are missed.
 - **Between 20 and 40 users** it reaches its limit, about 30 requests a second. The processor of the API is full first. It stays alive with 100 users, only slower: no error 500 and no restart.
 - **With 40 users and more, a new plan can take more than 10 s**, and a few are refused with 429 because the queue of plans is full.
@@ -117,7 +117,7 @@ The first version of the report said 5 s and 0 s. It counted from the end of the
 | NFR-24 (TC-PERF-04) | 100 stations: a plan within 30 s | 20 plans: p95 544, max 582 ms | **Yes** |
 | | 100 stations: an edit within 2 s | 100 edits: p95 64, max 124 ms | **Yes** |
 | Proposed: load | Under 1% errors, no 5xx | 0 errors in 28,647 requests, both runs | **Yes** |
-| NFR-03 | Soak: no interruption, no restart | Read in Build 6 | Not known yet |
+| NFR-03 | Soak: no interruption, no restart | 4 h: 0 errors in 287,728 requests, never a second without an answer, 0 restarts | **Yes** |
 
 TC-PERF-01 to 03 run in Chrome through nginx on HTTPS, with one user (Intel Xeon 6975P-C, 4 processors). The edits of TC-PERF-01 put the second stop of a route in the first place. The 100 stations are not in the sample data, so TC-PERF-04 runs on the API and PostgreSQL without the browser, on the same kind of machine.
 
@@ -181,15 +181,44 @@ Three plans for each limit; "3/3" means that all three ended.
 | Memory of the worker | 100 stations | 300 stations |
 | --- | --- | --- |
 | 8 MB | 0/3 | 0/3 |
-| 16 MB | 3/3 | 3/3 (2/3 in two earlier measurements, one on the laptop) |
-| 24, 32, 64 MB | 3/3 | 3/3 |
+| 16 MB | 3/3 | 3/3 here, but 2/3 in two earlier measurements, one on the laptop: not enough |
+| **24 MB, what 300 stations need** | 3/3 | 3/3, in every measurement |
+| 32, 64 MB | 3/3 | 3/3 |
 | **128 MB, the limit chosen** | 3/3 | 3/3 |
 
 A plan of 20 stations is what v1 calculates. 128 MB leaves five times what 300 stations need, and stays far under the 512 MB of the container. Under the limit, a plan that is too large gets a clear error and the API goes on (`plans-worker.e2e-spec.ts`).
 
 ## The soak test
 
-20 users for 4 hours, started last, on the final commit of this build. Its results are read in Build 6.
+Run [52535134667](https://github.com/midozouari/venzini/actions/runs/52535134667), commit 455a1b5, 20 users for 4 hours, once. Processor: Intel Xeon 6975P-C, 4 cores.
+
+| Scenario | Users | Requests | Per second | Median ms | p95 ms | Max ms | Errors |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Soak | 20 | 287,728 | 20 | 31 | 183 | 1,959 | 0 |
+
+| API processor (median, max; 200% = full) | API memory, max (512 MB = full) | Database processor (median, max; 150% = full) | Connections busy, max (10 = full) | Waiting for a lock, max |
+| --- | --- | --- | --- | --- |
+| 77%, 198% | 294 MB | 23%, 120% | 6 | 0 |
+
+No 5xx, no 429, no restart, no container out of memory, no error in the log of the API, and every second had an answer. 182 quantity edits were refused by a rule (400, too many litres), as they should be.
+
+**The first hour against the last:**
+
+| | Hour 1 | Hour 2 | Hour 3 | Hour 4 |
+| --- | --- | --- | --- | --- |
+| Requests | 71,957 | 71,914 | 71,894 | 71,963 |
+| Median, p95 | 28, 167 ms | 30, 179 ms | 32, 191 ms | **33, 193 ms** |
+| Maximum | 1,712 ms | 1,562 ms | 1,854 ms | 1,959 ms |
+| New plan, p95 | 853 ms | 862 ms | 849 ms | 883 ms |
+| Quantity edit, p95 | 878 ms | 878 ms | 947 ms | 962 ms |
+| API memory, median (max) | 236 (278) MB | 240 (269) MB | 242 (277) MB | 242 (294) MB |
+| Database memory, median | 144 MB | 216 MB | 218 MB | 220 MB |
+| API processor, median | 75% | 76% | 78% | 80% |
+| Database processor, median | 18% | 21% | 25% | **33%** |
+
+- **Memory:** the API does not grow after the second hour, so no leak is seen. The database fills its cache in the first hour, then stays level.
+- **Speed:** the p95 is 26 ms (16%) higher in the last hour. It stays far under every target, but it rises.
+- **The database works harder:** its processor goes from 18% to 33%. In 4 hours the test stored 12,350 plans with their routes and stops, about 370 MB. Undecided plans are never removed, because the daily clean-up is not built (SEC-P5-01, a known limit). This is the probable cause; it was not proved. The test makes far more plans than a real day: about 3,100 an hour.
 
 ## How to run it again
 

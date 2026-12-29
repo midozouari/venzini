@@ -81,7 +81,7 @@ cd venzini
 cp .env.example .env
 ```
 
-Open `.env` and replace every `change-me` value (section 7, "First-time setup"). Then, the first time and every time after:
+Open `.env` and replace every `change-me` value; the [installation guide](docs/installation-guide.md) says what to write for each one, and what to do when something goes wrong. Then, the first time and every time after:
 
 ```bash
 docker compose up -d --build --wait web
@@ -92,7 +92,7 @@ docker compose up -d --build --wait web
 - **https://localhost:8443** is the same Venzini over HTTPS. The browser shows a warning, because the certificate was made on your own computer and nobody else has signed it: choose "Advanced", then "Continue to localhost". Do not install the certificate in Windows.
 - Both addresses answer on this computer only.
 - **Demo accounts** exist only when `.env` says `SEED_ON_START=true` (as `.env.example` does) and the database was empty. Never use it on a real server.
-- **Known limit of version 1:** without the demo data there is no first administrator. The database starts empty, and no page or command makes the first account yet.
+- **Known limit of version 1:** without the demo data there is no first administrator. The database starts empty, and no page or command makes the first account yet. All known limits: [docs/known-limits.md](docs/known-limits.md).
 - It uses the same database as `pnpm db:up`, so what you do here is there too.
 
 ### Start the real Venzini for development
@@ -230,9 +230,9 @@ The end-to-end suite clicks through every screen and use case for each role (AC-
 
 The same checks run automatically on GitHub on every pull request into `main` and every push to `main` ([.github/workflows/ci.yml](.github/workflows/ci.yml)), in several jobs: **Web** (the checks above), **API** (the backend's checks and tests, section 7), **E2E** (the browser tests on the real API, one job per browser, and Lighthouse), **Demo** (the demo in Chrome), **Docker** (the containers) and **Security**. Before a release, run the demo in the three browsers by hand: on GitHub, Actions → CI → Run workflow.
 
-## 7. Backend (v1 API, in progress)
+## 7. Backend (v1 API)
 
-`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phases 1 to 7 are done: the foundation (configuration, logging, error handling, health check, Swagger, Docker, tests), the database, login and security, the data endpoints, the forecasts and risks, the delivery plans with their routes and costs, and the editing and approval of plans with the decision history. Phase 8 connects the web app to it.
+`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phases 1 to 8 are built: the foundation, the database, login and security, the data endpoints, the forecasts and risks, the delivery plans with their routes and costs, the editing and approval of plans with the decision history, and the connection of the web app with its containers and tests. Next come a new forecast model (Phase 9) and the release 1.0.0.
 
 ### What you need first
 
@@ -245,7 +245,7 @@ The same checks run automatically on GitHub on every pull request into `main` an
 cp .env.example .env   # makes your own settings file (works in PowerShell, macOS and Linux)
 ```
 
-Open `.env` and replace every `change-me` password with your own, using the same values inside the URLs below them. `.env` is never committed. The database roles are created only on the very first `pnpm db:up`, so changing a password later needs a fresh database volume.
+Open `.env` and replace every `change-me` password with your own (letters and digits only), using the same values inside the URLs below them. `.env` is never committed. The database roles are created only on the very first `pnpm db:up`, so changing a password later needs a fresh database volume.
 
 `PROVIDER_WEATHER`, `PROVIDER_EVENTS` and `PROVIDER_DIST` choose where weather, local events and road distances come from. Version 1 only has `simulated` (the sample data in the database), so leave them as they are.
 
@@ -288,9 +288,9 @@ Changing it later logs everyone out. `SESSION_IDLE_MIN` (default 30) is how many
 | `pnpm test`                           | Unit tests of every package, including the API. No Docker needed.                                                  |
 | `pnpm test:api`                       | API tests against a real database. Needs `pnpm db:up`; uses the separate `venzini_test` database, never your data. |
 | `pnpm e2e:stack`                      | Builds the Docker images and tests a separate, temporary Venzini through nginx (ports 18080 and 18443).            |
-| `pnpm test:cov`                       | All API tests with a coverage report; open `apps/api/coverage/index.html` in a browser for the details.            |
+| `pnpm test:cov`                       | The tests of every package with their coverage; for the API open `apps/api/coverage/index.html` in a browser.      |
 
-**Quality gates (P2-T8).** `pnpm test:cov` fails below 80% of statements or 70% of branches in the API, or below 80% of lines in its `engine` folders (SDD 8.1, NFR-28). `pnpm lint` refuses any function with a cyclomatic complexity above 10; the older MVP functions above it carry a one-line `MVP baseline P2-T8` exception. In CI, the API job also applies all migrations to an empty database, checks that `schema.prisma` matches them (`pnpm --filter @venzini/api db:drift`), seeds it, checks the row counts (`db:check-seed`) and proves that a second seed changes nothing.
+**Quality gates (P2-T8).** `pnpm test:cov` fails below 80% of statements or 70% of branches in the API, or below 80% of lines in its `engine` folders (SDD 8.1, NFR-28), and below 28% of lines in the web app: its pages are tested in the browser ([quality report](docs/quality-report.md)). `pnpm lint` refuses any function with a cyclomatic complexity above 10; the older MVP functions above it carry a one-line `MVP baseline P2-T8` exception. In CI, the API job also applies all migrations to an empty database, checks that `schema.prisma` matches them (`pnpm --filter @venzini/api db:drift`), seeds it, checks the row counts (`db:check-seed`) and proves that a second seed changes nothing.
 
 `pnpm dev:api` and `pnpm stack:up:dev` both use port 3000: run only one at a time.
 
@@ -350,6 +350,9 @@ The project documents are in [docs/](docs/). [docs/README.md](docs/README.md) is
 - `Venzini 1 - Requirement Elicitation FV.pdf`: stakeholders, user needs, user stories and use cases.
 - `Venzini 2 - SRS FV.pdf`: the Software Requirements Specification (what the system must do).
 - `Venzini 3 - SDD FV.pdf`: the Software Design Document (how it is built). Chapter 7 describes this MVP.
+- [installation-guide.md](docs/installation-guide.md), [known-limits.md](docs/known-limits.md) and [sdd-deviations.md](docs/sdd-deviations.md): how to install it, what version 1 does not do, and where it differs from the design.
+- [quality-report.md](docs/quality-report.md), [performance-report.md](docs/performance-report.md) and [security-report.md](docs/security-report.md): the measured results.
+- [usability/](docs/usability/): the sheets for the tests with people, and the sentences to read.
 - [backlog.md](docs/backlog.md): the product backlog (user stories and requirements, MVP or version 1).
 - [ai-usage-log.md](docs/ai-usage-log.md) and [prompt_log.md](docs/prompt_log.md): how AI was used, and every prompt of the build.
 

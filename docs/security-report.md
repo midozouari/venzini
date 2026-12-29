@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 7 | 15 | 4 | 1 (item 26) |
 
-**No High and no Medium finding is known.** The review of the whole application found 4 Low, all fixed. The full ZAP scan found one High, which is a false alarm, and otherwise only information, one of which led to a repair. One error 500 at the login was also found, and repaired. But 11 of its 17 parts stopped at their time limit before the last rules, so it runs once more, complete, and item 26 stays open until its results are read (Build 6).
+**No High and no Medium finding is known.** The review of the whole application found 4 Low, all fixed. The full ZAP scan found one High, which is a false alarm, and otherwise only information, one of which led to a repair. One error 500 at the login was also found, and repaired. 20 of the 21 parts of the second scan are complete, with only information. The last one, the pages as the manager, reached our time limit and runs again with a longer one, so item 26 stays open.
 
 ## The 27 items
 
@@ -70,7 +70,7 @@ Earlier findings: all fixed, except three accepted limits.
 ## Two limits added in this build
 
 - **A blocked query** is stopped by PostgreSQL after 10 s, the wait for a lock included, and its connection is free again (`database-time-limit.e2e-spec.ts`: a page and a plan that wait for a locked table).
-- **A plan too large for the memory** ends only its own worker thread: the answer is ERR-PLAN-03, and the health check still answers (`plans-worker.e2e-spec.ts`). The limit is 128 MB; a plan of 100 stations needs 16 MB, one of 300 stations 24 MB (`pnpm --filter @venzini/api perf:memory`).
+- **A plan too large for the memory** ends only its own worker thread: the answer is ERR-PLAN-03, and the health check still answers (`plans-worker.e2e-spec.ts`). The limit is 128 MB; a plan of 100 stations needs 16 MB, one of 300 stations 24 MB (the table is in the [performance report](performance-report.md); `pnpm --filter @venzini/api perf:memory`).
 
 ## The full ZAP scan
 
@@ -108,6 +108,30 @@ Run [52525731933](https://github.com/midozouari/venzini/actions/runs/52525731933
 
 **It found one error 500 of Venzini**, which ZAP itself did not list: a login name that ends with `\` (a wrong use of `ILIKE` in the search of the login). A name with `\` was also never locked after five wrong passwords. No account was exposed: `%` and `_` never matched another login, because the name is compared again exactly. **Repaired**, with three tests that fail without the repair (`security-attacks.e2e-spec.ts`, "the characters of a LIKE pattern in a login"). A scan with an answer 5xx now fails.
 
-### Second scan, complete
+### Second scan
 
-Run [52531343620](https://github.com/midozouari/venzini/actions/runs/52531343620), commit 0443f1a, all 21 parts, new plans as each role, and 2 hours at most for each part. The login has a part of its own, slow enough for its limit; it runs once more on the branch `zap/nobody-login`, because the repair of `\` came after the start. **The results are read in Build 6.**
+Run [52531343620](https://github.com/midozouari/venzini/actions/runs/52531343620), commit 0443f1a: 21 parts, new plans as each role, 2 hours of attacks at most for each part. **20 parts are complete, one is not.**
+
+| Part (minutes of attacks) | Without login | Manager | Dispatcher | Admin |
+| --- | --- | --- | --- | --- |
+| Pages | 5 | **stopped at 120** | 31 | 92 |
+| Users, stations, reference, health, me | 79 | 79 | 79 | 79 |
+| Network, forecasts, history, resources, trips | 62 | 62 | 61 | 62 |
+| A plan and its edits, decisions, limits | 27 | 26 | 27 | 27 |
+| New plan | 65 | 62 | 66 | 65 |
+| Login, alone and slowly | 60 | | | |
+
+- **The login** ran again in run [52535134691](https://github.com/midozouari/venzini/actions/runs/52535134691), commit 455a1b5, because the repair of `\` came after the start. The first one met the known error 500 once; **the second one is complete, with no 5xx.**
+- **The pages as the manager** reached our own limit: "Attacks: 120 minutes, limit 120". There was no 5xx, and the session still answered 200 at the end. A manager sees the most screens, so ZAP has the most to attack. A part may now attack for 330 minutes. It runs again alone since 29 December, 18:16 UTC, on commit c3270e8: run [52583694320](https://github.com/midozouari/venzini/actions/runs/52583694320). **Item 26 stays open until this part is complete.**
+- In the 20 complete parts and the second login, the session was valid at the end, the health check answered 200, and no answer was a 5xx (but for the login error above).
+
+**Every finding is of the level "Information". No High, no Medium, no Low.**
+
+| Rule | Finding | Parts | What it is |
+| --- | --- | --- | --- |
+| 10104 User Agent Fuzzer | The pages, `/resources`, `/plans`, `/auth/login` | 20 and the second login | ZAP says that some answers differ when it gives another browser name. No code of Venzini reads that name, except to store it with the session. Nothing to repair |
+| 10015 Cache-control | The start page and answers of the API | 11 | ZAP asks to check `no-store`. It is the strictest value, and it is there since P8-T6. Nothing to repair |
+| 10111 Authentication Request Identified | `POST /auth/login`, `POST /users` | 6 and the second login | ZAP has recognised a password field. Nothing to repair |
+| 10024 Sensitive Information in URL | `GET /decisions?user=…` | 4 | The word "user" is the name of a filter of the history, never a password |
+| 10027 Suspicious Comments | The JavaScript file of the pages | 4 | **False alarm:** the letters "dB" are a variable name in the shortened code, not a comment |
+| 10109 Modern Web Application | The pages | 4 | Says that the pages need JavaScript |

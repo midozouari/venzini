@@ -4648,5 +4648,59 @@ Entry 138 – Phase 8, B5: speed and security
   ```
 
 * What Claude Code gave back (1–2 lines): the keyboard drag and the time and memory limits fixed, the k6 and full ZAP workflows, load, stress and spike twice each on GitHub, the security review (4 Low, all fixed) and the two reports. The first ZAP scan was not complete, so it runs again; its results and those of the soak test are read in Build 6.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted Build 5 with its three deviations; asked for Build 6 with no time limit, each test suite once on this computer at the end, the failed ZAP part first, and no merge before my own review.
 * How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:api, knip, build and check:same once on this computer, gitleaks before each commit, the checks of PR 31, and the files of the k6 and ZAP runs on GitHub, from which the numbers of the reports come.
+
+
+Entry 139 – Phase 8, B6: quality, documents and the phase review
+
+* Prompt (exact):
+
+  ```text
+  New chat, on branch phase-8-connect (last commit 455a1b5). Check that the tree is clean; if not, STOP and tell me. Follow rule 6 of CLAUDE.md. Read docs/phase-8-plan.md first (the table "What of T9 and T10 waits for Phase 9", sections 3.3, 3.6, 6.3, 8), then only the files this build needs.
+
+  Build 5 is accepted: mark its three deviations approved. Log this as Entry 139 (append only; fill the "accepted" line of Entry 138).
+
+  NO TIME LIMIT: take the time you need and finish everything in this build. But each test suite runs once on this computer, at the end; GitHub does the rest. Never repeat a full suite to be sure. If something is stuck for more than 30 minutes without progress, tell me on my phone what it is, and go on with the rest meanwhile.
+
+  DIRECT BUILD of B6: "Quality and merge" (P8-T7, first part of P8-T10, backlog item 28, the phase review).
+
+  ORDER
+  1. The part of the ZAP scan that failed: "manager pages" of run 52531343620 (the 20 other parts passed). First read its files and find the real cause: our 2-hour limit, an answer 5xx, or a session that ended.
+     - Our limit: start this part again alone, on GitHub, on its own zap/... branch, with 330 minutes for the attacks and 355 for the job (GitHub stops a job at 6 hours).
+     - Another cause: fix it with a test, then start it again the same way.
+     - Do this first and do not wait for it: go on with the rest, and read its result at the end. If it is still running when you have finished, give me its link and its expected end; item 26 then stays open.
+  2. Read the results of the runs that passed: soak test 52535134667, the 20 parts of 52531343620, ZAP login 52535134691.
+     - Soak: the table of the other scenarios, plus the speed and the memory of the first hour against the last hour, errors, restarts. Write it in docs/performance-report.md.
+     - ZAP: every finding with its level and its reason, in docs/security-report.md. High or Medium: fix it, or STOP and tell me. Close item 26 only when the 21 parts are complete.
+     - Once the numbers are in the reports: delete the perf/... and zap/... branches on GitHub, except the one still running.
+  3. Small corrections in the documents: the memory of a plan of 300 stations (16 MB in the performance report, 24 MB in the security report and the backlog) and the processor of the slow test (5% or 15%). One true number everywhere.
+  4. T7: coverage of the API and of the web app (measure first, then the gate as section 3.6 says), complexity, duplication, defect density, and the ISO/IEC 25010 mapping, in docs/quality-report.md. Every number with the command or the file it comes from. A weak number is written as it is.
+  5. Backlog item 28. TC-USE-02: the check of the sentence lengths, and the list for me to read. TC-USE-01: a one-page sheet for the testers and one for me (what to say, what to time, what counts as a success). AC-21: what I must record and sign, in a short list.
+  6. First part of T10: README, installation guide, deviations, known limits. Then follow the README alone in a fresh clone in another folder, as a stranger would, with its own project name, ports and volumes; correct what is missing; delete that copy. Never touch my database or its volume.
+  7. Commit, then the phase review of Phase 8 (.claude/commands/phase-review.md), once. The firewall agent already reviewed the whole application at commit 6a0c06e: this time it reads only what changed since. Fix the blockers and the small clear findings, each with a test when it can break again; the others go to the backlog with their reason. No second full review.
+
+  POINTS I WILL CHECK
+  - The failed ZAP part: its real cause with the proof, and the result of the new run or its link.
+  - The results of the soak test and of the ZAP scans, with their links, even if they are bad.
+  - The coverage of the web app: the measured value, and the gate chosen.
+  - Defect density: how the defects were counted, with their source.
+  - The README followed in a fresh clone: each step, and what you had to correct.
+  - Every finding of the review: fixed, or in the backlog with its reason.
+  - No document says something that is no longer true (test counts, open items, "read in Build 6").
+  - check:same is identical.
+
+  Keep a "Progress" section at the end of the plan file, updated after each step, removed before the last commit.
+
+  BEFORE the last commit, once: lint, format:check, typecheck, unit tests, test:cov, knip, build, check:same, and gitleaks on the staged files. gitleaks runs BEFORE each commit, the first one included. Commit in logical commits (no AI attribution), push, and watch the checks of PR 31.
+
+  DO NOT MERGE. When all the checks are green, give me the report and wait: I answer "merge" after my own review.
+
+  Report: each point above with its proof, commits, the CI result, new deviations, anything left unfinished, what is still running on GitHub, and whether I can turn off the computer now.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the results of the soak test and of the full ZAP scan in the reports, the failed ZAP part started again with a longer limit, the quality report with a gate on the web app, the usability sheets, an installation guide tried in a fresh clone, and the phase review with its fixes.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): lint, format:check, typecheck, unit tests, test:cov, knip, build and check:same once on this computer, gitleaks before each commit, the README followed in a fresh clone, and the checks of PR 31.
