@@ -42,6 +42,19 @@ beforeEach(() => {
   resetRateLimits(app);
 });
 
+it('wrong passwords sent together: 5 are checked, then the login is locked (SEC-P8-02)', async () => {
+  const from = logLines.length;
+  const all = await Promise.all(
+    Array.from({ length: 10 }, () => login({ login: 'KARIM.b', password: 'wrong-password' })),
+  );
+  const codes = all.map((r) => (r.body as { error: { code: string } }).error.code);
+  expect(codes.filter((c) => c === 'ERR-AUTH-01')).toHaveLength(5);
+  expect(codes.filter((c) => c === 'ERR-AUTH-03')).toHaveLength(5);
+  expect(logLines.slice(from).filter((l) => l.includes('"login.lockout"'))).toHaveLength(1);
+  await db.query(`UPDATE app_user SET locked_until = NULL WHERE login = 'karim.b'`);
+  await db.query(`DELETE FROM login_attempt WHERE lower(login) = 'karim.b'`);
+});
+
 function login(body: unknown, userAgent = 'Venzini API test') {
   return request(app.getHttpServer())
     .post(LOGIN)

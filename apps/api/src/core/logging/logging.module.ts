@@ -72,6 +72,8 @@ async function destination(config: AppConfig): Promise<DestinationStream | undef
   const file = await pinoRoll({
     file: join(config.logFileDir, 'api'),
     frequency: 'daily',
+    // A day beyond this size goes on in the next file, so the logs never fill the disk (SEC-P8-01).
+    size: '50m',
     dateFormat: 'yyyy-MM-dd',
     extension: '.log',
     symlink: true,

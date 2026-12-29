@@ -6,10 +6,18 @@
 # pnpm stack:down, pnpm stack:health, pnpm stack:logs; pnpm db:up / db:down for the database alone.
 name: venzini
 
+# The output of a container is kept in 5 files of 10 MB at most (SEC-P8-01). The API also has its own log files.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
 services:
   db:
     image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     restart: unless-stopped
+    logging: *logging
     # SDD 5.10: the db container is sized at 512 MB.
     mem_limit: 512m
     environment:
@@ -59,8 +67,15 @@ services:
       target: api
     image: venzini-api
     restart: unless-stopped
+    logging: *logging
     # SDD 5.10: the api container is sized at 512 MB.
     mem_limit: 512m
+    # Only its log volume and /tmp can be written, and it needs no special right.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     # SDD 5.11.4: the api starts once the database is healthy and the migrations finished successfully.
     depends_on:
       db:
@@ -120,6 +135,7 @@ services:
       target: web
     image: venzini-web
     restart: unless-stopped
+    logging: *logging
     mem_limit: 128m
     # SDD 5.11.4 step 5: the pages start once the API is healthy.
     depends_on:

@@ -187,6 +187,18 @@ function loginsFromAnotherAddress(count: number, user: string, password: string)
   ) as number[];
 }
 
+test('a flood from one address stops at nginx (SEC-P8-01)', async ({ request }) => {
+  // Refused by the API before it counts them: only nginx can stop these.
+  const all = await Promise.all(
+    Array.from({ length: 1_500 }, () => request.post(`${PAGES}/api/v1/auth/logout`)),
+  );
+  const status = (n: number) => all.filter((r) => r.status() === n);
+  expect(status(403).length).toBeGreaterThanOrEqual(200);
+  expect(status(429).length).toBeGreaterThan(0);
+  expect(status(429)[0]!.headers()['x-correlation-id']).toBeUndefined();
+  expect(status(403).length + status(429).length).toBe(all.length);
+});
+
 test('each address has its own login limit, and a false address changes nothing', async ({
   request,
 }) => {

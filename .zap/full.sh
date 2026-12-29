@@ -72,7 +72,8 @@ docker run --rm --network host -v "$out:/zap/wrk:rw" "$zap" zap.sh -cmd -autorun
 tail -40 "$out/zap.log"
 # The file with the session of the scan is not kept.
 rm -f "$out/plan.yaml"
-[ -f "$out/report.json" ] || { echo "ZAP made no report (code $code)."; exit 1; }
+# 1: a job of the plan failed; 2: only warnings.
+[ "$code" != 1 ] && [ -f "$out/report.json" ] || { echo "ZAP did not finish (code $code)."; exit 1; }
 
 {
   echo "Session at the end: $([ -z "$session" ] && echo none || ask GET /me '' "$session" -o /dev/null -w '%{http_code}')"
@@ -83,3 +84,8 @@ rm -f "$out/plan.yaml"
   compose logs --no-color --no-log-prefix web | sed -nE 's/^.*"([A-Z]+ [^"]*)" (5[0-9]{2}) .*$/\2 \1/p' | sort | uniq -c | sort -rn | head -20
 } | tee "$out/end.txt"
 node .zap/full-report.mjs "$out"
+# A scan whose session ended has attacked only the login page.
+if [ -n "$session" ] && ! grep -q '^Session at the end: 200' "$out/end.txt"; then
+  echo "The session ended during the scan."
+  exit 1
+fi

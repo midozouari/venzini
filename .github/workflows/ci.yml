@@ -25,6 +25,9 @@ concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # Security checks (P3-T1, docs/security-checklist.md; SDD 6.1.4 A06, STQA gate "0 critical / high").
   security:
@@ -32,8 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Empty until the SNYK_TOKEN repository secret is added; the Snyk steps then skip with a warning.
-      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      # Is the repository secret there? The token itself goes only to the steps that use it (SEC-P8-04).
+      HAS_SNYK: ${{ secrets.SNYK_TOKEN != '' }}
     steps:
       - name: Check out the code (full history, for gitleaks)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,16 +70,20 @@ jobs:
         run: pnpm knip
 
       - name: Snyk skipped (no SNYK_TOKEN secret)
-        if: env.SNYK_TOKEN == ''
+        if: env.HAS_SNYK != 'true'
         run: echo "::warning title=Snyk skipped::The SNYK_TOKEN repository secret is not set, so snyk test and snyk code test did not run."
 
       - name: Snyk dependency scan (snyk test, fails on high or critical)
-        if: env.SNYK_TOKEN != ''
+        if: env.HAS_SNYK == 'true'
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: npx --yes snyk@1.1309.0 test --all-projects --severity-threshold=high
 
       # Runs even when the dependency scan failed, so every PR reports both results; the job still fails.
       - name: Snyk code scan (snyk code test, fails on high)
-        if: ${{ !cancelled() && env.SNYK_TOKEN != '' }}
+        if: ${{ !cancelled() && env.HAS_SNYK == 'true' }}
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: npx --yes snyk@1.1309.0 code test --severity-threshold=high
 
   web:
@@ -290,7 +297,7 @@ jobs:
     # Throwaway values for this CI database only; never the real .env values. The only GitHub secret is
     # SONAR_TOKEN (empty until it is added; the SonarQube steps then skip with a warning).
     env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      HAS_SONAR: ${{ secrets.SONAR_TOKEN != '' }}
       POSTGRES_USER: venzini_owner
       POSTGRES_DB: venzini
       POSTGRES_PASSWORD: ci-owner-password
@@ -398,10 +405,12 @@ jobs:
       # SonarQube Cloud (P3-T9, sonar-project.properties): bugs, vulnerabilities, code smells, duplication
       # and the lcov coverage of pnpm test:cov, then the quality gate.
       - name: SonarQube Cloud skipped (no SONAR_TOKEN secret)
-        if: env.SONAR_TOKEN == ''
+        if: env.HAS_SONAR != 'true'
         run: echo "::warning title=SonarQube skipped::The SONAR_TOKEN repository secret is not set, so the SonarQube Cloud analysis did not run."
 
       # A failed quality gate fails the API job (report-only for the first result only, P3-T9).
       - name: SonarQube Cloud analysis and quality gate
-        if: env.SONAR_TOKEN != ''
+        if: env.HAS_SONAR == 'true'
         uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

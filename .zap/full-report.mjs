@@ -5,6 +5,7 @@ import { basename } from 'node:path';
 const out = process.argv[2];
 const report = JSON.parse(readFileSync(`${out}/report.json`, 'utf8'));
 const own = report.site.filter((s) => s['@name'].includes('localhost'));
+if (own.length === 0) throw new Error('ZAP saw nothing of Venzini');
 const alerts = own.flatMap((s) => s.alerts);
 const text = [
   `### ZAP full scan: ${basename(out)}`,
