@@ -43,7 +43,8 @@ const plan = {
         name: 'venzini',
         urls: [SITE],
         includePaths: [`${SITE}.*`],
-        excludePaths: [`${SITE}/api/v1/auth/logout.*`],
+        // The login has a part of its own, at the speed of its limit.
+        excludePaths: [`${SITE}/api/v1/auth/log${PART === 'login' ? 'out' : '(out|in)'}.*`],
       },
     ],
     parameters: { failOnError: true, failOnWarning: false, progressToStdout: true },

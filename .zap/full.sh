@@ -18,9 +18,11 @@ compose() { docker compose -p venzini-zap --env-file "$settings" "$@"; }
 delay=600
 case "$part" in
   pages) paths='^$' ;;
-  account) paths='^/api/v1/(auth/login|me|health|reference|users|stations)' ;;
+  account) paths='^/api/v1/(me|health|reference|users|stations)' ;;
   read) paths='^/api/v1/(network|forecasts|decisions|resources|trips)' ;;
   plans) paths='^/api/v1/plans/' ;;
+  # Our limit is 10 logins a minute. Faster, ZAP compares an answer 401 with a 429 and sees an injection.
+  login) paths='^/api/v1/auth/login$' delay=6300 ;;
   # Our limit is 6 new plans a minute.
   newplan) paths='^/api/v1/plans$' delay=10200 ;;
   *) echo "Unknown part: $part"; exit 1 ;;

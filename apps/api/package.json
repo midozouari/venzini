@@ -24,13 +24,13 @@
     "eval:forecast": "tsx test/ai/run-ai-evaluation.ts",
     "eval:routing": "tsx test/ai/run-routing-evaluation.ts",
     "check:same": "tsx test/same/check-same.ts",
-    "perf:forecast": "prisma generate && vitest run --mode perf --project perf --silent=false --disable-console-intercept test/perf/forecast-speed.perf.ts",
-    "perf:network": "prisma generate && vitest run --mode perf --project perf --silent=false --disable-console-intercept test/perf/network-speed.perf.ts",
-    "perf:routing": "prisma generate && vitest run --mode perf --project perf --silent=false --disable-console-intercept test/perf/routing-speed.perf.ts",
-    "perf:edits": "prisma generate && vitest run --mode perf --project perf --silent=false --disable-console-intercept test/perf/edit-speed.perf.ts",
-    "perf:decisions": "prisma generate && vitest run --mode perf --project perf --silent=false --disable-console-intercept test/perf/decision-speed.perf.ts",
-    "perf:memory": "pnpm build && vitest run --mode perf --project perf --silent=false --disable-console-intercept test/perf/worker-memory.perf.ts",
-    "perf:plans": "pnpm build && vitest run --mode perf --project perf --silent=false --disable-console-intercept test/perf/plan-speed.perf.ts"
+    "perf:forecast": "prisma generate && vitest run --mode perf --project perf test/perf/forecast-speed.perf.ts --silent=false --disable-console-intercept",
+    "perf:network": "prisma generate && vitest run --mode perf --project perf test/perf/network-speed.perf.ts --silent=false --disable-console-intercept",
+    "perf:routing": "prisma generate && vitest run --mode perf --project perf test/perf/routing-speed.perf.ts --silent=false --disable-console-intercept",
+    "perf:edits": "prisma generate && vitest run --mode perf --project perf test/perf/edit-speed.perf.ts --silent=false --disable-console-intercept",
+    "perf:decisions": "prisma generate && vitest run --mode perf --project perf test/perf/decision-speed.perf.ts --silent=false --disable-console-intercept",
+    "perf:memory": "pnpm build && vitest run --mode perf --project perf test/perf/worker-memory.perf.ts --silent=false --disable-console-intercept",
+    "perf:plans": "pnpm build && vitest run --mode perf --project perf test/perf/plan-speed.perf.ts --silent=false --disable-console-intercept"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.2",

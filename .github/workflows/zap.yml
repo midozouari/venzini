@@ -180,24 +180,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part:
-          - nobody pages
-          - nobody account
-          - nobody read
-          - nobody plans
-          - manager pages
-          - manager account
-          - manager read
-          - manager plans
-          - manager newplan
-          - dispatcher pages
-          - dispatcher account
-          - dispatcher read
-          - dispatcher plans
-          - admin pages
-          - admin account
-          - admin read
-          - admin plans
+        # A branch zap/<role>-<part> runs this part alone.
+        part: ${{ fromJSON(startsWith(github.ref, 'refs/heads/zap/') && github.ref_name != 'zap/full' && format('["{0}"]', github.ref_name) || '["nobody pages","nobody login","nobody account","nobody read","nobody plans","manager pages","manager account","manager read","manager plans","manager newplan","dispatcher pages","dispatcher account","dispatcher read","dispatcher plans","admin pages","admin account","admin read","admin plans"]') }}
     env:
       PART: ${{ matrix.part }}
     steps:
@@ -210,11 +194,15 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Scan (${{ matrix.part }})
-        run: .zap/full.sh ${PART}
+        run: |
+          part=${PART#zap/}
+          .zap/full.sh ${part/-/ }
 
       - name: Name of the results
         if: always()
-        run: echo "RESULTS=zap-full-${PART/ /-}" >> "$GITHUB_ENV"
+        run: |
+          part=${PART#zap/}
+          echo "RESULTS=zap-full-${part/ /-}" >> "$GITHUB_ENV"
 
       - name: Keep the results
         if: always()
