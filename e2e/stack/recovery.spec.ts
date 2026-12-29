@@ -5,6 +5,24 @@ import { compose, docker, PROJECT, start } from './stack';
 
 const UNREACHABLE = 'Venzini could not be reached. Please try again.';
 
+// First here, before the API is stopped: it has been running since the start of the tests.
+test('the daily purge has run a minute after the start (SDD 5.5.5)', async () => {
+  test.setTimeout(100_000);
+  const line = () =>
+    compose(['logs', '--no-log-prefix', 'api'])
+      .split('\n')
+      .find((l) => l.includes('"context":"Purge"')) ?? '';
+  await expect.poll(line, { timeout: 80_000 }).not.toBe('');
+  // The four sessions of the sample data ended weeks ago; its plans were decided and its forecasts are new.
+  expect(JSON.parse(line())).toMatchObject({
+    level: 'info',
+    msg: 'daily purge done',
+    plans: 0,
+    forecasts: 0,
+    sessions: 4,
+  });
+});
+
 test('the API stops: Docker starts it again, and the open page goes on', async ({ page }) => {
   await login(page, 'karim.b');
   const restarts = () =>

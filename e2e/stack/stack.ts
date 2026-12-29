@@ -24,16 +24,31 @@ export const PROJECT = 'venzini-test';
 const names: string[] = readFileSync(envFile, 'utf8').match(/^[A-Z_]+(?==)/gm) ?? [];
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !names.includes(k)));
 
-export function docker(args: string[], show = false): string {
+interface Run {
+  show?: boolean;
+  /** For the standard input of the command. */
+  input?: string;
+  /** Settings that win over those of test.env. */
+  settings?: Record<string, string>;
+}
+
+function run(args: string[], { show = false, input, settings }: Run = {}): string {
   const out = execFileSync('docker', args, {
     cwd: root,
-    env,
+    env: { ...env, ...settings },
     encoding: 'utf8',
     maxBuffer: 50_000_000,
-    stdio: ['ignore', show ? 'inherit' : 'pipe', show ? 'inherit' : 'pipe'],
+    ...(input === undefined ? {} : { input }),
+    stdio: [
+      input === undefined ? 'ignore' : 'pipe',
+      show ? 'inherit' : 'pipe',
+      show ? 'inherit' : 'pipe',
+    ],
   });
   return (out ?? '').trim();
 }
+
+export const docker = (args: string[], show = false) => run(args, { show });
 
 export const compose = (args: string[], show = false) =>
   docker(['compose', '-p', PROJECT, '--env-file', envFile, ...args], show);
@@ -41,3 +56,11 @@ export const compose = (args: string[], show = false) =>
 /** The one command that starts Venzini, as in the README. */
 export const start = (show = false) =>
   compose(['up', '-d', '--build', '--wait', '--wait-timeout', '180', 'web'], show);
+
+/** A second stack beside the first one, from the same images but without the sample data: an empty database. */
+export const EMPTY = { address: 'http://localhost:18081', project: `${PROJECT}-empty` };
+export const composeEmpty = (args: string[], input?: string) =>
+  run(['compose', '-p', EMPTY.project, '--env-file', envFile, ...args], {
+    input,
+    settings: { SEED_ON_START: 'false', WEB_PORT: '18081', WEB_HTTPS_PORT: '18444' },
+  });

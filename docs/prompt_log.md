@@ -4777,5 +4777,57 @@ Entry 142 – The unit tests of the web app: the merge
   ```
 
 * What Claude Code gave back (1–2 lines): the merge of PR 35 into main, and the result of the checks on main.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted; the next work is in Entry 143.
 * How I verified it (tests, manual trace, diff): the checks of PR 35 before the merge, and the checks on main after it.
+
+
+Entry 143 – Two known limits: the daily purge and the first administrator
+
+* Prompt (exact; the message arrived cut off after its last words):
+
+  ```text
+  New chat. PR 35 is merged (merge commit 85c747c). Check that main is clean, up to date and green; if not, STOP and tell me. Make the branch known-limits from main. Follow rule 6 of CLAUDE.md. Read docs/known-limits.md, the item SEC-P5-01 / "daily purge" of docs/backlog.md and SDD 5.5.5 first, then only the files this build needs. Log this as the next entry of docs/prompt_log.md, normally 143 (append only; fill the "accepted" line of the last entry if it is empty). Do not touch the branch zap/manager-pages.
+
+  NO TIME LIMIT, but each full test suite runs once on this computer, at the end; GitHub does the rest. Never repeat a full suite to be sure. If something is stuck for more than 30 minutes without progress, tell me on my phone and go on with the rest.
+
+  DIRECT BUILD of two known limits: the daily purge of SDD 5.5.5, and the first administrator. Nothing else.
+
+  PART 1: THE DAILY PURGE
+  - Kept as SDD 5.5.5 says: undecided plans 30 days, forecasts used by no plan 30 days, sessions 7 days after their end, login attempts 90 days.
+  - ATTENTION, the sample data is of November 2026 and the real date is later: with the delivery day alone, a plan made today for 03 Nov would be deleted the same night. An undecided plan goes only when its delivery day AND its creation are both more than 30 days old. Write it as a deviation.
+  - Never deleted: the decision log, any plan with a decision, any plan that a log entry or another kept plan needs, the forecasts such a plan uses, and the current plan of a day.
+  - The runtime role venzini_app gets no new right on the tables. One narrow SECURITY DEFINER function of the owner, in a new migration: fixed search_path, the durations written inside, no date and no table as a parameter, EXECUTE for venzini_app only.
+  - It runs in CoreModule, once after the start and then every day, without a new dependency. Never twice at the same moment, never blocks the start or the requests, and a failure is logged and tried again the next day. The log says how many rows of each kind went, never their content.
+
+  PART 2: THE FIRST ADMINISTRATOR
+  - One command for a database without demo data, usable in Docker and in development, documented in the installation guide.
+  - It works only when no active administrator exists; otherwise it refuses and changes nothing, also when it is started twice at the same moment.
+  - Same rules as the users page for the name, the login and the password. The password is asked hidden or read from the standard input: never an argument, never in a log, never shown.
+
+  POINTS I WILL CHECK
+  - Purge: one test just before and one just after each limit, and the sample-data case above.
+  - Purge: a test that everything of the "never deleted" list is still there afterwards, and that the lock after 5 failed logins still works.
+  - Purge: venzini_app still cannot delete the rows of forecast, plan_edit and decision_log_entry itself; the exact rights are tested.
+  - Purge: its time on a database with many old rows (for example 20,000 forecasts), and that a request answers meanwhile.
+  - Administrator: an empty database in Docker, the command, the login, then a second user made from
+  ```
+
+* What Claude Code gave back (1–2 lines): the daily purge (one database function, called by a job in CoreModule, never too early for the sample data) and the command `first-admin`, for Docker and for development. Six deviation rows; both limits are closed in the documents.
+* What I accepted / rejected / changed: accepted: the code and the six deviations are approved. The last points, in a second message (exact):
+
+  ```text
+  My review is done: the code and the six deviations are approved. The end of my prompt was cut off. Do these last points, nothing more:
+
+  1. pnpm check:same (154 plans and 40 forecasts must be identical).
+  2. The firewall agent once, only on the changes of this branch. Fix a small clear finding with a test; High or Medium that is not simple: STOP and tell me.
+  3. docs/known-limits.md: what still cannot be done on a database without the demo data, after the first administrator is made (for example warehouses, tankers, drivers, sales history, so no forecast and no plan). Check it in the code before writing it.
+  4. Update Entry 143: this message, and its "accepted" line.
+
+  gitleaks before each commit, no AI attribution, push. No full test suite again on this computer: GitHub runs them.
+
+  When all the checks of PR 36 are green and nothing High or Medium is open: take it out of draft and merge it, delete the branch known-limits, check that the checks on main are green, then run pnpm db:migrate once on my development database. Do not touch zap/manager-pages.
+
+  Then tell me in a few lines: the result of each point, the merge commit, and whether I can turn off the computer. Notify me on my phone when you finish or when you stop.
+  ```
+
+* How I verified it (tests, manual trace, diff): tests just before and just after each limit, of everything that must stay, of the exact rights, of two at the same moment and of a failure; 22,001 old rows removed in 2.4 s alone (12.8 s during the full suite) while requests were answered in 170 ms at most; 12,000 old plans measured by hand, at most 2.3 s a call with 500 plans, then the limit was set to 200. The command typed in a real terminal of an empty Docker stack: the password never appeared. Each suite once on this computer: lint (one finding, fixed), format:check, typecheck, unit tests, API tests with coverage (3,068), build, demo browser tests (263), Docker tests (21 of 22; the new one had a wrong label, corrected and run again alone); gitleaks before each commit. For the second message: check:same (154 plans and 40 forecasts identical); the limits of an empty database asked of the API itself with a temporary test, and read in the code; the security review of the branch: nothing High or Medium, one Low, four Info. SEC-KL-04 fixed (how to make the password file, a sentence of the guide, so no test). SEC-KL-01 (Low) is open for the user to decide: with the database password of `venzini_app`, somebody could change the dates of an undecided plan and let the purge remove it with its edits; no request of the API can do it, and the fix would change the approved rule.

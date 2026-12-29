@@ -355,7 +355,8 @@ export class ForecastService {
       fresh.push(toStored(item.key, item.tank.stationId, data.fuel.name, result));
     }
     await this.forecasts.insert(fresh);
-    const all = fresh.length > 0 ? await this.forecasts.find(items.map((i) => i.key)) : stored;
+    // Only the new ones: the daily purge may have removed a row that was read above.
+    const all = [...stored, ...(await this.forecasts.find(fresh))];
 
     return items.map(({ tank, key, input }) => {
       if (unavailable.has(tank.stationId)) return { tank };

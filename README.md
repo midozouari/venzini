@@ -92,7 +92,7 @@ docker compose up -d --build --wait web
 - **https://localhost:8443** is the same Venzini over HTTPS. The browser shows a warning, because the certificate was made on your own computer and nobody else has signed it: choose "Advanced", then "Continue to localhost". Do not install the certificate in Windows.
 - Both addresses answer on this computer only.
 - **Demo accounts** exist only when `.env` says `SEED_ON_START=true` (as `.env.example` does) and the database was empty. Never use it on a real server.
-- **Known limit of version 1:** without the demo data there is no first administrator. The database starts empty, and no page or command makes the first account yet. All known limits: [docs/known-limits.md](docs/known-limits.md).
+- **Without the demo data** the database starts empty: make the first administrator with one command ([installation guide](docs/installation-guide.md#without-the-demo-data-the-first-administrator)). What version 1 does not do: [docs/known-limits.md](docs/known-limits.md).
 - It uses the same database as `pnpm db:up`, so what you do here is there too.
 
 ### Start the real Venzini for development
