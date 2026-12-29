@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { VenziniError } from '../core/errors/venzini-error';
-import { closingError } from './plan-solver';
+import { isDatabaseTimeLimit } from '../core/prisma/prisma.service';
+import { closingError, noPlan } from './plan-solver';
 
 /** Jobs that may wait behind the running one (docs/phase-7-plan.md, Q6). */
 const MAX_WAITING = 5;
@@ -28,6 +29,10 @@ export class PlanQueue implements OnModuleDestroy {
       .then(() => {
         if (this.closing) throw closingError();
         return job();
+      })
+      // The database was too slow: its transaction is undone, and the manager reads the same sentence.
+      .catch((error: unknown) => {
+        throw isDatabaseTimeLimit(error) ? noPlan('too_slow', error) : error;
       })
       .finally(() => this.users.delete(userId));
     // The next job waits for this one to end, whatever its outcome.

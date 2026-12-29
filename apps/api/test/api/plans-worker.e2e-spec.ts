@@ -23,6 +23,11 @@ const { post, get, generate, everyRow, anotherManager } = planCalls(suite);
 const GENERAL_ERROR = {
   error: { code: 'ERR-SYS-01', message: formatMessage('ERR-SYS-01', {}, 'unexpected') },
 };
+/** ERR-PLAN-03 with a sentence of P8-T6: never a 500 for a plan that takes too long or is too large. */
+const refusedPlan = (variant: 'too_slow' | 'too_large') => [
+  422,
+  { error: { code: 'ERR-PLAN-03', message: formatMessage('ERR-PLAN-03', {}, variant) } },
+];
 const linesFrom = (from: number) =>
   logLines.slice(from).map((l) => JSON.parse(l) as Record<string, unknown>);
 
@@ -44,7 +49,7 @@ describe('time limit (NFR-19)', () => {
   });
 });
 
-describe('a worker that fails: 500 ERR-SYS-01, logged, nothing stored, the next request works', () => {
+describe('a worker that fails: logged, nothing stored, the next request works', () => {
   it.each([
     ['crash', 'the worker crashed'],
     ['exit', 'ended without an answer'],
@@ -59,6 +64,26 @@ describe('a worker that fails: 500 ERR-SYS-01, logged, nothing stored, the next 
     const error = linesFrom(from).find((l) => l.code === 'ERR-SYS-01');
     expect(error).toMatchObject({ level: 'error' });
     expect(JSON.stringify(error!.err)).toContain(cause);
+    await generate();
+  });
+
+  it('a very slow worker: the best plan found, stored', async () => {
+    workersOf(suite.app).slowStartMs = 2_000;
+    const plan = await generate();
+    expect(plan.plan.time_limited).toBe(true);
+    expect(plan.routes.length).toBeGreaterThan(0);
+  });
+
+  it('out of memory: its own error, nothing stored, and the API lives on', async () => {
+    const rows = await everyRow();
+    const from = logLines.length;
+    workersOf(suite.app).next = 'memory';
+    const res = await post(DAY);
+    expect([res.status, res.body]).toEqual(refusedPlan('too_large'));
+    expect((await suite.http().get('/api/v1/health')).status).toBe(200);
+    expect(await everyRow()).toEqual(rows);
+    const error = linesFrom(from).find((l) => l.code === 'ERR-PLAN-03');
+    expect(JSON.stringify(error!.err)).toContain('ERR_WORKER_OUT_OF_MEMORY');
     await generate();
   });
 
@@ -78,9 +103,9 @@ describe('a worker that fails: 500 ERR-SYS-01, logged, nothing stored, the next 
     // Each answer came while the worker kept one processor busy: the main thread was free.
     expect(ended).toBe(false);
     const res = await pending;
-    expect([res.status, res.body]).toEqual([500, GENERAL_ERROR]);
+    expect([res.status, res.body]).toEqual(refusedPlan('too_slow'));
     expect(await everyRow()).toEqual(rows);
-    const error = linesFrom(from).find((l) => l.code === 'ERR-SYS-01');
+    const error = linesFrom(from).find((l) => l.code === 'ERR-PLAN-03');
     expect(JSON.stringify(error!.err)).toContain('gave no answer within 5001 ms');
     await generate();
   });

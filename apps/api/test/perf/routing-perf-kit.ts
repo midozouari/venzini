@@ -4,7 +4,7 @@ import type { RoutingProblem } from '../../src/routing/engine/routing-types';
 import { kitProblem } from '../../src/testing/routing-kit';
 
 /** Instance i of the NFR-24 size: points on 200 × 200 km, one or two fuels, stock for about every order. */
-export function nfr24(i: number): RoutingProblem {
+export function nfr24(i: number, stations = 100): RoutingProblem {
   const rng = rngFor('routing-speed', i);
   const warehouses = Array.from({ length: 10 }, (_, w) => ({
     id: `W${String(w + 1).padStart(2, '0')}`,
@@ -20,7 +20,7 @@ export function nfr24(i: number): RoutingProblem {
   }));
   return kitProblem({
     warehouses,
-    stations: Array.from({ length: 100 }, (_, s) => {
+    stations: Array.from({ length: stations }, (_, s) => {
       const open = rng.int(300, 600);
       return {
         id: `S${String(s + 1).padStart(3, '0')}`,

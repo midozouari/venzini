@@ -88,6 +88,10 @@ export const ERRORS = {
       rejection: 'The delivery was not rejected: no plan can be made without it ({constraint}).',
       // P7: a plan made before its inputs were kept.
       no_inputs: "This plan can't be edited. Make a new plan first.",
+      // P8-T6: no answer in time, or more memory than a calculation may use. Never an ERR-SYS-01.
+      too_slow:
+        'The plan could not be calculated in time. Nothing was changed. Please try again in a moment.',
+      too_large: 'This plan is too large to calculate. Nothing was changed.',
     },
   },
   'ERR-PLAN-04': {

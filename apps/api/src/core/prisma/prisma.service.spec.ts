@@ -1,7 +1,12 @@
 import 'reflect-metadata';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../config/config.schema';
-import { DatabaseUnavailableError, PrismaService, splitSchema } from './prisma.service';
+import {
+  DatabaseUnavailableError,
+  isDatabaseTimeLimit,
+  PrismaService,
+  splitSchema,
+} from './prisma.service';
 
 const config: AppConfig = {
   nodeEnv: 'test',
@@ -82,5 +87,20 @@ describe('splitSchema (Prisma schema parameter)', () => {
     expect(schema).toBe('t_1');
     expect(new URL(connectionString).searchParams.has('schema')).toBe(false);
     expect(new URL(connectionString).searchParams.get('options')).toBe('-c search_path=t_1');
+  });
+});
+
+describe('isDatabaseTimeLimit (P8-T6)', () => {
+  it.each([
+    [{ code: 'P2024' }, true],
+    [{ code: 'P2028' }, true],
+    [{ code: 'P2010', meta: { code: '57014' } }, true],
+    [{ name: 'DriverAdapterError', cause: { originalCode: '57014' } }, true],
+    [{ code: 'P2002' }, false],
+    [new Error('57014 is only a number in this text'), false],
+    [undefined, false],
+    [null, false],
+  ])('%j: %s', (error, expected) => {
+    expect(isDatabaseTimeLimit(error)).toBe(expected);
   });
 });
