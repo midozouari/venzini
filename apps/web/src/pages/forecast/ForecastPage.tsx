@@ -30,7 +30,7 @@ function noUsableSales(error: Error | null): boolean {
   return error instanceof ApiError && error.code === 'ERR-DATA-01';
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (22)
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 25)
 export function ForecastPage() {
   const [params, setParams] = useSearchParams();
   const stations = useStations();

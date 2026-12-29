@@ -1,6 +1,5 @@
 // P8-T4: the real API for the browser tests (e2e/real). One of these runs beside each Playwright worker and
-// gives every test its own copy of the database and its own API process: the
-// built API, in one file (one-file.ts).
+// gives every test its own copy of the database and its own API process: the built API, in one file (one-file.ts).
 // They talk in lines of JSON: a command on stdin, its answer with the same id on stdout. When stdin closes,
 // also after a crash of the worker, every API stops and every copy is removed.
 import { type ChildProcess, spawn } from 'node:child_process';

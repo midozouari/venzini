@@ -25,7 +25,7 @@ import { formatDuration } from './RouteList';
 const usdText = (n: number | null) => (n === null ? 'Not available' : formatUsd(n));
 const signedUsd = (n: number) => `${n < 0 ? '−' : '+'}${formatUsd(Math.abs(n))}`;
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (11)
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 13)
 export function ImpactBar({
   view,
   pending,

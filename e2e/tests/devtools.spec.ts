@@ -1,4 +1,4 @@
-// Hidden developer toolbar (SDD 7.1, MVP builds only): scenario sets, forced errors, the set-up of
+// Hidden developer toolbar (SDD 7.1, demo build only): scenario sets, forced errors, the set-up of
 // the five README demo flows, and the reset of the demo data.
 import { expect, test, type Page } from '@playwright/test';
 import { clientNav, expectHeading, login, stubTiles } from './helpers';

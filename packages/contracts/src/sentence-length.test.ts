@@ -29,7 +29,8 @@ const LONG: Record<string, string> = {
   field: 'Delivery day',
   rule: 'must be between 04 Nov 2026 and 10 Nov 2026',
   missing: 'no tankers, no drivers and no Petrol 95 stock',
-  // Composed by the API, which has its own check of the full sentence (plan-reasons.spec.ts).
+  // Composed by the API: plan-reasons.spec.ts checks the full sentences, except the list of refused quantities,
+  // which can be longer (docs/backlog.md, P8-T7).
   reason: 'x',
   constraint: 'x',
 };

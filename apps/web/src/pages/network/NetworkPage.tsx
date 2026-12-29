@@ -38,7 +38,7 @@ const NetworkMap = lazy(() =>
   import('@/features/network/NetworkMap').then((m) => ({ default: m.NetworkMap })),
 );
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (16)
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 18)
 export function NetworkPage() {
   const day = useDayStore((s) => s.day);
   const network = useNetwork(day);

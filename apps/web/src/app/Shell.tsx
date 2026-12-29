@@ -19,7 +19,7 @@ const DevNote =
     ? lazy(() => import('@/features/dev/DevNote').then((m) => ({ default: m.DevNote })))
     : null;
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (14)
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 16)
 export function Shell() {
   const { data: me } = useMe();
   const location = useLocation();

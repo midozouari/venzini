@@ -1,5 +1,5 @@
-// The risk reasons (MOD-EXPL, ALG-08, FR-27): the TPL-RISK family filled with fillTemplate. No text is generated. Pure. Risk uses Explanation, never
-// the opposite (P6-T0): this file imports nothing from risk/.
+// The risk reasons (MOD-EXPL, ALG-08, FR-27): the TPL-RISK family filled with fillTemplate. No text is generated.
+// Pure. Risk uses Explanation, never the opposite (P6-T0): this file imports nothing from risk/.
 import { fillTemplate, type RiskLevel } from '@venzini/contracts';
 
 /**

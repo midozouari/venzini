@@ -128,7 +128,7 @@ export function MoveDialog({
   );
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (24)
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 25)
 export function QuantityDialog({
   view,
   stop,

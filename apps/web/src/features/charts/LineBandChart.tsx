@@ -36,7 +36,7 @@ export interface ChartProps {
 
 const M = { top: 16, right: 28, bottom: 30, left: 58 };
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (28)
+// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 29)
 export function LineBandChart({
   label,
   forecast,
