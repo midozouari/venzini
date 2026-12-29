@@ -60,6 +60,7 @@
     "@types/supertest": "^7.2.1",
     "@venzini/sample-data": "workspace:*",
     "@vitest/coverage-istanbul": "5.1.2",
+    "esbuild": "0.28.2",
     "pg": "^8.23.1",
     "prisma": "7.10.1",
     "supertest": "7.3.2",

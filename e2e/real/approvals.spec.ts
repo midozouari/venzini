@@ -3,8 +3,6 @@ import type { PlanView, StopDecisionResponse } from '@venzini/contracts';
 import type { Page } from '@playwright/test';
 import { answerTo, expect, login, menu, test } from './fixtures';
 
-test.use({ file: 'approvals' });
-
 const generate = async (page: Page) => {
   await menu(page, 'Delivery plan').click();
   const view = await answerTo<PlanView>(page, '/plans', () =>
@@ -74,6 +72,9 @@ test('approve, reject with new resources, decide the rest, record the trips, rea
 
   // Nothing was left to decide, so the day is decided, and the page says so.
   await expect(page.getByText(/Plan for 03 Nov 2026 decided/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Plan for 03 Nov 2026 decided/)).toBeVisible();
+  await expect(unserved).toContainText(`${first!.station_id}: Not dispatched`);
 
   await karim.reload();
   await expect(karim.getByRole('status').first()).toContainText('already decided');
@@ -81,6 +82,8 @@ test('approve, reject with new resources, decide the rest, record the trips, rea
   await menu(karim, 'Trips').click();
   await karim.getByRole('button', { name: 'Record departure' }).first().click();
   await karim.getByRole('dialog').getByRole('button', { name: 'Record departure' }).click();
+  await expect(karim.getByText('Departed').first()).toBeVisible();
+  await karim.reload();
   await expect(karim.getByText('Departed').first()).toBeVisible();
   await karim.context().close();
 

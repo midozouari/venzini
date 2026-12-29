@@ -1,9 +1,8 @@
 // Two managers on one plan: the second one is told that it changed, sees the new one, and keeps what they
 // typed (ERR-API-03).
 import type { PlanView } from '@venzini/contracts';
-import { answerTo, enter, expect, menu, test } from './fixtures';
+import { answerTo, enter, expect, madePlan, menu, someoneElse, test } from './fixtures';
 
-test.use({ file: 'two-managers' });
 const CHANGED = 'This plan changed since you opened it. The latest version is now shown.';
 
 test('the second manager sees the new plan, and what they typed is kept', async ({
@@ -17,8 +16,7 @@ test('the second manager sees the new plan, and what they typed is kept', async 
   const view = await answerTo<PlanView>(sara, '/plans', () =>
     sara.getByRole('button', { name: 'Generate plan' }).click(),
   );
-  const youssef = await (await browser.newContext({ baseURL: venzini.url })).newPage();
-  await enter(youssef, 'youssef.t');
+  const youssef = await someoneElse(browser, venzini, 'youssef.t');
   await youssef.goto('/approvals');
   const stops = view.routes.flatMap((r) => r.stops);
   const [a, b] = [stops[0]!, stops[1]!];
@@ -72,8 +70,8 @@ test('both approve the same delivery at once: one decision, and the other one is
   venzini,
 }) => {
   await enter(sara, 'sara.m');
-  const youssef = await (await browser.newContext({ baseURL: venzini.url })).newPage();
-  await enter(youssef, 'youssef.t');
+  await madePlan(sara);
+  const youssef = await someoneElse(browser, venzini, 'youssef.t');
   await sara.goto('/approvals');
   await youssef.goto('/approvals');
   const station = (await sara
@@ -102,9 +100,10 @@ test('both approve the same delivery at once: one decision, and the other one is
   // Approve all, with a double click: the plan is decided once.
   await sara.getByRole('button', { name: 'Approve all' }).click();
   await sara.getByRole('dialog').getByRole('button', { name: 'Approve all' }).dblclick();
-  await expect(
-    sara.getByText(/^Plan for 03 Nov 2026 decided: \d+ actions approved\./),
-  ).toBeVisible();
+  const decided = sara.getByText(/^Plan for 03 Nov 2026 decided/);
+  await expect(decided).toBeVisible();
+  await sara.reload();
+  await expect(decided).toBeVisible();
   expect(
     await venzini.sql(
       `SELECT count(*)::int AS n FROM decision_log_entry WHERE scope = 'plan' AND delivery_day = '2026-11-03'`,

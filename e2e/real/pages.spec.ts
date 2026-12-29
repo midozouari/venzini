@@ -3,8 +3,6 @@
 import type { Page } from '@playwright/test';
 import { enter, expect, menu, test } from './fixtures';
 
-test.use({ file: 'pages' });
-
 async function visit(page: Page, name: string, ready: () => Promise<void>) {
   await ready();
   await page.waitForLoadState('networkidle');

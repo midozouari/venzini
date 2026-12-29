@@ -2,8 +2,6 @@
 import type { Page } from '@playwright/test';
 import { expect, fillLogin, login, menu, test } from './fixtures';
 
-test.use({ file: 'admin' });
-
 const row = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text });
 
 test('users: create, change, new password, deactivate, reactivate', async ({
@@ -34,6 +32,8 @@ test('users: create, change, new password, deactivate, reactivate', async ({
   await venzini.startApi();
   await dialog.getByRole('button', { name: 'Create user' }).dblclick();
   await expect(page.getByText('Test Dispatcher can now log in as test.d.')).toBeVisible();
+  await page.reload();
+  await expect(row(page, 'Test Dispatcher')).toContainText('test.d');
   expect(
     await venzini.sql(`SELECT count(*)::int AS n FROM app_user WHERE login = 'test.d'`),
   ).toEqual([{ n: 1 }]);
@@ -48,6 +48,8 @@ test('users: create, change, new password, deactivate, reactivate', async ({
   await expect(dialog.getByText("A new password ends this user's current session.")).toBeVisible();
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Changes to Test Renamed saved.')).toBeVisible();
+  await page.reload();
+  await expect(row(page, 'test.d')).toContainText('Test Renamed');
   await menu(theirs, 'Resources').click();
   await theirs.getByRole('button', { name: 'Next day' }).click();
   await expect(theirs.getByText('Your session has expired. Please log in again.')).toBeVisible();
@@ -55,10 +57,14 @@ test('users: create, change, new password, deactivate, reactivate', async ({
   await page.getByRole('button', { name: 'Deactivate Test Renamed' }).click();
   await dialog.getByRole('button', { name: 'Deactivate' }).click();
   await expect(row(page, 'Test Renamed')).toContainText('Inactive');
+  await page.reload();
+  await expect(row(page, 'Test Renamed')).toContainText('Inactive');
   await fillLogin(theirs, 'test.d', 'another-account-password');
   await expect(theirs.getByRole('alert')).toBeVisible();
   await page.getByRole('button', { name: 'Reactivate Test Renamed' }).click();
   await expect(page.getByText('Test Renamed is active again and can log in.')).toBeVisible();
+  await page.reload();
+  await expect(row(page, 'Test Renamed')).toContainText('Active');
   await fillLogin(theirs, 'test.d', 'another-account-password');
   await expect(theirs.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await theirs.context().close();
@@ -107,12 +113,17 @@ test('stations: create, change, deactivate, reactivate; a reload keeps them', as
   await dialog.getByLabel('Current level (L)').nth(1).fill('8000');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Changes to ST021 Test Corner saved.')).toBeVisible();
+  await page.reload();
   await expect(row(page, 'ST021')).toContainText('07:30–18:00');
   await expect(row(page, 'ST021')).toContainText('Petrol 95');
 
   await page.getByRole('button', { name: 'Deactivate ST021 Test Corner' }).click();
   await dialog.getByRole('button', { name: 'Deactivate' }).click();
   await expect(row(page, 'ST021')).toContainText('Inactive');
+  await page.reload();
+  await expect(row(page, 'ST021')).toContainText('Inactive');
   await page.getByRole('button', { name: 'Reactivate ST021 Test Corner' }).click();
   await expect(page.getByText('ST021 Test Corner is active again.')).toBeVisible();
+  await page.reload();
+  await expect(row(page, 'ST021')).toContainText('Active');
 });

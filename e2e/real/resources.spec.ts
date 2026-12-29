@@ -2,8 +2,6 @@
 // after a reload, and not lost when the API fails.
 import { expect, login, menu, test } from './fixtures';
 
-test.use({ file: 'resources' });
-
 test('the dispatcher saves tankers, drivers and stock', async ({ page, venzini }) => {
   await login(page, 'karim.b');
   const tankers = page.getByRole('region', { name: 'Tankers' });
@@ -112,5 +110,7 @@ test('trips: departure, return and cancellation, with the refusals of the API', 
   await expect(departed).toHaveCount(n - 1);
   await page.reload();
   await expect(page.getByText('Reason: Tanker in repair')).toBeVisible();
+  await expect(planned).toHaveCount(0);
+  await expect(departed).toHaveCount(n - 1);
   await menu(page, 'Resources').click();
 });

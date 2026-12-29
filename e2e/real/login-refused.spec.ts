@@ -2,8 +2,6 @@
 // API, because the limit counts every login of the minute.
 import { expect, fillLogin, login, PASSWORD, test } from './fixtures';
 
-test.use({ file: 'login-refused' });
-
 test('5 wrong passwords lock the account; too many tries say to wait', async ({ page }) => {
   await login(page, 'karim.b', 'a-wrong-password');
   const error = page.getByRole('alert');

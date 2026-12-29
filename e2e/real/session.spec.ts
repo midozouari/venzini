@@ -4,8 +4,6 @@ import { rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { expect, fillLogin, login, menu, test } from './fixtures';
 
-test.use({ file: 'session' });
-
 test('a reload keeps the session, the page and the delivery day', async ({ page, context }) => {
   await login(page, 'sara.m');
   await expect(page).toHaveURL(/\/network$/);

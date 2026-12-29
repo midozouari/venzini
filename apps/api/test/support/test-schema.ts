@@ -1,4 +1,5 @@
-// SDD 8.2: one schema per API test file (and per browser test file, test/browser/server.ts) in venzini_test.
+// SDD 8.2: one schema per API test file in venzini_test. The browser tests have whole databases of their own
+// (test/browser/databases.ts).
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -28,7 +29,7 @@ function withSchema(url: string, schema: string): string {
  * these deploys need no lock between them: PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK (Prisma >= 5.3.0) is set
  * here only. The dev database, the seed, Docker and CI deployments keep the lock.
  */
-function migrate(ownerUrl: string, schema: string): void {
+export function migrate(ownerUrl: string, schema: string): void {
   const prismaCli = createRequire(resolve(apiRoot, 'package.json')).resolve(
     'prisma/build/index.js',
   );

@@ -3,7 +3,6 @@
 import type { Forecast, ForecastTotals, Network } from '@venzini/contracts';
 import { answerTo, expect, login, menu, test } from './fixtures';
 
-test.use({ file: 'network' });
 const litres = (n: number) => `${n.toLocaleString('en-US')} L`;
 
 test('the network page shows the answer of the API', async ({ page }) => {
@@ -13,7 +12,8 @@ test('the network page shows the answer of the API', async ({ page }) => {
   for (const [i, a] of network.alerts.entries()) {
     const shown =
       a.hours_to_stockout < 1 ? 'Less than 1 h' : `${Math.floor(a.hours_to_stockout)} h`;
-    await expect(alerts.nth(i)).toContainText(shown);
+    // Alone: the reason says "14 hours" too, which also begins with "14 h".
+    await expect(alerts.nth(i).getByText(shown, { exact: true })).toBeVisible();
     await expect(alerts.nth(i)).toContainText(a.reason);
   }
   await expect(page.getByText(/Levels as of/)).toContainText('02 Nov 2026');

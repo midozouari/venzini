@@ -35,6 +35,7 @@
     "size": "pnpm --filter @venzini/web size",
     "e2e": "pnpm --filter @venzini/e2e e2e",
     "e2e:real": "pnpm --filter @venzini/e2e e2e:real",
+    "lighthouse": "pnpm --filter @venzini/e2e lighthouse",
     "e2e:stack": "pnpm --filter @venzini/e2e e2e:stack",
     "demo:video": "pnpm --filter @venzini/demo-video demo:video",
     "format": "prettier --write .",

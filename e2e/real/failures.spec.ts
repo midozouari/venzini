@@ -3,8 +3,6 @@
 import type { Page } from '@playwright/test';
 import { expect, login, test } from './fixtures';
 
-test.use({ file: 'failures' });
-
 const ANSWERS = [
   { status: 429, code: 'ERR-API-02', message: 'Too many requests. Please wait a moment.' },
   {

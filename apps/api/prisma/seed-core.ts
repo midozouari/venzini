@@ -29,6 +29,8 @@ export interface SeedOptions {
   /** Password of every sample account; hashed, never stored or printed. */
   demoPassword: string;
   scenario?: Scenario;
+  /** The base data set when it is already built: for several databases in a row (test/browser). */
+  built?: ReturnType<typeof buildDataset>;
   /** A database that already has data: refuse (pnpm seed) or skip (Docker start). */
   whenFilled?: 'refuse' | 'skip';
   /** Test hook: fail on purpose just before inserting this table, to prove the rollback. */
@@ -74,7 +76,7 @@ async function insertRows(db: Client, table: string, rows: object[]): Promise<vo
 export async function seed(options: SeedOptions): Promise<SeedResult> {
   const demoPassword = checkDemoPassword(options.demoPassword);
   const scenario = options.scenario ?? 'SC-01';
-  const { dataset: base, sequences } = buildDataset();
+  const { dataset: base, sequences } = options.built ?? buildDataset();
   const data = applyScenario(base, scenario);
   // Each account gets its own salt (PHC string: $argon2id$v=19$m=19456,t=2,p=1$...).
   const users = await Promise.all(

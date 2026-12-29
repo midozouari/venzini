@@ -1,101 +1,53 @@
-// The real Venzini for one test file: the built pages (vite preview) in front of the built API, on its own
-// database schema (apps/api/test/browser/server.ts).
-import { type ChildProcess, spawn } from 'node:child_process';
-import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
-import { test as base, expect, type Page } from '@playwright/test';
+// The real Venzini for one test (P8-T4): the built pages in front of the built API, on the test's own copy of
+// the database. Everything is removed after the test, also when it fails.
+import type { PlanView } from '@venzini/contracts';
+import { type Browser, expect, type Page, test as base } from '@playwright/test';
+import { Apis } from './apis';
+import { serve } from './web';
 
 /** The password of every sample account in the test databases. */
 export const PASSWORD = 'test-demo-password';
+/** The delivery day of the sample data. */
+export const DAY = '2026-11-03';
 
 export interface Venzini {
   url: string;
   /** Stops the API process, as a crash or an update would. */
   stopApi(): Promise<void>;
   startApi(): Promise<void>;
-  /** As the owner of the database, for a state no page can make. */
+  /** As the owner of the database: to compare a page with it, or for a state no page can make. */
   sql(text: string): Promise<Record<string, unknown>[]>;
+  /** The log of the API since the test began, one object per line. */
+  logs(): Promise<Record<string, unknown>[]>;
 }
 
-const folder = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
-
-async function answers(url: string): Promise<void> {
-  for (let i = 0; i < 150; i++) {
-    if (
-      await fetch(url).then(
-        (r) => r.ok,
-        () => false,
-      )
-    )
-      return;
-    await new Promise((done) => setTimeout(done, 100));
-  }
-  throw new Error(`${url} does not answer.`);
-}
-
-const ended = (child: ChildProcess) =>
-  child.exitCode === null ? new Promise((done) => child.once('exit', done)) : undefined;
-
-export const test = base.extend<object, { file: string; scenario: string; venzini: Venzini }>({
-  /** Set once per test file: another value gives another worker, so another API and database. */
-  file: ['', { scope: 'worker', option: true }],
-  scenario: ['SC-01', { scope: 'worker', option: true }],
-  venzini: [
-    async ({ file, scenario }, use, info) => {
-      if (!file) throw new Error('test.use({ file: … }) is missing at the top of the test file.');
-      const apiPort = 3100 + info.parallelIndex;
-      const webPort = 4200 + info.parallelIndex;
-      const api = spawn(
-        process.execPath,
-        ['node_modules/tsx/dist/cli.mjs', 'test/browser/server.ts', String(apiPort), scenario],
-        { cwd: folder('apps/api'), stdio: ['pipe', 'pipe', 'inherit'] },
-      );
-      const lines = createInterface({ input: api.stdout })[Symbol.asyncIterator]();
-      const next = async () => {
-        const line = await lines.next();
-        if (line.done) throw new Error('The API of the tests has stopped.');
-        const reply = JSON.parse(line.value) as { ok: boolean; error?: string; rows?: unknown };
-        if (!reply.ok) throw new Error(reply.error);
-        return reply.rows as Record<string, unknown>[];
-      };
-      const ask = (command: object) => {
-        api.stdin.write(`${JSON.stringify(command)}\n`);
-        return next();
-      };
-      // Vite allows one preview per project unless told otherwise; each worker here has its own port.
-      const web = spawn(
-        process.execPath,
-        [
-          'node_modules/vite/bin/vite.js',
-          'preview',
-          '--bypass-lock',
-          '--port',
-          String(webPort),
-          '--strictPort',
-        ],
-        {
-          cwd: folder('apps/web'),
-          // Its warnings and errors belong in the test output; its address does not.
-          stdio: ['ignore', 'ignore', 'inherit'],
-          env: { ...process.env, API_PROXY_TARGET: `http://localhost:${apiPort}` },
-        },
-      );
-      const url = `http://localhost:${webPort}`;
-      try {
-        await Promise.all([next(), answers(url)]);
-        await use({
-          url,
-          stopApi: async () => void (await ask({ do: 'stop' })),
-          startApi: async () => void (await ask({ do: 'start' })),
-          sql: (text) => ask({ do: 'sql', text }),
-        });
-      } finally {
-        web.kill();
-        api.stdin.end();
-        await Promise.all([ended(web), ended(api)]);
-      }
+export const test = base.extend<{ scenario: string; venzini: Venzini }, { apis: Apis }>({
+  /** The sample data of the test: `test.use({ scenario: 'SC-06' })`. Add a new one to run.ts too. */
+  scenario: ['SC-01', { option: true }],
+  apis: [
+    // eslint-disable-next-line no-empty-pattern -- Playwright asks for this form
+    async ({}, use, info) => {
+      const apis = new Apis(3100 + info.parallelIndex * 10);
+      await use(apis);
+      await apis.end();
     },
-    { scope: 'worker', timeout: 120_000 },
+    { scope: 'worker', timeout: 60_000 },
+  ],
+  venzini: [
+    async ({ apis, scenario }, use) => {
+      const api = await apis.take(scenario);
+      const web = await serve(api.port);
+      await use({
+        url: web.url,
+        stopApi: async () => void (await apis.ask(api.port, { do: 'stop' })),
+        startApi: async () => void (await apis.ask(api.port, { do: 'start' })),
+        sql: (text) => apis.ask(api.port, { do: 'sql', text }),
+        logs: () => apis.ask(api.port, { do: 'logs' }),
+      });
+      await web.close();
+      await apis.close(api);
+    },
+    { timeout: 60_000 },
   ],
   baseURL: async ({ venzini }, use) => use(venzini.url),
   page: async ({ page }, use) => {
@@ -137,6 +89,14 @@ export async function enter(page: Page, who: string) {
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 }
 
+/** Another person, with their own browser window and session. */
+export async function someoneElse(browser: Browser, venzini: Venzini, who: string) {
+  const page = await (await browser.newContext({ baseURL: venzini.url })).newPage();
+  await stubTiles(page);
+  await enter(page, who);
+  return page;
+}
+
 /** One entry of the menu. */
 export const menu = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
@@ -145,4 +105,32 @@ export const menu = (page: Page, name: string) =>
 export async function answerTo<T>(page: Page, part: string, act: () => Promise<unknown>) {
   const [res] = await Promise.all([page.waitForResponse((r) => r.url().includes(part)), act()]);
   return (await res.json()) as T;
+}
+
+/** A request of the logged-in user beside the page, with the header the pages send. */
+export const call = (page: Page, method: string, path: string, data?: object) =>
+  page.request.fetch(`/api/v1${path}`, {
+    method,
+    data,
+    headers: { 'X-Requested-With': 'venzini' },
+  });
+
+/** The plan of the day, made by the logged-in manager: for a test about what comes after it. */
+export async function madePlan(page: Page): Promise<PlanView> {
+  const res = await call(page, 'POST', '/plans', { delivery_day: DAY });
+  expect(res.ok(), await res.text()).toBe(true);
+  return (await res.json()) as PlanView;
+}
+
+/** The plan of the day as the API gives it now. */
+export async function planNow(page: Page): Promise<PlanView> {
+  return (await (await call(page, 'GET', `/plans?day=${DAY}`)).json()) as PlanView;
+}
+
+/** Loaded, and at the end of every fade and slide: colors and places are the real ones. */
+export async function still(page: Page) {
+  await expect(page.locator('.animate-pulse')).toHaveCount(0);
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== 'running'),
+  );
 }

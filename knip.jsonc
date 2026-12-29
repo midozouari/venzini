@@ -12,5 +12,9 @@
       // @nestjs/cli and is not a direct dependency.
       "ignoreDependencies": ["@prisma/client", "@nestjs/schematics"],
     },
+    "e2e": {
+      // Lighthouse CI is started as a program (lighthouse/pages.spec.ts), not imported.
+      "ignoreDependencies": ["@lhci/cli"],
+    },
   },
 }

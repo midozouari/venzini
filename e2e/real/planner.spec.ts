@@ -1,9 +1,7 @@
 // UI-05 Planner on the real API (UC-05, UC-06): the stops are taken from the answer, never written here.
 import type { PlanView } from '@venzini/contracts';
 import type { Page } from '@playwright/test';
-import { answerTo, expect, login, menu, test } from './fixtures';
-
-test.use({ file: 'planner' });
+import { answerTo, enter, expect, login, madePlan, menu, test } from './fixtures';
 
 const routes = (page: Page) => page.getByRole('region', { name: 'Routes' });
 const plans = `SELECT count(*)::int AS n FROM plan WHERE delivery_day = '2026-11-03'`;
@@ -12,10 +10,11 @@ const pick = (view: PlanView) => {
   const route = view.routes.find((r) => r.stops.length >= 2)!;
   return { route, stop: route.stops[1]! };
 };
+/** The planner of a manager who has just made the plan of the day. */
 const open = async (page: Page) => {
-  const view = await answerTo<PlanView>(page, '/plans?day=', () =>
-    menu(page, 'Delivery plan').click(),
-  );
+  await enter(page, 'sara.m');
+  await madePlan(page);
+  const view = await answerTo<PlanView>(page, '/plans?day=', () => page.goto('/planner'));
   await expect(routes(page)).toBeVisible();
   return view;
 };
@@ -36,7 +35,6 @@ test('a double click makes one plan, and a reload keeps it', async ({ page, venz
 test('reorder, move and reset: every edit gives new IDs, and the page follows', async ({
   page,
 }) => {
-  await login(page, 'sara.m');
   const before = pick(await open(page));
   const name = `${before.stop.station_name} (${before.stop.station_id})`;
   const card = routes(page).getByRole('listitem', {
@@ -58,18 +56,24 @@ test('reorder, move and reset: every edit gives new IDs, and the page follows', 
   await answerTo<PlanView>(page, '/edits', () =>
     page.getByRole('button', { name: `Move ${name} down` }).click(),
   );
-  await page.getByRole('button', { name: `Move ${name} up` }).click();
+  await answerTo<PlanView>(page, '/edits', () =>
+    page.getByRole('button', { name: `Move ${name} up` }).click(),
+  );
   await expect(page.getByRole('region', { name: 'Impact of your changes' })).toContainText(
     'Optimal $',
   );
+  await expect(page.getByText('Recalculating…')).toHaveCount(0);
+  await page.goto(`/planner?station=${before.stop.station_id}`);
+  await expect(page.getByRole('button', { name: `Move ${name} up` })).toBeDisabled();
 
   await page.getByRole('button', { name: 'Reset to optimal' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Reset to optimal' }).click();
   await expect(page.getByText('Optimal plan, no changes')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Optimal plan, no changes')).toBeVisible();
 });
 
 test('a quantity: over the limit, API stopped, then saved', async ({ page, venzini }) => {
-  await login(page, 'sara.m');
   const { stop } = pick(await open(page));
   await page.goto(`/planner?station=${stop.station_id}`);
   const quantity = stop.quantities.find((q) => q.final_l > 1000)!;
@@ -98,7 +102,6 @@ test('a quantity: over the limit, API stopped, then saved', async ({ page, venzi
 });
 
 test('good to know, and a day without resources', async ({ page }) => {
-  await login(page, 'sara.m');
   await open(page);
   await page.getByRole('button', { name: /^Good to know/ }).click();
   await expect(page.getByRole('dialog')).toContainText('Data unavailable for ST017');

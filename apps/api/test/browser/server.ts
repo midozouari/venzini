@@ -1,98 +1,108 @@
-// P8-T2: the real API for one browser test file (e2e/real), with its own database schema and the sample data,
-// never the dev data. It runs the built API (dist/main.js) as a customer would.
-// The browser tests talk to it in lines of JSON: a command on stdin, one answer on stdout. When stdin closes,
-// also after a crash of the test run, the API stops and the schema is dropped.
+// P8-T4: the real API for the browser tests (e2e/real). One of these runs beside each Playwright worker and
+// gives every test its own copy of the database and its own API process: the
+// built API, in one file (one-file.ts).
+// They talk in lines of JSON: a command on stdin, its answer with the same id on stdout. When stdin closes,
+// also after a crash of the worker, every API stops and every copy is removed.
 import { type ChildProcess, spawn } from 'node:child_process';
-import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
-import { Client } from 'pg';
 import { isScenario } from '@venzini/sample-data/dataset';
-import { seed } from '../../prisma/seed-core';
-import { TestSchema } from '../support/test-schema';
+import { appUrl, copyFor, query, remove } from './databases';
+import { ONE_FILE } from './one-file';
 
-type Command = { do: 'start' } | { do: 'stop' } | { do: 'sql'; text: string };
+type Command = { id: number; port: number } & (
+  | { do: 'open'; scenario: string }
+  | { do: 'start' }
+  | { do: 'stop' }
+  | { do: 'close' }
+  | { do: 'logs' }
+  | { do: 'sql'; text: string }
+);
 
-/** The password of every sample account here; e2e/real/fixtures.ts types it. */
-const DEMO_PASSWORD = 'test-demo-password';
+interface Running {
+  database: string;
+  api?: ChildProcess;
+  /** What the API wrote to its log, one JSON object per line. */
+  log: string[];
+}
 
-const port = Number(process.argv[2]);
-const scenario = process.argv[3] ?? 'SC-01';
-const health = `http://localhost:${port}/api/v1/health`;
-const schema = new TestSchema();
-let api: ChildProcess | undefined;
+/** By port: the API of the test that runs, and the one prepared for the next test. */
+const running = new Map<number, Running>();
 
-async function start(): Promise<void> {
-  api = spawn(process.execPath, [resolve(__dirname, '../../dist/main.js')], {
-    stdio: ['ignore', 'ignore', 'inherit'],
+async function start(port: number, own: Running): Promise<void> {
+  const api = spawn(process.execPath, [ONE_FILE], {
+    stdio: ['ignore', 'pipe', 'inherit'],
     env: {
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(port),
-      DATABASE_URL: schema.apiUrl,
+      DATABASE_URL: appUrl(own.database),
       JWT_SECRET: 'browser-tests-only-jwt-secret-plain-words',
-      LOG_LEVEL: 'silent',
+      LOG_LEVEL: 'info',
     },
   });
+  own.api = api;
+  createInterface({ input: api.stdout }).on('line', (line) => own.log.push(line));
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     if (api.exitCode !== null) throw new Error('The API stopped at its start.');
-    if (
-      await fetch(health).then(
-        (r) => r.ok,
-        () => false,
-      )
-    )
-      return;
-    await new Promise((done) => setTimeout(done, 100));
+    const up = await fetch(`http://127.0.0.1:${port}/api/v1/health`).then(
+      (r) => r.ok,
+      () => false,
+    );
+    if (up) return;
+    await new Promise((done) => setTimeout(done, 50));
   }
   throw new Error('The API did not start in 30 s.');
 }
 
-async function stop(): Promise<void> {
-  const running = api;
-  api = undefined;
-  if (!running || running.exitCode !== null) return;
-  const gone = new Promise((done) => running.once('exit', done));
-  running.kill();
+async function stop(own: Running): Promise<void> {
+  const api = own.api;
+  own.api = undefined;
+  if (!api || api.exitCode !== null || api.signalCode !== null) return;
+  const gone = new Promise((done) => api.once('exit', done));
+  api.kill();
   await gone;
 }
 
-async function sql(text: string): Promise<unknown[]> {
-  const client = new Client({ connectionString: schema.ownerUrl });
-  await client.connect();
-  try {
-    return (await client.query(text)).rows;
-  } finally {
-    await client.end();
+async function close(port: number): Promise<void> {
+  const own = running.get(port);
+  if (!own) return;
+  running.delete(port);
+  await stop(own);
+  await remove(own.database);
+}
+
+async function run(command: Command): Promise<unknown> {
+  const { port } = command;
+  if (command.do === 'open') {
+    if (!isScenario(command.scenario)) throw new Error(`Unknown scenario ${command.scenario}.`);
+    const own: Running = { database: await copyFor(command.scenario), log: [] };
+    running.set(port, own);
+    return start(port, own);
   }
+  if (command.do === 'close') return close(port);
+  const own = running.get(port);
+  if (!own) throw new Error(`No API on port ${port}.`);
+  if (command.do === 'start') return start(port, own);
+  if (command.do === 'stop') return stop(own);
+  if (command.do === 'logs') return own.log.map((line) => JSON.parse(line) as object);
+  return query(own.database, command.text);
 }
-
-function run(command: Command): Promise<unknown> {
-  if (command.do === 'start') return start();
-  if (command.do === 'stop') return stop();
-  return sql(command.text);
-}
-
-const answer = (value: object) => console.log(JSON.stringify(value));
 
 async function main(): Promise<void> {
-  if (!isScenario(scenario)) throw new Error(`Unknown scenario ${scenario}.`);
-  try {
-    await schema.create();
-    await seed({ connectionString: schema.ownerUrl, demoPassword: DEMO_PASSWORD, scenario });
-    await start();
-    answer({ ok: true });
-    for await (const line of createInterface({ input: process.stdin })) {
-      try {
-        answer({ ok: true, rows: await run(JSON.parse(line) as Command) });
-      } catch (error) {
-        answer({ ok: false, error: (error as Error).message });
-      }
-    }
-  } finally {
-    await stop();
-    await schema.drop();
+  const open = new Set<Promise<void>>();
+  for await (const line of createInterface({ input: process.stdin })) {
+    const command = JSON.parse(line) as Command;
+    const work = run(command).then(
+      (rows) => console.log(JSON.stringify({ id: command.id, rows })),
+      (error: unknown) =>
+        console.log(JSON.stringify({ id: command.id, error: (error as Error).message })),
+    );
+    open.add(work);
+    void work.finally(() => open.delete(work));
   }
+  await Promise.all(open);
+  await Promise.all([...running.keys()].map(close));
 }
 
 main().then(
