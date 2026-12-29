@@ -5,6 +5,7 @@ import {
   closestCenter,
   DndContext,
   DragOverlay,
+  type KeyboardCoordinateGetter,
   KeyboardSensor,
   PointerSensor,
   pointerWithin,
@@ -65,6 +66,23 @@ const collision: CollisionDetection = (args) => {
   return closestCenter(args);
 };
 
+/**
+ * The arrow keys go from stop to stop. The card that holds the dragged stop is no place to go: in a short
+ * route it is as near as the next stop, and the key would do nothing.
+ */
+const byKeyboard: KeyboardCoordinateGetter = (event, args) => {
+  const { droppableContainers: all, active } = args.context;
+  const card: unknown = active?.data.current?.card;
+  const others = {
+    get: (id) => all.get(id),
+    getEnabled: () => all.getEnabled().filter((place) => place.id !== card),
+  } as Pick<typeof all, 'get' | 'getEnabled'> as typeof all;
+  return sortableKeyboardCoordinates(event, {
+    ...args,
+    context: { ...args.context, droppableContainers: others },
+  });
+};
+
 export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
@@ -89,7 +107,7 @@ export function RouteList({
   const [dragging, setDragging] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: byKeyboard }),
   );
 
   // Selecting a station (map, link, Adjust) opens its route card.
@@ -354,7 +372,11 @@ function StopRow({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: s.stop_id, disabled: readOnly });
+  } = useSortable({
+    id: s.stop_id,
+    disabled: readOnly,
+    data: { card: routeTarget(route.route_id) },
+  });
   const rowRef = useRef<HTMLLIElement | null>(null);
   useEffect(() => {
     if (selected) rowRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
