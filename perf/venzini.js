@@ -1,8 +1,8 @@
 /* global __ENV */
 // The k6 scenarios of P8-T5 (docs/phase-8-plan.md, 4.2), run by perf/run.sh through nginx on HTTPS:
 //   k6 run -e SCENARIO=load perf/venzini.js
-// Each virtual user is one test account, logged in once, with one request a second at most every 0.7 s: under the 90
-// a minute of the plan, and under our own limit of 120, which stays as it is. A 429 therefore counts as an error.
+// Each virtual user is one test account, logged in once, with one request every 0.7 to 1.3 s: under the 90 a minute
+// of the plan, and under our own limit of 120, which stays as it is. A 429 therefore counts as an error.
 // 70% reads, 20% resources and trips, 10% edits and new plans. No approvals: each one closes a day for ever.
 import { check, sleep } from 'k6';
 import exec from 'k6/execution';
@@ -88,7 +88,10 @@ export const options = {
     ],
   },
 };
-if (shape.phases.length === 0) options.thresholds = {};
+// These two check exact answers (QA-P8-02): one wrong answer is a red run.
+if (shape.phases.length === 0) options.thresholds = { checks: ['rate==1'] };
+// The smoke test proves that the script is right, so nearly no request may fail.
+if (SCENARIO === 'smoke') options.thresholds['http_req_failed{scenario:users}'].push('rate<0.01');
 
 /** A business refusal (422) is an answer, not an error. */
 http.setResponseCallback(http.expectedStatuses(200, 201, 422));

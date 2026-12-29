@@ -73,8 +73,8 @@ test('the forecast pages show the answers of the API', async ({ page }) => {
   await page.getByRole('button', { name: /Show all factors/ }).click();
   const diesel = await answerTo<Forecast>(page, 'fuel=DIESEL', () =>
     page.getByRole('radio', { name: 'Diesel' }).click(),
-  ).catch(() => null);
-  if (diesel) await expect(main).toContainText(litres(diesel.daily[0]!.litres));
+  );
+  await expect(main).toContainText(litres(diesel.daily[0]!.litres));
 
   const totals = await answerTo<ForecastTotals>(page, '/forecasts/totals?', () =>
     page.getByRole('link', { name: 'Totals' }).click(),
@@ -82,7 +82,7 @@ test('the forecast pages show the answers of the API', async ({ page }) => {
   await expect(main).toContainText(litres(totals.groups[0]!.days[0]!.total_l));
   await expect(main).not.toContainText('Tomorrow');
   await page.getByRole('radio', { name: 'By warehouse' }).click();
-  await expect(page.getByRole('region', { name: /forecast total/ })).not.toHaveCount(1);
+  await expect(page.getByRole('region', { name: /forecast total/ })).toHaveCount(3);
 });
 
 test('a button with the pointer on its lowest pixel stands still', async ({ page }) => {

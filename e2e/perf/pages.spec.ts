@@ -19,7 +19,12 @@ const quantile = (all: number[], q: number) => {
   const sorted = [...all].sort((a, b) => a - b);
   return Math.round(sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)]!);
 };
-function report(name: string, target: string, ms: number[]) {
+function report(
+  name: string,
+  target: string,
+  ms: number[],
+  limits: { p95?: number; max?: number },
+) {
   const line = {
     name,
     target,
@@ -34,6 +39,8 @@ function report(name: string, target: string, ms: number[]) {
       `${process.env.PERF_RESULTS}/${name.replace(/\W+/g, '-')}.json`,
       JSON.stringify({ ...line, each_ms: ms.map(Math.round) }, null, 2),
     );
+  if (limits.p95) expect(line.p95_ms, `${name}, 95%`).toBeLessThanOrEqual(limits.p95);
+  if (limits.max) expect(line.max_ms, `${name}, the slowest`).toBeLessThanOrEqual(limits.max);
 }
 const routes = (page: Page) => page.getByRole('region', { name: 'Routes' });
 
@@ -47,7 +54,7 @@ test('TC-PERF-03: 20 new plans, each within 10 s', async ({ page }) => {
     expect(res.status()).toBe(201);
     await page.waitForTimeout(10_500); // at most 6 a minute
   }
-  report('TC-PERF-03 new plan', 'each within 10 s', ms);
+  report('TC-PERF-03 new plan', 'each within 10 s', ms, { max: 10_000 });
 });
 
 test('TC-PERF-02: 50 loads of four pages, 95% within 3 s', async ({ page }) => {
@@ -74,7 +81,7 @@ test('TC-PERF-02: 50 loads of four pages, 95% within 3 s', async ({ page }) => {
       ms.push(performance.now() - start);
       await page.waitForTimeout(Math.max(0, PACE_MS - ms.at(-1)!));
     }
-    report(`TC-PERF-02 ${name}`, '95% within 3 s', ms);
+    report(`TC-PERF-02 ${name}`, '95% within 3 s', ms, { p95: 3_000 });
   }
 });
 
@@ -145,5 +152,5 @@ test('TC-PERF-01: 100 drags, from the drop to the new plan on the screen', async
     ms.push(await shown);
     await page.waitForTimeout(700);
   }
-  report('TC-PERF-01 edit', '95% within 1 s, all within 2 s', ms);
+  report('TC-PERF-01 edit', '95% within 1 s, all within 2 s', ms, { p95: 1_000, max: 2_000 });
 });

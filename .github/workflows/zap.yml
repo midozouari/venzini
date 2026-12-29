@@ -6,7 +6,7 @@
 #   containers as they are delivered (.zap/full.sh). Weekly, on demand (Actions → ZAP → Run workflow) or by pushing a
 #   branch zap/...; never on pull requests. The limits are never raised for tests: ZAP sends one request every
 #   600 ms, so the work is cut in parts, each with its own machine and account.
-# The job fails on any High risk finding. Rules may only be ignored in .zap/rules.tsv, by exact ID with
+# The public scan fails on a High finding, the full scan on a Medium one too. Rules may only be ignored in .zap/rules.tsv, by exact ID with
 # a reason. The HTML and JSON reports are kept as a workflow artifact for 14 days.
 name: ZAP
 
