@@ -10,6 +10,7 @@ import {
   setApiRecovery,
   TIMEOUT_READ_MESSAGE,
   TIMEOUT_WRITE_MESSAGE,
+  TOO_LARGE_MESSAGE,
   UNREACHABLE_CODE,
   UNREACHABLE_MESSAGE,
   UNREADABLE_CODE,
@@ -70,6 +71,20 @@ describe('API client (SDD 6.2)', () => {
     await expect(request('GET', '/network')).rejects.toThrow(TIMEOUT_READ_MESSAGE);
     await expect(request('POST', '/plans', { body: {} })).rejects.toThrow(TIMEOUT_WRITE_MESSAGE);
   });
+
+  it.each([
+    [502, 'GET', UNREACHABLE_MESSAGE],
+    [502, 'POST', UNREACHABLE_MESSAGE],
+    [504, 'GET', TIMEOUT_READ_MESSAGE],
+    [504, 'POST', TIMEOUT_WRITE_MESSAGE],
+    [413, 'POST', TOO_LARGE_MESSAGE],
+  ] as const)(
+    'says what an answer %i of the proxy means for a %s',
+    async (status, method, text) => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html></html>', { status }));
+      await expect(request(method, '/plans')).rejects.toMatchObject({ status, message: text });
+    },
+  );
 
   it('sends the same change once while it is on its way (double click)', async () => {
     const fetch = vi

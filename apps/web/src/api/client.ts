@@ -52,6 +52,10 @@ export const TIMEOUT_CODE = 'CLIENT-TIMEOUT';
 export const TIMEOUT_READ_MESSAGE = 'Venzini takes too long to answer. Please try again.';
 export const TIMEOUT_WRITE_MESSAGE =
   'Venzini took too long to answer, so we cannot tell if this was saved. Reload the page to check before you try again.';
+/** The proxy refused a body over its limit; the API never saw it. */
+export const TOO_LARGE_CODE = 'CLIENT-TOO-LARGE';
+export const TOO_LARGE_MESSAGE =
+  'This is too large to send, so nothing was saved. Shorten it and try again.';
 /** An answer of the API that this version of the pages cannot read. */
 export const UNREADABLE_CODE = 'CLIENT-UNREADABLE';
 export const UNREADABLE_MESSAGE =
@@ -88,6 +92,12 @@ async function recover(): Promise<void> {
 
 const clientError = (code: string, message: string, status = 0, correlationId?: string) =>
   new ApiError(status, code, message, undefined, undefined, correlationId);
+const tooLate = (method: Method, status?: number) =>
+  clientError(
+    TIMEOUT_CODE,
+    method === 'GET' ? TIMEOUT_READ_MESSAGE : TIMEOUT_WRITE_MESSAGE,
+    status,
+  );
 const unreachable = (status?: number, correlationId?: string) =>
   clientError(UNREACHABLE_CODE, UNREACHABLE_MESSAGE, status, correlationId);
 
@@ -107,17 +117,20 @@ async function send(method: Method, path: string, body: unknown): Promise<Respon
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch (e) {
-    if ((e as Partial<Error> | null)?.name === 'TimeoutError')
-      throw clientError(
-        TIMEOUT_CODE,
-        method === 'GET' ? TIMEOUT_READ_MESSAGE : TIMEOUT_WRITE_MESSAGE,
-      );
+    if ((e as Partial<Error> | null)?.name === 'TimeoutError') throw tooLate(method);
     return null;
   }
 }
 
 /** Every answer of the Venzini API carries a correlation ID (SDD 5.6.1). */
 const fromApi = (res: Response | null): boolean => !!res?.headers.get(CORRELATION_HEADER);
+
+/** An answer of the proxy itself (nginx): it waited in vain (504), refused a large body (413), or found no API. */
+function proxyFailure(method: Method, status?: number): ApiError {
+  if (status === 504) return tooLate(method, status);
+  if (status === 413) return clientError(TOO_LARGE_CODE, TOO_LARGE_MESSAGE, status);
+  return unreachable(status);
+}
 
 /** The API's answer, after one repair when it was not reached (demo only). */
 async function answerOf(method: Method, path: string, body: unknown): Promise<Response> {
@@ -126,7 +139,7 @@ async function answerOf(method: Method, path: string, body: unknown): Promise<Re
     await recover();
     res = await send(method, path, body);
   }
-  if (!res || !fromApi(res)) throw unreachable(res?.status);
+  if (!res || !fromApi(res)) throw proxyFailure(method, res?.status);
   return res;
 }
 
