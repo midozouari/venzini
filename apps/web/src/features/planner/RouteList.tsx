@@ -6,7 +6,6 @@ import {
   DndContext,
   DragOverlay,
   type KeyboardCoordinateGetter,
-  KeyboardSensor,
   PointerSensor,
   pointerWithin,
   useDroppable,
@@ -48,6 +47,7 @@ import {
   type Highlight,
 } from './edit';
 import { DecisionChip, RouteSwatch, useFuelName } from './parts';
+import { StopKeyboardSensor } from './stop-keyboard-sensor';
 
 export interface RouteListActions {
   onSelect: (stationId: string | null) => void;
@@ -107,7 +107,7 @@ export function RouteList({
   const [dragging, setDragging] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: byKeyboard }),
+    useSensor(StopKeyboardSensor, { coordinateGetter: byKeyboard }),
   );
 
   // Selecting a station (map, link, Adjust) opens its route card.
