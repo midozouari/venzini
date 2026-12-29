@@ -179,6 +179,8 @@ jobs:
     timeout-minutes: 170
     strategy:
       fail-fast: false
+      # The other machines stay free for the checks of a pull request.
+      max-parallel: 10
       matrix:
         # A branch zap/<role>-<part> runs this part alone.
         part: ${{ fromJSON(startsWith(github.ref, 'refs/heads/zap/') && github.ref_name != 'zap/full' && format('["{0}"]', github.ref_name) || '["nobody pages","nobody login","nobody account","nobody read","nobody plans","nobody newplan","manager pages","manager account","manager read","manager plans","manager newplan","dispatcher pages","dispatcher account","dispatcher read","dispatcher plans","dispatcher newplan","admin pages","admin account","admin read","admin plans","admin newplan"]') }}
