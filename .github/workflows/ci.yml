@@ -387,7 +387,7 @@ jobs:
           pnpm --filter @venzini/api db:check-seed
 
       # The API tests (Supertest against PostgreSQL) run here, once: the coverage run holds them all.
-      - name: API tests with coverage (Istanbul; statements 80%, branches 70%, engine lines 80%; lcov for SonarQube)
+      - name: API tests with coverage, and the coverage of the web app (gates in each vitest.config; lcov for SonarQube)
         run: pnpm test:cov
 
       - name: Run summary (coverage, forecast accuracy, BVA tests, complexity)
