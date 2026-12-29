@@ -31,6 +31,7 @@ const SHAPES = {
 };
 const shape = SHAPES[SCENARIO];
 const MOST = Math.max(1, ...shape.phases.map(([, , users]) => users));
+const GREEDY = 10;
 const ACCOUNTS = SCENARIO === 'limits' ? 12 : MOST;
 
 const stages = shape.phases.flatMap(([, seconds, users], i) => {
@@ -120,7 +121,40 @@ const account = (i) => ({
   day: i < 14 ? DAYS[Math.floor(i / 2)] : null,
 });
 
-/** Every account logs in once, 9 a minute (our limit is 10); then each day gets its resources. */
+/** Resources and a plan for each day. */
+function prepareDays(users) {
+  const dispatcher = users[1] || users[0];
+  if (dispatcher.role === 'dispatcher') {
+    const first = send(dispatcher, 'GET', `/resources/${DAYS[0]}`, 'setup', null, 'setup').json();
+    const all = {
+      tankers: first.tankers.map((t) => ({ tanker_id: t.tanker_id, available: true })),
+      drivers: first.drivers.map((d) => ({ driver_id: d.driver_id, available: true })),
+      stock: first.stock.map((s) => ({ ...s, stock_l: s.stock_l + 1 })),
+    };
+    for (const day of DAYS) {
+      const res = send(dispatcher, 'PUT', `/resources/${day}`, 'setup', all, 'setup');
+      if (res.status !== 200) exec.test.abort(`resources ${day}: ${res.status} ${res.body}`);
+    }
+  }
+  // Each day has its plan from the start, so a read always finds one. Not by the account that will go over its limits.
+  const managers = users.filter(
+    (u, i) => u.role === 'manager' && !(SCENARIO === 'limits' && i === GREEDY),
+  );
+  if (SCENARIO !== 'slow')
+    DAYS.slice(0, users.length > 2 ? DAYS.length : 1).forEach((delivery_day, i) => {
+      const res = send(
+        managers[i % managers.length],
+        'POST',
+        '/plans',
+        'setup',
+        { delivery_day },
+        'setup',
+      );
+      if (res.status !== 201) exec.test.abort(`plan ${delivery_day}: ${res.status} ${res.body}`);
+    });
+}
+
+/** Every account logs in once, 9 a minute (our limit is 10) */
 export function setup() {
   const users = [];
   for (let i = 0; i < ACCOUNTS; i++) {
@@ -138,19 +172,7 @@ export function setup() {
     if (!cookie) exec.test.abort(`login ${user.login}: ${res.status}`);
     users.push({ ...user, session: cookie.value });
   }
-  const dispatcher = users[1] || users[0];
-  if (dispatcher.role === 'dispatcher') {
-    const first = send(dispatcher, 'GET', `/resources/${DAYS[0]}`, 'setup', null, 'setup').json();
-    const all = {
-      tankers: first.tankers.map((t) => ({ tanker_id: t.tanker_id, available: true })),
-      drivers: first.drivers.map((d) => ({ driver_id: d.driver_id, available: true })),
-      stock: first.stock.map((s) => ({ ...s, stock_l: s.stock_l + 1 })),
-    };
-    for (const day of DAYS) {
-      const res = send(dispatcher, 'PUT', `/resources/${day}`, 'setup', all, 'setup');
-      if (res.status !== 200) exec.test.abort(`resources ${day}: ${res.status} ${res.body}`);
-    }
-  }
+  prepareDays(users);
   return users;
 }
 
@@ -189,18 +211,13 @@ function resources(user) {
   return send(user, 'GET', '/trips?day=2026-11-01', 'API-P3 trips');
 }
 
-/** A reorder, a move or a quantity of the manager's own day; a new plan at most every 15 s (our limit is 6 a minute). */
-function edit(user) {
-  if (!mine.plan || (Math.random() < 0.1 && Date.now() - mine.madeAt > 15_000)) {
-    mine.madeAt = Date.now();
-    const res = send(user, 'POST', '/plans', 'API-11 new plan', { delivery_day: user.day });
-    mine.plan = res.status === 201 ? res.json() : null;
-    return;
-  }
-  const { plan, routes } = mine.plan;
+/** A quantity, a move to another trip of the same warehouse, or a reorder, drawn from the plan as it is now. */
+function someEdit({ plan, routes }) {
   const from = pick(routes.filter((r) => r.stops.length > 0));
   const stop = pick(from.stops);
-  const near = routes.filter((r) => r !== from && r.home_warehouse_id === from.home_warehouse_id);
+  const near = routes.filter(
+    (r) => r.route_id !== from.route_id && r.home_warehouse_id === from.home_warehouse_id,
+  );
   const base = { expected_version: plan.version, stop_id: stop.stop_id };
   const n = Math.random();
   let body;
@@ -212,7 +229,7 @@ function edit(user) {
       ...base,
       kind: 'quantity',
       fuel_type_id: q.fuel_type_id,
-      litres: Math.max(500, Math.round((q.litres * 0.9) / 100) * 100),
+      litres: Math.round((q.final_l * 0.9) / 100) * 100,
       confirm_replace_route_edits: true,
     };
   } else if (n < 0.4 && near.length > 0) {
@@ -221,17 +238,37 @@ function edit(user) {
   } else {
     body = { ...base, kind: 'reorder', position: (stop.stop_order % from.stops.length) + 1 };
   }
-  const res = send(user, 'POST', `/plans/${plan.plan_id}/edits`, name, body);
-  if (res.status === 200) mine.plan = res.json();
-  else if (res.status !== 422) mine.plan = null;
+  return { name, body };
+}
+
+/** A reorder, a move or a quantity of the manager's own day; a new plan at most every 15 s (our limit is 6 a minute). */
+function edit(user) {
+  const mayMake = Date.now() - mine.madeAt > 15_000;
+  if (!mine.plan && !mayMake) return read(user);
+  if (!mine.plan || (Math.random() < 0.1 && mayMake)) {
+    mine.madeAt = Date.now();
+    const res = send(user, 'POST', '/plans', 'API-11 new plan', { delivery_day: user.day });
+    mine.plan = res.status === 201 ? JSON.parse(res.body) : null;
+    return;
+  }
+  const { name, body } = someEdit(mine.plan);
+  const res = send(user, 'POST', `/plans/${mine.plan.plan.plan_id}/edits`, name, body);
+  if (res.status === 200) mine.plan = JSON.parse(res.body);
+  // 422, or 400 for more litres than a tanker loaded too full by the last moves can take: the plan stays as it is.
+  else if (![400, 422].includes(res.status)) mine.plan = null;
 }
 
 export default function (users) {
   const start = Date.now();
-  const user = users[(exec.vu.idInTest - 1) % users.length];
+  let index = (exec.vu.idInTest - 1) % users.length;
+  // Account 11 belongs to the greedy user alone.
+  if (SCENARIO === 'limits' && index === GREEDY) index = 11;
+  const user = users[index];
   const editors = Math.min(7, Math.ceil(exec.instance.vusActive / 2));
   // 10% of all requests come from the managers who have a day; 20% are resources and trips.
-  const share = Math.min(0.9, (0.1 * exec.instance.vusActive) / editors);
+  // The smoke test edits more: it is there to see that the script is right.
+  const wanted = SCENARIO === 'smoke' ? 0.35 : 0.1;
+  const share = Math.min(0.9, (wanted * exec.instance.vusActive) / editors);
   if (user.role === 'manager' && user.day && Math.random() < share) edit(user);
   else if (Math.random() < 0.2 / 0.9) resources(user);
   else read(user);
@@ -240,7 +277,7 @@ export default function (users) {
 
 /** Goes over each of our limits on purpose, beside 10 normal users who must notice nothing. */
 export function greedy(users) {
-  const user = users[10];
+  const user = users[GREEDY];
   const count = (n, ask) => {
     const seen = {};
     for (let i = 0; i < n; i++) {

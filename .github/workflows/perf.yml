@@ -42,6 +42,7 @@ jobs:
             smoke) runs='["smoke 1"]' ;;
             short) runs='["load 1","load 2","stress 1","stress 2","spike 1","spike 2"]' ;;
             checks) runs='["pages 1","limits 1","slow 1"]' ;;
+            limits) runs='["limits 1"]' ;;
             slow) runs='["slow 1"]' ;;
             soak) runs='["soak 1"]' ;;
             *) echo "Unknown: this branch starts nothing."; exit 1 ;;

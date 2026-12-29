@@ -42,7 +42,9 @@ for await (const line of lines) {
 
 const quantile = (sorted, q) =>
   sorted.length === 0 ? 0 : sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
-const isError = (r) => ![200, 201, 422].includes(r.status);
+/** A rule of Venzini said no: 422, or 400 for more litres than allowed (ERR-VAL-05). */
+const isRefused = (r) => r.status === 422 || (r.status === 400 && r.name === 'API-13 quantity');
+const isError = (r) => ![200, 201].includes(r.status) && !isRefused(r);
 
 function numbers(list) {
   const ms = Float64Array.from(list, (r) => r.ms).sort();
@@ -64,7 +66,7 @@ function numbers(list) {
     errors: errors.length,
     errors_pct: Number(((100 * errors.length) / Math.max(1, list.length)).toFixed(3)),
     errors_by_status: by,
-    refused_422: list.filter((r) => r.status === 422).length,
+    refused: list.filter(isRefused).length,
     from: first,
     to: last,
   };
@@ -192,9 +194,9 @@ const row = (label, n) =>
     n.errors_by_status,
   )
     .map(([s, c]) => `${s}: ${c}`)
-    .join(', ')} | ${n.refused_422} |`;
+    .join(', ')} | ${n.refused} |`;
 const table = (first, all) => [
-  `| ${first} | Requests | Per second | Median ms | p95 ms | Max ms | Errors | Refused by a rule (422) |`,
+  `| ${first} | Requests | Per second | Median ms | p95 ms | Max ms | Errors | Refused by a rule |`,
   '| --- | --- | --- | --- | --- | --- | --- | --- |',
   ...Object.entries(all).map(([k, n]) => row(k, n)),
 ];
