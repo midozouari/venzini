@@ -1,12 +1,14 @@
 # Continuous integration on every push to main and every pull request into main (SDD 8.1).
 # - web: lint, format, type-check, unit tests, build and page size budget of the real
 #   product (VITE_USE_MOCKS=false). One unit test builds both versions and proves the mock is only in the demo.
-# - e2e: the end-to-end suite of the demo (VITE_USE_MOCKS=true), one parallel job per browser (Chrome, Firefox, Edge; NFR-16), each
-#   building the app itself through the Playwright web server. Browsers are cached (Edge excepted).
+# - e2e (P8-T4): the browser tests on the real API, one parallel job per browser (Chrome, Firefox, Edge;
+#   NFR-16), each with its own PostgreSQL; the Chrome job then runs Lighthouse on four pages.
+# - demo: the suite of the demo (VITE_USE_MOCKS=true), in Chrome on each change. Before the release it runs in
+#   the three browsers by hand: Actions → CI → Run workflow.
 # - docker (P8-T8): builds the images, starts the whole stack from nothing and tests it through nginx.
 # - api: the v1 backend (P1-T8, P2-T8): lint, type-check, unit tests, database checks (migrations on a
-#   fresh database, schema drift, seed and second seed), API tests against a real PostgreSQL, coverage
-#   with thresholds (Istanbul), a run summary and build; then SonarQube Cloud (P3-T9) when the SONAR_TOKEN
+#   fresh database, schema drift, seed and second seed), API tests against a real PostgreSQL with
+#   coverage and its thresholds (Istanbul), a run summary and build; then SonarQube Cloud (P3-T9) when the SONAR_TOKEN
 #   secret is set.
 # - security (P3-T1): gitleaks secret scan, pnpm audit, knip, and Snyk when the SNYK_TOKEN secret is set.
 # All run on the Node version in .nvmrc.
@@ -17,9 +19,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -114,29 +117,103 @@ jobs:
       - name: Page size budget (NFR-02, 250 kB gzipped per page)
         run: pnpm size
 
-  # The demo suite, split by browser so the three run at the same time. Playwright runs `build:demo`, so the
-  # mock API answers; the full suite on the real API joins with P8-T4.
+  # The real Venzini in a browser (P8-T4): the real pages, the built API and PostgreSQL. Each test has its own
+  # copy of the database and its own API process. No retries: a test that fails once is a red check. The names
+  # of these jobs are the checks that the rule "Protect main" asks for.
   e2e:
     name: E2E (${{ matrix.label }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
           - label: Chrome
             project: chromium
-            browser: chromium
-            cacheable: true
           - label: Firefox
             project: firefox
-            browser: firefox
-            cacheable: true
-          # Playwright installs Edge as a system package under /opt, outside the browser cache.
           - label: Edge
             project: edge
-            browser: msedge
-            cacheable: false
+    # Throwaway values for this CI database only, as in the API job.
+    env:
+      TEST_DATABASE_URL: postgresql://venzini_app:ci-app-password@localhost:5432/venzini_test
+      TEST_MIGRATE_DATABASE_URL: postgresql://venzini_owner:ci-owner-password@localhost:5432/venzini_test
+    services:
+      db:
+        image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env:
+          POSTGRES_USER: venzini_owner
+          POSTGRES_DB: venzini
+          POSTGRES_PASSWORD: ci-owner-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U venzini_owner -d venzini"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # As in the API job: a service container cannot mount docker/db/init.
+      - name: Create the database roles and the test database (docker/db/init)
+        env:
+          POSTGRES_USER: venzini_owner
+          POSTGRES_DB: venzini
+          APP_DB_PASSWORD: ci-app-password
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGPASSWORD: ci-owner-password
+        run: |
+          bash docker/db/init/01-roles.sh
+          bash docker/db/init/02-test-db.sh
+
+      - name: Set up pnpm (version from package.json)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Without "--with-deps": GitHub's machine already has Edge and the system libraries of the browsers.
+      # Downloading them again took 11 to 14 minutes on a slow day (backlog, "Firefox is sometimes slow").
+      - name: Install the browser (${{ matrix.label }})
+        if: matrix.project != 'edge'
+        run: pnpm --filter @venzini/e2e exec playwright install ${{ matrix.project }}
+
+      - name: Browser tests on the real API (${{ matrix.label }})
+        run: pnpm e2e:real --project=${{ matrix.project }}
+
+      - name: Lighthouse on the login, network, planner and history pages
+        if: matrix.project == 'chromium'
+        env:
+          E2E_SKIP_BUILD: '1'
+        run: pnpm lighthouse
+
+      - name: Upload the pictures of the failed tests and the Lighthouse reports
+        if: ${{ !cancelled() && (failure() || matrix.project == 'chromium') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-${{ matrix.project }}
+          path: e2e/test-results/
+          retention-days: 7
+
+  # The demo (VITE_USE_MOCKS=true): Playwright runs `build:demo` and the mock answers. In the three browsers
+  # when started by hand.
+  demo:
+    name: Demo (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["chromium","firefox","edge"]' || '["chromium"]') }}
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -153,27 +230,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Read the Playwright version
-        id: pw
-        run: echo "version=$(pnpm --filter @venzini/e2e exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - name: Install the browser (${{ matrix.project }})
+        if: matrix.project != 'edge'
+        run: pnpm --filter @venzini/e2e exec playwright install ${{ matrix.project }}
 
-      - name: Cache Playwright browsers
-        id: pw-cache
-        if: matrix.cacheable
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ steps.pw.outputs.version }}-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - name: Install Playwright browser (${{ matrix.label }})
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: pnpm --filter @venzini/e2e exec playwright install --with-deps ${{ matrix.browser }}
-
-      - name: Install system libraries for the cached browser
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: pnpm --filter @venzini/e2e exec playwright install-deps ${{ matrix.browser }}
-
-      - name: End-to-end tests of the demo (${{ matrix.label }})
+      - name: End-to-end tests of the demo (${{ matrix.project }})
         run: pnpm e2e --project=${{ matrix.project }}
 
       - name: Upload Playwright report
@@ -318,10 +379,8 @@ jobs:
           pnpm seed --skip-if-seeded
           pnpm --filter @venzini/api db:check-seed
 
-      - name: API tests (Supertest against PostgreSQL)
-        run: pnpm test:api
-
-      - name: Coverage (Istanbul; statements 80%, branches 70%, engine lines 80%; lcov for SonarQube)
+      # The API tests (Supertest against PostgreSQL) run here, once: the coverage run holds them all.
+      - name: API tests with coverage (Istanbul; statements 80%, branches 70%, engine lines 80%; lcov for SonarQube)
         run: pnpm test:cov
 
       - name: Run summary (coverage, forecast accuracy, BVA tests, complexity)
