@@ -73,6 +73,7 @@ for (const address of [PAGES, SECURE_PAGES]) {
       const res = await request.get(`${address}/api/v1/health`);
       expect(res.status()).toBe(200);
       expect(watched(res)).toEqual([
+        ['cache-control', 'no-store'],
         ['content-security-policy', expect.stringContaining("default-src 'self'")],
         ...common(secure),
       ]);
