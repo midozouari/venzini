@@ -56,6 +56,9 @@ export const envSchema = z.object({
       .max(65535, { error: 'must be a whole number between 1 and 65535' })
       .default(3000),
   ),
+  // P8-T3: how many proxies stand in front, so whose X-Forwarded-For is believed. 0 (default): the API is
+  // reached directly and the header is ignored. 1: behind nginx (docker-compose.yml), which overwrites it.
+  TRUSTED_PROXIES: wholeNumber(0, 1, 0),
   // SDD 5.11.2: runtime connection as venzini_app. Required; it holds a password, so it is never printed.
   // MIGRATE_DATABASE_URL (venzini_owner) is read only by the Prisma CLI, never by the API.
   DATABASE_URL: z.preprocess(
@@ -122,6 +125,8 @@ export type Env = z.infer<typeof envSchema>;
 export interface AppConfig {
   readonly nodeEnv: Env['NODE_ENV'];
   readonly port: number;
+  /** 0 or 1: the address of a request is the direct peer, or the one nginx gives. */
+  readonly trustedProxies: number;
   readonly databaseUrl: string;
   readonly logLevel: Env['LOG_LEVEL'];
   readonly logFileDir: string | undefined;
@@ -143,6 +148,7 @@ export function toAppConfig(env: Env): AppConfig {
   return Object.freeze({
     nodeEnv: env.NODE_ENV,
     port: env.PORT,
+    trustedProxies: env.TRUSTED_PROXIES,
     databaseUrl: env.DATABASE_URL,
     logLevel: env.LOG_LEVEL,
     logFileDir: env.LOG_FILE_DIR,

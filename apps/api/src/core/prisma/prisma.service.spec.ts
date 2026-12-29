@@ -10,6 +10,7 @@ const config: AppConfig = {
   databaseUrl: 'postgresql://venzini_app:app-secret-123@127.0.0.1:1/venzini',
   logLevel: 'silent',
   logFileDir: undefined,
+  trustedProxies: 0,
   providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
   jwtSecret: 'test-only-jwt-secret-32-chars-xx',
   sessionIdleMin: 30,

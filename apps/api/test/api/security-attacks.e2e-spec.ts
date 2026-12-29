@@ -522,6 +522,27 @@ describe('A01 forged client IP headers do not reset the login rate limit', () =>
       expect(statuses).toEqual([...Array<number>(10).fill(200), 429]);
     },
   );
+
+  it('behind the one proxy: each address it gives has its own limit, one written before it has none', async () => {
+    const behind = await createTestApp({ schema, trustedProxies: 1 });
+    try {
+      const login = async (forwardedFor: string) => {
+        const res = await request(behind.getHttpServer())
+          .post('/api/v1/auth/login')
+          .set(CSRF)
+          .set('X-Forwarded-For', forwardedFor)
+          .send({ login: 'sara.m', password: DEMO_PASSWORD });
+        return res.status;
+      };
+      const statuses: number[] = [];
+      // The last address is the one of the proxy; the client can only write the ones before it.
+      for (let i = 1; i <= 11; i++) statuses.push(await login(`203.0.113.${i}, 198.51.100.1`));
+      expect(statuses).toEqual([...Array<number>(10).fill(200), 429]);
+      expect(await login('198.51.100.2')).toBe(200);
+    } finally {
+      await behind.close();
+    }
+  });
 });
 
 describe('A01/A07 a role in a tampered token is still refused', () => {

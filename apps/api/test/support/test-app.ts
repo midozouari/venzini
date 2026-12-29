@@ -31,6 +31,8 @@ export interface TestAppOptions {
    * they never exist in production.
    */
   testRoutes?: boolean;
+  /** 1: the app behaves as behind nginx (default 0, reached directly). */
+  trustedProxies?: number;
   /** Replaces the default stop rules of the routing search. */
   routing?: AppConfig['routing'];
   /** Replaces more providers (for example the PlanSolver) before the app is built. */
@@ -59,12 +61,14 @@ export async function createTestApp({
   clock,
   logLines,
   testRoutes = true,
+  trustedProxies = 0,
   routing = { seed: 42, maxEvals: 200_000, timeLimitMs: 8_000 },
   configure,
 }: TestAppOptions): Promise<NestExpressApplication> {
   const config: AppConfig = {
     nodeEnv,
     port: 0,
+    trustedProxies,
     databaseUrl: schema.apiUrl,
     logLevel: 'silent',
     logFileDir: undefined,

@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigError, parseConfig } from './config';
 import { EXAMPLE_JWT_SECRET } from './config.schema';
 
@@ -33,6 +33,7 @@ describe('parseConfig (SDD 6.4)', () => {
     expect(config).toEqual({
       nodeEnv: 'production',
       port: 8081,
+      trustedProxies: 0,
       databaseUrl: DATABASE_URL,
       logLevel: 'debug',
       logFileDir: '/app/logs',
@@ -48,6 +49,7 @@ describe('parseConfig (SDD 6.4)', () => {
     expect(parseConfig({ ...REQUIRED })).toEqual({
       nodeEnv: 'development',
       port: 3000,
+      trustedProxies: 0,
       databaseUrl: DATABASE_URL,
       logLevel: 'info',
       logFileDir: undefined,
@@ -222,5 +224,56 @@ describe('parseConfig (SDD 6.4)', () => {
         'SESSION_IDLE_MIN: must be a whole number between 1 and 120',
       ]);
     });
+  });
+
+  it.each(['-1', '2', 'true'])('refuses TRUSTED_PROXIES=%s: one proxy at most', (value) => {
+    expect(configError({ ...REQUIRED, TRUSTED_PROXIES: value }).problems).toEqual([
+      'TRUSTED_PROXIES: must be a whole number between 0 and 1',
+    ]);
+  });
+});
+
+describe('getConfig: the settings the API starts with (QA-P3-01)', () => {
+  const loadEnvFile = vi.spyOn(process, 'loadEnvFile');
+
+  /** A new copy of the module: nothing is remembered from another test. */
+  const fresh = async () => (await import('./config.js')).getConfig;
+
+  beforeEach(() => {
+    vi.resetModules();
+    loadEnvFile.mockReset();
+    vi.stubEnv('DATABASE_URL', DATABASE_URL);
+    vi.stubEnv('JWT_SECRET', JWT_SECRET);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('in production never reads a .env file', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    expect((await fresh())().nodeEnv).toBe('production');
+    expect(loadEnvFile).not.toHaveBeenCalled();
+  });
+
+  it('outside production reads the .env of the repository, when there is one', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    (await fresh())();
+    const file = resolve(__dirname, '../../../../../.env');
+    expect(loadEnvFile.mock.calls).toEqual(existsSync(file) ? [[file]] : []);
+  });
+
+  it('reads the settings once and gives the same ones afterwards', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const getConfig = await fresh();
+    const first = getConfig();
+    vi.stubEnv('LOG_LEVEL', 'debug');
+    expect(getConfig()).toBe(first);
+  });
+
+  it('stops on a bad value, and tries again at the next call', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('JWT_SECRET', '');
+    const getConfig = await fresh();
+    expect(getConfig).toThrow('JWT_SECRET: is missing');
+    vi.stubEnv('JWT_SECRET', JWT_SECRET);
+    expect(getConfig().jwtSecret).toBe(JWT_SECRET);
   });
 });

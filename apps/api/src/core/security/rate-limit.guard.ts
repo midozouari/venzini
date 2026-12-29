@@ -13,8 +13,8 @@ export function trackerOf(req: object & { ip?: string }): string {
  * RateLimitGuard (SDD 5.6.1), global, after SessionGuard so a logged-in caller is counted by user ID.
  * Each route uses exactly one throttler: the one named by @RateLimit (login, plan), otherwise `default`.
  * One count per user or IP for the whole API, not per route. Over the limit → ThrottlerException (429),
- * which the exception filter turns into ERR-API-02. `trust proxy` stays off until P8-T3, so req.ip is the
- * direct peer.
+ * which the exception filter turns into ERR-API-02. req.ip is the direct peer, or behind nginx the
+ * address nginx gives (TRUSTED_PROXIES, app.setup.ts).
  */
 @Injectable()
 export class RateLimitGuard extends ThrottlerGuard {
