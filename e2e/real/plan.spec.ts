@@ -197,6 +197,29 @@ test('one edit without a risk and one with a risk, in the words of the API', asy
   await expect(impact(page)).toContainText(risk!.reason);
 });
 
+test('nothing moves behind the blur of a dialog while a new plan is calculated', async ({
+  page,
+}) => {
+  await planner(page, 'ST019');
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/edits', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Edit quantity of Diesel for ST019' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Litres').fill('1000');
+  await dialog.getByRole('button', { name: 'Save quantity' }).click();
+  await expect(dialog.getByRole('button', { name: 'Saving…' })).toBeVisible();
+  // The turning icon of "Recalculating…" is there, and stands still.
+  const icon = page.locator('#root .animate-spin');
+  await expect(icon).toHaveCount(1);
+  await expect(icon).toHaveCSS('animation-play-state', 'paused');
+  answer();
+  await expect(dialog).toHaveCount(0);
+});
+
 // What limits each quantity: the tanker, the tank of the station, or the stock of the warehouse.
 for (const [station, fuel, limit] of [
   ['ST019', 'DIESEL', 'tanker'],

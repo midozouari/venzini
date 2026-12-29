@@ -30,7 +30,7 @@ export function SidePanel({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay
           className={cn(
-            'fixed inset-0 z-50 bg-navy-900/25 backdrop-blur-[6px]',
+            'vz-blur fixed inset-0 z-50 bg-navy-900/25 backdrop-blur-[6px]',
             'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200',
             'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-150',
           )}
