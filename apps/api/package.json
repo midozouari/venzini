@@ -17,6 +17,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
     "seed": "pnpm --filter @venzini/contracts build && tsx prisma/seed.ts",
+    "create-admin": "pnpm --filter @venzini/contracts build && prisma generate && tsx src/admin/first-admin.ts",
     "db:reset": "pnpm --filter @venzini/contracts build && tsx prisma/db-reset.ts",
     "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "db:check-seed": "tsx prisma/check-seed.ts",

@@ -18,6 +18,7 @@
     "db:migrate": "pnpm --filter @venzini/api prisma:migrate",
     "db:reset": "pnpm --filter @venzini/api db:reset",
     "seed": "pnpm --filter @venzini/api seed",
+    "create-admin": "pnpm --filter @venzini/api create-admin",
     "stack:up": "docker compose up -d --build --wait web",
     "stack:up:dev": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --wait web",
     "stack:down": "docker compose down",

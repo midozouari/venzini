@@ -68,8 +68,8 @@ export class UserRepository {
   }
 
   /** Throws a Prisma P2002 error for a duplicate login (see isDuplicateLogin). */
-  async create(row: NewUserRow): Promise<UserRow> {
-    return this.prisma.appUser.create({ data: row, select: PUBLIC_FIELDS });
+  async create(row: NewUserRow, tx: Prisma.TransactionClient = this.prisma): Promise<UserRow> {
+    return tx.appUser.create({ data: row, select: PUBLIC_FIELDS });
   }
 
   /**
@@ -85,6 +85,11 @@ export class UserRepository {
 
   async find(id: string, tx: Prisma.TransactionClient): Promise<UserRow | null> {
     return tx.appUser.findUnique({ where: { id }, select: PUBLIC_FIELDS });
+  }
+
+  /** Is there an administrator who can log in? Without one, first-admin.ts can make the first. */
+  async hasActiveAdmin(tx: Prisma.TransactionClient = this.prisma): Promise<boolean> {
+    return (await tx.appUser.count({ where: { role: 'admin', status: 'active' } })) > 0;
   }
 
   /** Active admins other than the given account. */
