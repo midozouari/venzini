@@ -543,44 +543,78 @@
       "why": "rule: Venzini's inputs, unless all the inputs win by more than 0.2 points"
     },
     {
+      "step": "fewer inputs",
+      "mape": {
+        "27 inputs: no price, no traffic": 4.409014,
+        "24 inputs: also without rain, wind and past stock": 4.500312,
+        "22 inputs: also without stock and deliveries (final)": 4.473526,
+        "21 inputs: also without the temperature": 4.59988
+      },
+      "final_inputs": [
+        "days_ahead",
+        "is_diesel",
+        "same_weekday_1",
+        "same_weekday_2",
+        "same_weekday_3",
+        "same_weekday_4",
+        "last_7_days",
+        "last_day",
+        "variation",
+        "temperature_vs_28_days",
+        "weekday",
+        "is_weekend",
+        "season_sin",
+        "season_cos",
+        "is_holiday",
+        "days_to_holiday",
+        "days_since_holiday",
+        "christmas_day",
+        "special_1",
+        "special_2",
+        "special_3",
+        "special_4"
+      ],
+      "why": "stock and deliveries of an average do not move like one real tank; rain, wind and past stock are not in Venzini's database"
+    },
+    {
       "step": "range",
-      "adjustment": 0.005619127149550485,
+      "adjustment": 0.006626241472591499,
       "coverage": {
         "choice, before": {
-          "both": 74.26,
-          "petrol": 73.19,
-          "diesel": 75.32,
-          "average width": 11.63
+          "both": 75.11,
+          "petrol": 73.89,
+          "diesel": 76.34,
+          "average width": 11.94
         },
         "choice, after": {
-          "both": 78.57,
-          "petrol": 77.53,
-          "diesel": 79.61,
-          "average width": 12.75
+          "both": 79.7,
+          "petrol": 78.48,
+          "diesel": 80.92,
+          "average width": 13.26
         },
         "range_check, before": {
-          "both": 75.57,
-          "petrol": 74.61,
-          "diesel": 76.54,
-          "average width": 11.04
+          "both": 74.9,
+          "petrol": 73.53,
+          "diesel": 76.26,
+          "average width": 11.28
         },
         "range_check, after": {
           "both": 80.0,
-          "petrol": 79.05,
-          "diesel": 80.95,
-          "average width": 12.17
+          "petrol": 78.54,
+          "diesel": 81.45,
+          "average width": 12.61
         },
         "all_2025, before": {
-          "both": 74.92,
-          "petrol": 73.9,
-          "diesel": 75.93,
-          "average width": 11.33
+          "both": 75.0,
+          "petrol": 73.71,
+          "diesel": 76.3,
+          "average width": 11.61
         },
         "all_2025, after": {
-          "both": 79.29,
-          "petrol": 78.29,
-          "diesel": 80.28,
-          "average width": 12.45
+          "both": 79.85,
+          "petrol": 78.51,
+          "diesel": 81.19,
+          "average width": 12.93
         }
       },
       "why": "80% range, adjusted on 1 Jul to 31 Dec 2025"
@@ -590,161 +624,156 @@
       "errors": {
         "choice": {
           "both": {
-            "MAPE": 4.409014,
-            "MAE": 295.090996,
-            "RMSE": 429.721564,
-            "R2": 0.969325,
-            "bias": -0.178505
+            "MAPE": 4.473526,
+            "MAE": 297.833714,
+            "RMSE": 436.940614,
+            "R2": 0.968285,
+            "bias": -0.294295
           },
           "petrol": {
-            "MAPE": 4.606211,
-            "MAE": 297.239805,
-            "RMSE": 429.638612,
-            "R2": 0.953367,
-            "bias": 0.152714
+            "MAPE": 4.681354,
+            "MAE": 300.439199,
+            "RMSE": 437.158954,
+            "R2": 0.95172,
+            "bias": -0.051128
           },
           "diesel": {
-            "MAPE": 4.211816,
-            "MAE": 292.942188,
-            "RMSE": 429.804499,
-            "R2": 0.97655,
-            "bias": -0.482272
+            "MAPE": 4.265698,
+            "MAE": 295.228229,
+            "RMSE": 436.722165,
+            "R2": 0.975789,
+            "bias": -0.517308
           }
         },
         "range_check": {
           "both": {
-            "MAPE": 4.188213,
-            "MAE": 280.420945,
-            "RMSE": 400.435997,
-            "R2": 0.972382,
-            "bias": 0.083614
+            "MAPE": 4.367736,
+            "MAE": 290.252473,
+            "RMSE": 414.003688,
+            "R2": 0.970479,
+            "bias": 0.108233
           },
           "petrol": {
-            "MAPE": 4.343438,
-            "MAE": 288.534073,
-            "RMSE": 409.697586,
-            "R2": 0.957804,
-            "bias": 0.035131
+            "MAPE": 4.545704,
+            "MAE": 302.075569,
+            "RMSE": 428.228069,
+            "R2": 0.953901,
+            "bias": -0.006311
           },
           "diesel": {
-            "MAPE": 4.032987,
-            "MAE": 272.307816,
-            "RMSE": 390.955067,
-            "R2": 0.97978,
-            "bias": 0.129623
+            "MAPE": 4.189767,
+            "MAE": 278.429377,
+            "RMSE": 399.272875,
+            "R2": 0.97891,
+            "bias": 0.216933
           }
         },
         "all_2025": {
           "both": {
-            "MAPE": 4.297836,
-            "MAE": 287.704315,
-            "RMSE": 415.233911,
-            "R2": 0.970837,
-            "bias": -0.046381
+            "MAPE": 4.420258,
+            "MAE": 294.016399,
+            "RMSE": 425.545945,
+            "R2": 0.96937,
+            "bias": -0.091396
           },
           "petrol": {
-            "MAPE": 4.473899,
-            "MAE": 292.856285,
-            "RMSE": 419.716322,
-            "R2": 0.955662,
-            "bias": 0.092926
+            "MAPE": 4.613051,
+            "MAE": 301.263146,
+            "RMSE": 432.685107,
+            "R2": 0.95288,
+            "bias": -0.028339
           },
           "diesel": {
-            "MAPE": 4.121772,
-            "MAE": 282.552346,
-            "RMSE": 410.702582,
-            "R2": 0.978152,
-            "bias": -0.17636
+            "MAPE": 4.227465,
+            "MAE": 286.769652,
+            "RMSE": 418.284953,
+            "R2": 0.977337,
+            "bias": -0.15023
           }
         }
       },
-      "why": "LightGBM, Venzini's inputs, trained to 31 Dec 2024"
+      "why": "LightGBM, the 22 final inputs, trained to 31 Dec 2024"
     },
     {
       "step": "days ahead",
       "mape": {
         "DIESEL": {
-          "1": 4.002,
-          "2": 4.093,
-          "3": 4.115,
-          "4": 4.168,
-          "5": 4.192,
-          "6": 4.187,
-          "7": 4.221
+          "1": 4.071,
+          "2": 4.159,
+          "3": 4.192,
+          "4": 4.264,
+          "5": 4.297,
+          "6": 4.284,
+          "7": 4.339
         },
         "P95": {
-          "1": 4.25,
-          "2": 4.41,
-          "3": 4.456,
-          "4": 4.523,
-          "5": 4.559,
-          "6": 4.569,
-          "7": 4.615
+          "1": 4.38,
+          "2": 4.524,
+          "3": 4.587,
+          "4": 4.685,
+          "5": 4.717,
+          "6": 4.72,
+          "7": 4.777
         }
       },
       "coverage": {
-        "1": 79.1,
-        "2": 79.4,
-        "3": 79.4,
-        "4": 79.1,
-        "5": 79.5,
-        "6": 79.5,
-        "7": 79.4
+        "1": 79.7,
+        "2": 80.1,
+        "3": 79.9,
+        "4": 79.5,
+        "5": 80.2,
+        "6": 80.1,
+        "7": 79.8
       },
       "why": "2025, every reference day, so that each number of days ahead has the same 365 target days"
     },
     {
       "step": "important inputs",
       "share": {
-        "same_weekday_1": 29.76,
-        "same_weekday_2": 11.65,
-        "same_weekday_3": 10.47,
-        "same_weekday_4": 9.11,
-        "season_cos": 6.55,
-        "season_sin": 5.8,
-        "weekday": 4.24,
-        "last_7_days": 3.52,
-        "christmas_day": 2.33,
-        "is_holiday": 2.26,
-        "is_diesel": 2.16,
-        "variation": 1.81,
-        "temperature_vs_28_days": 1.77,
-        "rain_mm": 1.73,
-        "last_day": 1.36,
-        "days_to_holiday": 1.11,
-        "wind_kmh": 1.09,
-        "days_since_holiday": 0.97,
-        "days_ahead": 0.45,
-        "special_2": 0.37,
-        "special_4": 0.34,
-        "is_weekend": 0.32,
-        "special_3": 0.23,
-        "stock_pct": 0.21,
-        "special_1": 0.14,
-        "deliveries_7_days": 0.14,
-        "stock_vs_28_days": 0.1
+        "same_weekday_1": 28.98,
+        "same_weekday_2": 17.0,
+        "same_weekday_4": 8.86,
+        "season_sin": 6.74,
+        "season_cos": 6.6,
+        "same_weekday_3": 6.48,
+        "weekday": 4.7,
+        "last_7_days": 3.25,
+        "is_diesel": 2.56,
+        "is_holiday": 2.33,
+        "christmas_day": 2.23,
+        "variation": 2.11,
+        "temperature_vs_28_days": 2.05,
+        "last_day": 1.56,
+        "days_to_holiday": 1.25,
+        "days_since_holiday": 0.89,
+        "is_weekend": 0.6,
+        "days_ahead": 0.53,
+        "special_4": 0.43,
+        "special_2": 0.35,
+        "special_1": 0.29,
+        "special_3": 0.22
       },
       "why": "share of the improvement (gain), %"
     },
     {
       "step": "one area",
-      "place": "Bromley",
-      "mape": 3.889100860992915,
-      "best": 2.843420672516541,
-      "worst": 10.06126692091096,
+      "place": "Gwent Valleys",
+      "mape": 4.00776924453177,
+      "best": 2.9309223795269173,
+      "worst": 10.218992267490599,
       "why": "the area with the middle error of the 176"
     },
     {
       "step": "hardest days",
       "days": {
-        "2025-12-25": 49.9,
-        "2025-01-24": 39.0,
-        "2025-01-05": 18.0,
-        "2025-01-01": 14.3,
-        "2025-03-23": 13.1,
-        "2025-12-27": 11.9,
-        "2025-12-24": 11.0,
-        "2025-03-24": 10.7
+        "2025-12-25": 53.9,
+        "2025-01-24": 41.2,
+        "2025-01-05": 20.1,
+        "2025-03-23": 19.9,
+        "2025-12-27": 17.4,
+        "2025-01-01": 13.6,
+        "2025-12-24": 12.8,
+        "2025-01-02": 11.9
       },
       "why": "2025, MAPE of the day"
     },
@@ -756,7 +785,7 @@
     },
     {
       "step": "saved",
-      "megabytes": 7.44,
+      "megabytes": 7.43,
       "reference_cases": 200,
       "why": "fc-ml-1.0.0: three text files"
     }

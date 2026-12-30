@@ -62,6 +62,10 @@ def without(*groups):
 VENZINI = without("price", "traffic")
 # Venzini's database has the temperature, but not the rain in mm, the wind or the past stock levels.
 NOT_IN_DATABASE = ["rain_mm", "wind_kmh", "stock_vs_28_days"]
+# The stock and the deliveries of a UK area are averages of many stations: they move slowly. The tank of one real
+# station goes from full to nearly empty, and a model trained on the averages has never seen that.
+UNLIKE_A_STATION = ["stock_pct", "deliveries_7_days"]
+FINAL = [name for name in VENZINI if name not in NOT_IN_DATABASE + UNLIKE_A_STATION]
 
 
 def input_table():

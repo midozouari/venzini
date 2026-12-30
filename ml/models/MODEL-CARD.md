@@ -23,32 +23,36 @@
 | 7   | `last_7_days`            | Average sales of the last 7 days (ratio)                                  | at the end of the reference day |
 | 8   | `last_day`               | Sales of the reference day (ratio)                                        | at the end of the reference day |
 | 9   | `variation`              | How much the sales vary: standard deviation of the 28 days (ratio)        | at the end of the reference day |
-| 10  | `stock_pct`              | Stock at the end of the reference day, % of a full tank                   | at the end of the reference day |
-| 11  | `stock_vs_28_days`       | Stock minus its average of 28 days, in points of %                        | at the end of the reference day |
-| 12  | `deliveries_7_days`      | Average deliveries of the last 7 days (ratio to the average sales)        | at the end of the reference day |
-| 13  | `temperature_vs_28_days` | Temperature of the target day minus the average of the last 28 days, °C   | as a weather forecast (1)       |
-| 14  | `rain_mm`                | Rain of the target day, mm                                                | as a weather forecast (1)       |
-| 15  | `wind_kmh`               | Strongest wind of the target day, km/h                                    | as a weather forecast (1)       |
-| 16  | `weekday`                | Weekday of the target day, 0 = first working day of the week              | always                          |
-| 17  | `is_weekend`             | 1 = the target day is in the weekend (a setting of the country)           | always                          |
-| 18  | `season_sin`             | Time of the year, first number of a circle (31 Dec is next to 1 Jan)      | always                          |
-| 19  | `season_cos`             | Time of the year, second number of the circle                             | always                          |
-| 20  | `is_holiday`             | 1 = the target day is a holiday                                           | always                          |
-| 21  | `days_to_holiday`        | Days from the target day to the next holiday, 5 = 5 or more               | always                          |
-| 22  | `days_since_holiday`     | Days since the last holiday before the target day, 5 = 5 or more          | always                          |
-| 23  | `christmas_day`          | 24 Dec = 1, 25 Dec = 2 ... 2 Jan = 10, other days = 0                     | always                          |
-| 24  | `special_1`              | 1 = the same weekday 1 week(s) before was a holiday or in 24 Dec to 2 Jan | always                          |
-| 25  | `special_2`              | 1 = the same weekday 2 week(s) before was a holiday or in 24 Dec to 2 Jan | always                          |
-| 26  | `special_3`              | 1 = the same weekday 3 week(s) before was a holiday or in 24 Dec to 2 Jan | always                          |
-| 27  | `special_4`              | 1 = the same weekday 4 week(s) before was a holiday or in 24 Dec to 2 Jan | always                          |
+| 10  | `temperature_vs_28_days` | Temperature of the target day minus the average of the last 28 days, °C   | as a weather forecast (1)       |
+| 11  | `weekday`                | Weekday of the target day, 0 = first working day of the week              | always                          |
+| 12  | `is_weekend`             | 1 = the target day is in the weekend (a setting of the country)           | always                          |
+| 13  | `season_sin`             | Time of the year, first number of a circle (31 Dec is next to 1 Jan)      | always                          |
+| 14  | `season_cos`             | Time of the year, second number of the circle                             | always                          |
+| 15  | `is_holiday`             | 1 = the target day is a holiday                                           | always                          |
+| 16  | `days_to_holiday`        | Days from the target day to the next holiday, 5 = 5 or more               | always                          |
+| 17  | `days_since_holiday`     | Days since the last holiday before the target day, 5 = 5 or more          | always                          |
+| 18  | `christmas_day`          | 24 Dec = 1, 25 Dec = 2 ... 2 Jan = 10, other days = 0                     | always                          |
+| 19  | `special_1`              | 1 = the same weekday 1 week(s) before was a holiday or in 24 Dec to 2 Jan | always                          |
+| 20  | `special_2`              | 1 = the same weekday 2 week(s) before was a holiday or in 24 Dec to 2 Jan | always                          |
+| 21  | `special_3`              | 1 = the same weekday 3 week(s) before was a holiday or in 24 Dec to 2 Jan | always                          |
+| 22  | `special_4`              | 1 = the same weekday 4 week(s) before was a holiday or in 24 Dec to 2 Jan | always                          |
 
 (1) Trained and measured with the real weather. In use, only a weather forecast is known.
+
+**Left out on purpose.** Stock and deliveries: in the UK data they are averages of many stations, so they move slowly; the tank of one real station goes from full to nearly empty, and the model has never seen that. Rain, wind and past stock are not in Venzini's database. The cost is small (choice period, same settings):
+
+| Version                                                       | MAPE      |
+| ------------------------------------------------------------- | --------- |
+| 27 inputs: no price, no traffic                               | 4.41%     |
+| 24 inputs: also without rain, wind and past stock             | 4.50%     |
+| **22 inputs: also without stock and deliveries (this model)** | **4.47%** |
+| 21 inputs: also without the temperature                       | 4.60%     |
 
 "Ratio" = divided by the average sales of the 28 days. Weekend and first working day are settings of the country (`ml/src/features.py`).
 
 ## From the trees to the forecast
 
-1. low = low model - 0.0056; high = high model + 0.0056 (the exact number is in the JSON file).
+1. low = low model - 0.0066; high = high model + 0.0066 (the exact number is in the JSON file).
 2. Never under 0, and always low <= middle <= high.
 3. Litres = ratio x average of the 28 days.
 
@@ -74,17 +78,17 @@ Measured with the model trained until 31 Dec 2024. **The saved files, trained un
 
 | Period               | Fuel   | MAPE  | MAE   | RMSE  | R2    | Bias   | Real sales inside the range |
 | -------------------- | ------ | ----- | ----- | ----- | ----- | ------ | --------------------------- |
-| 1 Jan to 30 Jun 2025 | both   | 4.41% | 295 L | 430 L | 0.969 | -0.18% | 78.6%                       |
-| 1 Jan to 30 Jun 2025 | petrol | 4.61% | 297 L | 430 L | 0.953 | +0.15% | 77.5%                       |
-| 1 Jan to 30 Jun 2025 | diesel | 4.21% | 293 L | 430 L | 0.977 | -0.48% | 79.6%                       |
-| 1 Jul to 31 Dec 2025 | both   | 4.19% | 280 L | 400 L | 0.972 | +0.08% | 80.0%                       |
-| 1 Jul to 31 Dec 2025 | petrol | 4.34% | 289 L | 410 L | 0.958 | +0.04% | 79.0%                       |
-| 1 Jul to 31 Dec 2025 | diesel | 4.03% | 272 L | 391 L | 0.980 | +0.13% | 80.9%                       |
-| Whole of 2025        | both   | 4.30% | 288 L | 415 L | 0.971 | -0.05% | 79.3%                       |
-| Whole of 2025        | petrol | 4.47% | 293 L | 420 L | 0.956 | +0.09% | 78.3%                       |
-| Whole of 2025        | diesel | 4.12% | 283 L | 411 L | 0.978 | -0.18% | 80.3%                       |
+| 1 Jan to 30 Jun 2025 | both   | 4.47% | 298 L | 437 L | 0.968 | -0.29% | 79.7%                       |
+| 1 Jan to 30 Jun 2025 | petrol | 4.68% | 300 L | 437 L | 0.952 | -0.05% | 78.5%                       |
+| 1 Jan to 30 Jun 2025 | diesel | 4.27% | 295 L | 437 L | 0.976 | -0.52% | 80.9%                       |
+| 1 Jul to 31 Dec 2025 | both   | 4.37% | 290 L | 414 L | 0.970 | +0.11% | 80.0%                       |
+| 1 Jul to 31 Dec 2025 | petrol | 4.55% | 302 L | 428 L | 0.954 | -0.01% | 78.5%                       |
+| 1 Jul to 31 Dec 2025 | diesel | 4.19% | 278 L | 399 L | 0.979 | +0.22% | 81.4%                       |
+| Whole of 2025        | both   | 4.42% | 294 L | 426 L | 0.969 | -0.09% | 79.9%                       |
+| Whole of 2025        | petrol | 4.61% | 301 L | 433 L | 0.953 | -0.03% | 78.5%                       |
+| Whole of 2025        | diesel | 4.23% | 287 L | 418 L | 0.977 | -0.15% | 81.2%                       |
 
-For comparison, "same weekday last week" has a MAPE of 7.6% on the choice period. The range was adjusted on 1 Jul to 31 Dec 2025, so its 80% there is true by construction; the 78.6% of January to June is the fair number.
+For comparison, "same weekday last week" has a MAPE of 7.6% on the choice period. The range was adjusted on 1 Jul to 31 Dec 2025, so its 80% there is true by construction; the 79.7% of January to June is the fair number.
 
 ## Limits
 
@@ -92,7 +96,7 @@ For comparison, "same weekday last week" has a MAPE of 7.6% on the choice period
 - The choice period was used to choose the settings, so its error may look a little too good.
 - The range was adjusted before the final training. We suppose that it still fits.
 - The weather was the real one, not a forecast.
-- Venzini's database has no rain in mm, no wind and no stock levels of the past days. Three inputs need them: `rain_mm`, `wind_kmh` and `stock_vs_28_days`. Without the three, the error goes from 4.41% to 4.50% (choice period).
-- Christmas Day is hard (error near 50% in 2025), and so is a storm that nobody knows in advance.
+- It does not see the stock: if a tank runs dry, the sales stop, and the model does not know it.
+- Christmas Day is hard (error near 54% in 2025), and so is a storm that nobody knows in advance.
 - It never learned from a lockdown or a fuel panic. Do not trust it in a crisis.
 - `season_sin` and `season_cos` learned the British year. Another climate, or the south of the world, needs a new training.

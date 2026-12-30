@@ -48,7 +48,7 @@ A forecast belongs to a period by its **target day**. The periods never share a 
 
 ## The model `fc-ml-1.0.0`
 
-LightGBM, with only the inputs of Venzini (no price, no traffic). On 1 Jan to 30 Jun 2025 its average error is 4.4%, against 7.6% for "same weekday last week". Everything about it, with its limits, is in `models/MODEL-CARD.md`.
+LightGBM with 22 inputs that Venzini has: past sales, calendar, temperature, fuel and days ahead (no stock, deliveries, rain, wind, price or traffic). On 1 Jan to 30 Jun 2025 its average error is 4.5%, against 7.6% for "same weekday last week". Everything about it, with its limits, is in `models/MODEL-CARD.md`.
 
 ## What to remember
 
