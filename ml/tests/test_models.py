@@ -47,10 +47,10 @@ def test_periods_do_not_share_a_day():
 
 
 def test_only_the_final_test_opens_2026():
-    """P9-T4 opened it once. The code that trains and chooses the model still may not use it."""
+    """P9-T4 opened it once, and P9-T5 measures the finished engine on it. The code that trains and chooses may not use it."""
     files = [*ML.glob("src/*.py"), *ML.glob("notebooks/0[34]*.ipynb")]
-    users = {f.name for f in files if re.search(r"final_test|PUBLIC_UK_FILE", f.read_text("utf-8"))}
-    assert users <= {"split.py", "build.py", "final_test.py", "formula.py"}
+    users = {f.name for f in files if re.search(r"final_test|engine_proof|PUBLIC_UK_FILE", f.read_text("utf-8"))}
+    assert users <= {"split.py", "build.py", "final_test.py", "formula.py", "engine_proof.py"}
     assert list(PERIODS)[-1] == "final_test"
 
 
