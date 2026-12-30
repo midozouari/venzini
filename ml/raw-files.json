@@ -1,0 +1,163 @@
+[
+  {
+    "file": "20261008_Average_road_fuel_sales_deliveries_and_stock_levels.xlsx",
+    "sha256": "20323c7a8fe6f659b7c417ffb89d76100ad36b126bc591a25976b5a22c54cf30",
+    "source": "DESNZ, average road fuel sales, deliveries and stock levels",
+    "url": "https://www.gov.uk/government/statistics/average-road-fuel-sales-and-stock-levels",
+    "licence": "Open Government Licence v3.0"
+  },
+  {
+    "file": "bank-holidays/bank-holidays.json",
+    "sha256": "d699abfad684b428392302cd9f3fd32f3550ff11ede9e6870954e5ea9046dd2c",
+    "source": "GOV.UK bank holidays",
+    "url": "https://www.gov.uk/bank-holidays.json",
+    "licence": "Open Government Licence v3.0"
+  },
+  {
+    "file": "CSV__2018_-__.csv",
+    "sha256": "8ee09c8564c5e1f8f759ed5e7a8d27f31160b52d9e169beb018e7dbdaa68a337",
+    "source": "DESNZ, weekly road fuel prices",
+    "url": "https://www.gov.uk/government/statistics/weekly-road-fuel-prices",
+    "licence": "Open Government Licence v3.0"
+  },
+  {
+    "file": "domestic-transport-use-by-mode-statistics.ods",
+    "sha256": "c59d0706d1f2db65e746f5a1152854fdd6589679d6078d869132ea3c436a12f3",
+    "source": "Department for Transport, domestic transport use by mode",
+    "url": "https://www.gov.uk/government/statistics/transport-use-during-the-coronavirus-covid-19-pandemic",
+    "licence": "Open Government Licence v3.0"
+  },
+  {
+    "file": "Historical_sub_regional_forecourt_metrics_2020.xlsx",
+    "sha256": "d744cda07d630918f256fdc401aa516657645886d31d5bbbf0f3272313794283",
+    "source": "DESNZ, average road fuel sales, deliveries and stock levels",
+    "url": "https://www.gov.uk/government/statistics/average-road-fuel-sales-and-stock-levels",
+    "licence": "Open Government Licence v3.0"
+  },
+  {
+    "file": "Historical_sub_regional_forecourt_metrics_2021.xlsx",
+    "sha256": "8596e981bd8f1a5081ea8d30dc87a02ec327fa5911874463501b410aa71ad918",
+    "source": "DESNZ, average road fuel sales, deliveries and stock levels",
+    "url": "https://www.gov.uk/government/statistics/average-road-fuel-sales-and-stock-levels",
+    "licence": "Open Government Licence v3.0"
+  },
+  {
+    "file": "Historical_sub_regional_forecourt_metrics_2022.xlsx",
+    "sha256": "e72a1a9002b4f7ae72b3cca9fa33dc69f6b77488b9c9ef3487d96b3fb1efe694",
+    "source": "DESNZ, average road fuel sales, deliveries and stock levels",
+    "url": "https://www.gov.uk/government/statistics/average-road-fuel-sales-and-stock-levels",
+    "licence": "Open Government Licence v3.0"
+  },
+  {
+    "file": "Historical_sub_regional_metrics_2023.xlsx",
+    "sha256": "49d3d7d4d5927766d26ecc3b056571695fdf38d41abb7cb8807412acd9a63711",
+    "source": "DESNZ, average road fuel sales, deliveries and stock levels",
+    "url": "https://www.gov.uk/government/statistics/average-road-fuel-sales-and-stock-levels",
+    "licence": "Open Government Licence v3.0"
+  },
+  {
+    "file": "Historical_sub_regional_metrics_2024.xlsx",
+    "sha256": "b0239ce500eb38ab2422933400c2177a899aeb8d91dbd4308bfeba881bc8e059",
+    "source": "DESNZ, average road fuel sales, deliveries and stock levels",
+    "url": "https://www.gov.uk/government/statistics/average-road-fuel-sales-and-stock-levels",
+    "licence": "Open Government Licence v3.0"
+  },
+  {
+    "file": "Historical_sub_regional_metrics_2025.xlsx",
+    "sha256": "405e56086ec089d4da7a30e8f385c1dfd4b2a93186b9cb7cfc9f2f70f89f1027",
+    "source": "DESNZ, average road fuel sales, deliveries and stock levels",
+    "url": "https://www.gov.uk/government/statistics/average-road-fuel-sales-and-stock-levels",
+    "licence": "Open Government Licence v3.0"
+  },
+  {
+    "file": "store-sales-time-series-forecasting.zip",
+    "sha256": "12e9c1dc4833cc804b3ff1515bd7b688f45fd8216fb2b340525036b006d625be",
+    "source": "Corporación Favorita, Kaggle competition \"Store Sales\"",
+    "url": "https://www.kaggle.com/competitions/store-sales-time-series-forecasting",
+    "licence": "Kaggle competition rules: no sharing of the data"
+  },
+  {
+    "file": "weather/TLC.json",
+    "sha256": "4c2e0386c067c0b7c63bde521610bd7a0291f525aebd9064c31392c0dc3ee96c",
+    "source": "Open-Meteo historical weather",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "licence": "CC BY 4.0"
+  },
+  {
+    "file": "weather/TLD.json",
+    "sha256": "0b5f5ca0cfb997ce5f4cddcabef86ea294e67748bc752ca33cd144e778921e3e",
+    "source": "Open-Meteo historical weather",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "licence": "CC BY 4.0"
+  },
+  {
+    "file": "weather/TLE.json",
+    "sha256": "9519a72bc2294e71e3e7c7ce376695cb0cc5109089361ca82d6114f9cb7dfa42",
+    "source": "Open-Meteo historical weather",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "licence": "CC BY 4.0"
+  },
+  {
+    "file": "weather/TLF.json",
+    "sha256": "91784dab1e4036b750115af02b401097572c791aa4740ffe350d386175e81e2f",
+    "source": "Open-Meteo historical weather",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "licence": "CC BY 4.0"
+  },
+  {
+    "file": "weather/TLG.json",
+    "sha256": "1e1501e43cfbb96950c5a7a263a3201216682a5ecffa02cfa613035946ebb7d7",
+    "source": "Open-Meteo historical weather",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "licence": "CC BY 4.0"
+  },
+  {
+    "file": "weather/TLH.json",
+    "sha256": "f2f9c3dd5975fe7a3bf9cbe2037e1f63a4656054229d02aa1fe3cc59b85072d5",
+    "source": "Open-Meteo historical weather",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "licence": "CC BY 4.0"
+  },
+  {
+    "file": "weather/TLI.json",
+    "sha256": "5f8f195120e2a3261f941c8f37431b2fcdcf36dbf7f712e792de953020faaaad",
+    "source": "Open-Meteo historical weather",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "licence": "CC BY 4.0"
+  },
+  {
+    "file": "weather/TLJ.json",
+    "sha256": "052f2f7c36ff1dc2a0ecc00e5861cd9ffa3d0a469b77fbcc8bb6d1f62e065fb2",
+    "source": "Open-Meteo historical weather",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "licence": "CC BY 4.0"
+  },
+  {
+    "file": "weather/TLK.json",
+    "sha256": "ad127eaa5130137d0e88451296ecf99f72c7a0116dcad71cdf9f478b00b5f770",
+    "source": "Open-Meteo historical weather",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "licence": "CC BY 4.0"
+  },
+  {
+    "file": "weather/TLL.json",
+    "sha256": "c8d21d808906e36f7bcdebe623a5ba6bee5af91bf8b2571b6103dfa6ee1dc8e6",
+    "source": "Open-Meteo historical weather",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "licence": "CC BY 4.0"
+  },
+  {
+    "file": "weather/TLM.json",
+    "sha256": "c225e2eb7ce9f2230d574f8dca966ab3ac8a1a4f95d2609e2b3756817389a6c3",
+    "source": "Open-Meteo historical weather",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "licence": "CC BY 4.0"
+  },
+  {
+    "file": "weather/TLN.json",
+    "sha256": "314003542484607f5290cf0353f9db6e3eb5e6c7258d8f806be1f0cd6cf77622",
+    "source": "Open-Meteo historical weather",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "licence": "CC BY 4.0"
+  }
+]
