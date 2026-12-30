@@ -1,6 +1,8 @@
-import { resolve } from 'node:path';
+import { copyFile } from 'node:fs/promises';
+import { basename, resolve } from 'node:path';
 import { build } from 'esbuild';
 
+const MODEL = 'forecast/model/fc-ml-1.0.0.json';
 const dist = resolve(__dirname, '../../dist');
 /** Beside plan-worker.js, which the API starts from its own folder. */
 export const ONE_FILE = resolve(dist, 'routing/browser-tests.js');
@@ -8,10 +10,12 @@ export const ONE_FILE = resolve(dist, 'routing/browser-tests.js');
 /**
  * The built API (dist/main.js) and its libraries in one file. Loading thousands of small files takes 8 s on
  * Windows, this one takes about 1 s, and each browser test starts an API. The delivered form, with all its
- * files, is tested in the containers (e2e/stack).
+ * files, is tested in the containers (e2e/stack). The API reads the trained model from its own folder, so the
+ * built copy goes beside the file.
  */
-export const makeOneFile = () =>
-  build({
+export async function makeOneFile() {
+  await copyFile(resolve(dist, MODEL), resolve(dist, 'routing', basename(MODEL)));
+  await build({
     entryPoints: [resolve(dist, 'main.js')],
     outfile: ONE_FILE,
     bundle: true,
@@ -30,3 +34,4 @@ export const makeOneFile = () =>
     define: { 'import.meta.url': 'fileAddress' },
     banner: { js: "const fileAddress = require('node:url').pathToFileURL(__filename).href;" },
   });
+}
