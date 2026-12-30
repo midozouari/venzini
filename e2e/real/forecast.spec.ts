@@ -96,7 +96,7 @@ test('totals: the network is the sum of its warehouses, and of the stations in t
   const stored = await venzini.sql(
     `SELECT v.value->>'date' AS date, sum((v.value->>'litres')::int)::int AS total
      FROM forecast f JOIN station s USING (station_id), jsonb_array_elements(f.daily_values) v
-     WHERE f.fuel_type_id = '${totals.fuel_type_id}' AND f.model_version LIKE 'fc-stat%' AND s.status = 'active'
+     WHERE f.fuel_type_id = '${totals.fuel_type_id}' AND f.model_version IN ('fc-stat-1.0.0', 'fc-ml-1.0.0') AND s.status = 'active'
      GROUP BY 1 ORDER BY 1`,
   );
   expect(stored.map((r) => litres(r.total as number))).toEqual(network);
