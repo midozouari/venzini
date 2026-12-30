@@ -8,6 +8,7 @@ import {
   dayRefusal,
   type FixedRefusal,
   fixedRefusalText,
+  missingDataText,
   missingForPlan,
   tankRefusal,
   unservedReason,
@@ -110,8 +111,11 @@ export class PlanMaker {
   /**
    * Entry 119: a plan can be made for the 7 forecast days only. Returns the first one. For a new plan the manager
    * chose the day, so the error names the field; the day of a re-plan is the one of its plan, so ERR-PLAN-03 says it.
+   * A database without data comes first: no other day would help.
    */
   async checkRange(day: string, purpose: PlanPurpose = 'new_plan'): Promise<string> {
+    const missing = await this.inputs.missingData(this.clock.now());
+    if (missing.length > 0) throw this.nothing(missingDataText(missing), day, purpose);
     // Day 1 of the forecasts: the latest sales date + 1.
     const latest = (await this.reference.latestSalesDate()) ?? localDate(this.clock.now());
     const firstDay = addDays(latest, 1);
@@ -160,9 +164,7 @@ export class PlanMaker {
     const outcome = await this.solver.solve(problem);
     const runtime_ms = Math.round(performance.now() - start);
     if (outcome.kind === 'missing') {
-      const text = missingText(inputs, problem, outcome.missing);
-      if (purpose !== 'new_plan') throw this.noPlan(text, purpose);
-      throw new VenziniError('ERR-PLAN-01', { missing: text, day: displayDay(day) });
+      throw this.nothing(missingText(inputs, problem, outcome.missing), day, purpose);
     }
     this.refuseLeftOut(inputs, problem, outcome.result, purpose);
 
@@ -187,6 +189,12 @@ export class PlanMaker {
       rows: planRows(inputs, planning, forecasts, outcome.result, constraints),
       line,
     };
+  }
+
+  /** What is missing (FR-39): ERR-PLAN-01 for a new plan, ERR-PLAN-03 for a re-plan. */
+  private nothing(missing: string, day: string, purpose: PlanPurpose): VenziniError {
+    if (purpose !== 'new_plan') return this.noPlan(missing, purpose);
+    return new VenziniError('ERR-PLAN-01', { missing, day: displayDay(day) });
   }
 
   /** ERR-PLAN-03 with the first text or the one of a rejection. */

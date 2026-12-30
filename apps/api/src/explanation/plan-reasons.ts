@@ -121,6 +121,16 @@ export function costNote(missing: PlanNotes['cost_missing']): string | null {
   });
 }
 
+/** Data without which nothing can be planned: a database that was never filled (docs/known-limits.md). */
+export type MissingData =
+  'stations' | 'warehouses' | 'tankers' | 'drivers' | 'sales history' | 'unloading times';
+
+/** The {missing} of ERR-PLAN-01 for such a database, all named: "no stations, warehouses or tankers". */
+export function missingDataText(missing: readonly MissingData[]): string {
+  const last = missing.at(-1)!;
+  return `no ${missing.length === 1 ? last : `${missing.slice(0, -1).join(', ')} or ${last}`}`;
+}
+
 /** What a plan misses (FR-39): the shape of the routing engine's preflight codes. */
 export type MissingForPlan = 'tankers' | 'drivers' | 'pairs' | 'stock' | 'pair_and_stock';
 

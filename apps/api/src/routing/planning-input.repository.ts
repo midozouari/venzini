@@ -5,6 +5,7 @@ import type { ParameterResult } from '../data/data.types';
 import { toDbDate } from '../data/dates';
 import { DistanceMatrixService } from '../data/distance-matrix.service';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
+import type { MissingData } from '../explanation/plan-reasons';
 import { addDays } from '../forecast/engine/stat/days';
 import type { Prisma } from '../generated/prisma/client';
 import { ResourceService } from '../resources/resource.service';
@@ -17,6 +18,7 @@ const PARAMETERS = ['unloading_base_min', 'unloading_min_per_1000l', 'fuel_price
 
 /** The unloading times are needed for every arrival; without the price only the cost is empty (ERR-DATA-03). */
 function routingParams([base, perThousand, price]: ParameterResult[]): RoutingParams {
+  // PlanMaker asks missingData() first, so this is a parameter removed in between.
   if (!base?.available || !perThousand?.available)
     throw new Error('The unloading time parameters are missing (TBL-26)');
   return {
@@ -40,6 +42,24 @@ export class PlanningInputRepository {
     private readonly resources: ResourceService,
     private readonly plans: PlanRepository,
   ) {}
+
+  /**
+   * Without the unloading times no plan can be calculated, whatever else is there: then everything else that is
+   * missing too, for ERR-PLAN-01. Empty when they are known. A station without its data is no reason (FR-14).
+   */
+  async missingData(now: Date): Promise<MissingData[]> {
+    const times = await this.reference.parameters(PARAMETERS.slice(0, 2), now);
+    if (times.every((t) => t.available)) return [];
+    const there: [MissingData, unknown][] = [
+      ['stations', (await this.reference.stations({ status: 'active' }))[0]],
+      ['warehouses', (await this.reference.warehouses({ status: 'active' }))[0]],
+      ['tankers', (await this.reference.tankers({}))[0]],
+      ['drivers', (await this.reference.drivers({}))[0]],
+      ['sales history', await this.reference.latestSalesDate()],
+      ['unloading times', null],
+    ];
+    return there.filter(([, found]) => !found).map(([name]) => name);
+  }
 
   /** `firstDay` is day 1 of the forecasts; `now` picks the parameter values in force (D-20). */
   read(day: string, firstDay: string, now: Date): Promise<PlanningInputs> {
