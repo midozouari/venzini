@@ -5195,5 +5195,45 @@ Entry 148 – Phase 9: the trained model in Venzini, and an engine that chooses 
   ```
 
 * What Claude Code gave back (1–2 lines): the model read by our own TypeScript (the 200 cases equal), the engine fc-auto-1.0.0 that picks the formula or the model for each tank, a range for each tank, eight new sentences and the setting FORECAST_ENGINE. On UK 2026: chooser 4.89%, formula 7.47%, model alone 4.77%; on the sample data 8.46% for both the chooser and the formula, and 1 tank of 40 uses the model. One small migration was needed: the daily purge would have deleted forecasts in use.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted as it is after a review: merged. Second message (exact):
+
+  ```text
+  merge
+
+  Merge PR 41 the same way as PR 40, only if all its checks are green. Then:
+  1. Wait for the checks of main and tell me if they are green.
+  2. Delete the branch phase-9-engine, on GitHub and on the laptop, after checking that all of it is in main.
+  3. Apply the new migration to my local development database with pnpm db:migrate, only if that database is running. Never reset it and never delete data. If it is not running, tell me the command for later.
+  4. In docs/prompt_log.md, the "accepted" line of Entry 148 will say: accepted as it is after a review. Write it with the next task, not now.
+
+  Do not start Ponytail or anything else. Give me the merge commit and the answers in a few lines, and tell me if I can turn off the computer.
+  ```
+
 * How I verified it (tests, manual trace, diff): 200 reference cases and 224 real rows of inputs equal to Python; tests of the choice (better, a little better, equal, worse, short history, gap, not enough past, nothing after the reference date); TC-AI-01 and TC-AI-01b on the chooser with the gates unchanged; check:same: 154 plans and 40 forecasts of the formula identical, only ST014 Petrol 95 changes; UK 2026 measured once, after the engine was committed.
+
+
+Entry 149 – Room in nginx for a flood of 1,500 requests
+
+* Prompt (exact):
+
+  ```text
+  This replaces my last message ("yes, open a small branch and fix the Docker failure"). If you already started, keep your branch and your work, and follow the points below from where you are. Do not open a second branch.
+
+  The cause is confirmed: it was reproduced outside Docker with our nginx.conf (nginx 1.24, a stand-in API, 1,500 requests at once). With worker_connections 1024, 7 floods of 12 had connections cut (ECONNRESET), and nginx logged "1024 worker_connections are not enough, reusing connections". With 4096, 0 of 12. It is not the new engine.
+
+  1. If you have not started: check that main is still at c2852c9 and clean, then create the branch fix-nginx-connections.
+  2. docker/web/nginx.conf: worker_connections 4096, and worker_rlimit_nofile 8192 at the top level, because Docker can give a process only 1,024 open files. One short comment with the reason: 1,500 requests plus one connection to the API for each request that passes. Change nothing else: the flood limit stays 200r/s with burst=200. If you already changed something else, undo it and tell me what it was.
+  3. Do not change the test, and do not add a retry to it.
+  4. Proof: start the stack and run only the test "a flood from one address stops at nginx" 10 times, with a few seconds between two runs. 10 of 10 must pass, and the nginx log must not contain "worker_connections are not enough" or "Too many open files". Check that the memory of the web container stays under its 128 MB. If my local stack is running, use another project name and other ports, and never touch my data.
+  5. If it still fails once, stop and show me the nginx log. Do not guess.
+  6. docs/prompt_log.md: next entry, normally 149, and the "accepted" line of Entry 148: accepted as it is after a review. One line in docs/sdd-deviations.md or docs/backlog.md only if the limit is written there.
+  7. gitleaks before the commit, no AI attribution, no full test suite on the laptop: GitHub does it. Open a pull request and wait for all checks.
+  8. If all checks are green and only nginx.conf and docs changed, merge it, wait for the checks of main, then delete the branch. If anything else changed or failed, do not merge and tell me.
+
+  Report in a few lines: the 10 runs, the memory, the merge commit, the state of main, and whether I can turn off the computer.
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): two settings in docker/web/nginx.conf: worker_connections 4096 (was 1024) and worker_rlimit_nofile 8192. The flood limit and the test did not change.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): the flood test alone, 10 times on the throwaway stack: 10 of 10 passed, no "worker_connections are not enough" and no "Too many open files" in the nginx log, and at most 31 MB of the 128 MB of the web container used.
