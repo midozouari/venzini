@@ -62,10 +62,12 @@ BEGIN
              FROM "forecast" o
             WHERE o."created_at" < month_ago
               AND NOT EXISTS (
-                    SELECT FROM "plan" p
+                    SELECT
+                      -- Each day and model once: many plans of one day must not make the purge slow.
+                      FROM (SELECT DISTINCT "delivery_day", "model_versions" ->> 'forecast' AS "model" FROM "plan") p
                      WHERE p."delivery_day" BETWEEN o."reference_date" + 1 AND o."reference_date" + 7
-                       AND (coalesce(p."model_versions" ->> 'forecast', o."model_version") = o."model_version"
-                            OR p."model_versions" ->> 'forecast' LIKE 'fc-auto-%'))
+                       AND (coalesce(p."model", o."model_version") = o."model_version"
+                            OR p."model" LIKE 'fc-auto-%'))
             LIMIT 5000);
   GET DIAGNOSTICS "forecasts" = ROW_COUNT;
 
