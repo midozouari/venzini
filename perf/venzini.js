@@ -7,6 +7,7 @@
 import { check, sleep } from 'k6';
 import exec from 'k6/execution';
 import http from 'k6/http';
+import { Counter, Rate } from 'k6/metrics';
 
 const SCENARIO = __ENV.SCENARIO || 'smoke';
 const BASE = `${__ENV.BASE_URL}/api/v1`;
@@ -83,18 +84,40 @@ export const options = {
   },
   // The API is dead: the run stops by itself, and its report is kept.
   thresholds: {
-    'http_req_failed{scenario:users}': [
+    'wrong_answers{scenario:users}': [
       { threshold: 'rate<0.5', abortOnFail: true, delayAbortEval: '2m' },
     ],
   },
 };
 // These two check exact answers (QA-P8-02): one wrong answer is a red run.
 if (shape.phases.length === 0) options.thresholds = { checks: ['rate==1'] };
-// The smoke test proves that the script is right, so nearly no request may fail.
-if (SCENARIO === 'smoke') options.thresholds['http_req_failed{scenario:users}'].push('rate<0.01');
+// The smoke test proves that the script is right: one wrong answer is a red run.
+if (SCENARIO === 'smoke') options.thresholds['wrong_answers{scenario:users}'].push('rate==0');
 
-/** A business refusal (422) is an answer, not an error. */
-http.setResponseCallback(http.expectedStatuses(200, 201, 422));
+/**
+ * The edits are drawn at random, so a rule may refuse one: fewer litres on a tanker that the last moves loaded too
+ * full, or no feasible plan. Known by the error code; any other answer than 200 or 201 is a wrong one.
+ */
+const REFUSALS = {
+  'ERR-VAL-05a': [400, /^API-13 quantity$/],
+  // Also the plan that a very slow computer can't finish in time (`slowPlan`).
+  'ERR-PLAN-03': [422, /^API-(13 |11 slow$)/],
+};
+const wrongAnswers = new Rate('wrong_answers');
+/** Read by report.mjs, which counts every other refusal as an error. */
+const refusedByRule = new Counter('refused_by_a_rule');
+
+function isRefusedByRule(res, name) {
+  if (res.status !== 400 && res.status !== 422) return false;
+  let code;
+  try {
+    code = res.json('error.code');
+  } catch {
+    return false; // not an answer of the API
+  }
+  const [status, requests] = REFUSALS[code] || [];
+  return res.status === status && requests.test(name);
+}
 
 function phaseNow() {
   let left = (Date.now() - exec.scenario.startTime) / 1000;
@@ -106,7 +129,7 @@ function phaseNow() {
 }
 
 function send(user, method, path, name, body, phase = phaseNow()) {
-  return http.request(method, `${BASE}${path}`, body ? JSON.stringify(body) : null, {
+  const res = http.request(method, `${BASE}${path}`, body ? JSON.stringify(body) : null, {
     headers: {
       Cookie: `vz_session=${user.session}`,
       'X-Requested-With': 'venzini',
@@ -115,6 +138,10 @@ function send(user, method, path, name, body, phase = phaseNow()) {
     tags: { name, phase },
     timeout: '80s',
   });
+  const refused = isRefusedByRule(res, name);
+  if (refused) refusedByRule.add(1, { name, phase, status: String(res.status) });
+  wrongAnswers.add(!refused && res.status !== 200 && res.status !== 201, { name, phase });
+  return res;
 }
 
 /** Even accounts are managers, odd ones dispatchers. The first 7 of each have a delivery day of their own. */
@@ -257,7 +284,7 @@ function edit(user) {
   const { name, body } = someEdit(mine.plan);
   const res = send(user, 'POST', `/plans/${mine.plan.plan.plan_id}/edits`, name, body);
   if (res.status === 200) mine.plan = JSON.parse(res.body);
-  // 422, or 400 for more litres than a tanker loaded too full by the last moves can take: the plan stays as it is.
+  // Refused: the plan stays as it is.
   else if (![400, 422].includes(res.status)) mine.plan = null;
 }
 
