@@ -1,0 +1,775 @@
+{
+  "uk": [
+    {
+      "step": "read Sub-regional data 2020",
+      "rows_out": 187440,
+      "why": "header on row 8, last row is a link"
+    },
+    {
+      "step": "read Sub-regional data 2021",
+      "rows_out": 200385,
+      "why": "header on row 8, last row is a link"
+    },
+    {
+      "step": "read Sub-regional data 2022",
+      "rows_out": 200385,
+      "why": "header on row 8, last row is a link"
+    },
+    {
+      "step": "read Sub-regional table 2023",
+      "rows_out": 200385,
+      "why": "header on row 8, last row is a link"
+    },
+    {
+      "step": "read Sub-regional table 2024",
+      "rows_out": 200934,
+      "why": "header on row 8, last row is a link"
+    },
+    {
+      "step": "read Sub-regional table 2025",
+      "rows_out": 200385,
+      "why": "header on row 8, last row is a link"
+    },
+    {
+      "step": "read Sub-regional table 2026",
+      "rows_out": 148230,
+      "why": "header on row 8, last row is a link"
+    },
+    {
+      "step": "all small-area rows",
+      "rows_in": 1338144,
+      "marked": 1,
+      "rows_out": 1338144,
+      "why": "the 7 sheets together; one delivery of 2022 was the text '0', now the number 0"
+    },
+    {
+      "step": "West Midlands rule",
+      "rows_in": 1338144,
+      "removed": 51156,
+      "rows_out": 1286988,
+      "why": "keep a row only when its area code (ITL3) starts with its parent code (ITL2); the removed rows are not copies: they are another average of the same areas, usually higher"
+    },
+    {
+      "step": "Barking & Dagenham and Havering",
+      "rows_in": 1286988,
+      "removed": 780,
+      "rows_out": 1286208,
+      "why": "TLI58 is a second, partial series of the area TLI52 (complete)"
+    },
+    {
+      "step": "petrol and diesel only",
+      "rows_in": 1286208,
+      "removed": 428736,
+      "rows_out": 857472,
+      "largest_difference_litres": 1.0,
+      "why": "Total is used as a check only: petrol + diesel = total, within 1 litre"
+    },
+    {
+      "step": "join weather",
+      "rows_in": 857472,
+      "rows_out": 857472,
+      "weather_rows": 29232,
+      "why": "by day and region"
+    },
+    {
+      "step": "join holidays",
+      "rows_in": 857472,
+      "marked": 20260,
+      "rows_out": 857472,
+      "why": "by day and nation"
+    },
+    {
+      "step": "join prices",
+      "rows_in": 857472,
+      "rows_out": 857472,
+      "weeks": 469,
+      "why": "by fuel; the price of a Monday is used from the Tuesday"
+    },
+    {
+      "step": "join traffic",
+      "rows_in": 857472,
+      "rows_out": 857472,
+      "traffic_days": 2473,
+      "empty_rows": 68772,
+      "age_days_min": 4,
+      "age_days_max": 38,
+      "why": "the last day already published; empty for Northern Ireland and before the first publication"
+    },
+    {
+      "step": "mark is_lockdown",
+      "rows_in": 857472,
+      "removed": 0,
+      "marked": 62518,
+      "rows_out": 857472,
+      "why": "the law said 'stay at home' in this nation"
+    },
+    {
+      "step": "mark is_fuel_panic",
+      "rows_in": 857472,
+      "removed": 0,
+      "marked": 3872,
+      "rows_out": 857472,
+      "why": "23 Sep to 3 Oct 2021, sheet Highlights"
+    },
+    {
+      "step": "mark is_christmas_new_year",
+      "rows_in": 857472,
+      "removed": 0,
+      "marked": 21120,
+      "rows_out": 857472,
+      "why": "24 December to 2 January"
+    },
+    {
+      "step": "mark is_unusual",
+      "rows_in": 857472,
+      "removed": 0,
+      "marked": 3453,
+      "rows_out": 857472,
+      "why": "under 30% or over 200% of the median of the 28 days before"
+    },
+    {
+      "step": "mark is_other_unusual",
+      "rows_in": 857472,
+      "removed": 0,
+      "marked": 78,
+      "rows_out": 857472,
+      "why": "unusual, outside the three periods above"
+    },
+    {
+      "step": "reasons of the unusual days",
+      "rows_in": 857472,
+      "rows_out": 857472,
+      "reasons": {
+        "christmas_new_year": 2135,
+        "lockdown": 991,
+        "fuel_panic": 249,
+        "unknown": 48,
+        "state_funeral": 16,
+        "storm_eowyn": 14
+      },
+      "why": "the reason is 'unknown' when we found none"
+    },
+    {
+      "step": "save",
+      "rows_out": 857472,
+      "megabytes": 5.99,
+      "why": "Parquet; on GitHub only under 20 MB"
+    }
+  ],
+  "ecuador": [
+    {
+      "step": "read Favorita",
+      "rows_in": 3000888,
+      "rows_out": 90936,
+      "shops": 54,
+      "days": 1684,
+      "why": "33 product families added up per shop and day"
+    },
+    {
+      "step": "add the four 25 December",
+      "rows_in": 90936,
+      "marked": 216,
+      "rows_out": 91152,
+      "why": "every shop is closed that day; sales stay empty, nothing is invented"
+    },
+    {
+      "step": "mark is_before_opening",
+      "rows_in": 91152,
+      "removed": 0,
+      "marked": 6699,
+      "rows_out": 91152,
+      "why": "days before the first sale"
+    },
+    {
+      "step": "mark is_closed",
+      "rows_in": 91152,
+      "removed": 0,
+      "marked": 847,
+      "rows_out": 91152,
+      "why": "no sale at all that day"
+    },
+    {
+      "step": "join days off",
+      "rows_in": 91152,
+      "marked": 4814,
+      "rows_out": 91152,
+      "why": "national, regional or local; a transferred day counts on its new date only"
+    },
+    {
+      "step": "mark is_christmas_new_year",
+      "rows_in": 91152,
+      "removed": 0,
+      "marked": 2268,
+      "rows_out": 91152,
+      "why": "24 December to 2 January"
+    },
+    {
+      "step": "mark is_unusual",
+      "rows_in": 91152,
+      "removed": 0,
+      "marked": 1308,
+      "rows_out": 91152,
+      "why": "under 30% or over 200% of the median of the open days among the 28 days before"
+    },
+    {
+      "step": "save",
+      "rows_out": 91152,
+      "why": "Parquet, in private-data only: the licence of Favorita does not allow sharing"
+    }
+  ],
+  "explore": [
+    {
+      "step": "chart 01",
+      "numbers": {
+        "lowest_week": {
+          "DIESEL": 3254.0,
+          "P95": 2001.0
+        },
+        "highest_week": {
+          "DIESEL": 12089.0,
+          "P95": 9468.0
+        },
+        "lowest_day": {
+          "DIESEL": "2020-04-10",
+          "P95": "2020-04-10"
+        },
+        "highest_day": {
+          "DIESEL": "2021-09-26",
+          "P95": "2021-09-26"
+        },
+        "average_by_year": {
+          "DIESEL": {
+            "2020": 7889.0,
+            "2021": 8530.0,
+            "2022": 8427.0,
+            "2023": 8176.0,
+            "2024": 7862.0,
+            "2025": 7640.0,
+            "2026": 7395.0
+          },
+          "P95": {
+            "2020": 5398.0,
+            "2021": 6073.0,
+            "2022": 6519.0,
+            "2023": 6785.0,
+            "2024": 6933.0,
+            "2025": 7132.0,
+            "2026": 7224.0
+          }
+        }
+      },
+      "why": "sales over time"
+    },
+    {
+      "step": "charts 02 and 03",
+      "numbers": {
+        "weekday": {
+          "DIESEL": {
+            "Monday": 1.1,
+            "Tuesday": 1.094,
+            "Wednesday": 1.101,
+            "Thursday": 1.119,
+            "Friday": 1.151,
+            "Saturday": 0.785,
+            "Sunday": 0.661
+          },
+          "P95": {
+            "Monday": 0.977,
+            "Tuesday": 0.958,
+            "Wednesday": 0.971,
+            "Thursday": 1.01,
+            "Friday": 1.122,
+            "Saturday": 1.046,
+            "Sunday": 0.915
+          }
+        },
+        "month": {
+          "DIESEL": {
+            "1": 0.984,
+            "2": 1.017,
+            "3": 1.015,
+            "4": 1.002,
+            "5": 1.014,
+            "6": 1.009,
+            "7": 0.989,
+            "8": 0.973,
+            "9": 0.998,
+            "10": 0.989,
+            "11": 1.002,
+            "12": 1.012
+          },
+          "P95": {
+            "1": 0.942,
+            "2": 0.979,
+            "3": 0.991,
+            "4": 1.0,
+            "5": 1.011,
+            "6": 1.017,
+            "7": 0.999,
+            "8": 0.993,
+            "9": 1.011,
+            "10": 0.998,
+            "11": 1.015,
+            "12": 1.055
+          }
+        }
+      },
+      "why": "sales by weekday and by month"
+    },
+    {
+      "step": "chart 04",
+      "numbers": {
+        "DIESEL": {
+          "-4": 1.028,
+          "-3": 1.005,
+          "-2": 1.011,
+          "-1": 0.942,
+          "0": 0.723,
+          "1": 0.972,
+          "2": 0.945
+        },
+        "P95": {
+          "-4": 1.049,
+          "-3": 1.054,
+          "-2": 1.039,
+          "-1": 0.993,
+          "0": 0.961,
+          "1": 1.003,
+          "2": 0.956
+        }
+      },
+      "why": "bank holidays, without Christmas and New Year"
+    },
+    {
+      "step": "chart 05",
+      "numbers": {
+        "temperature": {
+          "DIESEL": {
+            "under 0": 1.103,
+            "0 to 5": 1.069,
+            "5 to 10": 1.024,
+            "10 to 15": 1.006,
+            "15 to 20": 1.005,
+            "over 20": 1.003
+          },
+          "P95": {
+            "under 0": 1.032,
+            "0 to 5": 1.038,
+            "5 to 10": 1.021,
+            "10 to 15": 1.0,
+            "15 to 20": 1.0,
+            "over 20": 1.011
+          }
+        },
+        "rain": {
+          "DIESEL": {
+            "none": 1.028,
+            "up to 1": 1.02,
+            "1 to 5": 1.015,
+            "5 to 10": 1.01,
+            "over 10": 1.005
+          },
+          "P95": {
+            "none": 1.026,
+            "up to 1": 1.015,
+            "1 to 5": 1.005,
+            "5 to 10": 0.993,
+            "over 10": 0.977
+          }
+        },
+        "share_of_days": {
+          "rain": 0.68,
+          "cloudy": 0.296,
+          "sunny": 0.024
+        }
+      },
+      "why": "temperature and rain"
+    },
+    {
+      "step": "chart 06",
+      "numbers": {
+        "correlation_monthly_since_2022": {
+          "DIESEL": 0.22,
+          "P95": -0.44
+        },
+        "price_range": {
+          "DIESEL": {
+            "min": 111.69999694824219,
+            "max": 199.1999969482422
+          },
+          "P95": {
+            "min": 104.9000015258789,
+            "max": 191.60000610351562
+          }
+        }
+      },
+      "why": "price and sales by month"
+    },
+    {
+      "step": "chart 07",
+      "numbers": {
+        "correlation_all": {
+          "DIESEL": 0.58,
+          "P95": 0.95,
+          "traffic": 1.0
+        },
+        "correlation_since_2022": {
+          "DIESEL": 0.41,
+          "P95": 0.79,
+          "traffic": 1.0
+        }
+      },
+      "why": "traffic on its own date, Great Britain"
+    },
+    {
+      "step": "chart 08",
+      "numbers": {
+        "DIESEL": {
+          "Northern Ireland": 4853.0,
+          "London": 4595.0,
+          "Wales": 7795.0,
+          "North East": 7542.0,
+          "North West": 7786.0,
+          "Scotland": 7684.0,
+          "West Midlands": 8453.0,
+          "Yorkshire and The Humber": 8806.0,
+          "South West": 8311.0,
+          "East Midlands": 9411.0,
+          "South East": 8246.0,
+          "East": 9213.0
+        },
+        "P95": {
+          "Northern Ireland": 2785.0,
+          "London": 8251.0,
+          "Wales": 6175.0,
+          "North East": 6704.0,
+          "North West": 6593.0,
+          "Scotland": 6979.0,
+          "West Midlands": 7095.0,
+          "Yorkshire and The Humber": 6880.0,
+          "South West": 7588.0,
+          "East Midlands": 7178.0,
+          "South East": 8548.0,
+          "East": 8396.0
+        }
+      },
+      "why": "average by region, 2025"
+    },
+    {
+      "step": "chart 09",
+      "numbers": {
+        "rows": 12812,
+        "percent": 1.49,
+        "region": {
+          "DIESEL": {
+            "Northern Ireland": 9.47,
+            "London": 2.7,
+            "Scotland": 1.4,
+            "Wales": 1.35,
+            "North East": 0.61,
+            "North West": 0.5,
+            "South West": 0.37,
+            "South East": 0.31,
+            "East": 0.29,
+            "West Midlands": 0.23,
+            "East Midlands": 0.22,
+            "Yorkshire and The Humber": 0.19
+          },
+          "P95": {
+            "Northern Ireland": 12.03,
+            "London": 2.47,
+            "Scotland": 1.77,
+            "Wales": 1.61,
+            "North East": 0.74,
+            "North West": 0.6,
+            "South West": 0.39,
+            "South East": 0.4,
+            "East": 0.36,
+            "West Midlands": 0.26,
+            "East Midlands": 0.25,
+            "Yorkshire and The Humber": 0.2
+          }
+        },
+        "weekday": {
+          "DIESEL": {
+            "Monday": 1.18,
+            "Tuesday": 0.87,
+            "Wednesday": 1.19,
+            "Thursday": 1.19,
+            "Friday": 1.2,
+            "Saturday": 1.84,
+            "Sunday": 2.2
+          },
+          "P95": {
+            "Monday": 1.37,
+            "Tuesday": 1.09,
+            "Wednesday": 1.42,
+            "Thursday": 1.39,
+            "Friday": 1.42,
+            "Saturday": 2.12,
+            "Sunday": 2.45
+          }
+        }
+      },
+      "why": "days with zero deliveries"
+    },
+    {
+      "step": "chart 10",
+      "numbers": {
+        "lowest_day": {
+          "DIESEL": "2021-09-25",
+          "P95": "2021-09-26"
+        },
+        "lowest": {
+          "DIESEL": 18.899999618530273,
+          "P95": 16.399999618530273
+        },
+        "average_2025": {
+          "DIESEL": 48.5,
+          "P95": 44.20000076293945
+        }
+      },
+      "why": "stock levels"
+    },
+    {
+      "step": "worked example",
+      "numbers": {
+        "sum_28_days": 186452,
+        "average_28_days": 6659.0,
+        "sales": 7962,
+        "normalized": 1.196
+      },
+      "why": "TLC11, P95, 13 Jun 2025"
+    },
+    {
+      "step": "chart 13",
+      "numbers": {
+        "smallest": "TLN0G",
+        "biggest": "TLE21",
+        "Ecuador, all shops": {
+          "sales": [
+            3711.67,
+            10021.05,
+            33091.54
+          ],
+          "vs_28_days": [
+            0.65,
+            0.96,
+            1.54
+          ]
+        },
+        "Biggest UK area, diesel": {
+          "sales": [
+            7404.25,
+            11362.5,
+            14986.0
+          ],
+          "vs_28_days": [
+            0.72,
+            1.04,
+            1.21
+          ]
+        },
+        "Biggest UK area, petrol": {
+          "sales": [
+            7044.0,
+            12064.0,
+            14490.0
+          ],
+          "vs_28_days": [
+            0.81,
+            1.01,
+            1.2
+          ]
+        },
+        "Smallest UK area, diesel": {
+          "sales": [
+            1530.0,
+            2559.5,
+            3402.0
+          ],
+          "vs_28_days": [
+            0.68,
+            1.03,
+            1.25
+          ]
+        },
+        "Smallest UK area, petrol": {
+          "sales": [
+            456.75,
+            734.5,
+            1056.0
+          ],
+          "vs_28_days": [
+            0.74,
+            0.99,
+            1.3
+          ]
+        }
+      },
+      "why": "before and after the normalization"
+    },
+    {
+      "step": "chart 11",
+      "numbers": {
+        "P95": {
+          "mean": 1.003,
+          "sd": 0.14,
+          "skew": -0.33,
+          "excess_kurtosis": 11.3,
+          "within_1_sd_percent": 79.9,
+          "over_2_5": 45
+        },
+        "DIESEL": {
+          "mean": 1.001,
+          "sd": 0.22,
+          "skew": -0.66,
+          "excess_kurtosis": 0.82,
+          "within_1_sd_percent": 69.7,
+          "over_2_5": 17
+        }
+      },
+      "why": "histogram of the normalized sales, with the normal curve"
+    },
+    {
+      "step": "chart 12",
+      "numbers": {
+        "Sales (normalized)": 1.0,
+        "Deliveries": 0.21,
+        "Stock %": -0.12,
+        "Temperature": 0.01,
+        "Rain": -0.05,
+        "Wind": -0.04,
+        "Price": -0.02,
+        "Traffic (last known)": -0.14,
+        "Weekend": -0.5,
+        "Holiday": -0.21
+      },
+      "why": "correlations"
+    },
+    {
+      "step": "reference error, UK",
+      "all_days": {
+        "2020": {
+          "P95": 14.72,
+          "DIESEL": 14.06,
+          "both": 14.39
+        },
+        "2021": {
+          "P95": 10.17,
+          "DIESEL": 10.2,
+          "both": 10.18
+        },
+        "2022": {
+          "P95": 8.85,
+          "DIESEL": 10.54,
+          "both": 9.7
+        },
+        "2023": {
+          "P95": 7.57,
+          "DIESEL": 9.26,
+          "both": 8.41
+        },
+        "2024": {
+          "P95": 7.82,
+          "DIESEL": 9.25,
+          "both": 8.53
+        },
+        "2025": {
+          "P95": 7.31,
+          "DIESEL": 8.99,
+          "both": 8.15
+        },
+        "2026": {
+          "P95": 7.53,
+          "DIESEL": 8.39,
+          "both": 7.96
+        },
+        "all years": {
+          "P95": 9.13,
+          "DIESEL": 10.11,
+          "both": 9.62
+        }
+      },
+      "without_marked": {
+        "2020": {
+          "P95": 7.49,
+          "DIESEL": 5.8,
+          "both": 6.64
+        },
+        "2021": {
+          "P95": 7.02,
+          "DIESEL": 7.1,
+          "both": 7.06
+        },
+        "2022": {
+          "P95": 7.55,
+          "DIESEL": 8.44,
+          "both": 7.99
+        },
+        "2023": {
+          "P95": 5.95,
+          "DIESEL": 6.46,
+          "both": 6.2
+        },
+        "2024": {
+          "P95": 6.36,
+          "DIESEL": 6.55,
+          "both": 6.45
+        },
+        "2025": {
+          "P95": 5.91,
+          "DIESEL": 6.44,
+          "both": 6.17
+        },
+        "2026": {
+          "P95": 7.33,
+          "DIESEL": 8.13,
+          "both": 7.73
+        },
+        "all years": {
+          "P95": 6.73,
+          "DIESEL": 7.0,
+          "both": 6.87
+        }
+      },
+      "why": "same weekday last week, MAPE in %"
+    },
+    {
+      "step": "reference error, Ecuador",
+      "numbers": {
+        "2013": {
+          "mean": 15.5,
+          "median": 11.5
+        },
+        "2014": {
+          "mean": 17.4,
+          "median": 12.1
+        },
+        "2015": {
+          "mean": 16.9,
+          "median": 12.1
+        },
+        "2016": {
+          "mean": 19.7,
+          "median": 12.5
+        },
+        "2017": {
+          "mean": 16.7,
+          "median": 11.7
+        },
+        "all years": {
+          "mean": 17.4,
+          "median": 12.0
+        }
+      },
+      "why": "open days only, in %"
+    },
+    {
+      "step": "map to SalesHistory",
+      "rows_in": 857472,
+      "rows_out": 857472,
+      "why": "one area = one station; nothing is written in the database"
+    }
+  ]
+}
