@@ -50,6 +50,10 @@ The dates of the lockdowns and the link to each law are in `ml/src/periods.py` a
 
 The sales of the areas are published once per quarter. In Venzini the station's own sales take this place, and they are known the next day.
 
+## Types of areas
+
+`ml/data/area_groups.csv`, made by notebook 3 from the UK table, 2022 to 2024: `place_id` and `group` (1 = Big city, 2 = Working week, 3 = Summer holidays, 4 = Quiet Sunday).
+
 ## Ecuador table
 
 Source of all the columns: Corporación Favorita, Kaggle competition "Store Sales". **The rules of the competition do not allow sharing the data: no row may leave the computer.** The columns with the same name have the same meaning as above; weather, price, traffic, deliveries and stock do not exist here.

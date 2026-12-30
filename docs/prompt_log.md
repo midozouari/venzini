@@ -4970,3 +4970,93 @@ Entry 145 – Phase 9: real UK fuel data, loaded, cleaned and explored in Python
   ```
 
 * How I verified it (tests, manual trace, diff): the log of the failed run (attempt 1 of run 52655197550): a wait for the lock of the day cancelled at 01:42:14.037, 4 ms before the blocked plan of the time-limit test; the repaired file run once, green. The data: every count equal to the expected numbers, 13 Python tests, the SHA-256 of the 23 raw files checked by notebook 1, both notebooks run from start to end after the clean tables and results were deleted, every sentence under a chart compared with its numbers. pnpm lint, format:check and typecheck. gitleaks before each commit. The full app suites run on GitHub.
+
+
+Entry 146 – Phase 9: area types, and the forecast models trained and compared (P9-T3)
+
+* Prompt (exact):
+
+  ```text
+  Phase 9, task P9-T3: area types, then features, training and comparison of the forecast models, in Python notebooks. Direct build: the design is decided below, no plan to approve. Follow rule 6 of CLAUDE.md and read only the files you need: ml/README.md, ml/DATA-DICTIONARY.md, the functions of ml/src that you reuse. No change in apps/ or packages/.
+
+  BEFORE YOU START
+  - PR 38 is merged (96cb7c1). Check that main is clean, up to date and green. If not, stop and tell me.
+  - Create the branch phase-9-train.
+  - Log this prompt as the next entry of docs/prompt_log.md, normally 146 (append only).
+
+  TWO SMALL COMMITS FIRST, one each
+  1. The security alert of minimatch (development only, fixed in 11.0.25). Find why Dependabot fails and repair it the smallest way. If it needs more than 20 minutes or changes something else, leave it, write it in docs/backlog.md and go on.
+  2. GitHub runs the Python tests of ml/ in CI: a job of its own, with cached libraries and the same Python version as ml/README.md. The tests that need private files are skipped there.
+
+  THE TIME SPLIT (never mix the days)
+  - Training: from the first day with 28 days before it, to 31 Dec 2024.
+  - Choice: 1 Jan to 30 Jun 2025, to choose the model, its settings and its inputs.
+  - Range check: 1 Jul to 31 Dec 2025, to adjust the low-high range.
+  - FINAL TEST: 1 Jan to 27 Sep 2026. CLOSED in this task: no error, chart or choice may use the sales of 2026. It is opened once, in P9-T4. Make one function that gives the data of a period and refuses 2026 unless it is asked by name, with a Python test.
+  - A forecast belongs to a period by its TARGET day. A training row must have its target day inside the training period.
+
+  NOTEBOOK 3: ml/notebooks/03_area_types.ipynb
+  - One row per area (176), from 2022 to 2024 only: usual week and usual year of petrol and diesel, share of diesel, size. Standardize the columns.
+  - Elbow method (1 to 10 groups) with the silhouette score, K-means, and a PCA map in two dimensions coloured by group.
+  - Describe each group with charts (its usual week, its usual year) and give it a simple name from what the charts show. Explain the choice of the number of groups honestly: the elbow is soft.
+
+  NOTEBOOK 4: ml/notebooks/04_train_and_compare.ipynb
+  1. What we predict: from a reference day, the next 7 days (1 to 7 days ahead), as in Venzini. The model predicts a RATIO: sales of the target day / average of the 28 days up to the reference day. Multiply back to get litres. One model for the 7 days, with "days ahead" as an input.
+  2. The inputs, in functions of ml/src, each one known on the reference day:
+     - past sales, as ratios: the same weekday 1, 2, 3 and 4 weeks before the target day, the last 7 days, the last day, how much the sales vary;
+     - stock % and its difference from its 28-day average; deliveries of the last 7 days as a ratio;
+     - weather of the target day: temperature minus the average of the last 28 days, rain in mm, wind. Never the weather code;
+     - calendar: weekday counted from the first working day, weekend (a setting, not fixed to Saturday and Sunday), time of the year, holiday, days just before and after a holiday, Christmas and New Year, and whether each "same weekday" of the past was itself a special day (important);
+     - price: change in % over 7 and 28 days. Traffic: last known value and its change;
+     - fuel type and days ahead.
+     - No region name, no place name, no litres: the model must be able to move to another country.
+     - A table of every input: meaning, source, when it is known. Python tests: changing any sales, stock or delivery after the reference day changes no input.
+  3. Reference forecasts: same weekday last week; average of the same weekday over 4 weeks. The formula of Phase 5 comes in P9-T4.
+  4. Models: linear regression, KNN, random forest, gradient boosting (LightGBM). Explain each one in two or three simple sentences. Use reference days every 3 days so all weekdays are covered. KNN and random forest may train on a random sample of about 200,000 rows: say it. Same choice period for all.
+  5. Compare the training with and without the lockdown and fuel panic days, also when they are inside the 28 days before. Keep the better one.
+  6. What each group of inputs brings: the best model again without price, traffic, weather, calendar, stock and deliveries, one at a time; then with ONLY the inputs Venzini has (no price, no traffic). Then with the area type added: keep it only if it clearly helps.
+  7. Settings: a small search on the choice period, nothing big.
+  8. The low-high range (80%): two models more, for the low (10%) and the high (90%) value. Adjust them on the range-check period so that about 80% of the real sales are inside. Always low <= middle <= high, never under 0.
+  9. Metrics on the choice period and on the whole of 2025, for petrol and diesel: MAPE, MAE and RMSE in litres, R2, bias, coverage of the range, error by days ahead (1 to 7).
+  10. Final model: the version with only Venzini's inputs, unless all the inputs are better by more than 0.2 points of MAPE; in that case save both and tell me. Train it again with the same settings until 31 Dec 2025.
+
+  WHAT I SAW IN A QUICK TRY ON 2025 (a guide, not a target): same weekday last week 8.1%, linear 6.0%, KNN 5.1%, LightGBM about 4.4%, without price and traffic about 4.3%. If LightGBM is under 3% or over 6%, look for a mistake first: under 3% often means that future data got in.
+
+  SAVE
+  - The three final models in ml/models/ as text or JSON, together under 10 MB, with a model card: version name fc-ml-1.0.0, inputs in order, periods, settings, metrics, limits.
+  - For P9-T5: ml/models/reference-cases.json, 200 examples with their inputs and the exact three outputs, so the TypeScript version can be checked.
+  - Same seed everywhere: running twice gives the same numbers.
+  - Charts as PNG in ml/results/charts, numbers in ml/results/model-steps.json. Same style as before: white background, navy titles, diesel blue, petrol orange. One simple sentence under each chart. Charts of notebook 4: comparison of the models, what each group of inputs brings, the most important inputs, error by days ahead, one area with its forecast and its range (2025).
+  - Notebooks committed with their outputs, in simple English, every technical word explained the first time. Update ml/README.md.
+  - Never a row of Favorita. Ecuador is not used in this task (P9-T4).
+
+  CHECKS
+  - Run the Python tests, then both new notebooks once from start to end in a clean state, then pnpm lint, pnpm format:check and pnpm typecheck. No full app test suite on the computer: GitHub runs it.
+  - Stuck on one point for 30 minutes: tell me on my phone and go on with the rest.
+  - gitleaks before EACH commit. No AI attribution in commits or in the pull request.
+  - Push, open a pull request and watch CI until it is green, or show me the error. DO NOT merge: I paste your report, it is reviewed, then I send "merge".
+
+  REPORT, short: the groups of areas and their names, the table of all the models, with and without the lockdowns, what each group of inputs brings, the final model and why, the coverage of the range, the size of the saved models, the proof that 2026 stayed closed, what is unfinished, and whether I can turn off the computer.
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): minimatch repaired, the Python tests on GitHub, notebooks 3 (four types of areas) and 4 (four models compared), nine charts and the model `fc-ml-1.0.0`: LightGBM with only Venzini's inputs, 4.4% of error on January to June 2025 against 7.6% for "same weekday last week", 78.6% of the real sales inside the range. Found on the way: Venzini's database has no rain in mm, no wind and no past stock levels (without them 4.5%).
+* What I accepted / rejected / changed: accepted after a review, with one change: the final model is trained again with 22 inputs, without stock and deliveries (in the UK data they are averages of many stations; the tank of one real station goes from full to nearly empty, and the model has never seen that) and without rain, wind and past stock (not in Venzini's database). The four groups of areas and the training without the lockdown and panic days are accepted as they are. Second message (exact):
+
+  ```text
+  Review of PR 39: accepted, with one change before the merge. Work on the same branch, phase-9-train.
+
+  THE CHANGE: train the final model again with 22 inputs. Take away rain_mm, wind_kmh, stock_vs_28_days, stock_pct and deliveries_7_days. Keep the past sales, the calendar, temperature_vs_28_days, is_diesel and days_ahead.
+  - Why, to write in notebook 4 and in the model card: in the UK data the stock and the deliveries are averages of many stations, so they move slowly; the tank of one real station goes from full to nearly empty, and the model has never seen that. Rain, wind and past stock are not in Venzini's database. The cost is small.
+  - Tested in the review, same settings, choice period: 27 inputs 4.41%, without rain, wind and past stock 4.50%, the 22 inputs 4.47%, without the temperature too 4.60%. Add these four versions as one step in the notebook and in model-steps.json, with your own numbers.
+  - Keep the same settings, no new search. Adjust the range again, train again until 31 Dec 2025, and write again the three model files, the JSON, the model card, the 200 reference cases, the charts and the README. The version stays fc-ml-1.0.0, because nothing uses it yet. 2026 stays closed.
+  - Run notebook 4 once from start to end, then the Python tests, pnpm lint and pnpm format:check. gitleaks before each commit. No AI attribution.
+  - In docs/prompt_log.md, fill the "accepted" line of Entry 146: accepted after a review, with this change and its reason. The four groups of areas and the training without the lockdown and panic days are accepted as they are.
+
+  THEN MERGE, without asking me again, if all of this is true: the error on the choice period is between 4.3% and 4.6%, the tests pass, and CI is green. If one is not true, stop and tell me. After the merge, wait until main is green.
+
+  REPORT, short: the four versions with their errors, the new coverage of the range, the size of the files, the merge commit, and whether I can turn off the computer.
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* How I verified it (tests, manual trace, diff): 26 Python tests, among them: changing the sales, stock, deliveries, prices and traffic after the reference day changes no input; 2026 is refused unless asked by name; the saved files give the 200 reference cases. Both notebooks run from start to end after their results were deleted; the three models and the reference cases were identical, byte for byte, in the repeated runs. A strange peak in the error by days ahead was found and traced to the choice of one reference day in three; measured again on every day. pnpm lint, format:check and typecheck. gitleaks before each commit. The full app suites run on GitHub.

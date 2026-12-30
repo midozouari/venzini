@@ -1,0 +1,793 @@
+{
+  "area_types": [
+    {
+      "step": "one row per area",
+      "rows_out": 176,
+      "columns": 40,
+      "why": "usual week, usual year, share of diesel, size; 2022 to 2024"
+    },
+    {
+      "step": "number of groups",
+      "chosen": 4,
+      "tries": {
+        "1": {
+          "distance": 7040.0,
+          "silhouette": null,
+          "smallest_group": 176.0
+        },
+        "2": {
+          "distance": 5647.178,
+          "silhouette": 0.311,
+          "smallest_group": 28.0
+        },
+        "3": {
+          "distance": 4722.658,
+          "silhouette": 0.25,
+          "smallest_group": 25.0
+        },
+        "4": {
+          "distance": 4226.419,
+          "silhouette": 0.262,
+          "smallest_group": 10.0
+        },
+        "5": {
+          "distance": 3800.928,
+          "silhouette": 0.161,
+          "smallest_group": 10.0
+        },
+        "6": {
+          "distance": 3584.86,
+          "silhouette": 0.163,
+          "smallest_group": 6.0
+        },
+        "7": {
+          "distance": 3434.237,
+          "silhouette": 0.119,
+          "smallest_group": 6.0
+        },
+        "8": {
+          "distance": 3264.078,
+          "silhouette": 0.122,
+          "smallest_group": 5.0
+        },
+        "9": {
+          "distance": 3113.212,
+          "silhouette": 0.12,
+          "smallest_group": 6.0
+        },
+        "10": {
+          "distance": 3005.099,
+          "silhouette": 0.128,
+          "smallest_group": 5.0
+        }
+      },
+      "why": "elbow and silhouette, 1 to 10 groups"
+    },
+    {
+      "step": "groups",
+      "rows_out": 176,
+      "groups": {
+        "Big city": {
+          "areas": 29,
+          "diesel share": 0.41,
+          "litres per station": 13896,
+          "main regions": "London 21, East Midlands 2, East 2",
+          "examples": "Brighton and Hove; Barking & Dagenham and Havering; Haringey and Islington"
+        },
+        "Working week": {
+          "areas": 114,
+          "diesel share": 0.57,
+          "litres per station": 16304,
+          "main regions": "North West 18, South East 18, West Midlands 13",
+          "examples": "South Hampshire; Tyneside; West Northamptonshire"
+        },
+        "Summer holidays": {
+          "areas": 23,
+          "diesel share": 0.61,
+          "litres per station": 13545,
+          "main regions": "Scotland 6, Wales 5, South West 4",
+          "examples": "Caithness and Sutherland, and Ross and Cromarty; Devon CC; Northumberland"
+        },
+        "Quiet Sunday": {
+          "areas": 10,
+          "diesel share": 0.62,
+          "litres per station": 8199,
+          "main regions": "Northern Ireland 9, Scotland 1",
+          "examples": "Lisburn and Castlereagh; Belfast; Derry City and Strabane"
+        }
+      },
+      "why": "K-means on the standardized columns"
+    }
+  ],
+  "train_and_compare": [
+    {
+      "step": "rows of training",
+      "rows_out": 1454464,
+      "days": [
+        "2020-02-24",
+        "2024-12-31"
+      ],
+      "why": "one reference day in three, 7 days ahead, 352 series"
+    },
+    {
+      "step": "rows of choice",
+      "rows_out": 148896,
+      "days": [
+        "2025-01-01",
+        "2025-06-30"
+      ],
+      "why": "one reference day in three, 7 days ahead, 352 series"
+    },
+    {
+      "step": "rows of range_check",
+      "rows_out": 151008,
+      "days": [
+        "2025-07-01",
+        "2025-12-31"
+      ],
+      "why": "one reference day in three, 7 days ahead, 352 series"
+    },
+    {
+      "step": "inputs",
+      "count": 31,
+      "inputs": [
+        "days_ahead",
+        "is_diesel",
+        "same_weekday_1",
+        "same_weekday_2",
+        "same_weekday_3",
+        "same_weekday_4",
+        "last_7_days",
+        "last_day",
+        "variation",
+        "stock_pct",
+        "stock_vs_28_days",
+        "deliveries_7_days",
+        "temperature_vs_28_days",
+        "rain_mm",
+        "wind_kmh",
+        "weekday",
+        "is_weekend",
+        "season_sin",
+        "season_cos",
+        "is_holiday",
+        "days_to_holiday",
+        "days_since_holiday",
+        "christmas_day",
+        "special_1",
+        "special_2",
+        "special_3",
+        "special_4",
+        "price_change_7",
+        "price_change_28",
+        "traffic",
+        "traffic_change"
+      ],
+      "why": "each one known on the reference day"
+    },
+    {
+      "step": "without lockdown and fuel panic",
+      "rows_in": 1454464,
+      "removed": 252802,
+      "rows_out": 1201662,
+      "why": "also when they are inside the 28 days before"
+    },
+    {
+      "step": "lockdowns",
+      "mape": {
+        "Linear regression": {
+          "with": 6.286,
+          "without": 5.993
+        },
+        "KNN": {
+          "with": 6.085,
+          "without": 5.405
+        },
+        "Random forest": {
+          "with": 5.373,
+          "without": 4.585
+        },
+        "LightGBM": {
+          "with": 5.297,
+          "without": 4.654
+        }
+      },
+      "why": "MAPE on the choice period, petrol and diesel together"
+    },
+    {
+      "step": "models",
+      "choice": {
+        "Same weekday last week": {
+          "both": {
+            "MAPE": 7.59738,
+            "MAE": 515.730026,
+            "RMSE": 901.619012,
+            "R2": 0.864961,
+            "bias": -1.577841
+          },
+          "petrol": {
+            "MAPE": 6.973317,
+            "MAE": 456.511887,
+            "RMSE": 692.187184,
+            "R2": 0.878958,
+            "bias": -1.180439
+          },
+          "diesel": {
+            "MAPE": 8.221444,
+            "MAE": 574.948166,
+            "RMSE": 1070.845734,
+            "R2": 0.854438,
+            "bias": -1.942304
+          }
+        },
+        "Average of 4 same weekdays": {
+          "both": {
+            "MAPE": 7.499311,
+            "MAE": 488.35359,
+            "RMSE": 812.525775,
+            "R2": 0.89033,
+            "bias": -1.510124
+          },
+          "petrol": {
+            "MAPE": 6.537364,
+            "MAE": 417.414004,
+            "RMSE": 622.08365,
+            "R2": 0.902234,
+            "bias": -1.05372
+          },
+          "diesel": {
+            "MAPE": 8.461258,
+            "MAE": 559.293175,
+            "RMSE": 966.130531,
+            "R2": 0.881514,
+            "bias": -1.9287
+          }
+        },
+        "Linear regression": {
+          "both": {
+            "MAPE": 5.992502,
+            "MAE": 403.523115,
+            "RMSE": 593.130717,
+            "R2": 0.941559,
+            "bias": -0.187718
+          },
+          "petrol": {
+            "MAPE": 5.962861,
+            "MAE": 388.345155,
+            "RMSE": 551.233308,
+            "R2": 0.923236,
+            "bias": 0.36664
+          },
+          "diesel": {
+            "MAPE": 6.022144,
+            "MAE": 418.701074,
+            "RMSE": 632.257808,
+            "R2": 0.949256,
+            "bias": -0.696129
+          }
+        },
+        "KNN": {
+          "both": {
+            "MAPE": 5.404781,
+            "MAE": 363.993047,
+            "RMSE": 514.920133,
+            "R2": 0.955955,
+            "bias": -0.259229
+          },
+          "petrol": {
+            "MAPE": 5.529721,
+            "MAE": 363.790417,
+            "RMSE": 517.679213,
+            "R2": 0.932297,
+            "bias": 0.012625
+          },
+          "diesel": {
+            "MAPE": 5.279841,
+            "MAE": 364.195678,
+            "RMSE": 512.14619,
+            "R2": 0.966705,
+            "bias": -0.50855
+          }
+        },
+        "Random forest": {
+          "both": {
+            "MAPE": 4.58454,
+            "MAE": 305.422739,
+            "RMSE": 444.722441,
+            "R2": 0.967146,
+            "bias": -0.141671
+          },
+          "petrol": {
+            "MAPE": 4.719204,
+            "MAE": 304.971396,
+            "RMSE": 440.350174,
+            "R2": 0.951012,
+            "bias": 0.108698
+          },
+          "diesel": {
+            "MAPE": 4.449877,
+            "MAE": 305.874082,
+            "RMSE": 449.052138,
+            "R2": 0.974403,
+            "bias": -0.371288
+          }
+        },
+        "LightGBM": {
+          "both": {
+            "MAPE": 4.65447,
+            "MAE": 311.540895,
+            "RMSE": 445.666769,
+            "R2": 0.967006,
+            "bias": 0.320739
+          },
+          "petrol": {
+            "MAPE": 4.8285,
+            "MAE": 313.873053,
+            "RMSE": 445.774882,
+            "R2": 0.949798,
+            "bias": 0.663543
+          },
+          "diesel": {
+            "MAPE": 4.480441,
+            "MAE": 309.208736,
+            "RMSE": 445.55863,
+            "R2": 0.9748,
+            "bias": 0.006348
+          }
+        }
+      },
+      "all_2025": {
+        "Same weekday last week": {
+          "both": {
+            "MAPE": 7.921963,
+            "MAE": 483.493988,
+            "RMSE": 877.404449,
+            "R2": 0.869789,
+            "bias": -0.110468
+          },
+          "petrol": {
+            "MAPE": 7.148887,
+            "MAE": 445.994605,
+            "RMSE": 713.628215,
+            "R2": 0.871825,
+            "bias": -0.103839
+          },
+          "diesel": {
+            "MAPE": 8.695039,
+            "MAE": 520.993371,
+            "RMSE": 1015.092068,
+            "R2": 0.866532,
+            "bias": -0.116652
+          }
+        },
+        "Average of 4 same weekdays": {
+          "both": {
+            "MAPE": 7.642254,
+            "MAE": 453.148364,
+            "RMSE": 814.844219,
+            "R2": 0.887695,
+            "bias": -0.085344
+          },
+          "petrol": {
+            "MAPE": 6.5197,
+            "MAE": 400.397764,
+            "RMSE": 637.564773,
+            "R2": 0.897692,
+            "bias": -0.196143
+          },
+          "diesel": {
+            "MAPE": 8.764807,
+            "MAE": 505.898965,
+            "RMSE": 959.923623,
+            "R2": 0.880646,
+            "bias": 0.018037
+          }
+        },
+        "Linear regression": {
+          "both": {
+            "MAPE": 5.499398,
+            "MAE": 367.929657,
+            "RMSE": 543.685929,
+            "R2": 0.950003,
+            "bias": -0.247379
+          },
+          "petrol": {
+            "MAPE": 5.347516,
+            "MAE": 355.579437,
+            "RMSE": 508.499613,
+            "R2": 0.934921,
+            "bias": -0.179589
+          },
+          "diesel": {
+            "MAPE": 5.651281,
+            "MAE": 380.279877,
+            "RMSE": 576.729505,
+            "R2": 0.956917,
+            "bias": -0.31063
+          }
+        },
+        "KNN": {
+          "both": {
+            "MAPE": 5.153302,
+            "MAE": 343.235952,
+            "RMSE": 487.937073,
+            "R2": 0.959731,
+            "bias": -0.048102
+          },
+          "petrol": {
+            "MAPE": 5.20074,
+            "MAE": 342.881952,
+            "RMSE": 488.033536,
+            "R2": 0.940054,
+            "bias": 0.11877
+          },
+          "diesel": {
+            "MAPE": 5.105864,
+            "MAE": 343.589952,
+            "RMSE": 487.840591,
+            "R2": 0.969174,
+            "bias": -0.2038
+          }
+        },
+        "Random forest": {
+          "both": {
+            "MAPE": 4.448171,
+            "MAE": 298.303648,
+            "RMSE": 432.844276,
+            "R2": 0.968311,
+            "bias": -0.107914
+          },
+          "petrol": {
+            "MAPE": 4.57846,
+            "MAE": 301.919862,
+            "RMSE": 433.36987,
+            "R2": 0.952731,
+            "bias": -0.047164
+          },
+          "diesel": {
+            "MAPE": 4.317881,
+            "MAE": 294.687434,
+            "RMSE": 432.318044,
+            "R2": 0.975791,
+            "bias": -0.164596
+          }
+        },
+        "LightGBM": {
+          "both": {
+            "MAPE": 4.437271,
+            "MAE": 297.515262,
+            "RMSE": 425.842544,
+            "R2": 0.969328,
+            "bias": 0.099783
+          },
+          "petrol": {
+            "MAPE": 4.561195,
+            "MAE": 300.977154,
+            "RMSE": 427.908397,
+            "R2": 0.953915,
+            "bias": 0.250365
+          },
+          "diesel": {
+            "MAPE": 4.313347,
+            "MAE": 294.05337,
+            "RMSE": 423.76662,
+            "R2": 0.97674,
+            "bias": -0.040717
+          }
+        }
+      },
+      "why": "without lockdown and fuel panic; all inputs; first settings"
+    },
+    {
+      "step": "groups of inputs",
+      "mape": {
+        "all the inputs": 4.654,
+        "all the inputs, other random numbers": 4.634,
+        "without price": 4.602,
+        "without traffic": 4.473,
+        "without weather": 4.662,
+        "without calendar": 5.97,
+        "without stock": 4.633,
+        "without deliveries": 4.518,
+        "only Venzini's inputs (no price, no traffic)": 4.512,
+        "the same, without rain, wind and past stock": 4.572
+      },
+      "why": "LightGBM, first settings, choice period"
+    },
+    {
+      "step": "area type",
+      "mape": {
+        "without": 4.51226,
+        "with": 4.483178
+      },
+      "why": "Venzini's inputs, first settings, choice period"
+    },
+    {
+      "step": "settings",
+      "mape": {
+        "first settings": 4.51226,
+        "absolute error": 4.411219,
+        "smaller trees (31 leaves)": 4.57675,
+        "bigger trees (127 leaves)": 4.50882,
+        "slower learning": 4.54426,
+        "absolute error, smaller trees": 4.49436,
+        "absolute error, fewer inputs per tree": 4.409014
+      },
+      "chosen": "absolute error, fewer inputs per tree",
+      "settings": {
+        "objective": "regression_l1",
+        "learning_rate": 0.06,
+        "num_leaves": 63,
+        "min_data_in_leaf": 200,
+        "feature_fraction": 0.5,
+        "bagging_fraction": 0.8,
+        "bagging_freq": 1,
+        "trees": 400
+      },
+      "why": "Venzini's inputs, choice period"
+    },
+    {
+      "step": "random forest again",
+      "mape": 4.504623,
+      "why": "to be fair: with Venzini's inputs too, choice period"
+    },
+    {
+      "step": "final inputs",
+      "mape": {
+        "all the inputs": 4.546777,
+        "only Venzini's inputs": 4.409014,
+        "without rain, wind and past stock too": 4.500312
+      },
+      "gain_of_all_inputs": -0.13776299999999964,
+      "keep_all_inputs": false,
+      "why": "rule: Venzini's inputs, unless all the inputs win by more than 0.2 points"
+    },
+    {
+      "step": "fewer inputs",
+      "mape": {
+        "27 inputs: no price, no traffic": 4.409014,
+        "24 inputs: also without rain, wind and past stock": 4.500312,
+        "22 inputs: also without stock and deliveries (final)": 4.473526,
+        "21 inputs: also without the temperature": 4.59988
+      },
+      "final_inputs": [
+        "days_ahead",
+        "is_diesel",
+        "same_weekday_1",
+        "same_weekday_2",
+        "same_weekday_3",
+        "same_weekday_4",
+        "last_7_days",
+        "last_day",
+        "variation",
+        "temperature_vs_28_days",
+        "weekday",
+        "is_weekend",
+        "season_sin",
+        "season_cos",
+        "is_holiday",
+        "days_to_holiday",
+        "days_since_holiday",
+        "christmas_day",
+        "special_1",
+        "special_2",
+        "special_3",
+        "special_4"
+      ],
+      "why": "stock and deliveries of an average do not move like one real tank; rain, wind and past stock are not in Venzini's database"
+    },
+    {
+      "step": "range",
+      "adjustment": 0.006626241472591499,
+      "coverage": {
+        "choice, before": {
+          "both": 75.11,
+          "petrol": 73.89,
+          "diesel": 76.34,
+          "average width": 11.94
+        },
+        "choice, after": {
+          "both": 79.7,
+          "petrol": 78.48,
+          "diesel": 80.92,
+          "average width": 13.26
+        },
+        "range_check, before": {
+          "both": 74.9,
+          "petrol": 73.53,
+          "diesel": 76.26,
+          "average width": 11.28
+        },
+        "range_check, after": {
+          "both": 80.0,
+          "petrol": 78.54,
+          "diesel": 81.45,
+          "average width": 12.61
+        },
+        "all_2025, before": {
+          "both": 75.0,
+          "petrol": 73.71,
+          "diesel": 76.3,
+          "average width": 11.61
+        },
+        "all_2025, after": {
+          "both": 79.85,
+          "petrol": 78.51,
+          "diesel": 81.19,
+          "average width": 12.93
+        }
+      },
+      "why": "80% range, adjusted on 1 Jul to 31 Dec 2025"
+    },
+    {
+      "step": "chosen model",
+      "errors": {
+        "choice": {
+          "both": {
+            "MAPE": 4.473526,
+            "MAE": 297.833714,
+            "RMSE": 436.940614,
+            "R2": 0.968285,
+            "bias": -0.294295
+          },
+          "petrol": {
+            "MAPE": 4.681354,
+            "MAE": 300.439199,
+            "RMSE": 437.158954,
+            "R2": 0.95172,
+            "bias": -0.051128
+          },
+          "diesel": {
+            "MAPE": 4.265698,
+            "MAE": 295.228229,
+            "RMSE": 436.722165,
+            "R2": 0.975789,
+            "bias": -0.517308
+          }
+        },
+        "range_check": {
+          "both": {
+            "MAPE": 4.367736,
+            "MAE": 290.252473,
+            "RMSE": 414.003688,
+            "R2": 0.970479,
+            "bias": 0.108233
+          },
+          "petrol": {
+            "MAPE": 4.545704,
+            "MAE": 302.075569,
+            "RMSE": 428.228069,
+            "R2": 0.953901,
+            "bias": -0.006311
+          },
+          "diesel": {
+            "MAPE": 4.189767,
+            "MAE": 278.429377,
+            "RMSE": 399.272875,
+            "R2": 0.97891,
+            "bias": 0.216933
+          }
+        },
+        "all_2025": {
+          "both": {
+            "MAPE": 4.420258,
+            "MAE": 294.016399,
+            "RMSE": 425.545945,
+            "R2": 0.96937,
+            "bias": -0.091396
+          },
+          "petrol": {
+            "MAPE": 4.613051,
+            "MAE": 301.263146,
+            "RMSE": 432.685107,
+            "R2": 0.95288,
+            "bias": -0.028339
+          },
+          "diesel": {
+            "MAPE": 4.227465,
+            "MAE": 286.769652,
+            "RMSE": 418.284953,
+            "R2": 0.977337,
+            "bias": -0.15023
+          }
+        }
+      },
+      "why": "LightGBM, the 22 final inputs, trained to 31 Dec 2024"
+    },
+    {
+      "step": "days ahead",
+      "mape": {
+        "DIESEL": {
+          "1": 4.071,
+          "2": 4.159,
+          "3": 4.192,
+          "4": 4.264,
+          "5": 4.297,
+          "6": 4.284,
+          "7": 4.339
+        },
+        "P95": {
+          "1": 4.38,
+          "2": 4.524,
+          "3": 4.587,
+          "4": 4.685,
+          "5": 4.717,
+          "6": 4.72,
+          "7": 4.777
+        }
+      },
+      "coverage": {
+        "1": 79.7,
+        "2": 80.1,
+        "3": 79.9,
+        "4": 79.5,
+        "5": 80.2,
+        "6": 80.1,
+        "7": 79.8
+      },
+      "why": "2025, every reference day, so that each number of days ahead has the same 365 target days"
+    },
+    {
+      "step": "important inputs",
+      "share": {
+        "same_weekday_1": 28.98,
+        "same_weekday_2": 17.0,
+        "same_weekday_4": 8.86,
+        "season_sin": 6.74,
+        "season_cos": 6.6,
+        "same_weekday_3": 6.48,
+        "weekday": 4.7,
+        "last_7_days": 3.25,
+        "is_diesel": 2.56,
+        "is_holiday": 2.33,
+        "christmas_day": 2.23,
+        "variation": 2.11,
+        "temperature_vs_28_days": 2.05,
+        "last_day": 1.56,
+        "days_to_holiday": 1.25,
+        "days_since_holiday": 0.89,
+        "is_weekend": 0.6,
+        "days_ahead": 0.53,
+        "special_4": 0.43,
+        "special_2": 0.35,
+        "special_1": 0.29,
+        "special_3": 0.22
+      },
+      "why": "share of the improvement (gain), %"
+    },
+    {
+      "step": "one area",
+      "place": "Gwent Valleys",
+      "mape": 4.00776924453177,
+      "best": 2.9309223795269173,
+      "worst": 10.218992267490599,
+      "why": "the area with the middle error of the 176"
+    },
+    {
+      "step": "hardest days",
+      "days": {
+        "2025-12-25": 53.9,
+        "2025-01-24": 41.2,
+        "2025-01-05": 20.1,
+        "2025-03-23": 19.9,
+        "2025-12-27": 17.4,
+        "2025-01-01": 13.6,
+        "2025-12-24": 12.8,
+        "2025-01-02": 11.9
+      },
+      "why": "2025, MAPE of the day"
+    },
+    {
+      "step": "final training",
+      "rows_out": 1501566,
+      "last_target_day": "2025-12-31",
+      "why": "same settings, target days until 31 Dec 2025"
+    },
+    {
+      "step": "saved",
+      "megabytes": 7.43,
+      "reference_cases": 200,
+      "why": "fc-ml-1.0.0: three text files"
+    }
+  ]
+}
