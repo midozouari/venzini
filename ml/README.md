@@ -1,16 +1,21 @@
-# Venzini: real data (Phase 9)
+# Venzini: real data and forecast models (Phase 9)
 
-This folder loads, cleans and explores **real, public data**, in Python. The app does not use it: the app, its fixtures and its database keep the sample data. There is no trained model here yet.
+This folder loads, cleans and explores **real, public data**, then trains and compares forecast models, in Python. The app does not use it yet: the app, its fixtures and its database keep the sample data.
 
-| What                                                                    | Where                                        |
-| ----------------------------------------------------------------------- | -------------------------------------------- |
-| Load and clean, step by step                                            | `notebooks/01_load_and_clean.ipynb`          |
-| Explore, normalize, reference error, format of Venzini                  | `notebooks/02_explore_and_map.ipynb`         |
-| What each column means, its unit, source and licence                    | `DATA-DICTIONARY.md`                         |
-| The clean UK table                                                      | `data/uk_daily.parquet`                      |
-| The charts, and the numbers of every step                               | `results/charts/`, `results/data-steps.json` |
-| The raw files: source, licence and SHA-256 (a fingerprint of each file) | `raw-files.json`                             |
-| The functions, and their tests                                          | `src/`, `tests/`                             |
+| What                                                                    | Where                                                 |
+| ----------------------------------------------------------------------- | ----------------------------------------------------- |
+| Load and clean, step by step                                            | `notebooks/01_load_and_clean.ipynb`                   |
+| Explore, normalize, reference error, format of Venzini                  | `notebooks/02_explore_and_map.ipynb`                  |
+| Four types of areas                                                     | `notebooks/03_area_types.ipynb`                       |
+| Train four kinds of models, compare them, choose one                    | `notebooks/04_train_and_compare.ipynb`                |
+| What each column means, its unit, source and licence                    | `DATA-DICTIONARY.md`                                  |
+| The clean UK table                                                      | `data/uk_daily.parquet`                               |
+| The final models, their card, and 200 examples to check a copy          | `models/`                                             |
+| The type of each area                                                   | `data/area_groups.csv`                                |
+| The charts                                                              | `results/charts/`                                     |
+| The numbers of every step: the data, then the models                    | `results/data-steps.json`, `results/model-steps.json` |
+| The raw files: source, licence and SHA-256 (a fingerprint of each file) | `raw-files.json`                                      |
+| The functions, and their tests                                          | `src/`, `tests/`                                      |
 
 ## How to run it
 
@@ -22,10 +27,28 @@ ml/.venv/Scripts/python -m pip install -r ml/requirements.txt
 ml/.venv/Scripts/python ml/src/download.py                   # weather and bank holidays, about 5 minutes, only once
 ml/.venv/Scripts/python ml/src/build.py                      # makes both clean tables, about 20 seconds
 ml/.venv/Scripts/python -m pytest ml -q                      # the tests
-ml/.venv/Scripts/python ml/run-notebooks.py                  # runs both notebooks again
+ml/.venv/Scripts/python ml/run-notebooks.py                  # runs the four notebooks again
+ml/.venv/Scripts/python ml/run-notebooks.py 03 04            # only the models, about 15 minutes
 ```
 
-`build.py` needs the 10 raw files in `private-data/phase-9/raw`. That folder is never on GitHub: the names and sources of the files are in `raw-files.json`. The weather provider may correct old days, so a new download can have another SHA-256.
+The notebooks 3 and 4 and their tests need only `data/uk_daily.parquet`, which is on GitHub. `build.py` and the notebooks 1 and 2 need more: `build.py` needs the 10 raw files in `private-data/phase-9/raw`. That folder is never on GitHub: the names and sources of the files are in `raw-files.json`. The weather provider may correct old days, so a new download can have another SHA-256.
+
+## The periods
+
+A forecast belongs to a period by its **target day**. The periods never share a day (`src/split.py`).
+
+| Period      | Target days                | Used for                                      |
+| ----------- | -------------------------- | --------------------------------------------- |
+| Training    | 24 Feb 2020 to 31 Dec 2024 | the models learn                              |
+| Choice      | 1 Jan to 30 Jun 2025       | choose the model, its settings and its inputs |
+| Range check | 1 Jul to 31 Dec 2025       | adjust the low-high range                     |
+| Final test  | 1 Jan to 27 Sep 2026       | **closed**: opened once, in task P9-T4        |
+
+`load_uk()` does not read the sales of 2026 unless the period `final_test` is asked by its name, and a test checks that nobody does.
+
+## The model `fc-ml-1.0.0`
+
+LightGBM, with only the inputs of Venzini (no price, no traffic). On 1 Jan to 30 Jun 2025 its average error is 4.4%, against 7.6% for "same weekday last week". Everything about it, with its limits, is in `models/MODEL-CARD.md`.
 
 ## What to remember
 

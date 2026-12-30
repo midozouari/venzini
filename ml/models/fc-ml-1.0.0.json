@@ -1,0 +1,188 @@
+{
+  "version": "fc-ml-1.0.0",
+  "inputs": [
+    "days_ahead",
+    "is_diesel",
+    "same_weekday_1",
+    "same_weekday_2",
+    "same_weekday_3",
+    "same_weekday_4",
+    "last_7_days",
+    "last_day",
+    "variation",
+    "stock_pct",
+    "stock_vs_28_days",
+    "deliveries_7_days",
+    "temperature_vs_28_days",
+    "rain_mm",
+    "wind_kmh",
+    "weekday",
+    "is_weekend",
+    "season_sin",
+    "season_cos",
+    "is_holiday",
+    "days_to_holiday",
+    "days_since_holiday",
+    "christmas_day",
+    "special_1",
+    "special_2",
+    "special_3",
+    "special_4"
+  ],
+  "output": "sales of the target day / average sales of the 28 days up to the reference day",
+  "range_adjustment": 0.005619127149550485,
+  "order_of_steps": [
+    "low = low model - range_adjustment; middle = middle model; high = high model + range_adjustment",
+    "middle = max(middle, 0); low = low limited to 0..middle; high = max(high, middle)",
+    "litres = ratio x average of the 28 days"
+  ],
+  "files": {
+    "low": "fc-ml-1.0.0-low.txt",
+    "middle": "fc-ml-1.0.0-middle.txt",
+    "high": "fc-ml-1.0.0-high.txt"
+  },
+  "settings": {
+    "objective": "regression_l1",
+    "learning_rate": 0.06,
+    "num_leaves": 63,
+    "min_data_in_leaf": 200,
+    "feature_fraction": 0.5,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "trees": 400,
+    "seed": 42,
+    "low": 0.1,
+    "high": 0.9
+  },
+  "trained_on_target_days": [
+    "2020-02-24",
+    "2025-12-31"
+  ],
+  "left_out": "rows that touch a lockdown or the fuel panic of 2021",
+  "periods": {
+    "training": [
+      "2020-02-24",
+      "2024-12-31"
+    ],
+    "choice": [
+      "2025-01-01",
+      "2025-06-30"
+    ],
+    "range_check": [
+      "2025-07-01",
+      "2025-12-31"
+    ]
+  },
+  "measured_before_final_training": {
+    "trained_until": "2024-12-31",
+    "errors": {
+      "choice": {
+        "both": {
+          "MAPE": 4.409014,
+          "MAE": 295.090996,
+          "RMSE": 429.721564,
+          "R2": 0.969325,
+          "bias": -0.178505
+        },
+        "petrol": {
+          "MAPE": 4.606211,
+          "MAE": 297.239805,
+          "RMSE": 429.638612,
+          "R2": 0.953367,
+          "bias": 0.152714
+        },
+        "diesel": {
+          "MAPE": 4.211816,
+          "MAE": 292.942188,
+          "RMSE": 429.804499,
+          "R2": 0.97655,
+          "bias": -0.482272
+        }
+      },
+      "range_check": {
+        "both": {
+          "MAPE": 4.188213,
+          "MAE": 280.420945,
+          "RMSE": 400.435997,
+          "R2": 0.972382,
+          "bias": 0.083614
+        },
+        "petrol": {
+          "MAPE": 4.343438,
+          "MAE": 288.534073,
+          "RMSE": 409.697586,
+          "R2": 0.957804,
+          "bias": 0.035131
+        },
+        "diesel": {
+          "MAPE": 4.032987,
+          "MAE": 272.307816,
+          "RMSE": 390.955067,
+          "R2": 0.97978,
+          "bias": 0.129623
+        }
+      },
+      "all_2025": {
+        "both": {
+          "MAPE": 4.297836,
+          "MAE": 287.704315,
+          "RMSE": 415.233911,
+          "R2": 0.970837,
+          "bias": -0.046381
+        },
+        "petrol": {
+          "MAPE": 4.473899,
+          "MAE": 292.856285,
+          "RMSE": 419.716322,
+          "R2": 0.955662,
+          "bias": 0.092926
+        },
+        "diesel": {
+          "MAPE": 4.121772,
+          "MAE": 282.552346,
+          "RMSE": 410.702582,
+          "R2": 0.978152,
+          "bias": -0.17636
+        }
+      }
+    },
+    "coverage": {
+      "choice, before": {
+        "both": 74.25518482699334,
+        "petrol": 73.19068343004514,
+        "diesel": 75.31968622394155,
+        "average width": 11.625946687031256
+      },
+      "choice, after": {
+        "both": 78.57027724049,
+        "petrol": 77.5292821835375,
+        "diesel": 79.61127229744251,
+        "average width": 12.748182091195833
+      },
+      "range_check, before": {
+        "both": 75.57215511760967,
+        "petrol": 74.60929222292859,
+        "diesel": 76.53501801229073,
+        "average width": 11.043068019449123
+      },
+      "range_check, after": {
+        "both": 79.99642403051493,
+        "petrol": 79.0461432506887,
+        "diesel": 80.94670481034117,
+        "average width": 12.165253655323113
+      },
+      "all_2025, before": {
+        "both": 74.91830719163465,
+        "petrol": 73.90498292787025,
+        "diesel": 75.93163145539906,
+        "average width": 11.332454963565603
+      },
+      "all_2025, after": {
+        "both": 79.28837227912933,
+        "petrol": 78.29305377720871,
+        "diesel": 80.28369078104993,
+        "average width": 12.45466530834443
+      }
+    }
+  }
+}
