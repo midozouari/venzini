@@ -64,7 +64,7 @@
 | Choice         | 1 Jan to 30 Jun 2025       | choose the model, the settings and the inputs |
 | Range check    | 1 Jul to 31 Dec 2025       | adjust the range                              |
 | Final training | 24 Feb 2020 to 31 Dec 2025 | the saved files, same settings                |
-| Final test     | 1 Jan to 27 Sep 2026       | **closed** until task P9-T4                   |
+| Final test     | 1 Jan to 27 Sep 2026       | opened once, in P9-T4: see below              |
 
 Data: road fuel sales of 176 UK areas (DESNZ), one reference day in three. Left out: every row that touches a lockdown or the fuel panic of 2021, also inside the 28 days before.
 
@@ -74,7 +74,28 @@ Data: road fuel sales of 176 UK areas (DESNZ), one reference day in three. Left 
 
 ## Errors
 
-Measured with the model trained until 31 Dec 2024. **The saved files, trained until 31 Dec 2025, have no measured error yet:** that is the final test of 2026.
+### The final test: the saved files on 2026
+
+1 Jan to 27 Sep 2026, days that the model had never seen, opened once (`ml/notebooks/05_final_test.ipynb`). **This is the real error of the model.**
+
+| Forecast                         | Fuel   | MAPE      | MAE   | RMSE  | R2    | Bias   | Real sales inside the range |
+| -------------------------------- | ------ | --------- | ----- | ----- | ----- | ------ | --------------------------- |
+| **`fc-ml-1.0.0`**                | both   | **4.79%** | 332 L | 503 L | 0.956 | -0.15% | 78.9%                       |
+| `fc-ml-1.0.0`                    | petrol | 4.94%     | 342 L | 519 L | 0.932 | -0.06% | 79.2%                       |
+| `fc-ml-1.0.0`                    | diesel | 4.65%     | 322 L | 486 L | 0.968 | -0.23% | 78.6%                       |
+| Venzini's formula, fc-stat-1.0.0 | both   | 7.45%     | 518 L | 756 L | 0.900 | -3.07% | 75.4%                       |
+| Same weekday last week           | both   | 7.94%     | 548 L | 918 L | 0.853 | -0.91% | -                           |
+
+- **By month:** 7.5% in March and 7.0% in April 2026 (a fuel rush when the war in Iran began, then quiet weeks); 3.4% to 5.3% in the other months.
+- **By region:** 4.0% to 5.5%, but 8.1% in Northern Ireland.
+- **Range:** 78.9% on average, but not in each area: only 55% of the 352 series are believable for 80% (binomial check, a guide and not a proof).
+- **Busy days** (more than 10% above the average of the same weekday in the 4 weeks before): it finds 42% of them, and 82% of its alarms are true. With the high value: 79% and 37%.
+- **Temperature unknown:** 4.86%.
+- **Regions never seen** in the training: 4.88%. **Shops in Ecuador:** 17.0%, no better than "same weekday last week" (16.7%); trained again there with the same settings: 10.6% (`ml/notebooks/06_other_places.ipynb`).
+
+### Before the final training: 2025
+
+Measured with the model trained until 31 Dec 2024.
 
 | Period               | Fuel   | MAPE  | MAE   | RMSE  | R2    | Bias   | Real sales inside the range |
 | -------------------- | ------ | ----- | ----- | ----- | ----- | ------ | --------------------------- |
@@ -94,9 +115,9 @@ For comparison, "same weekday last week" has a MAPE of 7.6% on the choice period
 
 - A UK area is an average of many stations. **One real station is harder to forecast**, and its range must be wider.
 - The choice period was used to choose the settings, so its error may look a little too good.
-- The range was adjusted before the final training. We suppose that it still fits.
-- The weather was the real one, not a forecast.
+- The range was adjusted before the final training. On 2026 it holds 78.9% on average, but it is too narrow in the difficult areas (Northern Ireland 66%, London 74%) and too wide in the easy ones.
+- The weather was the real one, not a forecast. Without any temperature the error is only 0.06 points higher.
 - It does not see the stock: if a tank runs dry, the sales stop, and the model does not know it.
 - Christmas Day is hard (error near 54% in 2025), and so is a storm that nobody knows in advance.
-- It never learned from a lockdown or a fuel panic. Do not trust it in a crisis.
-- `season_sin` and `season_cos` learned the British year. Another climate, or the south of the world, needs a new training.
+- It never learned from a lockdown or a fuel panic. Do not trust it in a crisis: in the rush of 2 to 4 March 2026 it was 14 to 22% too low.
+- `season_sin` and `season_cos` learned the British year. Another climate, or the south of the world, needs a new training. We may say "designed to adapt to another place, tested on unseen regions and on the shops of another country", not "it works everywhere".

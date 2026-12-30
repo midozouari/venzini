@@ -1,0 +1,1160 @@
+{
+  "final_test": [
+    {
+      "step": "rows",
+      "rows_out": 221760,
+      "days": [
+        "2026-01-01",
+        "2026-09-27"
+      ],
+      "why": "one reference day in three, 1 to 7 days ahead, 352 series"
+    },
+    {
+      "step": "four forecasts",
+      "errors": {
+        "Same weekday last week": {
+          "both": {
+            "MAPE": 7.943033,
+            "MAE": 547.567465,
+            "RMSE": 917.637824,
+            "R2": 0.852686,
+            "bias": -0.906641
+          },
+          "petrol": {
+            "MAPE": 7.532633,
+            "MAE": 520.419291,
+            "RMSE": 796.289913,
+            "R2": 0.839876,
+            "bias": -0.578848
+          },
+          "diesel": {
+            "MAPE": 8.353432,
+            "MAE": 574.715639,
+            "RMSE": 1024.714949,
+            "R2": 0.859178,
+            "bias": -1.226572
+          }
+        },
+        "Formula (fc-stat-1.0.0)": {
+          "both": {
+            "MAPE": 7.454832,
+            "MAE": 518.098192,
+            "RMSE": 756.029987,
+            "R2": 0.900005,
+            "bias": -3.071062,
+            "inside the range": 75.408,
+            "width of the range": 22.072
+          },
+          "petrol": {
+            "MAPE": 7.090481,
+            "MAE": 502.280204,
+            "RMSE": 714.168023,
+            "R2": 0.8712,
+            "bias": -3.45966,
+            "inside the range": 76.887,
+            "width of the range": 21.979
+          },
+          "diesel": {
+            "MAPE": 7.819183,
+            "MAE": 533.91618,
+            "RMSE": 795.692603,
+            "R2": 0.915091,
+            "bias": -2.691784,
+            "inside the range": 73.929,
+            "width of the range": 22.164
+          }
+        },
+        "Model (fc-ml-1.0.0)": {
+          "both": {
+            "MAPE": 4.793037,
+            "MAE": 332.020562,
+            "RMSE": 502.751556,
+            "R2": 0.955781,
+            "bias": -0.146518,
+            "inside the range": 78.902,
+            "width of the range": 13.767
+          },
+          "petrol": {
+            "MAPE": 4.938423,
+            "MAE": 342.088314,
+            "RMSE": 518.855858,
+            "R2": 0.932016,
+            "bias": -0.055897,
+            "inside the range": 79.205,
+            "width of the range": 14.299
+          },
+          "diesel": {
+            "MAPE": 4.647651,
+            "MAE": 321.952811,
+            "RMSE": 486.114033,
+            "R2": 0.968309,
+            "bias": -0.234965,
+            "inside the range": 78.598,
+            "width of the range": 13.234
+          }
+        },
+        "Formula, version D": {
+          "both": {
+            "MAPE": 7.303289,
+            "MAE": 507.884267,
+            "RMSE": 744.321903,
+            "R2": 0.903078,
+            "bias": -2.636839,
+            "inside the range": 76.358,
+            "width of the range": 22.134
+          },
+          "petrol": {
+            "MAPE": 7.029577,
+            "MAE": 502.193299,
+            "RMSE": 711.09909,
+            "R2": 0.872305,
+            "bias": -3.94438,
+            "inside the range": 76.363,
+            "width of the range": 21.825
+          },
+          "diesel": {
+            "MAPE": 7.577002,
+            "MAE": 513.575234,
+            "RMSE": 776.123879,
+            "R2": 0.919216,
+            "bias": -1.360655,
+            "inside the range": 76.354,
+            "width of the range": 22.444
+          }
+        }
+      },
+      "why": "exactly the same rows"
+    },
+    {
+      "step": "one area",
+      "place": "North and West Norfolk",
+      "mape": 4.43706931639585,
+      "best": 2.9980709775443333,
+      "worst": 9.851225177355747,
+      "why": "the area with the middle error of the 176"
+    },
+    {
+      "step": "histogram",
+      "share": {
+        "within 2%": 32.2,
+        "within 5%": 66.9,
+        "within 10%": 89.5,
+        "within 20%": 97.9
+      },
+      "why": "share of the forecasts of the model, %"
+    },
+    {
+      "step": "error by days ahead",
+      "table": {
+        "1": {
+          "Same weekday last week": 7.86,
+          "Formula (fc-stat-1.0.0)": 7.21,
+          "Model (fc-ml-1.0.0)": 4.32,
+          "inside the range (model)": 79.64,
+          "forecasts": 31680
+        },
+        "2": {
+          "Same weekday last week": 7.83,
+          "Formula (fc-stat-1.0.0)": 7.12,
+          "Model (fc-ml-1.0.0)": 4.61,
+          "inside the range (model)": 79.78,
+          "forecasts": 31680
+        },
+        "3": {
+          "Same weekday last week": 8.18,
+          "Formula (fc-stat-1.0.0)": 8.19,
+          "Model (fc-ml-1.0.0)": 4.82,
+          "inside the range (model)": 78.78,
+          "forecasts": 31680
+        },
+        "4": {
+          "Same weekday last week": 7.86,
+          "Formula (fc-stat-1.0.0)": 7.2,
+          "Model (fc-ml-1.0.0)": 4.84,
+          "inside the range (model)": 78.4,
+          "forecasts": 31680
+        },
+        "5": {
+          "Same weekday last week": 7.83,
+          "Formula (fc-stat-1.0.0)": 7.16,
+          "Model (fc-ml-1.0.0)": 4.9,
+          "inside the range (model)": 79.18,
+          "forecasts": 31680
+        },
+        "6": {
+          "Same weekday last week": 8.18,
+          "Formula (fc-stat-1.0.0)": 8.21,
+          "Model (fc-ml-1.0.0)": 5.03,
+          "inside the range (model)": 78.37,
+          "forecasts": 31680
+        },
+        "7": {
+          "Same weekday last week": 7.86,
+          "Formula (fc-stat-1.0.0)": 7.09,
+          "Model (fc-ml-1.0.0)": 5.03,
+          "inside the range (model)": 78.16,
+          "forecasts": 31680
+        }
+      },
+      "why": "MAPE, both fuels together"
+    },
+    {
+      "step": "error by weekday",
+      "table": {
+        "Monday": {
+          "Same weekday last week": 10.54,
+          "Formula (fc-stat-1.0.0)": 8.04,
+          "Model (fc-ml-1.0.0)": 4.79,
+          "inside the range (model)": 82.02,
+          "forecasts": 31328
+        },
+        "Tuesday": {
+          "Same weekday last week": 7.11,
+          "Formula (fc-stat-1.0.0)": 6.62,
+          "Model (fc-ml-1.0.0)": 4.64,
+          "inside the range (model)": 80.03,
+          "forecasts": 30976
+        },
+        "Wednesday": {
+          "Same weekday last week": 6.91,
+          "Formula (fc-stat-1.0.0)": 6.7,
+          "Model (fc-ml-1.0.0)": 4.6,
+          "inside the range (model)": 77.43,
+          "forecasts": 31328
+        },
+        "Thursday": {
+          "Same weekday last week": 8.42,
+          "Formula (fc-stat-1.0.0)": 8.21,
+          "Model (fc-ml-1.0.0)": 4.51,
+          "inside the range (model)": 79.16,
+          "forecasts": 32032
+        },
+        "Friday": {
+          "Same weekday last week": 7.81,
+          "Formula (fc-stat-1.0.0)": 7.9,
+          "Model (fc-ml-1.0.0)": 4.58,
+          "inside the range (model)": 77.93,
+          "forecasts": 32032
+        },
+        "Saturday": {
+          "Same weekday last week": 6.69,
+          "Formula (fc-stat-1.0.0)": 7.11,
+          "Model (fc-ml-1.0.0)": 4.98,
+          "inside the range (model)": 78.54,
+          "forecasts": 32032
+        },
+        "Sunday": {
+          "Same weekday last week": 8.13,
+          "Formula (fc-stat-1.0.0)": 7.57,
+          "Model (fc-ml-1.0.0)": 5.44,
+          "inside the range (model)": 77.28,
+          "forecasts": 32032
+        }
+      },
+      "why": "MAPE, both fuels together"
+    },
+    {
+      "step": "error by region",
+      "table": {
+        "Yorkshire and The Humber": {
+          "Same weekday last week": 7.39,
+          "Formula (fc-stat-1.0.0)": 6.89,
+          "Model (fc-ml-1.0.0)": 3.97,
+          "inside the range (model)": 83.69,
+          "forecasts": 13860
+        },
+        "South East": {
+          "Same weekday last week": 7.52,
+          "Formula (fc-stat-1.0.0)": 6.83,
+          "Model (fc-ml-1.0.0)": 4.13,
+          "inside the range (model)": 81.97,
+          "forecasts": 26460
+        },
+        "East": {
+          "Same weekday last week": 7.56,
+          "Formula (fc-stat-1.0.0)": 6.97,
+          "Model (fc-ml-1.0.0)": 4.16,
+          "inside the range (model)": 81.87,
+          "forecasts": 20160
+        },
+        "East Midlands": {
+          "Same weekday last week": 7.62,
+          "Formula (fc-stat-1.0.0)": 7.28,
+          "Model (fc-ml-1.0.0)": 4.18,
+          "inside the range (model)": 82.59,
+          "forecasts": 13860
+        },
+        "North West": {
+          "Same weekday last week": 7.79,
+          "Formula (fc-stat-1.0.0)": 7.18,
+          "Model (fc-ml-1.0.0)": 4.28,
+          "inside the range (model)": 81.49,
+          "forecasts": 25200
+        },
+        "South West": {
+          "Same weekday last week": 7.48,
+          "Formula (fc-stat-1.0.0)": 6.83,
+          "Model (fc-ml-1.0.0)": 4.38,
+          "inside the range (model)": 81.38,
+          "forecasts": 15120
+        },
+        "West Midlands": {
+          "Same weekday last week": 7.8,
+          "Formula (fc-stat-1.0.0)": 7.46,
+          "Model (fc-ml-1.0.0)": 4.43,
+          "inside the range (model)": 81.66,
+          "forecasts": 17640
+        },
+        "North East": {
+          "Same weekday last week": 7.97,
+          "Formula (fc-stat-1.0.0)": 7.25,
+          "Model (fc-ml-1.0.0)": 4.46,
+          "inside the range (model)": 80.16,
+          "forecasts": 8820
+        },
+        "Wales": {
+          "Same weekday last week": 8.0,
+          "Formula (fc-stat-1.0.0)": 7.39,
+          "Model (fc-ml-1.0.0)": 4.98,
+          "inside the range (model)": 76.55,
+          "forecasts": 15120
+        },
+        "Scotland": {
+          "Same weekday last week": 7.54,
+          "Formula (fc-stat-1.0.0)": 7.82,
+          "Model (fc-ml-1.0.0)": 5.29,
+          "inside the range (model)": 76.27,
+          "forecasts": 25200
+        },
+        "London": {
+          "Same weekday last week": 8.2,
+          "Formula (fc-stat-1.0.0)": 7.78,
+          "Model (fc-ml-1.0.0)": 5.47,
+          "inside the range (model)": 73.61,
+          "forecasts": 26460
+        },
+        "Northern Ireland": {
+          "Same weekday last week": 11.31,
+          "Formula (fc-stat-1.0.0)": 10.19,
+          "Model (fc-ml-1.0.0)": 8.08,
+          "inside the range (model)": 66.0,
+          "forecasts": 13860
+        }
+      },
+      "why": "MAPE, both fuels together"
+    },
+    {
+      "step": "error by type of area",
+      "table": {
+        "Big city": {
+          "Same weekday last week": 7.95,
+          "Formula (fc-stat-1.0.0)": 7.51,
+          "Model (fc-ml-1.0.0)": 5.18,
+          "inside the range (model)": 75.41,
+          "forecasts": 36540
+        },
+        "Working week": {
+          "Same weekday last week": 7.62,
+          "Formula (fc-stat-1.0.0)": 7.17,
+          "Model (fc-ml-1.0.0)": 4.28,
+          "inside the range (model)": 81.65,
+          "forecasts": 143640
+        },
+        "Summer holidays": {
+          "Same weekday last week": 8.3,
+          "Formula (fc-stat-1.0.0)": 7.71,
+          "Model (fc-ml-1.0.0)": 5.66,
+          "inside the range (model)": 74.68,
+          "forecasts": 28980
+        },
+        "Quiet Sunday": {
+          "Same weekday last week": 10.81,
+          "Formula (fc-stat-1.0.0)": 9.96,
+          "Model (fc-ml-1.0.0)": 7.57,
+          "inside the range (model)": 67.43,
+          "forecasts": 12600
+        }
+      },
+      "why": "MAPE, both fuels together"
+    },
+    {
+      "step": "error by month",
+      "table": {
+        "Jan": {
+          "Same weekday last week": 11.69,
+          "Formula (fc-stat-1.0.0)": 13.85,
+          "Model (fc-ml-1.0.0)": 5.34,
+          "inside the range (model)": 79.53,
+          "forecasts": 25344,
+          "Model, same month of 2025": 6.57
+        },
+        "Feb": {
+          "Same weekday last week": 5.15,
+          "Formula (fc-stat-1.0.0)": 5.81,
+          "Model (fc-ml-1.0.0)": 3.42,
+          "inside the range (model)": 84.68,
+          "forecasts": 23232,
+          "Model, same month of 2025": 3.68
+        },
+        "Mar": {
+          "Same weekday last week": 11.12,
+          "Formula (fc-stat-1.0.0)": 8.43,
+          "Model (fc-ml-1.0.0)": 7.54,
+          "inside the range (model)": 70.56,
+          "forecasts": 25344,
+          "Model, same month of 2025": 4.47
+        },
+        "Apr": {
+          "Same weekday last week": 13.81,
+          "Formula (fc-stat-1.0.0)": 9.78,
+          "Model (fc-ml-1.0.0)": 6.96,
+          "inside the range (model)": 71.88,
+          "forecasts": 24640,
+          "Model, same month of 2025": 4.68
+        },
+        "May": {
+          "Same weekday last week": 7.89,
+          "Formula (fc-stat-1.0.0)": 6.8,
+          "Model (fc-ml-1.0.0)": 4.12,
+          "inside the range (model)": 80.08,
+          "forecasts": 25344,
+          "Model, same month of 2025": 3.7
+        },
+        "Jun": {
+          "Same weekday last week": 5.65,
+          "Formula (fc-stat-1.0.0)": 5.99,
+          "Model (fc-ml-1.0.0)": 3.91,
+          "inside the range (model)": 78.39,
+          "forecasts": 24640,
+          "Model, same month of 2025": 3.63
+        },
+        "Jul": {
+          "Same weekday last week": 5.35,
+          "Formula (fc-stat-1.0.0)": 5.05,
+          "Model (fc-ml-1.0.0)": 4.21,
+          "inside the range (model)": 80.62,
+          "forecasts": 25696,
+          "Model, same month of 2025": 4.35
+        },
+        "Aug": {
+          "Same weekday last week": 5.18,
+          "Formula (fc-stat-1.0.0)": 5.42,
+          "Model (fc-ml-1.0.0)": 3.77,
+          "inside the range (model)": 82.95,
+          "forecasts": 25344,
+          "Model, same month of 2025": 3.65
+        },
+        "Sep": {
+          "Same weekday last week": 5.2,
+          "Formula (fc-stat-1.0.0)": 5.68,
+          "Model (fc-ml-1.0.0)": 3.66,
+          "inside the range (model)": 82.08,
+          "forecasts": 22176,
+          "Model, same month of 2025": 3.89
+        }
+      },
+      "price": {
+        "DIESEL": {
+          "Jan": 142.89999389648438,
+          "Feb": 141.10000610351562,
+          "Mar": 154.10000610351562,
+          "Apr": 187.3000030517578,
+          "May": 187.60000610351562,
+          "Jun": 178.60000610351562,
+          "Jul": 166.89999389648438,
+          "Aug": 180.89999389648438,
+          "Sep": 188.8000030517578
+        },
+        "P95": {
+          "Jan": 133.6999969482422,
+          "Feb": 131.60000610351562,
+          "Mar": 138.0,
+          "Apr": 155.1999969482422,
+          "May": 157.3000030517578,
+          "Jun": 156.3000030517578,
+          "Jul": 151.60000610351562,
+          "Aug": 160.89999389648438,
+          "Sep": 166.3000030517578
+        }
+      },
+      "why": "MAPE, both fuels together; average price in pence per litre"
+    },
+    {
+      "step": "error by price change",
+      "table": {
+        "less than 1%": {
+          "Same weekday last week": 11.11,
+          "Formula (fc-stat-1.0.0)": 10.56,
+          "Model (fc-ml-1.0.0)": 6.36,
+          "inside the range (model)": 73.0,
+          "forecasts": 35728
+        },
+        "1 to 3%": {
+          "Same weekday last week": 6.88,
+          "Formula (fc-stat-1.0.0)": 7.16,
+          "Model (fc-ml-1.0.0)": 3.93,
+          "inside the range (model)": 81.4,
+          "forecasts": 72688
+        },
+        "3 to 6%": {
+          "Same weekday last week": 5.88,
+          "Formula (fc-stat-1.0.0)": 5.9,
+          "Model (fc-ml-1.0.0)": 4.25,
+          "inside the range (model)": 80.95,
+          "forecasts": 44352
+        },
+        "more than 6%": {
+          "Same weekday last week": 8.75,
+          "Formula (fc-stat-1.0.0)": 7.15,
+          "Model (fc-ml-1.0.0)": 5.25,
+          "inside the range (model)": 78.01,
+          "forecasts": 68992
+        }
+      },
+      "why": "how much the pump price moved in the 28 days before the reference day, up or down"
+    },
+    {
+      "step": "normal and special days",
+      "table": {
+        "Normal days": {
+          "Same weekday last week": 7.29,
+          "Formula (fc-stat-1.0.0)": 6.81,
+          "Model (fc-ml-1.0.0)": 4.7,
+          "inside the range (model)": 78.94,
+          "forecasts": 216330
+        },
+        "Other holidays": {
+          "Same weekday last week": 31.89,
+          "Formula (fc-stat-1.0.0)": 21.06,
+          "Model (fc-ml-1.0.0)": 8.57,
+          "inside the range (model)": 79.02,
+          "forecasts": 3670
+        },
+        "Christmas and New Year": {
+          "Same weekday last week": 37.69,
+          "Formula (fc-stat-1.0.0)": 58.92,
+          "Model (fc-ml-1.0.0)": 8.55,
+          "inside the range (model)": 73.47,
+          "forecasts": 1760
+        }
+      },
+      "why": "Christmas and New Year = 24 Dec to 2 Jan"
+    },
+    {
+      "step": "hardest days",
+      "days": {
+        "Mon 02 Mar 2026": {
+          "Formula (fc-stat-1.0.0)": 25.0,
+          "Model (fc-ml-1.0.0)": 21.9,
+          "average error with its sign": -21.9,
+          "in the calendar": "nothing",
+          "worst regions": "South West 26%, South East 24%",
+          "strongest wind, km/h": 32,
+          "most rain, mm": 4
+        },
+        "Tue 03 Mar 2026": {
+          "Formula (fc-stat-1.0.0)": 24.4,
+          "Model (fc-ml-1.0.0)": 20.8,
+          "average error with its sign": -20.8,
+          "in the calendar": "nothing",
+          "worst regions": "Northern Ireland 29%, South West 25%",
+          "strongest wind, km/h": 17,
+          "most rain, mm": 0
+        },
+        "Sat 04 Apr 2026": {
+          "Formula (fc-stat-1.0.0)": 19.6,
+          "Model (fc-ml-1.0.0)": 19.2,
+          "average error with its sign": 14.6,
+          "in the calendar": "near: Easter Monday, Good Friday",
+          "worst regions": "North East 34%, South West 26%",
+          "strongest wind, km/h": 42,
+          "most rain, mm": 12
+        },
+        "Wed 08 Apr 2026": {
+          "Formula (fc-stat-1.0.0)": 18.0,
+          "Model (fc-ml-1.0.0)": 16.1,
+          "average error with its sign": 15.9,
+          "in the calendar": "near: Easter Monday",
+          "worst regions": "Northern Ireland 26%, Scotland 25%",
+          "strongest wind, km/h": 17,
+          "most rain, mm": 0
+        },
+        "Wed 04 Mar 2026": {
+          "Formula (fc-stat-1.0.0)": 18.0,
+          "Model (fc-ml-1.0.0)": 14.3,
+          "average error with its sign": -14.2,
+          "in the calendar": "nothing",
+          "worst regions": "Northern Ireland 21%, South West 20%",
+          "strongest wind, km/h": 22,
+          "most rain, mm": 1
+        },
+        "Fri 09 Jan 2026": {
+          "Formula (fc-stat-1.0.0)": 15.4,
+          "Model (fc-ml-1.0.0)": 13.5,
+          "average error with its sign": 11.4,
+          "in the calendar": "nothing",
+          "worst regions": "West Midlands 76%, East Midlands 36%",
+          "strongest wind, km/h": 36,
+          "most rain, mm": 15
+        },
+        "Thu 09 Apr 2026": {
+          "Formula (fc-stat-1.0.0)": 13.5,
+          "Model (fc-ml-1.0.0)": 12.8,
+          "average error with its sign": 12.5,
+          "in the calendar": "near: Easter Monday",
+          "worst regions": "Scotland 23%, Northern Ireland 19%",
+          "strongest wind, km/h": 32,
+          "most rain, mm": 6
+        },
+        "Sun 22 Mar 2026": {
+          "Formula (fc-stat-1.0.0)": 5.3,
+          "Model (fc-ml-1.0.0)": 12.4,
+          "average error with its sign": -12.1,
+          "in the calendar": "nothing",
+          "worst regions": "South West 17%, North West 17%",
+          "strongest wind, km/h": 19,
+          "most rain, mm": 0
+        },
+        "Mon 06 Apr 2026": {
+          "Formula (fc-stat-1.0.0)": 24.9,
+          "Model (fc-ml-1.0.0)": 11.7,
+          "average error with its sign": 7.7,
+          "in the calendar": "Easter Monday (England, Northern Ireland, Wales)",
+          "worst regions": "Northern Ireland 23%, Scotland 22%",
+          "strongest wind, km/h": 31,
+          "most rain, mm": 0
+        },
+        "Sat 11 Apr 2026": {
+          "Formula (fc-stat-1.0.0)": 7.2,
+          "Model (fc-ml-1.0.0)": 11.3,
+          "average error with its sign": 10.8,
+          "in the calendar": "nothing",
+          "worst regions": "Scotland 19%, North East 16%",
+          "strongest wind, km/h": 33,
+          "most rain, mm": 8
+        },
+        "Thu 01 Jan 2026": {
+          "Formula (fc-stat-1.0.0)": 99.8,
+          "Model (fc-ml-1.0.0)": 10.8,
+          "average error with its sign": -7.0,
+          "in the calendar": "New Year’s Day (England, Northern Ireland, Scotland, Wales); Christmas and New Year",
+          "worst regions": "Scotland 17%, Northern Ireland 16%",
+          "strongest wind, km/h": 31,
+          "most rain, mm": 2
+        },
+        "Sun 05 Apr 2026": {
+          "Formula (fc-stat-1.0.0)": 30.9,
+          "Model (fc-ml-1.0.0)": 10.5,
+          "average error with its sign": 5.6,
+          "in the calendar": "near: Easter Monday, Good Friday",
+          "worst regions": "Northern Ireland 18%, North East 14%",
+          "strongest wind, km/h": 50,
+          "most rain, mm": 3
+        }
+      },
+      "why": "the 12 days with the highest MAPE of the model"
+    },
+    {
+      "step": "binomial check",
+      "table": {
+        "Model (fc-ml-1.0.0)": {
+          "days per series": 270,
+          "series": 352,
+          "middle share inside, %": 80.74074074074075,
+          "lowest": 56.666666666666664,
+          "highest": 91.48148148148148,
+          "spread of the 352 shares (points)": 6.693716801711645,
+          "spread that luck alone gives": 2.434322477800738,
+          "believable (p of 0.05 or more), % of the series": 55.39772727272727,
+          "too few inside, % of the series": 21.875,
+          "too many inside, % of the series": 22.727272727272727
+        },
+        "Formula (fc-stat-1.0.0)": {
+          "days per series": 270,
+          "series": 352,
+          "middle share inside, %": 75.18518518518519,
+          "lowest": 62.96296296296296,
+          "highest": 83.33333333333334,
+          "spread of the 352 shares (points)": 3.4310652937765993,
+          "spread that luck alone gives": 2.434322477800738,
+          "believable (p of 0.05 or more), % of the series": 53.69318181818182,
+          "too few inside, % of the series": 46.30681818181818,
+          "too many inside, % of the series": 0.0
+        }
+      },
+      "why": "one forecast per day, one number per series; a guide, not a proof"
+    },
+    {
+      "step": "busy days",
+      "really_busy_share": 12.522546897546896,
+      "busy_days": 11861,
+      "all_days": 95040,
+      "scores": {
+        "Same weekday last week": {
+          "busy, and said busy": 8348,
+          "not busy, but said busy": 10089,
+          "busy, but not said": 19422,
+          "not busy, and not said": 183901,
+          "precision": 45.279,
+          "recall": 30.061,
+          "F1": 36.133
+        },
+        "Formula (fc-stat-1.0.0)": {
+          "busy, and said busy": 5041,
+          "not busy, but said busy": 1815,
+          "busy, but not said": 22729,
+          "not busy, and not said": 192175,
+          "precision": 73.527,
+          "recall": 18.153,
+          "F1": 29.117
+        },
+        "Model (fc-ml-1.0.0)": {
+          "busy, and said busy": 11525,
+          "not busy, but said busy": 2545,
+          "busy, but not said": 16245,
+          "not busy, and not said": 191445,
+          "precision": 81.912,
+          "recall": 41.502,
+          "F1": 55.091
+        },
+        "Model, HIGH value": {
+          "busy, and said busy": 21978,
+          "not busy, but said busy": 37519,
+          "busy, but not said": 5792,
+          "not busy, and not said": 156471,
+          "precision": 36.94,
+          "recall": 79.143,
+          "F1": 50.37
+        }
+      },
+      "why": "more than 10% above the average of the same weekday in the 4 weeks before"
+    },
+    {
+      "step": "temperature unknown",
+      "errors": {
+        "real temperature": {
+          "both": {
+            "MAPE": 4.793037,
+            "MAE": 332.020562,
+            "RMSE": 502.751556,
+            "R2": 0.955781,
+            "bias": -0.146518,
+            "inside the range": 78.902,
+            "width of the range": 13.767
+          },
+          "petrol": {
+            "MAPE": 4.938423,
+            "MAE": 342.088314,
+            "RMSE": 518.855858,
+            "R2": 0.932016,
+            "bias": -0.055897,
+            "inside the range": 79.205,
+            "width of the range": 14.299
+          },
+          "diesel": {
+            "MAPE": 4.647651,
+            "MAE": 321.952811,
+            "RMSE": 486.114033,
+            "R2": 0.968309,
+            "bias": -0.234965,
+            "inside the range": 78.598,
+            "width of the range": 13.234
+          }
+        },
+        "temperature unknown": {
+          "both": {
+            "MAPE": 4.856119,
+            "MAE": 337.238891,
+            "RMSE": 508.595631,
+            "R2": 0.954747,
+            "bias": -0.197077,
+            "inside the range": 77.934,
+            "width of the range": 13.731
+          },
+          "petrol": {
+            "MAPE": 5.024079,
+            "MAE": 348.928397,
+            "RMSE": 525.797305,
+            "R2": 0.930185,
+            "bias": -0.123077,
+            "inside the range": 77.853,
+            "width of the range": 14.251
+          },
+          "diesel": {
+            "MAPE": 4.68816,
+            "MAE": 325.549385,
+            "RMSE": 490.791429,
+            "R2": 0.967696,
+            "bias": -0.269303,
+            "inside the range": 78.015,
+            "width of the range": 13.212
+          }
+        }
+      },
+      "points_lost": {
+        "both": 0.06308199999999964,
+        "petrol": 0.08565600000000018,
+        "diesel": 0.04050900000000013
+      },
+      "why": "the average of the last 7 days instead of the temperature of the target day"
+    },
+    {
+      "step": "safety rule",
+      "mape": {
+        "all days": {
+          "formula": 7.454832,
+          "model": 4.793037,
+          "safety rule": 4.816211,
+          "formula used, %": 1.516504329004329
+        },
+        "after the first 56 days": {
+          "formula": 6.660284,
+          "model": 4.812165,
+          "safety rule": 4.84196,
+          "formula used, %": 1.949791280148423
+        }
+      },
+      "where_the_formula_was_used": {
+        "model": 6.281,
+        "formula": 7.809
+      },
+      "series_that_used_it": 75,
+      "why": "the formula only where the model was worse over the last 56 known days"
+    },
+    {
+      "step": "confidence of the formula",
+      "table": {
+        "under 70": {
+          "MAPE": 10.48,
+          "inside the range": 88.47,
+          "forecasts": 3182
+        },
+        "70-74": {
+          "MAPE": 8.43,
+          "inside the range": 86.92,
+          "forecasts": 21141
+        },
+        "75-79": {
+          "MAPE": 8.08,
+          "inside the range": 79.37,
+          "forecasts": 60425
+        },
+        "80-84": {
+          "MAPE": 7.66,
+          "inside the range": 73.8,
+          "forecasts": 73738
+        },
+        "85-89": {
+          "MAPE": 6.41,
+          "inside the range": 70.1,
+          "forecasts": 51372
+        },
+        "90 or more": {
+          "MAPE": 5.01,
+          "inside the range": 64.25,
+          "forecasts": 11902
+        }
+      },
+      "correlation_of_rows": -0.11629629623665787,
+      "correlation_of_series": -0.7732546553975084,
+      "coverage": 75.40764790764791,
+      "why": "rank correlation: -1 = the lower the confidence, the higher the error"
+    }
+  ],
+  "other_places": [
+    {
+      "step": "regions never seen",
+      "groups": {
+        "A": [
+          "London",
+          "West Midlands",
+          "Wales",
+          "Yorkshire and The Humber"
+        ],
+        "B": [
+          "South East",
+          "East",
+          "East Midlands",
+          "Northern Ireland"
+        ],
+        "C": [
+          "Scotland",
+          "North West",
+          "South West",
+          "North East"
+        ]
+      },
+      "errors": {
+        "The model knows the region": {
+          "both": {
+            "MAPE": 4.793037,
+            "MAE": 332.020562,
+            "RMSE": 502.751556,
+            "R2": 0.955781,
+            "bias": -0.146518,
+            "inside the range": 78.902,
+            "width of the range": 13.767
+          },
+          "petrol": {
+            "MAPE": 4.938423,
+            "MAE": 342.088314,
+            "RMSE": 518.855858,
+            "R2": 0.932016,
+            "bias": -0.055897,
+            "inside the range": 79.205,
+            "width of the range": 14.299
+          },
+          "diesel": {
+            "MAPE": 4.647651,
+            "MAE": 321.952811,
+            "RMSE": 486.114033,
+            "R2": 0.968309,
+            "bias": -0.234965,
+            "inside the range": 78.598,
+            "width of the range": 13.234
+          }
+        },
+        "It has never seen the region": {
+          "both": {
+            "MAPE": 4.878674,
+            "MAE": 337.73327,
+            "RMSE": 511.207134,
+            "R2": 0.954281,
+            "bias": -0.12255,
+            "inside the range": 77.577,
+            "width of the range": 13.624
+          },
+          "petrol": {
+            "MAPE": 5.033248,
+            "MAE": 348.814684,
+            "RMSE": 527.328406,
+            "R2": 0.929778,
+            "bias": -0.003878,
+            "inside the range": 77.798,
+            "width of the range": 14.186
+          },
+          "diesel": {
+            "MAPE": 4.724101,
+            "MAE": 326.651856,
+            "RMSE": 494.560633,
+            "R2": 0.967198,
+            "bias": -0.238377,
+            "inside the range": 77.357,
+            "width of the range": 13.062
+          }
+        }
+      },
+      "why": "3 groups of 4 regions, each one left out of the training"
+    },
+    {
+      "step": "each region",
+      "table": {
+        "Yorkshire and The Humber": {
+          "The model knows the region": 3.97,
+          "It has never seen the region": 3.96,
+          "difference": -0.01
+        },
+        "South East": {
+          "The model knows the region": 4.13,
+          "It has never seen the region": 4.23,
+          "difference": 0.11
+        },
+        "East": {
+          "The model knows the region": 4.16,
+          "It has never seen the region": 4.25,
+          "difference": 0.09
+        },
+        "East Midlands": {
+          "The model knows the region": 4.18,
+          "It has never seen the region": 4.25,
+          "difference": 0.06
+        },
+        "North West": {
+          "The model knows the region": 4.28,
+          "It has never seen the region": 4.32,
+          "difference": 0.04
+        },
+        "South West": {
+          "The model knows the region": 4.38,
+          "It has never seen the region": 4.42,
+          "difference": 0.04
+        },
+        "West Midlands": {
+          "The model knows the region": 4.43,
+          "It has never seen the region": 4.42,
+          "difference": -0.01
+        },
+        "North East": {
+          "The model knows the region": 4.46,
+          "It has never seen the region": 4.47,
+          "difference": 0.01
+        },
+        "Wales": {
+          "The model knows the region": 4.98,
+          "It has never seen the region": 4.95,
+          "difference": -0.03
+        },
+        "Scotland": {
+          "The model knows the region": 5.29,
+          "It has never seen the region": 5.47,
+          "difference": 0.18
+        },
+        "London": {
+          "The model knows the region": 5.47,
+          "It has never seen the region": 5.7,
+          "difference": 0.23
+        },
+        "Northern Ireland": {
+          "The model knows the region": 8.08,
+          "It has never seen the region": 8.23,
+          "difference": 0.15
+        }
+      },
+      "why": "MAPE, both fuels together"
+    },
+    {
+      "step": "Ecuador",
+      "rows_in": 162924,
+      "rows_out": 28196,
+      "learn": [
+        "2013-01-01",
+        "2016-12-31"
+      ],
+      "test": [
+        "2017-01-01",
+        "2017-08-15"
+      ],
+      "errors": {
+        "Same weekday last week": {
+          "MAPE": 16.665211,
+          "R2": 0.854009,
+          "bias": 1.087407
+        },
+        "UK model as it is": {
+          "MAPE": 17.043935,
+          "R2": 0.863313,
+          "bias": 3.194602,
+          "inside the range": 54.56802383316782,
+          "width of the range": 27.490912012520756
+        },
+        "Learned from Ecuador only": {
+          "MAPE": 10.6466,
+          "R2": 0.942975,
+          "bias": 0.376374,
+          "inside the range": 75.35466023549439,
+          "width of the range": 29.074464111920427
+        },
+        "Learned from UK + Ecuador": {
+          "MAPE": 10.93609,
+          "R2": 0.937723,
+          "bias": 0.035194,
+          "inside the range": 80.40147538657966,
+          "width of the range": 33.849107241269124
+        }
+      },
+      "why": "54 shops, not fuel; closed days left out; totals only"
+    },
+    {
+      "step": "mix on UK fuel",
+      "decided_on": {
+        "UK alone": {
+          "both": {
+            "MAPE": 4.420258,
+            "MAE": 294.016399,
+            "RMSE": 425.545945,
+            "R2": 0.96937,
+            "bias": -0.091396
+          },
+          "petrol": {
+            "MAPE": 4.613051,
+            "MAE": 301.263146,
+            "RMSE": 432.685107,
+            "R2": 0.95288,
+            "bias": -0.028339
+          },
+          "diesel": {
+            "MAPE": 4.227465,
+            "MAE": 286.769652,
+            "RMSE": 418.284953,
+            "R2": 0.977337,
+            "bias": -0.15023
+          }
+        },
+        "UK + Ecuador": {
+          "both": {
+            "MAPE": 4.458645,
+            "MAE": 294.953793,
+            "RMSE": 427.064278,
+            "R2": 0.969151,
+            "bias": 0.012243
+          },
+          "petrol": {
+            "MAPE": 4.624545,
+            "MAE": 300.582387,
+            "RMSE": 429.969465,
+            "R2": 0.95347,
+            "bias": 0.061368
+          },
+          "diesel": {
+            "MAPE": 4.292746,
+            "MAE": 289.325199,
+            "RMSE": 424.139192,
+            "R2": 0.976699,
+            "bias": -0.033592
+          }
+        }
+      },
+      "points_won": -0.03838700000000017,
+      "helps": false,
+      "test": {
+        "UK alone": {
+          "both": {
+            "MAPE": 4.793037,
+            "MAE": 332.020562,
+            "RMSE": 502.751556,
+            "R2": 0.955781,
+            "bias": -0.146518
+          },
+          "petrol": {
+            "MAPE": 4.938423,
+            "MAE": 342.088314,
+            "RMSE": 518.855858,
+            "R2": 0.932016,
+            "bias": -0.055897
+          },
+          "diesel": {
+            "MAPE": 4.647651,
+            "MAE": 321.952811,
+            "RMSE": 486.114033,
+            "R2": 0.968309,
+            "bias": -0.234965
+          }
+        },
+        "UK + Ecuador": {
+          "both": {
+            "MAPE": 4.830856,
+            "MAE": 334.808275,
+            "RMSE": 505.234925,
+            "R2": 0.955343,
+            "bias": -0.161586
+          },
+          "petrol": {
+            "MAPE": 4.991888,
+            "MAE": 346.174945,
+            "RMSE": 522.523024,
+            "R2": 0.931052,
+            "bias": -0.083717
+          },
+          "diesel": {
+            "MAPE": 4.669824,
+            "MAE": 323.441604,
+            "RMSE": 487.333919,
+            "R2": 0.968149,
+            "bias": -0.237589
+          }
+        }
+      },
+      "why": "decided on 2025: the mix helps only if it wins at least 0.05 points"
+    }
+  ]
+}

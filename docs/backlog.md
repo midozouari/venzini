@@ -166,6 +166,12 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Open for Phase 9 (P5-T2, P5-T4).** The season factor misses the change of month: fc-stat-1.0.0 divides by the reference month's index (Eq. 3), while the weekday baseline comes from the last 4 weeks. On 02 Nov 2026 the baseline is almost all October sales but the week is forecast with no seasonal change, so a −11% November is not applied. Version D of the backtest (denominator from the months of the baseline days, `docs/forecast-backtest.md`) measured this: MAPE 8.4% against 8.5%, yearly bias −1.5% against −0.7%. Not shipped; recheck with the trained model.
 
+**Measured on real data (P9-T4, Entry 147): no change to the formula.** On UK fuel sales, 1 Jan to 27 Sep 2026, version D has a MAPE of 7.30% against 7.45% and a bias of −2.6% against −3.1%; on the same months of 2025, 6.77% against 6.74%. The gain is small and not stable. The trained model `fc-ml-1.0.0` has 4.79% and a bias of −0.2%, so the season question goes away when it is switched on.
+
+**Measured on real data (P9-T4, Entry 147): the confidence and the band of fc-stat-1.0.0.** The confidence is honest between series (error 10.5% under 70, 5.0% at 90 or more; rank correlation −0.77), but it says little about single days (−0.12). The band holds 75.4% of the real sales instead of 80%, and only 64% where the confidence is 90 or more: too narrow when the formula is very sure. Measured only.
+
+**Open for the engine of P9-T5 and later (P9-T4).** (1) The range of `fc-ml-1.0.0` holds 78.9% on average, but only 55% of the 352 series are believable for 80%: one widening for all is too narrow for difficult stations and too wide for easy ones. (2) The safety rule (formula when the model was worse over the last 56 known days) cost 0.03 points and did not help on 2026: decide if it is still wanted as an insurance.
+
 **Open for P8-T9, Ponytail pass (P5-T2, P5-T3).** The forecast parameters (`StatParams` in `apps/api/src/forecast/engine/stat/fc-stat.params.ts`) have switches that only the backtest uses:
 
 - `holiday.mode: 'fixed'` with `holiday.excludeFromBaseline: false`: version B, the plain SDD formula.

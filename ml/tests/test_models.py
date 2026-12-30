@@ -46,11 +46,11 @@ def test_periods_do_not_share_a_day():
         assert first - last == pd.Timedelta(days=1)
 
 
-def test_nobody_opened_the_final_test():
-    """Task P9-T3 may not use it. P9-T4 opens it once, and changes this test."""
+def test_only_the_final_test_opens_2026():
+    """P9-T4 opened it once. The code that trains and chooses the model still may not use it."""
     files = [*ML.glob("src/*.py"), *ML.glob("notebooks/0[34]*.ipynb")]
-    users = [f.name for f in files if f.name != "split.py" and re.search(r"final_test|PUBLIC_UK_FILE", f.read_text("utf-8"))]
-    assert set(users) <= {"build.py"}
+    users = {f.name for f in files if re.search(r"final_test|PUBLIC_UK_FILE", f.read_text("utf-8"))}
+    assert users <= {"split.py", "build.py", "final_test.py", "formula.py"}
     assert list(PERIODS)[-1] == "final_test"
 
 

@@ -123,7 +123,7 @@ def error_by_days_ahead(model, reference):
     _finish(fig, "22_days_ahead", "Error by days ahead, 2025")
 
 
-def one_area(days, title):
+def one_area(days, title, file="23_one_area"):
     """Real sales, forecast and range of one area, day by day."""
     fig, axes = plt.subplots(2, 1, figsize=(12, 6.4), sharex=True)
     for ax, (fuel, (name, color)) in zip(axes, FUELS.items()):
@@ -136,4 +136,4 @@ def one_area(days, title):
         ax.set_ylim(0)
         _litres(ax)
         ax.legend(ncol=3, loc="lower right", bbox_to_anchor=(1, 1))
-    _finish(fig, "23_one_area", title)
+    _finish(fig, file, title)

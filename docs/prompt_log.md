@@ -5060,3 +5060,75 @@ Entry 146 – Phase 9: area types, and the forecast models trained and compared 
   ```
 
 * How I verified it (tests, manual trace, diff): 26 Python tests, among them: changing the sales, stock, deliveries, prices and traffic after the reference day changes no input; 2026 is refused unless asked by name; the saved files give the 200 reference cases. Both notebooks run from start to end after their results were deleted; the three models and the reference cases were identical, byte for byte, in the repeated runs. A strange peak in the error by days ahead was found and traced to the choice of one reference day in three; measured again on every day. pnpm lint, format:check and typecheck. gitleaks before each commit. The full app suites run on GitHub.
+
+
+Entry 147 – Phase 9: the final test of the model on 2026, and on other places (P9-T4)
+
+* Prompt (exact):
+
+  ```text
+  Phase 9, task P9-T4: the final test of the model fc-ml-1.0.0, in Python notebooks. Direct build: the design is decided below, no plan to approve. Follow rule 6 of CLAUDE.md and read only the files you need: ml/README.md, ml/models/MODEL-CARD.md, ml/src/split.py, features.py, models.py, saved_model.py, and the statistical engine in apps/api/src/forecast/engine. No change to product code: in apps/, only one new script under apps/api/test/backtest is allowed.
+
+  BEFORE YOU START
+  - PR 39 is merged (16f41cc). Check that main is clean, up to date and green. If not, stop and tell me. Do not touch the Dependabot pull requests.
+  - Create the branch phase-9-test.
+  - Log this prompt as the next entry of docs/prompt_log.md, normally 147 (append only).
+
+  THE MOST IMPORTANT RULE: 2026 IS OPENED ONCE
+  - Write and try all the code on 2025 first, with the model trained until 31 Dec 2024 (rehearsal). All the rules and thresholds below are fixed now, before anybody sees 2026.
+  - Commit the finished code BEFORE you open 2026, so the history of git proves the order. Then open it once.
+  - After that, change nothing in the model, its inputs, its settings, its range or the thresholds. If you find a real mistake in the code, repair it, run again, and say it clearly in the notebook and in the report.
+  - Whatever the result is, we report it, also if it is bad.
+
+  NOTEBOOK 5: ml/notebooks/05_final_test.ipynb, target days 1 Jan to 27 Sep 2026
+  1. Four forecasts on exactly the same rows (one reference day in three, 1 to 7 days ahead, 352 series):
+     a. same weekday last week;
+     b. Venzini's formula, fc-stat-1.0.0;
+     c. the saved model fc-ml-1.0.0;
+     d. the formula with the season of version D (denominator baseline_days), measured only, because of the open item in docs/backlog.md.
+     For b and d, run the REAL TypeScript engine (statisticalForecast), never a copy in Python: one script apps/api/test/backtest/run-formula-on-uk.ts reads the exported data and writes its forecasts, with the band and the confidence. Give it what Venzini would give: 393 days of sales, the bank holidays of the nation, temperature and condition of the target days, no events. Save its results as a small Parquet file in ml/results, so the notebook runs without Node.
+  2. Metrics, for petrol, diesel and both: MAPE, MAE, RMSE, R2, bias, coverage of the 80% range and its average width.
+  3. Error analysis: by days ahead, weekday, month, region, type of area; histogram of the errors; the hardest days with their reason; normal days and special days (holidays, Christmas and New Year) apart. The pump price moved a lot in spring and autumn 2026: did the error grow in those months?
+  4. Binomial check: is the number of days inside the range believable for 80%? The days and the areas are not independent, so use one number per series, and say that it is a guide and not a proof.
+  5. Busy days, a yes/no question. Busy = sales more than 10% above the average of the same weekday in the 4 weeks before. For a, b and c: confusion matrix, precision, recall, F1, and how many days were really busy. Also for the model, with its HIGH value instead of its middle value.
+  6. Weather: the test uses the real temperature. Do it again with the temperature unknown (the average of the last 7 days instead). How much is lost?
+  7. The safety rule planned for Venzini: for each series and each reference day, use the model only if its error over the last 56 known days is lower than or equal to the formula's error; in the first 56 days use the model. Give the error of this mix, and how often the formula was used.
+  8. The confidence of the formula on real data: is the error really higher when its confidence is lower? Coverage of its band. Backlog item, measured only.
+
+  NOTEBOOK 6: ml/notebooks/06_other_places.ipynb
+  1. Regions never seen: three groups of 4 regions (fix them before, mixed in size). For each group, train again with the same settings until 31 Dec 2025 WITHOUT these regions, then test on them in 2026. Compare with the saved model on the same rows.
+  2. Another country, Ecuador (Favorita), normalized the same way, one row per shop and day, closed days left out, temperature empty, its own holidays. Test period: 1 Jan to 15 Aug 2017. Compare: same weekday last week; the UK model as it is; a model trained on Ecuador only, until the end of 2016; a model trained on UK + Ecuador, until the end of 2016 for Ecuador.
+  3. The mix on UK fuel: UK alone against UK + Ecuador. Decide on 2025 (training until 31 Dec 2024), with this rule: the mix helps only if it wins at least 0.05 points. Then show the 2026 numbers for both. The saved model does not change in any case.
+  4. What we may say: "designed to adapt to another place, tested on unseen regions and on the shops of another country". Not "it works everywhere": Ecuador is not fuel.
+
+  SAVE
+  - Charts as PNG in ml/results/charts, numbers in ml/results/test-steps.json. Same style as before, one simple sentence under each chart. At least: the four forecasts compared; real sales against the forecast with its range, for one area chosen by its middle error; histogram of the errors; error by month, by region and by type of area; confusion matrix; precision, recall and F1; unseen regions; Ecuador.
+  - Notebooks committed with their outputs, simple English, every technical word explained the first time. Never a row of Favorita, only totals and charts.
+  - Update the model card (its real error on 2026, and its limits), ml/README.md, and the open items of docs/backlog.md that this task answers.
+
+  CHECKS
+  - Python tests for the new rules: the busy day never uses the target day or later, the safety rule uses only errors already known on the reference day, the unseen regions are really absent from the training.
+  - Run both notebooks once from start to end, the Python tests, then pnpm lint, pnpm format:check and pnpm typecheck. No full app test suite on the computer: GitHub runs it.
+  - Stuck on one point for 30 minutes: tell me on my phone and go on with the rest.
+  - gitleaks before EACH commit. No AI attribution in commits or in the pull request.
+  - Push, open a pull request and watch CI until it is green, or show me the error. DO NOT merge: I paste your report, it is reviewed, then I send "merge".
+
+  REPORT, short: the table of the four forecasts on 2026, where the model is weak, the coverage and the binomial check, the busy days, the loss without the real weather, the safety rule, the unseen regions, Ecuador and the mix, the commit made before 2026 was opened, any run after the opening, what is unfinished, and whether I can turn off the computer.
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): notebooks 5 and 6, a script that runs the real TypeScript formula on the UK data, 11 charts. On 2026, opened once: the model 4.8% of error, the formula 7.5%, "same weekday last week" 7.9%; weak in the fuel rush of March and April and in Northern Ireland; the range holds 78.9% on average but not in each area. Unseen regions 4.9%; in Ecuador the UK model as it is does not work (17.0%), the same recipe trained there does (10.6%).
+* What I accepted / rejected / changed: accepted as it is: merged. Second message (exact):
+
+  ```text
+  merge
+
+  Merge PR 40 the same way as PR 39, only if all its checks are green. Then:
+  1. Wait for the checks of main and tell me if they are green.
+  2. Delete the branch phase-9-test, on GitHub and on the laptop.
+  3. Read the open Dependabot alert on main, but do not fix it and do not touch any Dependabot PR. Tell me: the package, the severity, if the running app uses it or only the development tools, and which version fixes it.
+
+  Do not start P9-T5. Give me the merge commit and the answers in a few lines.
+  ```
+
+* How I verified it (tests, manual trace, diff): everything was tried on 2025 first and committed before the opening (c0b6a0d); after it, only comments, documents and results changed, no code, and no second run. 35 Python tests: the busy day never uses the target day or later, the safety rule uses only errors already known (also compared with a slow version), the unseen regions are absent from the training. Trained again until 31 Dec 2025, the middle model gives exactly the saved answers. pnpm lint, format:check and typecheck. gitleaks before each commit. The app suites run on GitHub.
