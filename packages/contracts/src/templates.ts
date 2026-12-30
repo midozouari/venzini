@@ -1,6 +1,6 @@
 // Fixed explanation sentences with typed blanks (ALG-08, D-11). No text is generated.
 
-export const TEMPLATE_CATALOG_VERSION = 'tpl-1.7.0';
+export const TEMPLATE_CATALOG_VERSION = 'tpl-1.8.0';
 
 export const TEMPLATES = {
   'TPL-FC-01': 'Recent {fuel} sales average {litres} per day on {weekday}s.',
@@ -40,6 +40,19 @@ export const TEMPLATES = {
   'TPL-FC-28': '{event} on {date} is not expected to change demand.',
   'TPL-FC-29': '{holiday} on {date}: past holidays show no clear change in demand.',
   'TPL-FC-30': 'This tank is empty: no fuel is left at {station}.',
+  // tpl-1.8.0 (P9-T5): the factors of the trained model. It knows the temperature but not the rain, and the
+  // time of the year but no monthly index, so the sentences of the formula would be false for it.
+  'TPL-FC-31':
+    'The time of the year {raises_lowers} the forecast by {pct}, compared with the average of the year.',
+  'TPL-FC-32': 'The time of the year does not change the forecast this week.',
+  'TPL-FC-33': 'A temperature of {temp} °C on {date} {raises_lowers} the forecast by {pct}.',
+  'TPL-FC-34':
+    'A temperature of {temp} °C on {date} {raises_lowers} the forecast by {pct}; weather is missing for {days} of 7 days.',
+  'TPL-FC-35': 'The temperature does not change the forecast this week.',
+  'TPL-FC-36': 'The temperature is not used: weather is missing for some of the last 28 days.',
+  'TPL-FC-37': '{holiday} on {date} does not change the forecast.',
+  'TPL-FC-38':
+    'No public holidays this week; a holiday close to it {raises_lowers} the forecast by {pct}.',
   'TPL-RISK-H':
     '{station} is high risk: current {fuel} stock covers {hours} hours of forecast demand.',
   // tpl-1.3.0 (P5-T6): TPL-RISK-H stays true for every time to stockout. {hours} is whole hours rounded

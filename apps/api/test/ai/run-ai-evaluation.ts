@@ -2,9 +2,9 @@
 // gates, then without a gate per fuel, per region, the 5 worst series and the same evaluation with no
 // weather; TC-AI-01b per series. The numbers go into docs/ai-evaluation.md by hand.
 import type { ForecastInput, ForecastResult } from '../../src/forecast/engine/forecast-engine';
-import { inputFor, loadSampleData, type SampleData } from '../backtest/forecast-backtest';
+import { loadSampleData, type SampleData } from '../backtest/forecast-backtest';
 import {
-  boundEngineClass,
+  boundEngine,
   brokenGates,
   evaluate,
   gapDays,
@@ -15,6 +15,7 @@ import {
   withoutWeather,
   type Scores,
 } from './forecast-evaluation';
+import { productionInput } from './production-input';
 
 const f1 = (n: number) => n.toFixed(1);
 const signed = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(1)}`;
@@ -26,7 +27,7 @@ const HEAD = [
 ];
 
 const data = loadSampleData();
-const engine = new (boundEngineClass())();
+const engine = boundEngine();
 
 /** Every series forecast at 02 Nov 2026 from `from`, its input changed by `adapt`. */
 async function at02Nov(
@@ -36,7 +37,7 @@ async function at02Nov(
   const out = new Map<string, ForecastResult>();
   for (const s of data.stations)
     for (const fuel of data.fuels) {
-      const input = inputFor(from, s.id, fuel, from.referenceDate, engine.historyDays);
+      const input = productionInput(from, s.id, fuel, from.referenceDate, engine);
       if (input) out.set(`${s.id} ${fuel}`, await engine.forecast(adapt(input)));
     }
   return out;

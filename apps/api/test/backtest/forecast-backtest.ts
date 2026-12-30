@@ -6,6 +6,7 @@ import { type LocalEvent, type WeatherDay } from '@venzini/contracts';
 import { buildDataset } from '@venzini/sample-data/dataset';
 import type { CalendarEntry, SalesDay } from '../../src/data/data.types';
 import type {
+  DeliveryDay,
   ForecastInput,
   SimilarStationSales,
   UncertainReason as EngineReason,
@@ -49,6 +50,8 @@ export interface SampleData {
   weather: Map<string, { temp_c: number; condition: 'sunny' | 'cloudy' | 'rain' }>;
   events: Map<string, LocalEvent[]>;
   calendar: Map<string, CalendarEntry[]>;
+  /** Approved deliveries of decided plans, in date order (as ForecastRepository.deliveries). */
+  deliveries: Map<string, DeliveryDay[]>;
 }
 
 const key = (a: string, b: string) => `${a}|${b}`;
@@ -77,9 +80,36 @@ export function loadSampleData(
     weather: new Map(),
     events: new Map(),
     calendar: new Map(),
+    deliveries: deliveriesOf(dataset),
   };
   for (const row of dataset.external_factor) addFactor(data, row);
   return data;
+}
+
+/** The final litres of approved stops of decided plans whose trip was not cancelled, by tank and day. */
+function deliveriesOf(d: ReturnType<typeof buildDataset>['dataset']): Map<string, DeliveryDay[]> {
+  const plans = new Map(d.plan.map((p) => [p.plan_id, p]));
+  const cancelled = new Set(
+    d.route.filter((r) => r.trip_status === 'cancelled').map((r) => `${r.plan_id}|${r.route_id}`),
+  );
+  const stops = new Map(d.stop.map((s) => [s.stop_id, s]));
+  const days = new Map<string, Map<string, number>>();
+  for (const q of d.stop_quantity) {
+    const stop = stops.get(q.stop_id)!;
+    const plan = plans.get(stop.plan_id)!;
+    if (plan.status !== 'decided' || stop.decision_status !== 'approved') continue;
+    if (cancelled.has(`${stop.plan_id}|${stop.route_id}`)) continue;
+    const k = key(stop.station_id, q.fuel_type_id);
+    const list = days.get(k) ?? new Map<string, number>();
+    list.set(plan.delivery_day, (list.get(plan.delivery_day) ?? 0) + q.final_l);
+    days.set(k, list);
+  }
+  return new Map(
+    [...days].map(([k, list]) => [
+      k,
+      [...list].sort(([a], [b]) => a.localeCompare(b)).map(([date, litres]) => ({ date, litres })),
+    ]),
+  );
 }
 
 function addFactor(
@@ -106,9 +136,9 @@ const between = <T extends { date: string }>(list: readonly T[], from: string, t
 
 /**
  * A ForecastInput built from the sample data for one reference date: only the sales up to `ref`, over the
- * `historyDays` the engine reads (TC-AI-01 passes the bound engine's). The API builds its input with
- * `buildInput` (src/forecast/forecast-input.ts); the two differ in form only (similar stations always
- * here, no deliveries) and give the same fc-stat-1.0.0 forecast (test/api/forecast-input-parity.e2e-spec.ts).
+ * `historyDays` the formula reads. The API builds its input with `buildInput` (src/forecast/forecast-input.ts);
+ * the two differ in form only (similar stations always here, no deliveries) and give the same fc-stat-1.0.0
+ * forecast (test/api/forecast-input-parity.e2e-spec.ts). TC-AI-01 uses productionInput (test/ai) instead.
  */
 export function inputFor(
   data: SampleData,
@@ -147,6 +177,8 @@ export function inputFor(
     weather,
     events: between(data.events.get(station.region) ?? [], addDays(ref, 1), last),
     calendar: between(data.calendar.get(station.region) ?? [], from, last),
+    pastWeather: [],
+    pastEvents: [],
     pastDeliveries: [],
   };
 }

@@ -1,4 +1,4 @@
-// The Phase 5 ForecastEngine (MOD-FC, SDD 5.9.1 and 5.9.2): fc-stat-1.0.0 = the ALG-01 demand forecast
+// The Phase 5 ForecastEngine (MOD-FC, SDD 5.9.1 and 5.9.2), "the formula": fc-stat-1.0.0 = the ALG-01 demand forecast
 // (demand.ts) with the ALG-02 confidence, band and uncertain flag (confidence.ts). Pure: no NestJS here;
 // ForecastModule binds it to FORECAST_ENGINE. Same input, same output (NFR-13).
 import type {
@@ -131,7 +131,10 @@ function dailyVariation(
 
 export class StatisticalForecastEngine implements ForecastEngine {
   readonly modelVersion = FC_STAT_1_0_0.version;
+  readonly resultVersions = [FC_STAT_1_0_0.version];
   readonly historyDays = FC_STAT_1_0_0.historyDays;
+  readonly pastFactorDays = 0;
+  readonly calendarDaysAhead = 0;
 
   forecast(input: ForecastInput): Promise<ForecastResult> {
     // A thrown NoUsableSalesError becomes a rejected promise.

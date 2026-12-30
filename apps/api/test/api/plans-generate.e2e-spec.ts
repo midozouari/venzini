@@ -173,11 +173,11 @@ describe('API-11 on SC-01 (03 Nov 2026)', () => {
       {
         data_version: expect.stringMatching(/^dv-[0-9a-f]{32}$/) as string,
         model_versions: {
-          forecast: 'fc-stat-1.0.0',
+          forecast: 'fc-auto-1.0.0',
           risk: 'alg03-1.0.0',
           routing: 'alg04-1.1.0',
           cost: 'alg05-1.0.0',
-          templates: 'tpl-1.7.0',
+          templates: 'tpl-1.8.0',
         },
         login: 'sara.m',
       },

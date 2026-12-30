@@ -10,7 +10,7 @@ import { addDays } from '../../src/forecast/engine/stat/days';
 import { FC_STAT_1_0_0, type StatParams } from '../../src/forecast/engine/stat/fc-stat.params';
 import { statisticalForecast } from '../../src/forecast/engine/stat/statistical-engine';
 
-interface UkInput {
+export interface UkInput {
   days: string[];
   referenceDays: string[];
   weather: Record<string, { temp_c: number; condition: 'sunny' | 'cloudy' | 'rain' }[]>;
@@ -46,6 +46,8 @@ function inputFor(uk: UkInput, series: UkInput['series'][number], ref: string): 
         : { date, available: false, code: 'ERR-AI-02', input: 'weather' };
     }),
     events: [],
+    pastWeather: [],
+    pastEvents: [],
     calendar: (uk.holidays[series.nation] ?? [])
       .filter((h) => h.date >= firstDay && h.date <= lastDay)
       .map((h) => ({ ...h, holiday: true })),

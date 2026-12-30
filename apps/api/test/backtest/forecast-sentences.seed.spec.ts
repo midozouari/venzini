@@ -9,6 +9,12 @@ import type { ForecastInput, ForecastResult } from '../../src/forecast/engine/fo
 import { addDays } from '../../src/forecast/engine/stat/days';
 import { statisticalForecast } from '../../src/forecast/engine/stat/statistical-engine';
 import { explainForecast, tankLevelFactor } from '../../src/explanation/forecast-explanations';
+import { ChoosingForecastEngine } from '../../src/forecast/engine/auto/choosing-engine';
+import { inputAt } from '../../src/forecast/engine/auto/past-input';
+import { mlFacts, mlForecast, mlWeek } from '../../src/forecast/engine/ml/ml-forecast';
+import { TUNISIA } from '../../src/forecast/engine/ml/ml-inputs';
+import { loadModel } from '../../src/forecast/model/load-model';
+import { productionInput } from '../ai/production-input';
 import { inputFor, loadSampleData, type SampleData } from './forecast-backtest';
 
 const FUEL_NAMES: Record<string, string> = { P95: 'Petrol 95', DIESEL: 'Diesel' };
@@ -72,11 +78,13 @@ function readings(sentence: string): { id: TemplateId; blanks: Record<string, st
 function factorPercents(f: ForecastResult['factors'][number]): number[] {
   switch (f.factor) {
     case 'seasonality':
+      if ('byModel' in f) return [f.impactPct];
       return f.change ? [f.indexPct, f.change.usualPct] : [f.indexPct];
     case 'weather':
       return f.strongest ? [f.strongest.effectPct] : [];
     case 'calendar':
-      return f.holiday ? [f.holiday.effectPct] : [];
+      if (f.holiday) return [f.holiday.effectPct];
+      return 'byModel' in f ? [f.impactPct] : [];
     default:
       return [];
   }
@@ -144,8 +152,7 @@ interface Case {
 }
 
 /** Every sentence of one forecast, checked; the template IDs used. */
-function check({ input, levelL }: Case): TemplateId[] {
-  const { result } = statisticalForecast(input);
+function check({ input, levelL }: Case, result = statisticalForecast(input).result): TemplateId[] {
   const text = explainForecast({
     stationId: input.stationId,
     fuelName: FUEL_NAMES[input.fuelTypeId]!,
@@ -229,6 +236,39 @@ describe('TC-AI-04b: every blank of every sentence comes from the input or the r
         'TPL-FC-26',
       ]),
     );
+  }, 120_000);
+
+  it('the trained model: every series it can forecast, at 02 Nov 2026 and on the 52 Mondays before', () => {
+    const model = loadModel();
+    const engine = new ChoosingForecastEngine(model);
+    /** The model's forecast and its input, or null when a day of its 28 has no sales. */
+    const modelCase = (stationId: string, fuel: string, ref: string) => {
+      const input = productionInput(data, stationId, fuel, ref, engine);
+      const days = input && mlWeek(mlFacts(input, TUNISIA), input.events, ref);
+      if (!input || !days) return null;
+      const formula = statisticalForecast(inputAt(input, ref, 393)).result;
+      const levelL = levels.get(`${stationId}|${fuel}`) ?? null;
+      return { input, levelL, result: mlForecast(input, model, days, 0, formula) };
+    };
+    const used = new Set<TemplateId>();
+    let forecasts = 0;
+    for (let week = 0; week <= 52; week++) {
+      const ref = addDays(data.referenceDate, -7 * week);
+      for (const s of data.stations)
+        for (const fuel of data.fuels) {
+          const c = modelCase(s.id, fuel, ref);
+          if (!c) continue;
+          for (const id of check(c, c.result)) used.add(id);
+          forecasts += 1;
+        }
+    }
+    expect(forecasts).toBeGreaterThan(1000);
+    // The sentences of the formula that would be false for the model: hot or rainy days, monthly indexes,
+    // past holidays, the 28-day mean.
+    for (const id of ['03', '13', '15', '16', '17', '18', '19', '22', '27', '29'])
+      expect(used, id).not.toContain(`TPL-FC-${id}`);
+    for (const id of ['01', '04', '05', '21', '23', '24', '31', '33', '34', '38'])
+      expect(used, id).toContain(`TPL-FC-${id}`);
   }, 120_000);
 
   it('the run-out date of the tank level factor is the Eq. 13 day of the forecast litres', () => {

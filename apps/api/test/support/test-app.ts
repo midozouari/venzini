@@ -34,6 +34,8 @@ export interface TestAppOptions {
   testRoutes?: boolean;
   /** 1: the app behaves as behind nginx (default 0, reached directly). */
   trustedProxies?: number;
+  /** The FORECAST_ENGINE setting; `auto` as in production. */
+  forecastEngine?: AppConfig['forecastEngine'];
   /** Replaces the default stop rules of the routing search. */
   routing?: AppConfig['routing'];
   /**
@@ -57,6 +59,9 @@ export function resetRateLimits(app: NestExpressApplication): void {
 export const workersOf = (app: NestExpressApplication) =>
   app.get<TsPlanWorkerStarter>(PlanWorkerStarter);
 
+/** The engine of the default configuration, unless a test asks for the formula alone. */
+const engineOf = (asked: TestAppOptions['forecastEngine']) => asked ?? 'auto';
+
 /**
  * The real API (AppModule, set up by the same setupApp as main.ts) plus the test-only routes, with a
  * test configuration: the test schema, silent logs, no log files.
@@ -68,6 +73,7 @@ export async function createTestApp({
   logLines,
   testRoutes = true,
   trustedProxies = 0,
+  forecastEngine,
   routing = { seed: 42, maxEvals: 200_000, timeLimitMs: 8_000 },
   purge = { first: 2_000_000_000, next: 2_000_000_000 },
   configure,
@@ -82,6 +88,7 @@ export async function createTestApp({
     providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
     jwtSecret: TEST_JWT_SECRET,
     sessionIdleMin: 30,
+    forecastEngine: engineOf(forecastEngine),
     routing,
   };
   const imports = testRoutes ? [AppModule, TestRoutesModule] : [AppModule];

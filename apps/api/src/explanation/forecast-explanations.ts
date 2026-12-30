@@ -1,4 +1,4 @@
-// The forecast's sentences (MOD-EXPL, ALG-08, D-11, TPL-FC-01 to 30, added in catalogue tpl-1.2.0): each
+// The forecast's sentences (MOD-EXPL, ALG-08, D-11, TPL-FC-01 to 38): each
 // factor, the uncertain reason and the baseline note, filled from the engine's numbers with fillTemplate.
 // No text is generated; every blank comes from the input or the result (TC-AI-04b). Pure.
 //
@@ -36,6 +36,19 @@ export type FactorFacts = { impactPct: number; available: boolean } & (
       } | null;
       missingDays: number;
     }
+  | { factor: 'seasonality'; byModel: true }
+  | {
+      factor: 'weather';
+      byModel: true;
+      strongest: { date: string; tempC: number; effectPct: number } | null;
+      missingDays: number;
+      pastMissing: boolean;
+    }
+  | {
+      factor: 'calendar';
+      byModel: true;
+      holiday: { date: string; name: string; effectPct: number } | null;
+    }
   | { factor: 'local_events'; event: { date: string; name: string; impactPct: number } | null }
   | { factor: 'calendar'; holiday: { date: string; name: string; effectPct: number } | null }
   | { factor: 'previous_orders'; ratioPct: number | null }
@@ -58,7 +71,12 @@ export interface ForecastFacts {
   };
 }
 
-type Of<F extends FactorFacts['factor']> = Extract<FactorFacts, { factor: F }>;
+type ByModel<F extends FactorFacts['factor']> = Extract<FactorFacts, { factor: F; byModel: true }>;
+/** The facts of the formula (the factors marked `byModel` are those of the trained model). */
+type Of<F extends FactorFacts['factor']> = Exclude<
+  Extract<FactorFacts, { factor: F }>,
+  { byModel: true }
+>;
 
 const MONTHS = [
   'January',
@@ -151,13 +169,13 @@ function factorSentence(f: FactorFacts, ctx: ExplainContext): string {
     case 'recent_sales':
       return recentSales(f, ctx);
     case 'seasonality':
-      return seasonality(f);
+      return 'byModel' in f ? modelSeason(f) : seasonality(f);
     case 'weather':
-      return weather(f);
+      return 'byModel' in f ? modelTemperature(f) : weather(f);
     case 'local_events':
       return localEvents(f);
     case 'calendar':
-      return calendar(f);
+      return 'byModel' in f ? modelHoliday(f) : calendar(f);
     case 'previous_orders':
       return previousOrders(f);
   }
@@ -246,6 +264,60 @@ function calendar(f: Of<'calendar'>): string {
   const values = { holiday: h.name, date: displayDay(h.date) };
   if (!f.available) return fillTemplate('TPL-FC-22', values);
   if (h.effectPct === 0) return fillTemplate('TPL-FC-29', values);
+  return fillTemplate('TPL-FC-05', {
+    ...values,
+    raises_lowers: raisesLowers(h.effectPct),
+    pct: pct(h.effectPct),
+  });
+}
+
+/** The trained model, TPL-FC-31 (the time of the year moves the week), 32 (it does not). */
+function modelSeason(f: ByModel<'seasonality'>): string {
+  if (f.impactPct === 0) return fillTemplate('TPL-FC-32', {});
+  return fillTemplate('TPL-FC-31', {
+    raises_lowers: raisesLowers(f.impactPct),
+    pct: pct(f.impactPct),
+  });
+}
+
+/**
+ * The trained model, which knows the temperature and not the rain: TPL-FC-36 (the last 28 days are not
+ * complete), 33 (a day moves the forecast), 34 (and some days missing), 35 (none moves it), 20 (none, some
+ * missing).
+ */
+function modelTemperature(f: ByModel<'weather'>): string {
+  if (f.pastMissing) return fillTemplate('TPL-FC-36', {});
+  const s = f.strongest;
+  if (!s)
+    return f.missingDays > 0
+      ? fillTemplate('TPL-FC-20', { days: f.missingDays })
+      : fillTemplate('TPL-FC-35', {});
+  const values = {
+    temp: s.tempC,
+    date: displayDay(s.date),
+    raises_lowers: raisesLowers(s.effectPct),
+    pct: pct(s.effectPct),
+  };
+  return f.missingDays > 0
+    ? fillTemplate('TPL-FC-34', { ...values, days: f.missingDays })
+    : fillTemplate('TPL-FC-33', values);
+}
+
+/**
+ * The trained model: TPL-FC-05 (the first holiday of the week), 37 (it changes nothing), 38 (none, but one
+ * just before or after the week counts), 23 (none).
+ */
+function modelHoliday(f: ByModel<'calendar'>): string {
+  const h = f.holiday;
+  if (!h)
+    return f.impactPct === 0
+      ? fillTemplate('TPL-FC-23', {})
+      : fillTemplate('TPL-FC-38', {
+          raises_lowers: raisesLowers(f.impactPct),
+          pct: pct(f.impactPct),
+        });
+  const values = { holiday: h.name, date: displayDay(h.date) };
+  if (h.effectPct === 0) return fillTemplate('TPL-FC-37', values);
   return fillTemplate('TPL-FC-05', {
     ...values,
     raises_lowers: raisesLowers(h.effectPct),

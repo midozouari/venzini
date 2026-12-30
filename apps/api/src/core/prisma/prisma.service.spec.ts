@@ -19,6 +19,7 @@ const config: AppConfig = {
   providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
   jwtSecret: 'test-only-jwt-secret-32-chars-xx',
   sessionIdleMin: 30,
+  forecastEngine: 'auto',
   routing: { seed: 42, maxEvals: 200_000, timeLimitMs: 8_000 },
 };
 

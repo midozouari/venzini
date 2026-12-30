@@ -1,6 +1,6 @@
 // ForecastEngine (MOD-FC, ALG-01 and ALG-02, SDD 5.9.1 and 5.9.2): the interface every forecasting engine
-// implements. Phase 5 adds a statistical engine; Phase 9 adds a model trained in Python and swaps it in
-// behind this interface (binding token FORECAST_ENGINE, forecast.tokens.ts), with no change elsewhere.
+// implements: the statistical one of Phase 5 (stat/) and the one of Phase 9 that chooses, for each tank, between
+// it and a model trained in Python (auto/, ml/). Bound to the token FORECAST_ENGINE (forecast.tokens.ts).
 //
 // Pure (SDD Appendix B, ADR-02): an engine imports no NestJS or Prisma and reads no clock, environment or
 // random source (engine-purity.spec.ts). Everything it uses comes in through ForecastInput; the same input
@@ -59,8 +59,16 @@ export interface ForecastInput {
    */
   events: readonly LocalEvent[];
   /**
-   * Calendar entries (holidays, Ramadan) from the first history day to the last target day. A day without
-   * an entry is an ordinary day ("nothing that day"), never "missing data".
+   * The weather and events of the region on the past days, up to referenceDate: as many days as the engine
+   * asks for (`pastFactorDays`), none for the formula. One weather entry for each day; a missing day is
+   * explicit, as in `weather`.
+   */
+  pastWeather: readonly WeatherDay[];
+  pastEvents: readonly LocalEvent[];
+  /**
+   * Calendar entries (holidays, Ramadan) from the first history day to the last target day, plus the
+   * engine's `calendarDaysAhead`. A day without an entry is an ordinary day ("nothing that day"), never
+   * "missing data".
    */
   calendar: readonly CalendarEntry[];
   /**
@@ -104,7 +112,9 @@ interface FactorBase<F extends EngineFactorName> {
 
 /**
  * One factor with the values its fixed sentence needs (ALG-08, TPL-FC-01 to 06). The engine gives numbers
- * and dates only; ForecastModule fills the template. No text is generated.
+ * and dates only; ForecastModule fills the template. No text is generated. `byModel` marks the factors of
+ * the trained model, whose sentences are others: it knows the temperature but not the rain, and the time
+ * of the year but no monthly index (TPL-FC-31 to 38).
  */
 export type FactorResult =
   /**
@@ -132,6 +142,23 @@ export type FactorResult =
         effectPct: number;
       } | null;
       missingDays: number;
+    })
+  /** TPL-FC-31, 32: the time of the year, against the average of the twelve months. */
+  | (FactorBase<'seasonality'> & { byModel: true })
+  /**
+   * TPL-FC-33 to 36: the day whose temperature moves the forecast most (null when none does); target days
+   * without weather; `pastMissing` when a day of the last 28 has no temperature, so none can be used.
+   */
+  | (FactorBase<'weather'> & {
+      byModel: true;
+      strongest: { date: string; tempC: number; effectPct: number } | null;
+      missingDays: number;
+      pastMissing: boolean;
+    })
+  /** TPL-FC-05, 37, 38: the first holiday of the week and its effect on that day. */
+  | (FactorBase<'calendar'> & {
+      byModel: true;
+      holiday: { date: string; name: string; effectPct: number } | null;
     })
   /** TPL-FC-04: the first event of the week, null when there is none. */
   | (FactorBase<'local_events'> & {
@@ -177,7 +204,7 @@ export type ForecastBaseline = 'own' | 'similar_stations';
  * its own. Rules every engine must keep (BR-27, FR-21, FR-83) are checked by testing/forecast-engine-rules.ts.
  */
 export interface ForecastResult {
-  /** The engine's version, stored with every forecast (AI-18, TBL-17 varchar(20)). */
+  /** The version really used, stored with every forecast (AI-18, TBL-17 varchar(20)). */
   modelVersion: string;
   /** Exactly 7 days, day 1 first (FR-18). */
   daily: readonly ForecastDayResult[];
@@ -196,10 +223,16 @@ export interface ForecastResult {
 }
 
 export interface ForecastEngine {
-  /** The version written into every result, e.g. "fc-stat-1.0.0". */
+  /** The engine's version, stored with every plan, e.g. "fc-auto-1.0.0". */
   readonly modelVersion: string;
+  /** The versions its results can carry: its own, or those of the forecasts it chooses between. */
+  readonly resultVersions: readonly string[];
   /** How many days of history, up to the reference date, the engine reads (sales, calendar). */
   readonly historyDays: number;
+  /** How many past days of weather and events, up to the reference date, the engine reads. */
+  readonly pastFactorDays: number;
+  /** How many days of calendar after the last target day the engine reads (a holiday just after the week). */
+  readonly calendarDaysAhead: number;
   /** A Promise, so a trained model can be loaded or called later without changing the interface. */
   forecast(input: ForecastInput): Promise<ForecastResult>;
 }

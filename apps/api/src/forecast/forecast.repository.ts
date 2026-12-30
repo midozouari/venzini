@@ -22,12 +22,14 @@ export interface StoredForecast {
   uncertain_reason: string | null;
 }
 
-/** The unique key of a stored forecast (TBL-17). */
+/**
+ * What a stored forecast is searched by: its unique key (TBL-17) without the model version, which is only
+ * known once the engine has chosen. One input gives one row, because the bound engine is in input_version.
+ */
 export interface ForecastKey {
   station_id: string;
   fuel_type_id: string;
   reference_date: string;
-  model_version: string;
   input_version: string;
 }
 
@@ -46,7 +48,6 @@ const sameKey = (a: ForecastKey, b: ForecastKey) =>
   a.station_id === b.station_id &&
   a.fuel_type_id === b.fuel_type_id &&
   a.reference_date === b.reference_date &&
-  a.model_version === b.model_version &&
   a.input_version === b.input_version;
 
 /**
@@ -60,15 +61,18 @@ const sameKey = (a: ForecastKey, b: ForecastKey) =>
 export class ForecastRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The stored rows among the given keys (each at most once, unique key). */
-  async find(keys: readonly ForecastKey[]): Promise<StoredForecast[]> {
+  /** The stored rows of the given keys made by one of `modelVersions` (each at most once). */
+  async find(
+    keys: readonly ForecastKey[],
+    modelVersions: readonly string[],
+  ): Promise<StoredForecast[]> {
     if (keys.length === 0) return [];
     const rows = await this.prisma.forecast.findMany({
       where: {
         station_id: { in: [...new Set(keys.map((k) => k.station_id))] },
         fuel_type_id: { in: [...new Set(keys.map((k) => k.fuel_type_id))] },
         reference_date: { in: [...new Set(keys.map((k) => k.reference_date))].map(toDbDate) },
-        model_version: { in: [...new Set(keys.map((k) => k.model_version))] },
+        model_version: { in: [...modelVersions] },
         input_version: { in: [...new Set(keys.map((k) => k.input_version))] },
       },
     });

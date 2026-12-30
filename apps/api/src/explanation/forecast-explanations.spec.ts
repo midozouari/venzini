@@ -64,7 +64,9 @@ describe('recent sales (TPL-FC-01, 12, 13, 14)', () => {
 });
 
 describe('seasonality (TPL-FC-15 to 18)', () => {
-  const f = (over: Partial<Extract<FactorResult, { factor: 'seasonality' }>>): FactorResult => ({
+  const f = (
+    over: Partial<Exclude<Extract<FactorResult, { factor: 'seasonality' }>, { byModel: true }>>,
+  ): FactorResult => ({
     factor: 'seasonality',
     impactPct: 0,
     available: true,
@@ -294,5 +296,64 @@ describe('sortFactors', () => {
       'calendar',
       'previous_orders',
     ]);
+  });
+});
+
+describe('the trained model says only what it knows (TPL-FC-05, 20, 23, 31 to 38; P9-T5)', () => {
+  const base = { byModel: true, available: true } as const;
+  const season = (impactPct: number) => say({ ...base, factor: 'seasonality', impactPct });
+  const temperature = (
+    over: Partial<Extract<FactorResult, { factor: 'weather'; byModel: true }>> = {},
+  ) =>
+    say({
+      ...base,
+      factor: 'weather',
+      impactPct: 0.4,
+      strongest: { date: '2026-11-05', tempC: 14, effectPct: -1.2 },
+      missingDays: 0,
+      pastMissing: false,
+      ...over,
+    });
+  const holiday = (effectPct: number | null, impactPct = 0) =>
+    say({
+      ...base,
+      factor: 'calendar',
+      impactPct,
+      holiday: effectPct === null ? null : { date: '2026-11-04', name: 'Test Day', effectPct },
+    });
+
+  it('the time of the year', () => {
+    expect(season(2.5)).toBe(
+      'The time of the year raises the forecast by 2.5%, compared with the average of the year.',
+    );
+    expect(season(-1)).toContain('lowers the forecast by 1%');
+    expect(season(0)).toBe('The time of the year does not change the forecast this week.');
+  });
+
+  it('the temperature, never the rain', () => {
+    expect(temperature()).toBe(
+      'A temperature of 14 °C on 05 Nov 2026 lowers the forecast by 1.2%.',
+    );
+    expect(temperature({ missingDays: 2 })).toBe(
+      'A temperature of 14 °C on 05 Nov 2026 lowers the forecast by 1.2%; weather is missing for 2 of 7 days.',
+    );
+    expect(temperature({ strongest: null })).toBe(
+      'The temperature does not change the forecast this week.',
+    );
+    expect(temperature({ strongest: null, missingDays: 7 })).toBe(
+      'Weather is missing for 7 of 7 days; those days assume no weather effect.',
+    );
+    expect(temperature({ strongest: null, pastMissing: true })).toBe(
+      'The temperature is not used: weather is missing for some of the last 28 days.',
+    );
+  });
+
+  it('the holidays', () => {
+    expect(holiday(-6)).toBe('Test Day on 04 Nov 2026 lowers demand by 6%.');
+    expect(holiday(0)).toBe('Test Day on 04 Nov 2026 does not change the forecast.');
+    expect(holiday(null)).toBe('No public holidays this week.');
+    expect(holiday(null, 0.8)).toBe(
+      'No public holidays this week; a holiday close to it raises the forecast by 0.8%.',
+    );
   });
 });

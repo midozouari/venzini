@@ -112,6 +112,12 @@ export const envSchema = z.object({
       .max(120, { error: 'must be a whole number between 1 and 120' })
       .default(30),
   ),
+  // P9-T5: auto = for each tank the formula or the trained model, whichever was better on its own past;
+  // formula = the way back to the formula alone.
+  FORECAST_ENGINE: z.preprocess(
+    blankToUndefined,
+    z.enum(['auto', 'formula'], { error: 'must be one of auto, formula' }).default('auto'),
+  ),
   // SDD 5.11.2, 5.9.4: the seed and the two stop rules of the routing search (NFR-13, NFR-19). At most
   // 25 s, so that with the 5 s the worker may still take the answer comes within the 30 s of NFR-24.
   ROUTING_SEED: wholeNumber(0, 2_147_483_647, 42),
@@ -140,6 +146,8 @@ export interface AppConfig {
   readonly jwtSecret: string;
   /** Idle limit of a session in minutes (NFR-22). */
   readonly sessionIdleMin: number;
+  /** The engine bound to FORECAST_ENGINE (P9-T5). */
+  readonly forecastEngine: Env['FORECAST_ENGINE'];
   /** ALG-04: seed, evaluation budget and time limit of the routing search (NFR-13, NFR-19). */
   readonly routing: Readonly<{ seed: number; maxEvals: number; timeLimitMs: number }>;
 }
@@ -159,6 +167,7 @@ export function toAppConfig(env: Env): AppConfig {
     }),
     jwtSecret: env.JWT_SECRET,
     sessionIdleMin: env.SESSION_IDLE_MIN,
+    forecastEngine: env.FORECAST_ENGINE,
     routing: Object.freeze({
       seed: env.ROUTING_SEED,
       maxEvals: env.ROUTING_MAX_EVALS,

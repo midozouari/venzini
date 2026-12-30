@@ -45,6 +45,8 @@ function input(over: Partial<ForecastInput> = {}): ForecastInput {
     similarStations: [],
     weather,
     events: [],
+    pastWeather: [],
+    pastEvents: [],
     calendar: [],
     pastDeliveries: [],
     ...over,
@@ -54,7 +56,10 @@ function input(over: Partial<ForecastInput> = {}): ForecastInput {
 /** A stand-in engine that keeps every rule: confidence 87 − 2 per day, ±10% band. */
 const engine: ForecastEngine = {
   modelVersion: 'fc-test-0.0.1',
+  resultVersions: ['fc-test-0.0.1'],
   historyDays: 365,
+  pastFactorDays: 0,
+  calendarDaysAhead: 0,
   forecast(i: ForecastInput): Promise<ForecastResult> {
     const short = salesDaysInWindow(i) < 14;
     const noWeather = new Set(i.weather.filter((w) => !w.available).map((w) => w.date));

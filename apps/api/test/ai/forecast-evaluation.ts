@@ -1,6 +1,6 @@
 // P5-T7 TC-AI-01 and TC-AI-01b (SRS 16.3, SDD 8.1 and 8.2): the forecast evaluation on the held-back sample
-// data. It judges the engine class ForecastModule binds to FORECAST_ENGINE, so a new engine (Phase 9) is
-// judged by the same code. It reuses the backtest's input builder and metric definitions
+// data. It judges the engine ForecastModule binds to FORECAST_ENGINE, with the inputs of the production
+// buildInput (production-input.ts). It reuses the backtest's metric definitions
 // (test/backtest/forecast-backtest.ts, docs/forecast-backtest.md) and reads the seed's tables only, never
 // the generator's truth. Shared by the gated tests (tc-ai-01-*.spec.ts) and the report
 // (run-ai-evaluation.ts).
@@ -11,7 +11,9 @@ import type { ForecastEngine, ForecastInput } from '../../src/forecast/engine/fo
 import { addDays } from '../../src/forecast/engine/stat/days';
 import { ForecastModule } from '../../src/forecast/forecast.module';
 import { FORECAST_ENGINE } from '../../src/forecast/forecast.tokens';
-import { errorMetrics, inputFor, type SampleData } from '../backtest/forecast-backtest';
+import { envSchema } from '../../src/core/config/config.schema';
+import { productionInput } from './production-input';
+import { errorMetrics, type SampleData } from '../backtest/forecast-backtest';
 
 /** TC-AI-01 thresholds (SRS 16.3): MAPE ≤ 15%, |bias| ≤ 5%, 80% band coverage ≥ 75%. */
 export const GATES = { mapeMax: 15, absBiasMax: 5, coverageMin: 75 } as const;
@@ -24,19 +26,19 @@ export const REFERENCE_DATES: readonly string[] = Array.from({ length: WEEKS }, 
   addDays(HISTORY_END, -7 * (WEEKS - i)),
 );
 
-type EngineClass = new () => ForecastEngine;
+type EngineFactory = (config: { forecastEngine: string }) => ForecastEngine;
 
-/** The engine class ForecastModule binds to FORECAST_ENGINE, read from the module's metadata. */
-export function boundEngineClass(): EngineClass {
+/** The engine ForecastModule binds to FORECAST_ENGINE with the default setting, from the module's metadata. */
+export function boundEngine(): ForecastEngine {
   const providers = Reflect.getMetadata('providers', ForecastModule) as unknown[];
   const binding = providers.find(
-    (p): p is { provide: symbol; useClass: EngineClass } =>
+    (p): p is { provide: symbol; useFactory: EngineFactory } =>
       typeof p === 'object' &&
       p !== null &&
       (p as { provide?: unknown }).provide === FORECAST_ENGINE,
   );
-  if (!binding) throw new Error('ForecastModule binds no class to FORECAST_ENGINE');
-  return binding.useClass;
+  if (!binding) throw new Error('ForecastModule binds nothing to FORECAST_ENGINE');
+  return binding.useFactory({ forecastEngine: envSchema.shape.FORECAST_ENGINE.parse(undefined) });
 }
 
 /** One held-back day of one series: the actual sale and the forecast made before it. */
@@ -50,6 +52,8 @@ export interface EvalPoint {
   litres: number;
   low: number;
   high: number;
+  /** The version really used. */
+  version: string;
 }
 
 /** The forecast input with no weather: every target day explicitly missing (ERR-AI-02). */
@@ -83,7 +87,7 @@ export async function evaluate(
   for (const [i, ref] of REFERENCE_DATES.entries()) {
     for (const s of data.stations) {
       for (const fuel of data.fuels) {
-        const built = inputFor(data, s.id, fuel, ref, engine.historyDays);
+        const built = productionInput(data, s.id, fuel, ref, engine);
         if (!built) continue;
         const input = options.adapt ? options.adapt(built) : built;
         const result = await engine.forecast(input);
@@ -101,6 +105,7 @@ export async function evaluate(
             litres: day.litres,
             low: day.bandLow,
             high: day.bandHigh,
+            version: result.modelVersion,
           });
         }
       }

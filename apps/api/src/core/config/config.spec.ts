@@ -40,6 +40,7 @@ describe('parseConfig (SDD 6.4)', () => {
       providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
       jwtSecret: JWT_SECRET,
       sessionIdleMin: 30,
+      forecastEngine: 'auto',
       routing: { seed: 42, maxEvals: 200_000, timeLimitMs: 8_000 },
     });
     expect(Object.isFrozen(config)).toBe(true);
@@ -56,6 +57,7 @@ describe('parseConfig (SDD 6.4)', () => {
       providers: { weather: 'simulated', events: 'simulated', distance: 'simulated' },
       jwtSecret: JWT_SECRET,
       sessionIdleMin: 30,
+      forecastEngine: 'auto',
       routing: { seed: 42, maxEvals: 200_000, timeLimitMs: 8_000 },
     });
   });
@@ -72,6 +74,14 @@ describe('parseConfig (SDD 6.4)', () => {
       expect(message).toContain(name);
       expect(message).toContain(`must be a whole number between ${min} and ${max}`);
     }
+  });
+
+  it('FORECAST_ENGINE is auto or formula, and auto by default (P9-T5)', () => {
+    expect(parseConfig({ ...REQUIRED, FORECAST_ENGINE: 'formula' }).forecastEngine).toBe('formula');
+    expect(parseConfig({ ...REQUIRED, FORECAST_ENGINE: '' }).forecastEngine).toBe('auto');
+    expect(configError({ ...REQUIRED, FORECAST_ENGINE: 'model' }).problems).toEqual([
+      'FORECAST_ENGINE: must be one of auto, formula',
+    ]);
   });
 
   it('treats an empty value as unset (PORT= keeps the default)', () => {

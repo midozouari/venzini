@@ -199,7 +199,8 @@ describe('API-09 on the seed (03 Nov 2026)', () => {
           level_pct: 12,
           safety_stock_l: 3000,
           risk_level: 'low',
-          hours_to_stockout: 83.4,
+          // The one tank whose forecast comes from the model (fc-auto-1.0.0); the formula gives 83.4.
+          hours_to_stockout: 79.1,
         },
         {
           fuel_type_id: 'DIESEL',

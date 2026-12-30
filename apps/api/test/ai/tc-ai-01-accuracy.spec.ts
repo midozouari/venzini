@@ -10,10 +10,10 @@ import { HISTORY_END, HOLDOUT_START } from '@venzini/sample-data/dataset';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ForecastEngine } from '../../src/forecast/engine/forecast-engine';
 import { addDays } from '../../src/forecast/engine/stat/days';
-import { StatisticalForecastEngine } from '../../src/forecast/engine/stat/statistical-engine';
-import { inputFor, loadSampleData, type SampleData } from '../backtest/forecast-backtest';
+import { ChoosingForecastEngine } from '../../src/forecast/engine/auto/choosing-engine';
+import { loadSampleData, type SampleData } from '../backtest/forecast-backtest';
 import {
-  boundEngineClass,
+  boundEngine,
   evaluate,
   expectedDays,
   GATES,
@@ -22,6 +22,7 @@ import {
   type EvalPoint,
   type Scores,
 } from './forecast-evaluation';
+import { productionInput } from './production-input';
 
 /** Every sales record of the 40 series from 06 Oct to 02 Nov 2026 (ST020 Petrol 95 sells from 24 Oct). */
 const HELD_BACK_DAYS = 1079;
@@ -33,7 +34,7 @@ let result: Scores;
 
 beforeAll(async () => {
   data = loadSampleData();
-  engine = new (boundEngineClass())();
+  engine = boundEngine();
   points = await evaluate(engine, data);
   result = scores(points);
   const out = resolve(__dirname, '../../coverage');
@@ -63,10 +64,14 @@ function changedAfter(ref: string, change: 'double' | 'remove'): SampleData {
 }
 
 describe('TC-AI-01: forecast accuracy on the held-back sample data', () => {
-  it('evaluates the engine ForecastModule binds to FORECAST_ENGINE (fc-stat-1.0.0 in Phase 5)', () => {
-    // Phase 9 binds its model in ForecastModule; this line then names it, and every gate below judges it.
-    expect(boundEngineClass()).toBe(StatisticalForecastEngine);
-    expect(engine.modelVersion).toBe('fc-stat-1.0.0');
+  it('evaluates the engine ForecastModule binds to FORECAST_ENGINE (fc-auto-1.0.0 since Phase 9)', () => {
+    // Every gate below judges the engine named here.
+    expect(engine).toBeInstanceOf(ChoosingForecastEngine);
+    expect(engine.modelVersion).toBe('fc-auto-1.0.0');
+    // Both of its forecasts are really judged: some weeks by the model, the others by the formula.
+    expect(new Set(points.map((p) => p.version))).toEqual(
+      new Set(['fc-stat-1.0.0', 'fc-ml-1.0.0']),
+    );
   });
 
   it('holds back 06 Oct to 02 Nov 2026 as 4 weekly forecasts of all 40 series', () => {
@@ -93,11 +98,11 @@ describe('TC-AI-01: forecast accuracy on the held-back sample data', () => {
       const removed = changedAfter(ref, 'remove');
       for (const s of data.stations)
         for (const fuel of data.fuels) {
-          const original = inputFor(data, s.id, fuel, ref, engine.historyDays);
+          const original = productionInput(data, s.id, fuel, ref, engine);
           if (!original) continue;
           const expected = await engine.forecast(original);
           for (const changed of [doubled, removed]) {
-            const input = inputFor(changed, s.id, fuel, ref, engine.historyDays)!;
+            const input = productionInput(changed, s.id, fuel, ref, engine)!;
             expect(await engine.forecast(input), `${s.id} ${fuel} ${ref}`).toEqual(expected);
           }
         }

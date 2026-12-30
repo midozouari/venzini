@@ -4,6 +4,7 @@
   "sourceRoot": "src",
   "compilerOptions": {
     "deleteOutDir": true,
+    "assets": ["forecast/model/*.json"],
     "tsConfigPath": "tsconfig.build.json"
   }
 }

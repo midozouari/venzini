@@ -35,12 +35,15 @@ export interface FuelData {
    * bulk load or a short history, and the tank's own station otherwise (ForecastService.loadOne).
    */
   sales: ReadonlyMap<string, readonly SalesDay[]>;
-  /** Calendar from the first history day to the last target day (national). */
+  /** Calendar from the first history day to the last target day, or a few days more (national). */
   calendar: readonly CalendarEntry[];
   /** The 7 target days' weather, by region. */
   weather: ReadonlyMap<string, readonly WeatherDay[]>;
   /** The target days' events, by region. */
   events: ReadonlyMap<string, readonly LocalEvent[]>;
+  /** The past days' weather and events the engine asks for, by region (none for the formula). */
+  pastWeather: ReadonlyMap<string, readonly WeatherDay[]>;
+  pastEvents: ReadonlyMap<string, readonly LocalEvent[]>;
   /** Approved deliveries of the last 28 days, by station. */
   deliveries: ReadonlyMap<string, readonly DeliveryDay[]>;
 }
@@ -92,6 +95,8 @@ export function buildInput(tank: FuelTank, data: FuelData): ForecastInput {
     similarStations,
     weather: data.weather.get(tank.region) ?? [],
     events: data.events.get(tank.region) ?? [],
+    pastWeather: data.pastWeather.get(tank.region) ?? [],
+    pastEvents: data.pastEvents.get(tank.region) ?? [],
     calendar: data.calendar,
     pastDeliveries: data.deliveries.get(tank.stationId) ?? [],
   };
@@ -101,11 +106,18 @@ const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 
 /**
  * TBL-17 input_version: SHA-256 (first 40 hex characters) of exactly what the engine receives, plus the
- * station and fuel names and the template catalogue version, which the stored sentences depend on. The
+ * station and fuel names and the template catalogue version, which the stored sentences depend on, and
+ * the bound engine's version, because another engine could choose another model for the same input. The
  * same inputs give the same version and reuse the stored row (NFR-13); any change gives a new one.
  */
-export function inputVersion(input: ForecastInput, stationName: string, fuelName: string): string {
+export function inputVersion(
+  input: ForecastInput,
+  stationName: string,
+  fuelName: string,
+  engineVersion: string,
+): string {
   const canonical = JSON.stringify({
+    engine: engineVersion,
     templates: TEMPLATE_CATALOG_VERSION,
     station: { id: input.stationId, name: stationName },
     fuel: { id: input.fuelTypeId, name: fuelName },

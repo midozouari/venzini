@@ -1,5 +1,5 @@
 // Routing problems from the seeded sample data (SDD 8.2), for TC-AI-03 and the routing evaluation (P6-T3, P6-T4).
-// Each scenario's tanks are forecast once by fc-stat-1.0.0 at 02 Nov 2026 and scored by ALG-03; the delivery
+// Each scenario's tanks are forecast once by fc-stat-1.0.0 (or fc-auto-1.0.0, when asked) at 02 Nov 2026 and scored by ALG-03; the delivery
 // day is 03 Nov 2026 = day 1 of the forecast, so a stockout time is hours × 60 from the day's 00:00
 // (point f). A variant changes levels, stock, availability and windows with its own seeded stream, then
 // scores again: the forecasts do not depend on those inputs.
@@ -11,7 +11,14 @@ import {
   type Scenario,
 } from '@venzini/sample-data/dataset';
 import { Alg05CostCalculator } from '../../src/cost/engine/cost-calculator';
+import {
+  autoForecast,
+  ChoosingForecastEngine,
+} from '../../src/forecast/engine/auto/choosing-engine';
+import type { ForecastInput } from '../../src/forecast/engine/forecast-engine';
+import type { MlModel } from '../../src/forecast/engine/ml/ml-model';
 import { statisticalForecast } from '../../src/forecast/engine/stat/statistical-engine';
+import { loadModel } from '../../src/forecast/model/load-model';
 import { Alg03RiskScorer } from '../../src/risk/engine/alg03-risk-scorer';
 import type { StationRiskInput } from '../../src/risk/engine/risk-scorer';
 import { InsertionLocalSearchPlanner } from '../../src/routing/engine/insertion-local-search-planner';
@@ -19,6 +26,7 @@ import { HardRulePlanValidator } from '../../src/routing/engine/validator/plan-v
 import type { Violation } from '../../src/routing/engine/validator/violation';
 import type { RoutingProblem, RoutingStation } from '../../src/routing/engine/routing-types';
 import { inputFor, loadSampleData } from '../backtest/forecast-backtest';
+import { productionInput } from './production-input';
 import { compareKeys, keysOf } from './result-objective';
 
 const DELIVERY_DAY = '2026-11-03';
@@ -48,6 +56,8 @@ export interface RawInstance {
 }
 
 const base = buildDataset().dataset;
+let loaded: MlModel | undefined;
+const model = () => (loaded ??= loadModel());
 
 /** The demo day's latest resource version. */
 function dayVersion(d: Dataset): string {
@@ -74,16 +84,39 @@ function matrixOf(d: Dataset): RoutingProblem['matrix'] {
   };
 }
 
-/** A scenario's raw instance: forecasts by fc-stat-1.0.0, resources of the demo day. */
-export function rawInstance(scenario: Scenario): RawInstance {
+/** The litres of one tank by the formula or, as the API plans since P9-T5, by the engine that chooses. */
+function litresBy(engine: 'formula' | 'auto', input: ForecastInput): number[] {
+  const { result } =
+    engine === 'formula' ? statisticalForecast(input) : autoForecast(input, model());
+  return result.daily.map((x) => x.litres);
+}
+
+/**
+ * A scenario's raw instance: the resources of the demo day and the forecasts, by fc-stat-1.0.0 unless `engine`
+ * says otherwise: the numbers of the routing evaluation were measured with it.
+ */
+export function rawInstance(
+  scenario: Scenario,
+  engine: 'formula' | 'auto' = 'formula',
+): RawInstance {
   const d = applyScenario(base, scenario);
   const data = loadSampleData(d);
   const rv = dayVersion(d);
+  const inputOf = (station: string, fuel: string) =>
+    engine === 'formula'
+      ? inputFor(data, station, fuel, data.referenceDate)
+      : productionInput(
+          data,
+          station,
+          fuel,
+          data.referenceDate,
+          new ChoosingForecastEngine(model()),
+        );
   const tanks: Tank[] = [];
   for (const t of d.tank) {
     const station = d.station.find((s) => s.station_id === t.station_id)!;
     if (station.status !== 'active' || t.current_level_l === null) continue;
-    const input = inputFor(data, t.station_id, t.fuel_type_id, data.referenceDate);
+    const input = inputOf(t.station_id, t.fuel_type_id);
     if (!input) continue;
     tanks.push({
       stationId: t.station_id,
@@ -91,7 +124,7 @@ export function rawInstance(scenario: Scenario): RawInstance {
       levelL: t.current_level_l,
       capacityL: t.capacity_l,
       safetyStockL: t.safety_stock_l,
-      forecastL: statisticalForecast(input).result.daily.map((x) => x.litres),
+      forecastL: litresBy(engine, input),
     });
   }
   const matrix = matrixOf(d);
