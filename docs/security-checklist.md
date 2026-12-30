@@ -5,9 +5,9 @@ how each one is verified. Updated in every Phase 3 task; reviewed at the end of 
 Sources: SDD 6.1 (security), 5.6.1 (common API rules) and 6.1.4 (OWASP Top 10 baseline).
 
 **Status:** `done` = built and verified · `Phase 8` = assigned to Phase 8 (deployment, HTTPS, final review)
-· `N/A` = does not apply to Venzini (reason given). Now: 22 done, 1 Phase 8 (item 26), 4 N/A.
+· `N/A` = does not apply to Venzini (reason given). Now: 23 done, 4 N/A.
 
-Last updated: P8-T6 (29 Dec 2026): items 1, 12, 24, 26 and 27. The state of the 27 items, each with its proof: [security-report.md](security-report.md).
+Last updated: Entry 144 (30 Dec 2026): item 26; before that P8-T6 (29 Dec 2026): items 1, 12, 24, 26 and 27. The state of the 27 items, each with its proof: [security-report.md](security-report.md).
 
 ## Checklist
 
@@ -38,7 +38,7 @@ Last updated: P8-T6 (29 Dec 2026): items 1, 12, 24, 26 and 27. The state of the 
 | 23  | Exposed files (`/.env`, `/.git/config`, source maps) blocked | done | P8-T3 | 13 addresses answer 404 on 8080 and 8443; the image holds no such file (`e2e/stack/outside.spec.ts`). |
 | 24  | Git history scan                                                                                       | done    | P3-T1                    | gitleaks v8.30.1 full-history scan on 03 Dec 2026: 44 commits, **0 leaks**; again on 29 Dec 2026 (P8-T6): 231 commits, **0 leaks**; CI scans every pull request's commits and the full history on pushes to `main` |
 | 25  | Revoke leaked keys                                                                                     | N/A     | –                        | Only needed if a scan finds a leak; the item 24 scan found none                                      |
-| 26  | Full security review: firewall agent and ZAP full scan                                                 | Phase 8 | P8-T6                    | Review done: `docs/reviews/phase-8/security.md` (0 High, 0 Medium, 4 Low, all fixed). Full ZAP scan: running again, complete (`docs/security-report.md`) |
+| 26  | Full security review: firewall agent and ZAP full scan                                                 | done    | P8-T6, Entry 144         | Review done: `docs/reviews/phase-8/security.md` (0 High, 0 Medium, 4 Low, all fixed). Full ZAP scan: the 21 parts complete, only "Information", no 5xx (`docs/security-report.md`) |
 | 27  | Test and report (fixed / open / verified)                                                              | done    | P8-T6                    | This file, kept up to date from P3-T1, and `docs/security-report.md` |
 
 ## Dependency overrides

@@ -135,7 +135,7 @@ Public measures of the project, 29 December 2026. **The gate passes on the pull 
 | | 4 of 5 people succeed (TC-USE-01) | **Not done yet** | [guide](usability/tc-use-01-guide.md) |
 | Reliability | 4 hours without interruption | 0 restarts, 0 errors | [performance-report.md](performance-report.md) |
 | | Same data, same plan | 154 plans and 40 forecasts identical | `pnpm check:same` |
-| Security | 27 items | 7 fixed, 15 verified, 4 don't apply, 1 open (item 26) | [security-report.md](security-report.md) |
+| Security | 27 items | 7 fixed, 16 verified, 4 don't apply, 0 open | [security-report.md](security-report.md) |
 | | Findings of High or Medium level | 0 open | same |
 | Maintainability | Coverage, complexity, duplication, defects | Above | This report |
 | Flexibility (portability) | One command starts it | Windows and Linux; **macOS not tried** | CI, job Docker |

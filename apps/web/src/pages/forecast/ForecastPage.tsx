@@ -62,7 +62,9 @@ export function ForecastPage() {
         if (next.fuel) p.set('fuel', next.fuel);
         return p;
       },
-      { replace: true },
+      // The forecast shown goes away in the same moment as the address changes. Without flushSync the router draws
+      // later, and a key or a click in between is lost with the old view (400 ms on a slow computer).
+      { replace: true, flushSync: true },
     );
 
   return (

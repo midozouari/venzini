@@ -18,6 +18,9 @@ const rowsOf = (name) =>
 
 // Every request: when, how long, its name, its phase and its status. No field of ours holds a comma.
 const requests = [];
+/** How many answers of a kind were refused by a rule: venzini.js knows it by the error code. */
+const refusals = new Map();
+const kind = (r) => `${r.name}|${r.phase}|${r.status}`;
 let head;
 const lines = createInterface({
   input: createReadStream(file('requests.csv.gz')).pipe(createGunzip()),
@@ -28,23 +31,29 @@ for await (const line of lines) {
     head = Object.fromEntries(cells.map((c, i) => [c, i]));
     continue;
   }
-  if (cells[head.metric_name] !== 'http_req_duration') continue;
+  const metric = cells[head.metric_name];
+  if (metric !== 'http_req_duration' && metric !== 'refused_by_a_rule') continue;
   const phase = /phase=([^&]*)/.exec(cells[head.extra_tags])?.[1] ?? '?';
   if (phase === 'setup' || phase === 'end') continue;
-  requests.push({
+  const request = {
     at: Number(cells[head.timestamp]),
     ms: Number(cells[head.metric_value]),
     name: cells[head.name],
     phase,
     status: Number(cells[head.status]),
-  });
+  };
+  if (metric === 'http_req_duration') requests.push(request);
+  else refusals.set(kind(request), (refusals.get(kind(request)) ?? 0) + 1);
+}
+for (const r of requests) {
+  const left = refusals.get(kind(r)) ?? 0;
+  r.refused = left > 0;
+  if (r.refused) refusals.set(kind(r), left - 1);
 }
 
 const quantile = (sorted, q) =>
   sorted.length === 0 ? 0 : sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
-/** A rule of Venzini said no: 422, or 400 for more litres than allowed (ERR-VAL-05). */
-const isRefused = (r) => r.status === 422 || (r.status === 400 && r.name === 'API-13 quantity');
-const isError = (r) => ![200, 201].includes(r.status) && !isRefused(r);
+const isError = (r) => ![200, 201].includes(r.status) && !r.refused;
 
 function numbers(list) {
   const ms = Float64Array.from(list, (r) => r.ms).sort();
@@ -66,7 +75,7 @@ function numbers(list) {
     errors: errors.length,
     errors_pct: Number(((100 * errors.length) / Math.max(1, list.length)).toFixed(3)),
     errors_by_status: by,
-    refused: list.filter(isRefused).length,
+    refused: list.filter((r) => r.refused).length,
     from: first,
     to: last,
   };

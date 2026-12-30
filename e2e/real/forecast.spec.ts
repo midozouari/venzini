@@ -46,6 +46,29 @@ test('7 days of a station: the page, the API and the database say the same', asy
   expect(await table()).toEqual(shown);
 });
 
+// A key pressed just after the choice acted on the old forecast, which then disappeared with it (UC-04 by keyboard,
+// once in CI). The browser gives the page no key and no click before the task that this message starts.
+test('another fuel: the old forecast is gone before the next key or click', async ({ page }) => {
+  await enter(page, 'sara.m');
+  await page.goto('/forecast?station=ST005&fuel=P95');
+  const table = page.getByRole('button', { name: 'Show as table' });
+  await expect(table).toBeVisible();
+  const oldStays = await table.evaluate((old) => {
+    const next = new Promise<boolean>((done) => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => done(old.isConnected);
+      port2.postMessage(null);
+    });
+    const other = document.querySelector<HTMLElement>('[role=radio][aria-checked=false]')!;
+    other.click();
+    return next;
+  });
+  expect(oldStays).toBe(false);
+  await expect(page).toHaveURL(/fuel=DIESEL/);
+  await table.click();
+  await expect(page.getByRole('table')).toBeVisible();
+});
+
 test('totals: the network is the sum of its warehouses, and of the stations in the database', async ({
   page,
   venzini,

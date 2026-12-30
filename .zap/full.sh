@@ -31,9 +31,17 @@ case "$part" in
 esac
 
 rm -rf "$out" && mkdir -p "$out" && chmod 777 "$out"
+# The session of the scan stays in no file: ZAP writes the header it was given into its log.
+token='eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+'
+hide() { sed -u -E "s/$token/SESSION-REMOVED/g"; }
 finish() {
   code=$?
   compose logs --no-color api web > "$out/stack.log" 2>&1 || true
+  rm -f "$out/plan.yaml"
+  # Every other file too, also after a failure. A file that can't be cleaned is not kept.
+  grep -rlE "$token" "$out" | while read -r file; do
+    hide < "$file" > "$out/.clean" && mv -f "$out/.clean" "$file" || rm -f "$file"
+  done || true
   compose down --volumes > /dev/null 2>&1 || true
   exit "$code"
 }
@@ -72,10 +80,8 @@ PATHS=$paths DELAY=$delay SESSION=$session SITE=$site PART=$part MINUTES=$minute
   node .zap/full-plan.mjs "$out"
 code=0
 docker run --rm --network host -v "$out:/zap/wrk:rw" "$zap" zap.sh -cmd -autorun /zap/wrk/plan.yaml \
-  > "$out/zap.log" 2>&1 || code=$?
+  2>&1 | hide > "$out/zap.log" || code=$?
 tail -40 "$out/zap.log"
-# The file with the session of the scan is not kept.
-rm -f "$out/plan.yaml"
 # 1: a job of the plan failed; 2: only warnings.
 [ "$code" != 1 ] && [ -f "$out/report.json" ] || { echo "ZAP did not finish (code $code)."; exit 1; }
 

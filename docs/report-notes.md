@@ -280,7 +280,7 @@ The six choices of the decision history (Build 4b) are approved. The list and th
 
 **Still open at this commit:**
 
-- Security item 26: 20 of the 21 parts of the full ZAP scan are complete, with findings of level "Information" only. The pages as the manager reached our 120-minute limit and run again (run 52583694320). A High or Medium finding there would have to be judged before the review verdict can stand.
+- Security item 26: **closed since (Entry 144).** The last of the 21 parts of the full ZAP scan, the pages as the manager, is complete (run 52583694320): findings of level "Information" only, no answer 5xx.
 - TC-USE-01: the test with 5 people is not done.
 - TC-USE-02: tests check the sentence lengths, but a person must still read the words. One refusal message can still pass 25 words and is not in the check (QA-P8-03).
 - AC-21: the signature is missing.

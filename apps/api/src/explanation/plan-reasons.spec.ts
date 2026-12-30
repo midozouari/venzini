@@ -6,6 +6,7 @@ import {
   costNote,
   dayRefusal,
   fixedRefusalText,
+  missingDataText,
   missingForPlan,
   notDispatchedReason,
   tankRefusal,
@@ -118,6 +119,21 @@ describe('missingForPlan: the {missing} of ERR-PLAN-01 (FR-39)', () => {
     expect(missingForPlan(['stock'], ['Diesel'], ['WH-NOR', 'WH-RIV'])).toBe(
       'no Diesel stock at any warehouse',
     );
+  });
+});
+
+describe('missingDataText: the {missing} of ERR-PLAN-01 on a database without data', () => {
+  it.each([
+    [['unloading times'], 'no unloading times'],
+    [['drivers', 'unloading times'], 'no drivers or unloading times'],
+    [
+      ['stations', 'warehouses', 'tankers', 'drivers', 'sales history', 'unloading times'],
+      'no stations, warehouses, tankers, drivers, sales history or unloading times',
+    ],
+  ] as const)('%s: %s, in under 25 words (NFR-09)', (missing, text) => {
+    expect(missingDataText(missing)).toBe(text);
+    const message = formatMessage('ERR-PLAN-01', { missing: text, day: '03 Nov 2026' });
+    expect(message.split(/\s+/).length).toBeLessThan(25);
   });
 });
 

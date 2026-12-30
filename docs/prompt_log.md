@@ -4831,3 +4831,45 @@ Entry 143 – Two known limits: the daily purge and the first administrator
   ```
 
 * How I verified it (tests, manual trace, diff): tests just before and just after each limit, of everything that must stay, of the exact rights, of two at the same moment and of a failure; 22,001 old rows removed in 2.4 s alone (12.8 s during the full suite) while requests were answered in 170 ms at most; 12,000 old plans measured by hand, at most 2.3 s a call with 500 plans, then the limit was set to 200. The command typed in a real terminal of an empty Docker stack: the password never appeared. Each suite once on this computer: lint (one finding, fixed), format:check, typecheck, unit tests, API tests with coverage (3,068), build, demo browser tests (263), Docker tests (21 of 22; the new one had a wrong label, corrected and run again alone); gitleaks before each commit. For the second message: check:same (154 plans and 40 forecasts identical); the limits of an empty database asked of the API itself with a temporary test, and read in the code; the security review of the branch: nothing High or Medium, one Low, four Info. SEC-KL-04 fixed (how to make the password file, a sentence of the guide, so no test). SEC-KL-01 (Low) is open for the user to decide: with the database password of `venzini_app`, somebody could change the dates of an undecided plan and let the purge remove it with its edits; no request of the API can do it, and the fix would change the approved rule.
+
+
+Entry 144 – Phase 8 close: the last part of the ZAP scan, an accepted risk, a lost key and missing data
+
+* Prompt (exact):
+
+  ```text
+  New chat. PR 36 is merged (merge commit 24ab466). Check that main is clean, up to date and green; if not, STOP and tell me. Make the branch phase-8-close from main. Follow rule 6 of CLAUDE.md and read only the files you need. Log this as the next entry of docs/prompt_log.md, normally 144 (append only; fill the "accepted" line of the last entry if it is empty).
+
+  SMALL FIX, four points, nothing else:
+
+  1. Security item 26. The last part of the full ZAP scan, "manager pages", is green: run 52583694320, 2 h 18. Read its files: is it complete, every finding with its level and reason, session and health at the end, answers 5xx. If it is really complete with nothing High or Medium: close item 26 in docs/security-report.md and docs/security-checklist.md, update the totals of the 27 items everywhere, and delete the branch zap/manager-pages on GitHub. If not: STOP and tell me.
+  2. SEC-KL-01 is accepted as a known risk: write it where the other accepted risks are.
+  3. The browser test of the forecast page by keyboard (UC-04) that failed once in Chrome. Find the real cause in the files of the failed run. If it is the test: it must wait for what the user sees, with no fixed wait and no retry. If the page can really lose a key or a click: fix the page, with a test. Prove it by repeating only this test 20 times in each browser.
+  4. "Generate plan" on a database without data shows "Something went wrong on our side". The manager must read that data is missing, and nothing is stored. Use an existing error code and sentence of the SRS if one fits; if none does, propose the smallest deviation. One API test on a throwaway database.
+
+  BEFORE the last commit, once: lint, format:check, typecheck, unit tests, the API tests of the files you changed, build, check:same. The full suites run on GitHub only. gitleaks before each commit, no AI attribution. Push, open a pull request to main, watch its checks.
+
+  DO NOT MERGE: give me the report and wait.
+
+  Report: each point with its proof, commits, the CI result, new deviations, anything left unfinished, and whether I can turn off the computer now.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): item 26 closed (the scan is complete, only "Information"), SEC-KL-01 written as accepted, the forecast page repaired (it could lose a key on a slow computer), and "Generate plan" that names the missing data (ERR-PLAN-01). One new deviation.
+* What I accepted / rejected / changed: accepted: the code and the new deviation are approved. Two last points, in a second message (exact):
+
+  ```text
+  My review is done: the code and the new deviation are approved. Two last points, nothing more:
+
+  1. The speed test that can fail by chance: a correct refusal of a random edit is not an error. Count only the refusals that the rules explain (check the error code, not only the status), so that a wrong 400, any other 4xx, a 429 and any 5xx still fail. Prove it with one run on GitHub.
+  2. The ZAP script must not keep the session cookie of the scan in its log or in the files kept on GitHub.
+
+  Update Entry 144: this message, and its "accepted" line. gitleaks before each commit, no AI attribution, push. No full suite again on this computer.
+
+  When all the checks of PR 37 are green: merge it, delete the branch phase-8-close, check that the checks on main are green. Leave main clean and up to date on this computer: Phase 9 starts from it.
+
+  Then tell me in a few lines: the result of each point, the merge commit, and whether main is ready for Phase 9. Notify me on my phone when you finish or when you stop.
+  ```
+
+* How I verified it (tests, manual trace, diff): the files of the scan (127 of 330 minutes, every job finished, session and health 200, 13,680 answers without a 5xx, 4 findings "Information"). The lost key: seen again on a slowed Chrome (7 of 20 times), then 40 of 40 after the repair; the new browser test fails 15 of 15 times without it and passes 15 of 15 with it; UC-04 by keyboard 20 of 20 in Chrome, Firefox and Edge. The missing data: one API test on an empty database, with the rows of every table counted before and after. On this computer: lint, format:check, typecheck, build, 158 API tests of the plan files, check:same (154 plans and 40 forecasts identical). Unit tests: in `pnpm test`, three files of the API passed their time limit while the four packages ran at once; the API alone then passed 1,342 of 1,342. gitleaks before each commit. For the second message: the smoke test on seven fake APIs: the two refusals that the rules explain (ERR-VAL-05a, ERR-PLAN-03) pass; another 400, a 400 without a code, another 422, a 409, a 429 and one single 500 fail; then the real one on GitHub (check "Speed" of PR 37). The cleaning of the ZAP files on the real log that had the cookie: gone, and nothing else changed.

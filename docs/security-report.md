@@ -8,9 +8,9 @@
 
 | Fixed | Verified | Does not apply | Open |
 | --- | --- | --- | --- |
-| 7 | 15 | 4 | 1 (item 26) |
+| 7 | 16 | 4 | 0 |
 
-**No High and no Medium finding is known.** The review of the whole application found 4 Low, all fixed. The full ZAP scan found one High, which is a false alarm, and otherwise only information, one of which led to a repair. One error 500 at the login was also found, and repaired. 20 of the 21 parts of the second scan are complete, with only information. The last one, the pages as the manager, reached our time limit and runs again with a longer one, so item 26 stays open.
+**No High and no Medium finding is known.** The review of the whole application found 4 Low, all fixed. The full ZAP scan found one High, which is a false alarm, and otherwise only information, one of which led to a repair. One error 500 at the login was also found, and repaired. The 21 parts of the second scan are complete, with only information, so item 26 is closed (Entry 144).
 
 ## The 27 items
 
@@ -43,7 +43,7 @@ The API tests are in `apps/api/test/api`, the container tests in `e2e/stack`. Bo
 | 23 | Hidden files not served | **Fixed** (P8-T3) | `outside.spec.ts`, "hidden files, source maps, Swagger and versions are not there" |
 | 24 | Git history scanned | Verified | gitleaks 8.30.1 on the whole history, 29 Dec 2026: 231 commits, no leak |
 | 25 | Leaked keys revoked | Does not apply | Item 24 found none |
-| 26 | Full review and full ZAP scan | **Open**: the review is done, the scan is running again | [reviews/phase-8/security.md](reviews/phase-8/security.md) and the scan below |
+| 26 | Full review and full ZAP scan | Verified (Entry 144): the review is done, the 21 parts of the scan are complete | [reviews/phase-8/security.md](reviews/phase-8/security.md) and the scan below |
 | 27 | Test and report | Verified | This report |
 
 ## The review of the whole application
@@ -59,12 +59,13 @@ The review agent read the whole application once: **0 High, 0 Medium, 4 Low, no 
 
 The API container now has the same protection as the one of nginx: it can write only its logs and `/tmp`, and has no special right.
 
-Earlier findings: all fixed, except two accepted limits. SEC-P5-01 (the daily clean-up of old rows) was the third one and is fixed since Entry 143.
+Earlier findings: all fixed, except three accepted limits. SEC-P5-01 (the daily clean-up of old rows) was the third one and is fixed since Entry 143.
 
 | Finding | Accepted limit |
 | --- | --- |
 | SEC-P5-02 | The total of a warehouse that served a single station would show the forecast of that station; every warehouse serves at least 6 |
 | SEC-P7-01 | An edit that calculates a new plan counts in the limit of 120 requests a minute, not in the 6 new plans a minute |
+| SEC-KL-01 (Low) | Someone who has the database password of `venzini_app` could change the dates of an undecided plan, so that the daily purge deletes it with its edits, or releases forecasts more than 30 days old. No request to the API can do it; decided plans and the decision log stay protected. The fix would change the approved rules of the purge and protect only recent edits. Accepted by the user (Entry 144) |
 
 ## Two limits added in this build
 
@@ -109,11 +110,11 @@ Run [52525731933](https://github.com/midozouari/venzini/actions/runs/52525731933
 
 ### Second scan
 
-Run [52531343620](https://github.com/midozouari/venzini/actions/runs/52531343620), commit 0443f1a: 21 parts, new plans as each role, 2 hours of attacks at most for each part. **20 parts are complete, one is not.**
+Run [52531343620](https://github.com/midozouari/venzini/actions/runs/52531343620), commit 0443f1a: 21 parts, new plans as each role, 2 hours of attacks at most for each part. 20 parts were complete; the last one ran again alone and is complete too. **The 21 parts are complete.**
 
 | Part (minutes of attacks) | Without login | Manager | Dispatcher | Admin |
 | --- | --- | --- | --- | --- |
-| Pages | 5 | **stopped at 120** | 31 | 92 |
+| Pages | 5 | 127 (second run) | 31 | 92 |
 | Users, stations, reference, health, me | 79 | 79 | 79 | 79 |
 | Network, forecasts, history, resources, trips | 62 | 62 | 61 | 62 |
 | A plan and its edits, decisions, limits | 27 | 26 | 27 | 27 |
@@ -121,7 +122,7 @@ Run [52531343620](https://github.com/midozouari/venzini/actions/runs/52531343620
 | Login, alone and slowly | 60 | | | |
 
 - **The login** ran again in run [52535134691](https://github.com/midozouari/venzini/actions/runs/52535134691), commit 455a1b5, because the repair of `\` came after the start. The first one met the known error 500 once; **the second one is complete, with no 5xx.**
-- **The pages as the manager** reached our own limit: "Attacks: 120 minutes, limit 120". There was no 5xx, and the session still answered 200 at the end. A manager sees the most screens, so ZAP has the most to attack. A part may now attack for 330 minutes. It runs again alone since 29 December, 18:16 UTC, on commit c3270e8: run [52583694320](https://github.com/midozouari/venzini/actions/runs/52583694320). **Item 26 stays open until this part is complete.**
+- **The pages as the manager** first reached our own limit: "Attacks: 120 minutes, limit 120". There was no 5xx, and the session still answered 200 at the end. A manager sees the most screens, so ZAP has the most to attack. A part may now attack for 330 minutes. It ran again alone on 29 December, on commit c3270e8: run [52583694320](https://github.com/midozouari/venzini/actions/runs/52583694320), 2 h 18 in all. **It is complete:** 127 minutes of attacks, under the limit; every job of ZAP finished; the session and the health check answered 200 at the end; 13,680 answers, no 5xx. It has four findings, all "Information" and already explained in the table below: 10104 (3 times, the start page), 10015 (5 addresses, all with `no-store`), 10109 (2) and 10027 (1, the same letters "dB").
 - In the 20 complete parts and the second login, the session was valid at the end, the health check answered 200, and no answer was a 5xx (but for the login error above).
 
 **Every finding is of the level "Information". No High, no Medium, no Low.**
