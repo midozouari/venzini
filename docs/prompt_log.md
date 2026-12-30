@@ -5118,5 +5118,17 @@ Entry 147 – Phase 9: the final test of the model on 2026, and on other places 
   ```
 
 * What Claude Code gave back (1–2 lines): notebooks 5 and 6, a script that runs the real TypeScript formula on the UK data, 11 charts. On 2026, opened once: the model 4.8% of error, the formula 7.5%, "same weekday last week" 7.9%; weak in the fuel rush of March and April and in Northern Ireland; the range holds 78.9% on average but not in each area. Unseen regions 4.9%; in Ecuador the UK model as it is does not work (17.0%), the same recipe trained there does (10.6%).
-* What I accepted / rejected / changed: (pending)
+* What I accepted / rejected / changed: accepted as it is: merged. Second message (exact):
+
+  ```text
+  merge
+
+  Merge PR 40 the same way as PR 39, only if all its checks are green. Then:
+  1. Wait for the checks of main and tell me if they are green.
+  2. Delete the branch phase-9-test, on GitHub and on the laptop.
+  3. Read the open Dependabot alert on main, but do not fix it and do not touch any Dependabot PR. Tell me: the package, the severity, if the running app uses it or only the development tools, and which version fixes it.
+
+  Do not start P9-T5. Give me the merge commit and the answers in a few lines.
+  ```
+
 * How I verified it (tests, manual trace, diff): everything was tried on 2025 first and committed before the opening (c0b6a0d); after it, only comments, documents and results changed, no code, and no second run. 35 Python tests: the busy day never uses the target day or later, the safety rule uses only errors already known (also compared with a slow version), the unseen regions are absent from the training. Trained again until 31 Dec 2025, the middle model gives exactly the saved answers. pnpm lint, format:check and typecheck. gitleaks before each commit. The app suites run on GitHub.
