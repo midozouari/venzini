@@ -5041,5 +5041,22 @@ Entry 146 – Phase 9: area types, and the forecast models trained and compared 
   ```
 
 * What Claude Code gave back (1–2 lines): minimatch repaired, the Python tests on GitHub, notebooks 3 (four types of areas) and 4 (four models compared), nine charts and the model `fc-ml-1.0.0`: LightGBM with only Venzini's inputs, 4.4% of error on January to June 2025 against 7.6% for "same weekday last week", 78.6% of the real sales inside the range. Found on the way: Venzini's database has no rain in mm, no wind and no past stock levels (without them 4.5%).
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted after a review, with one change: the final model is trained again with 22 inputs, without stock and deliveries (in the UK data they are averages of many stations; the tank of one real station goes from full to nearly empty, and the model has never seen that) and without rain, wind and past stock (not in Venzini's database). The four groups of areas and the training without the lockdown and panic days are accepted as they are. Second message (exact):
+
+  ```text
+  Review of PR 39: accepted, with one change before the merge. Work on the same branch, phase-9-train.
+
+  THE CHANGE: train the final model again with 22 inputs. Take away rain_mm, wind_kmh, stock_vs_28_days, stock_pct and deliveries_7_days. Keep the past sales, the calendar, temperature_vs_28_days, is_diesel and days_ahead.
+  - Why, to write in notebook 4 and in the model card: in the UK data the stock and the deliveries are averages of many stations, so they move slowly; the tank of one real station goes from full to nearly empty, and the model has never seen that. Rain, wind and past stock are not in Venzini's database. The cost is small.
+  - Tested in the review, same settings, choice period: 27 inputs 4.41%, without rain, wind and past stock 4.50%, the 22 inputs 4.47%, without the temperature too 4.60%. Add these four versions as one step in the notebook and in model-steps.json, with your own numbers.
+  - Keep the same settings, no new search. Adjust the range again, train again until 31 Dec 2025, and write again the three model files, the JSON, the model card, the 200 reference cases, the charts and the README. The version stays fc-ml-1.0.0, because nothing uses it yet. 2026 stays closed.
+  - Run notebook 4 once from start to end, then the Python tests, pnpm lint and pnpm format:check. gitleaks before each commit. No AI attribution.
+  - In docs/prompt_log.md, fill the "accepted" line of Entry 146: accepted after a review, with this change and its reason. The four groups of areas and the training without the lockdown and panic days are accepted as they are.
+
+  THEN MERGE, without asking me again, if all of this is true: the error on the choice period is between 4.3% and 4.6%, the tests pass, and CI is green. If one is not true, stop and tell me. After the merge, wait until main is green.
+
+  REPORT, short: the four versions with their errors, the new coverage of the range, the size of the files, the merge commit, and whether I can turn off the computer.
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
 * How I verified it (tests, manual trace, diff): 26 Python tests, among them: changing the sales, stock, deliveries, prices and traffic after the reference day changes no input; 2026 is refused unless asked by name; the saved files give the 200 reference cases. Both notebooks run from start to end after their results were deleted; the three models and the reference cases were identical, byte for byte, in the repeated runs. A strange peak in the error by days ahead was found and traced to the choice of one reference day in three; measured again on every day. pnpm lint, format:check and typecheck. gitleaks before each commit. The full app suites run on GitHub.
