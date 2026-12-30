@@ -1,6 +1,6 @@
 // The rules every ForecastEngine must keep, whatever its method (P5-T1). Test code only: src/testing is
-// left out of the build (tsconfig.build.json) and of coverage (vitest.config.ts). P5-T2 runs it on the
-// statistical engine, Phase 9 on the trained model.
+// left out of the build (tsconfig.build.json) and of coverage (vitest.config.ts). It runs on the
+// formula, on the trained model and on the engine that chooses.
 import {
   FORECAST_DAYS,
   hasShortHistory,
@@ -32,7 +32,7 @@ export function salesDaysInWindow(input: ForecastInput): number {
 }
 
 type Check = (
-  engine: Pick<ForecastEngine, 'modelVersion'>,
+  engine: Pick<ForecastEngine, 'resultVersions'>,
   input: ForecastInput,
   result: ForecastResult,
 ) => string[];
@@ -40,10 +40,13 @@ type Check = (
 /** Each broken rule if its condition holds. */
 const when = (pairs: [boolean, string][]) => pairs.filter(([bad]) => bad).map(([, rule]) => rule);
 
-/** AI-18, TBL-17: the engine's own version, 1 to 20 characters. */
+/** AI-18, TBL-17: a version the engine declares, 1 to 20 characters. */
 const versionRules: Check = (engine, _input, r) =>
   when([
-    [r.modelVersion !== engine.modelVersion, 'AI-18: modelVersion differs from the engine'],
+    [
+      !engine.resultVersions.includes(r.modelVersion),
+      'AI-18: modelVersion differs from the engine',
+    ],
     [
       r.modelVersion.length === 0 || r.modelVersion.length > MODEL_VERSION_MAX,
       'TBL-17: modelVersion must be 1 to 20 characters',
@@ -150,7 +153,7 @@ const CHECKS: Check[] = [
 
 /** Each broken rule as one sentence naming its ID; empty when the result keeps every rule. */
 export function forecastRuleViolations(
-  engine: Pick<ForecastEngine, 'modelVersion'>,
+  engine: Pick<ForecastEngine, 'resultVersions'>,
   input: ForecastInput,
   result: ForecastResult,
 ): string[] {

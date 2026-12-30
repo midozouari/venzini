@@ -1,0 +1,138 @@
+{
+  "uk_2026": [
+    {
+      "step": "rows",
+      "rows_out": 93632,
+      "days": [
+        "2026-01-01",
+        "2026-09-23"
+      ],
+      "forecasts": 13376,
+      "why": "one reference day a week, 7 target days, 352 series"
+    },
+    {
+      "step": "three engines",
+      "errors": {
+        "Formula (fc-stat-1.0.0)": {
+          "both": {
+            "MAPE": 7.467,
+            "bias": -3.131,
+            "inside the range": 75.76,
+            "width of the range": 22.25
+          },
+          "petrol": {
+            "MAPE": 7.013,
+            "bias": -3.517,
+            "inside the range": 77.54,
+            "width of the range": 22.19
+          },
+          "diesel": {
+            "MAPE": 7.92,
+            "bias": -2.754,
+            "inside the range": 73.99,
+            "width of the range": 22.3
+          }
+        },
+        "Model (fc-ml-1.0.0)": {
+          "both": {
+            "MAPE": 4.77,
+            "bias": -0.206,
+            "inside the range": 79.5,
+            "width of the range": 14.02
+          },
+          "petrol": {
+            "MAPE": 4.917,
+            "bias": -0.152,
+            "inside the range": 79.89,
+            "width of the range": 14.49
+          },
+          "diesel": {
+            "MAPE": 4.623,
+            "bias": -0.26,
+            "inside the range": 79.1,
+            "width of the range": 13.55
+          }
+        },
+        "Chooser (fc-auto-1.0.0)": {
+          "both": {
+            "MAPE": 4.886,
+            "bias": -0.335,
+            "inside the range": 83.12,
+            "width of the range": 16.2
+          },
+          "petrol": {
+            "MAPE": 5.038,
+            "bias": -0.335,
+            "inside the range": 83.04,
+            "width of the range": 16.61
+          },
+          "diesel": {
+            "MAPE": 4.734,
+            "bias": -0.335,
+            "inside the range": 83.21,
+            "width of the range": 15.8
+          }
+        }
+      },
+      "why": "the real TypeScript code; nothing was changed after these numbers"
+    },
+    {
+      "step": "how often the model is used",
+      "share_of_forecasts": 94.35,
+      "average_widening_of_the_range": 0.0081,
+      "why": "the model needs an error at least 10% lower than the formula over the last 56 days"
+    },
+    {
+      "step": "was the choice right",
+      "where_the_model_was_used": {
+        "Formula (fc-stat-1.0.0)": {
+          "MAPE": 7.42,
+          "bias": -3.156,
+          "inside the range": 75.63,
+          "width of the range": 21.97
+        },
+        "Model (fc-ml-1.0.0)": {
+          "MAPE": 4.685,
+          "bias": -0.221,
+          "inside the range": 79.84,
+          "width of the range": 13.88
+        }
+      },
+      "where_the_formula_was_kept": {
+        "Formula (fc-stat-1.0.0)": {
+          "MAPE": 8.239,
+          "bias": -2.625,
+          "inside the range": 77.89,
+          "width of the range": 26.8
+        },
+        "Model (fc-ml-1.0.0)": {
+          "MAPE": 6.191,
+          "bias": 0.092,
+          "inside the range": 73.73,
+          "width of the range": 16.3
+        }
+      },
+      "why": "the same days with both forecasts, by what the engine chose"
+    },
+    {
+      "step": "range by series: model, saved range",
+      "lowest": 55.6,
+      "quarter": 75.9,
+      "middle": 80.8,
+      "three_quarters": 84.6,
+      "highest": 91.4,
+      "series_under_70": 37,
+      "why": "the share of the real sales inside the range, for each of the 352 series"
+    },
+    {
+      "step": "range by series: chooser, range of each series",
+      "lowest": 74.4,
+      "quarter": 80.5,
+      "middle": 83.1,
+      "three_quarters": 85.3,
+      "highest": 91.4,
+      "series_under_70": 0,
+      "why": "the share of the real sales inside the range, for each of the 352 series"
+    }
+  ]
+}

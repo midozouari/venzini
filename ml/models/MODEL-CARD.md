@@ -2,7 +2,7 @@
 
 **What it does.** From a reference day (the last day with known sales) it forecasts the fuel sales of the next 7 days, with a low and a high value. It predicts a ratio: sales of the target day / average of the 28 days up to the reference day. Multiply by this average to get litres.
 
-**What it is.** Three gradient boosting models (LightGBM 4.7.0) with the same inputs: middle, low (10%) and high (90%). Venzini does not use it yet.
+**What it is.** Three gradient boosting models (LightGBM 4.7.0) with the same inputs: middle, low (10%) and high (90%). **Venzini uses it since P9-T5**, for the tanks where it was clearly better than the formula: see "In Venzini".
 
 | File                                              | Content                                                                                                                                  |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -55,6 +55,15 @@
 1. low = low model - 0.0066; high = high model + 0.0066 (the exact number is in the JSON file).
 2. Never under 0, and always low <= middle <= high.
 3. Litres = ratio x average of the 28 days.
+
+## In Venzini
+
+- The API reads the trees with its own TypeScript code (`apps/api/src/forecast/engine/ml`), from a compact copy of these files. The 200 cases of `reference-cases.json` give the same numbers (difference under 0.000000001).
+- **It is not used everywhere.** The engine `fc-auto-1.0.0` compares it with the formula for each station and fuel, on the last 56 days, and uses it only if its error is at least 10% lower. It needs 84 days in a row with sales. On the sample data, 1 tank of 40 uses it.
+- **The range** gets a second widening for each tank, from the errors of the same 56 days. It is never narrower than the saved one.
+- **Settings for Tunisia:** weekend Saturday and Sunday, first working day Monday, the holidays of Venzini's calendar. `christmas_day` is always 0, and `special_1` to `special_4` are 1 only for these holidays.
+- **Local events** are unknown to the model: its forecast is multiplied by the event factor of the formula.
+- **On UK sales of 2026** the engine that chooses has a MAPE of 4.89% (formula 7.47%, model alone 4.77%, one reference day a week), uses the model for 94% of the forecasts, and its range holds 83.1% of the real sales, at least 74% in every series.
 
 ## Periods
 
@@ -117,6 +126,7 @@ For comparison, "same weekday last week" has a MAPE of 7.6% on the choice period
 - The choice period was used to choose the settings, so its error may look a little too good.
 - The range was adjusted before the final training. On 2026 it holds 78.9% on average, but it is too narrow in the difficult areas (Northern Ireland 66%, London 74%) and too wide in the easy ones.
 - The weather was the real one, not a forecast. Without any temperature the error is only 0.06 points higher.
+- **It does not know Ramadan** and learned no Tunisian sales. Real stations need a new training with their own sales.
 - It does not see the stock: if a tank runs dry, the sales stop, and the model does not know it.
 - Christmas Day is hard (error near 54% in 2025), and so is a storm that nobody knows in advance.
 - It never learned from a lockdown or a fuel panic. Do not trust it in a crisis: in the rush of 2 to 4 March 2026 it was 14 to 22% too low.

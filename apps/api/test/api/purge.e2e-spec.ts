@@ -204,7 +204,23 @@ describe('what is never deleted, however old', () => {
       constraints: { fixed: [{ edit_id: edited.edit }], rejected: [] },
       model: 'fc-test-current',
     });
-    const kept = [decided, partly, oneApproved, logged, grandparent, parent, edited, current];
+    // Made by the engine that chooses: its forecasts are stored under the engine it chose.
+    const chosen = await addPlan({
+      day: `${TODAY} - 55`,
+      status: 'decided',
+      model: 'fc-auto-1.0.0',
+    });
+    const kept = [
+      decided,
+      partly,
+      oneApproved,
+      logged,
+      grandparent,
+      parent,
+      edited,
+      current,
+      chosen,
+    ];
     // An undecided plan and the chain below it: all of them go, in any order of parents.
     const gone = [await addPlan()];
     for (let i = 0; i < 3; i++) gone.push(await addPlan({ parent: gone.at(-1)!.id }));
@@ -215,11 +231,15 @@ describe('what is never deleted, however old', () => {
       await addForecast({ model: 'fc-test-kept', reference: `${TODAY} - 41` }),
       await addForecast({ model: 'fc-test-kept', reference: `${TODAY} - 47` }),
       await addForecast({ model: 'fc-test-current' }),
+      await addForecast({ model: 'fc-stat-1.0.0', reference: `${TODAY} - 56` }),
+      await addForecast({ model: 'fc-ml-1.0.0', reference: `${TODAY} - 62` }),
     ];
     const unused = [
       await addForecast({ model: 'fc-test-kept', reference: `${TODAY} - 40` }),
       await addForecast({ model: 'fc-test-kept', reference: `${TODAY} - 48` }),
       await addForecast({ model: 'fc-test-other' }),
+      await addForecast({ model: 'fc-ml-1.0.0', reference: `${TODAY} - 55` }),
+      await addForecast({ model: 'fc-ml-1.0.0', reference: `${TODAY} - 63` }),
     ];
     const contents = async () => {
       const tables: object[][] = [];
@@ -232,7 +252,7 @@ describe('what is never deleted, however old', () => {
       return tables;
     };
     const before = await contents();
-    expect(before.map((rows) => rows.length)).toEqual([8, 8, 8, 8, 8]);
+    expect(before.map((rows) => rows.length)).toEqual([9, 9, 9, 9, 9]);
 
     await purge();
     expect(await contents()).toEqual(before);
@@ -260,7 +280,7 @@ describe('what is never deleted, however old', () => {
       ids.map((p) => p.id),
     ]);
     await suite.db.query(`UPDATE forecast SET created_at = ${ago('31 days')}`);
-    const model = `SELECT forecast_id FROM forecast WHERE model_version = 'fc-stat-1.0.0' ORDER BY 1`;
+    const model = `SELECT forecast_id FROM forecast WHERE model_version IN ('fc-stat-1.0.0', 'fc-ml-1.0.0') ORDER BY 1`;
     const used = await rowsOf(model);
     expect(used.length).toBeGreaterThan(0);
     await purge();

@@ -232,7 +232,7 @@ The same checks run automatically on GitHub on every pull request into `main` an
 
 ## 7. Backend (v1 API)
 
-`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phases 1 to 8 are built: the foundation, the database, login and security, the data endpoints, the forecasts and risks, the delivery plans with their routes and costs, the editing and approval of plans with the decision history, and the connection of the web app with its containers and tests. Next come a new forecast model (Phase 9) and the release 1.0.0.
+`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phases 1 to 8 are built: the foundation, the database, login and security, the data endpoints, the forecasts and risks, the delivery plans with their routes and costs, the editing and approval of plans with the decision history, and the connection of the web app with its containers and tests. Phase 9 added a trained forecast model ([ml/README.md](ml/README.md)). Next comes the release 1.0.0.
 
 ### What you need first
 
@@ -248,6 +248,8 @@ cp .env.example .env   # makes your own settings file (works in PowerShell, macO
 Open `.env` and replace every `change-me` password with your own (letters and digits only), using the same values inside the URLs below them. `.env` is never committed. The database roles are created only on the very first `pnpm db:up`, so changing a password later needs a fresh database volume.
 
 `PROVIDER_WEATHER`, `PROVIDER_EVENTS` and `PROVIDER_DIST` choose where weather, local events and road distances come from. Version 1 only has `simulated` (the sample data in the database), so leave them as they are.
+
+`FORECAST_ENGINE` chooses how sales are forecast. `auto` (the default) picks, for each station and fuel, the formula or the trained model, whichever was clearly better over its last 56 days. `formula` is the way back: the formula alone, as before Phase 9. Restart the API after a change.
 
 `DEMO_PASSWORD` is the password of every sample account (`sara.m`, `karim.b`, `nadia.a`, …) once the database is seeded: at least 10 characters, stored only as an Argon2id hash, never printed. Choose your own; the demo keeps its documented password.
 

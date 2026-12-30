@@ -15,7 +15,9 @@ import type { ForecastEngine } from '../../src/forecast/engine/forecast-engine';
 import { FORECAST_ENGINE } from '../../src/forecast/forecast.tokens';
 import { useApiSuite } from '../support/api-suite';
 
-const suite = useApiSuite();
+// These cases name fc-stat-1.0.0 on purpose: the formula alone, which is also the way back of P9-T5. The
+// engine that chooses is in forecast-engine-choice.e2e-spec.ts.
+const suite = useApiSuite({ forecastEngine: 'formula' });
 const URL = '/api/v1/forecasts';
 const LATEST = '2026-11-02';
 

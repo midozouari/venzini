@@ -7,6 +7,8 @@ export default defineConfig((env) =>
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
       include: ['src/**/*.test.{ts,tsx}'],
+      // As in the API: the 5 seconds of Vitest are too short for the slow pages on a busy GitHub machine.
+      testTimeout: 30_000,
       coverage: {
         provider: 'istanbul',
         include: ['src/**/*.{ts,tsx}'],

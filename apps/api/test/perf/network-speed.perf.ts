@@ -1,5 +1,5 @@
 // P5-T6 speed of API-09 against the SDD budget (NFR-20: network 400 ms). Local measurement, reported and
-// not asserted. The first call makes and stores every forecast of the seed (fc-stat-1.0.0); the repeated
+// not asserted. The first call makes and stores every forecast of the seed (fc-auto-1.0.0); the repeated
 // calls reuse the stored rows. Run: pnpm --filter @venzini/api perf:network (needs pnpm db:up).
 import { performance } from 'node:perf_hooks';
 import { CSRF_HEADER, CSRF_VALUE } from '@venzini/contracts';

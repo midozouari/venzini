@@ -43,6 +43,13 @@ describe('engine purity', () => {
       expect.arrayContaining([
         'forecast/engine/forecast-engine.ts',
         'forecast/engine/stat/statistical-engine.ts',
+        'forecast/engine/ml/trees.ts',
+        'forecast/engine/ml/ml-model.ts',
+        'forecast/engine/ml/ml-inputs.ts',
+        'forecast/engine/ml/ml-forecast.ts',
+        'forecast/engine/auto/past-input.ts',
+        'forecast/engine/auto/choice.ts',
+        'forecast/engine/auto/choosing-engine.ts',
         'risk/engine/risk-scorer.ts',
         'risk/engine/alg03-risk-scorer.ts',
         'routing/engine/insertion-local-search-planner.ts',

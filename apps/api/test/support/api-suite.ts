@@ -30,7 +30,10 @@ export interface ApiSuite {
 }
 
 export function useApiSuite(
-  options: Pick<TestAppOptions, 'clock' | 'logLines' | 'configure' | 'routing' | 'purge'> = {},
+  options: Pick<
+    TestAppOptions,
+    'clock' | 'logLines' | 'configure' | 'forecastEngine' | 'routing' | 'purge'
+  > = {},
 ): ApiSuite {
   const schema = new TestSchema();
   const cookies = new Map<Role, string>();

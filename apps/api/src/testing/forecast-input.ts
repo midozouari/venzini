@@ -43,6 +43,8 @@ export function forecastInput(over: Partial<ForecastInput> = {}): ForecastInput 
     similarStations: [],
     weather: plainWeek(referenceDate),
     events: [],
+    pastWeather: [],
+    pastEvents: [],
     calendar: [],
     pastDeliveries: [],
     ...over,

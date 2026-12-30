@@ -39,6 +39,8 @@ function fuelData(over: Partial<FuelData> = {}): FuelData {
       ['Tunis South', plainWeek(REF)],
     ]),
     events: new Map(),
+    pastWeather: new Map([['Tunis Centre', plainWeek(addDays(REF, -7))]]),
+    pastEvents: new Map(),
     deliveries: new Map([['ST001', [{ date: '2026-10-20', litres: 8000 }]]]),
     ...over,
   };
@@ -68,6 +70,7 @@ describe('buildInput', () => {
     });
     expect(input.sales).toHaveLength(393);
     expect(input.weather).toHaveLength(7);
+    expect(input.pastWeather).toHaveLength(7);
   });
 
   it('passes every other station of the fuel, marked same region or not, for a short history', () => {
@@ -92,14 +95,14 @@ describe('buildInput', () => {
 describe('inputVersion and forecastId (TBL-17)', () => {
   const base = () => buildInput(tank('ST001'), fuelData());
   const version = (input = base(), station = 'Station ST001', fuel = 'Petrol 95') =>
-    inputVersion(input, station, fuel);
+    inputVersion(input, station, fuel, 'fc-auto-1.0.0');
 
   it('is 40 hex characters and the same for the same inputs', () => {
     expect(version()).toMatch(/^[0-9a-f]{40}$/);
     expect(version()).toBe(version());
   });
 
-  it('changes with any sale, the weather, the names, the deliveries or the capacity', () => {
+  it('changes with any sale, the weather, the names, the deliveries, the capacity or the engine', () => {
     const input = base();
     const changed = [
       version({
@@ -110,6 +113,8 @@ describe('inputVersion and forecastId (TBL-17)', () => {
       version(input, 'Another name'),
       version(input, 'Station ST001', 'Super'),
       version({ ...input, pastDeliveries: [] }),
+      version({ ...input, pastWeather: [] }),
+      inputVersion(input, 'Station ST001', 'Petrol 95', 'fc-auto-1.0.1'),
       version({ ...input, capacityL: 18_001 }),
     ];
     expect(new Set([version(), ...changed]).size).toBe(changed.length + 1);

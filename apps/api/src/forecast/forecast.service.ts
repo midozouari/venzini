@@ -100,7 +100,7 @@ const dataUnavailable = (stationId: string) =>
 /**
  * ForecastService (MOD-FC, SDD 5.6.4, 5.9.1): API-10 one tank's forecast and API-19 the totals of a fuel.
  * A forecast is made once per input: the inputs are loaded, hashed (input_version), and the stored row of
- * the bound engine's model version is reused; otherwise the engine runs, the sentences are filled and the
+ * one of the bound engine's versions is reused; otherwise the engine runs, the sentences are filled and the
  * row is inserted (ON CONFLICT DO NOTHING) and read back. The tank level factor and the recent actuals
  * are added on read, never stored.
  */
@@ -277,7 +277,7 @@ export class ForecastService {
 
   /**
    * Everything the inputs of the given tanks need, in bulk: sales (one query, unless given), calendar
-   * (one), deliveries (one), weather and events (once per region).
+   * (one), deliveries (one), weather and events (once per region, the past days in the same query).
    */
   private async load(
     fuel: FuelData['fuel'],
@@ -287,17 +287,22 @@ export class ForecastService {
   ): Promise<FuelData> {
     const historyDays = this.engine.historyDays;
     const from = historyStart(ref, historyDays);
-    const day1 = addDays(ref, 1);
+    const factorsFrom = addDays(ref, 1 - this.engine.pastFactorDays);
     const last = addDays(ref, 7);
     const ids = tanks.map((t) => t.stationId);
     const regions = [...new Set(tanks.map((t) => t.region))].sort((a, b) => a.localeCompare(b));
     const [salesRows, calendar, deliveries, weather, events] = await Promise.all([
       sales ? Promise.resolve(null) : this.reference.fuelSales(fuel.id, ids, from, ref),
-      this.reference.calendar(from, last),
+      this.reference.calendar(from, addDays(last, this.engine.calendarDaysAhead)),
       this.forecasts.deliveries(fuel.id, ids, addDays(ref, -27), ref),
-      Promise.all(regions.map((r) => this.weather.daily(r, day1, last))),
-      Promise.all(regions.map((r) => this.events.events(r, day1, last))),
+      Promise.all(regions.map((r) => this.weather.daily(r, factorsFrom, last))),
+      Promise.all(regions.map((r) => this.events.events(r, factorsFrom, last))),
     ]);
+    const byRegion = <T extends WeatherDay | LocalEvent>(
+      rows: readonly (readonly T[])[],
+      keep: (row: T) => boolean,
+    ): ReadonlyMap<string, readonly T[]> =>
+      new Map(regions.map((r, i) => [r, rows[i]!.filter(keep)]));
     const salesBy =
       sales ??
       new Map(
@@ -314,8 +319,10 @@ export class ForecastService {
       tanks,
       sales: new Map(ids.map((id) => [id, salesBy.get(id) ?? []])),
       calendar,
-      weather: new Map<string, readonly WeatherDay[]>(regions.map((r, i) => [r, weather[i]!])),
-      events: new Map<string, readonly LocalEvent[]>(regions.map((r, i) => [r, events[i]!])),
+      weather: byRegion(weather, (d) => d.date > ref),
+      events: byRegion(events, (d) => d.date > ref),
+      pastWeather: byRegion(weather, (d) => d.date <= ref),
+      pastEvents: byRegion(events, (d) => d.date <= ref),
       deliveries,
     };
   }
@@ -326,19 +333,21 @@ export class ForecastService {
    * simultaneous requests end with one row and both get it.
    */
   private async make(data: FuelData, tanks: readonly FuelTank[]): Promise<(Made | Unavailable)[]> {
-    const modelVersion = this.engine.modelVersion;
+    const { modelVersion, resultVersions } = this.engine;
     const items = tanks.map((tank) => {
       const input = buildInput(tank, data);
       const key: ForecastKey = {
         station_id: tank.stationId,
         fuel_type_id: data.fuel.id,
         reference_date: data.referenceDate,
-        model_version: modelVersion,
-        input_version: inputVersion(input, tank.name, data.fuel.name),
+        input_version: inputVersion(input, tank.name, data.fuel.name, modelVersion),
       };
       return { tank, input, key };
     });
-    const stored = await this.forecasts.find(items.map((i) => i.key));
+    const stored = await this.forecasts.find(
+      items.map((i) => i.key),
+      resultVersions,
+    );
 
     const fresh: StoredForecast[] = [];
     const unavailable = new Set<string>();
@@ -356,7 +365,7 @@ export class ForecastService {
     }
     await this.forecasts.insert(fresh);
     // Only the new ones: the daily purge may have removed a row that was read above.
-    const all = [...stored, ...(await this.forecasts.find(fresh))];
+    const all = [...stored, ...(await this.forecasts.find(fresh, resultVersions))];
 
     return items.map(({ tank, key, input }) => {
       if (unavailable.has(tank.stationId)) return { tank };
@@ -391,7 +400,9 @@ function toStored(
   const text = explainForecast({ stationId, fuelName, result });
   return {
     ...key,
-    forecast_id: forecastId(key.reference_date, stationId, key.model_version, key.input_version),
+    // The version really used: the formula's or the model's.
+    model_version: result.modelVersion,
+    forecast_id: forecastId(key.reference_date, stationId, result.modelVersion, key.input_version),
     daily: result.daily.map((d) => ({
       date: d.date,
       litres: d.litres,

@@ -9,13 +9,9 @@
 import { SIMILAR_STATIONS_CONFIDENCE_CAP_PCT } from '@venzini/contracts';
 import type { ForecastEngine, ForecastResult } from '../../src/forecast/engine/forecast-engine';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { inputFor, loadSampleData, type SampleData } from '../backtest/forecast-backtest';
-import {
-  boundEngineClass,
-  gapDays,
-  withoutTenPercent,
-  withoutWeather,
-} from './forecast-evaluation';
+import { loadSampleData, type SampleData } from '../backtest/forecast-backtest';
+import { boundEngine, gapDays, withoutTenPercent, withoutWeather } from './forecast-evaluation';
+import { productionInput } from './production-input';
 
 const GAP_DAYS_ABOVE_5_PCT = 2; // 2 of 28 days = 7.1% > 5%; 1 of 28 = 3.6% is not.
 
@@ -49,11 +45,11 @@ const name = (s: { stationId: string; fuel: string }) => `${s.stationId} ${s.fue
 
 async function forecastAll(
   from: SampleData,
-  adapt: (i: NonNullable<ReturnType<typeof inputFor>>) => typeof i = (i) => i,
+  adapt: (i: NonNullable<ReturnType<typeof productionInput>>) => typeof i = (i) => i,
 ): Promise<Map<string, ForecastResult>> {
   const out = new Map<string, ForecastResult>();
   for (const s of series) {
-    const input = inputFor(from, s.stationId, s.fuel, from.referenceDate, engine.historyDays)!;
+    const input = productionInput(from, s.stationId, s.fuel, from.referenceDate, engine)!;
     out.set(name(s), await engine.forecast(adapt(input)));
   }
   return out;
@@ -61,10 +57,12 @@ async function forecastAll(
 
 beforeAll(async () => {
   data = loadSampleData();
-  engine = new (boundEngineClass())();
+  engine = boundEngine();
   series = data.stations.flatMap((s) =>
     data.fuels.flatMap((fuel) =>
-      inputFor(data, s.id, fuel, data.referenceDate) ? [{ stationId: s.id, fuel }] : [],
+      productionInput(data, s.id, fuel, data.referenceDate, engine)
+        ? [{ stationId: s.id, fuel }]
+        : [],
     ),
   );
   for (const [k, v] of await forecastAll(data)) normal.set(k, v);

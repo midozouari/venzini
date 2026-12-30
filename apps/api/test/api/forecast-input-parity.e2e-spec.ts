@@ -1,19 +1,18 @@
-// P5-T8 review fix (QA-P5-02, CQ-P5-09): TC-AI-01 builds its inputs with the backtest's `inputFor`
-// (test/backtest/forecast-backtest.ts) from the sample data, the API with `buildInput` from what
-// ForecastService loads out of the seeded PostgreSQL. The two inputs are not identical, by design:
-// - the API passes the other stations' sales only for a short history (FR-83: the engine reads them only
-//   then), in station ID order; `inputFor` always passes them, in region order;
-// - the API passes the approved deliveries of the last 28 days; `inputFor` passes none, which the engine
-//   ignores while the orders factor is neutral (docs/sdd-deviations.md, P5-T1 and P5-T8 rows).
-// So this test checks what the engine reads: the same sales, weather, events, calendar and capacity, the
-// same similar stations for a short history, and above all the same forecast (litres, band, confidence,
-// uncertain reasons) for all 40 series, at the default reference date 02 Nov 2026 and at 05 Oct 2026, the
-// first reference date of TC-AI-01. The data of each fuel and date is loaded once.
-import type { ForecastEngine, ForecastInput } from '../../src/forecast/engine/forecast-engine';
+// QA-P5-02, CQ-P5-09 (closed in P9-T5): TC-AI-01 judges the bound engine with inputs made by the production
+// buildInput from the sample data (test/ai/production-input.ts). This test proves that each of them is EQUAL,
+// field by field, to what ForecastService loads out of the seeded PostgreSQL: sales, similar stations, weather
+// and events (past ones too), calendar and deliveries, for all 40 series, at the default reference date
+// 02 Nov 2026 and at 05 Oct 2026, the first reference date of TC-AI-01. The data of each fuel and date is
+// loaded once. The backtest's own `inputFor` (no deliveries, similar stations always given) still gives the
+// same fc-stat-1.0.0 forecast.
+import type { ForecastEngine } from '../../src/forecast/engine/forecast-engine';
 import { buildInput, type FuelData } from '../../src/forecast/forecast-input';
 import { ForecastService } from '../../src/forecast/forecast.service';
 import { FORECAST_ENGINE } from '../../src/forecast/forecast.tokens';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { inputAt } from '../../src/forecast/engine/auto/past-input';
+import { statisticalForecast } from '../../src/forecast/engine/stat/statistical-engine';
+import { productionInput } from '../ai/production-input';
 import { inputFor, loadSampleData, type SampleData } from '../backtest/forecast-backtest';
 import { REFERENCE_DATES } from '../ai/forecast-evaluation';
 import { useApiSuite } from '../support/api-suite';
@@ -36,9 +35,6 @@ let engine: ForecastEngine;
 let sample: SampleData;
 /** The API's loaded data, by `${ref}|${fuel}`. */
 const loaded = new Map<string, FuelData>();
-
-const bySimilarId = (i: ForecastInput) =>
-  [...i.similarStations].sort((a, b) => a.stationId.localeCompare(b.stationId));
 
 beforeAll(async () => {
   const service = suite.app.get(ForecastService);
@@ -67,11 +63,12 @@ const inputs = (ref: string, stationId: string, fuel: string) => {
   const tank = data.tanks.find((t) => t.stationId === stationId)!;
   return {
     api: buildInput(tank, data),
-    test: inputFor(sample, stationId, fuel, ref, data.historyDays)!,
+    test: productionInput(sample, stationId, fuel, ref, engine)!,
+    backtest: inputFor(sample, stationId, fuel, ref)!,
   };
 };
 
-describe('QA-P5-02: the API input and the TC-AI-01 input give the same forecast', () => {
+describe('QA-P5-02: the API input and the TC-AI-01 input are the same', () => {
   it('loads the 40 series at both reference dates', () => {
     expect(LATEST).toBe(sample.referenceDate);
     expect(FIRST_TC_AI_01).toBe('2026-10-05');
@@ -82,49 +79,40 @@ describe('QA-P5-02: the API input and the TC-AI-01 input give the same forecast'
       ).toBe(40);
   });
 
+  it.each([LATEST, FIRST_TC_AI_01])('every series at %s: the whole input is equal', (ref) => {
+    for (const fuel of FUELS)
+      for (const tank of loaded.get(`${ref}|${fuel}`)!.tanks) {
+        const { api, test } = inputs(ref, tank.stationId, fuel);
+        expect(api, `${tank.stationId} ${fuel}`).toEqual(test);
+      }
+  });
+
   it.each([LATEST, FIRST_TC_AI_01])(
-    'every series at %s: litres, band, confidence and reasons are equal',
-    async (ref) => {
+    "every series at %s: the backtest's input gives the same fc-stat-1.0.0 forecast",
+    (ref) => {
       for (const fuel of FUELS)
         for (const tank of loaded.get(`${ref}|${fuel}`)!.tanks) {
-          const { api, test } = inputs(ref, tank.stationId, fuel);
-          expect(await engine.forecast(api), `${tank.stationId} ${fuel}`).toEqual(
-            await engine.forecast(test),
-          );
+          const { api, backtest } = inputs(ref, tank.stationId, fuel);
+          expect(
+            statisticalForecast(inputAt(api, ref, 393)).result,
+            `${tank.stationId} ${fuel}`,
+          ).toEqual(statisticalForecast(backtest).result);
         }
     },
     120_000,
   );
 
-  describe.each(SAMPLE)('%s %s: field by field', (stationId, fuel) => {
-    it.each([LATEST, FIRST_TC_AI_01])('at %s', (ref) => {
-      const { api, test } = inputs(ref, stationId, fuel);
-      expect(api.referenceDate).toBe(ref);
-      expect([api.stationId, api.fuelTypeId, api.capacityL]).toEqual([
-        test.stationId,
-        test.fuelTypeId,
-        test.capacityL,
-      ]);
-      expect(api.sales).toEqual(test.sales);
-      expect(api.weather).toEqual(test.weather);
-      expect(api.events).toEqual(test.events);
-      expect(api.calendar).toEqual(test.calendar);
-      // The similar stations: the same, in another order, when the engine reads them (a short history);
-      // the API passes none otherwise.
-      if (api.similarStations.length > 0) expect(bySimilarId(api)).toEqual(bySimilarId(test));
-      else expect(test.similarStations).toHaveLength(19);
-      // Deliveries: only the API passes them; the engine ignores them while orders are neutral.
-      expect(test.pastDeliveries).toEqual([]);
-    });
-  });
-
-  it('the sample covers a short history and a tank with missing sales days', () => {
+  it('covers the past weather and events, a short history and a tank with missing sales days', () => {
+    const st014 = inputs(LATEST, 'ST014', 'P95').api;
+    expect([st014.pastWeather.length, st014.weather.length]).toEqual([84, 7]);
+    expect(st014.pastEvents.length).toBeGreaterThan(0);
+    expect(st014.sales[0]?.date).toBe('2025-08-11'); // 449 days up to 02 Nov 2026
     const st020 = inputs(LATEST, 'ST020', 'P95').api;
     expect(st020.similarStations).toHaveLength(19);
     const st012 = inputs(LATEST, 'ST012', 'DIESEL').api;
     const window = new Set(st012.sales.filter((s) => s.date >= '2026-10-06').map((s) => s.date));
     expect(28 - window.size).toBeGreaterThanOrEqual(2);
-    // At least one sample tank has deliveries in the API input, so the difference is really exercised.
+    // At least one sample tank has deliveries in the API input, so they are really compared.
     expect(SAMPLE.some(([s, f]) => inputs(LATEST, s, f).api.pastDeliveries.length > 0)).toBe(true);
   });
 });
