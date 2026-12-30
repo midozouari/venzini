@@ -26,6 +26,13 @@ packages/sample-data/out/
 # Logs
 *.log
 
+# Python (ml/)
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
 # Private data and database dumps (never commit real data)
 private-data/
 *.dump

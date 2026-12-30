@@ -21,6 +21,7 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 ## Data
 
 - **Fake sample data only. Never real data.** Fixtures come from `packages/sample-data` (deterministic, seed 42).
+  - **One exception, for Phase 9:** public real data is allowed only in `ml/` and `private-data/`. The app, its fixtures and its database keep the sample data. `private-data/` never goes to git, and no row of Favorita (Ecuador) ever leaves it.
 
 ## Logo and favicon (strict)
 

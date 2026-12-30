@@ -7,6 +7,11 @@ coverage/
 playwright-report/
 test-results/
 packages/sample-data/fixtures/
+# Written by Python
+ml/.venv/
+ml/notebooks/
+ml/results/
+ml/raw-files.json
 apps/api/src/generated/
 # Graphify output (a local code-graph tool), not part of Venzini
 graphify-out/
