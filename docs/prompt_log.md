@@ -4857,5 +4857,19 @@ Entry 144 – Phase 8 close: the last part of the ZAP scan, an accepted risk, a 
   ```
 
 * What Claude Code gave back (1–2 lines): item 26 closed (the scan is complete, only "Information"), SEC-KL-01 written as accepted, the forecast page repaired (it could lose a key on a slow computer), and "Generate plan" that names the missing data (ERR-PLAN-01). One new deviation.
-* What I accepted / rejected / changed:
-* How I verified it (tests, manual trace, diff): the files of the scan (127 of 330 minutes, every job finished, session and health 200, 13,680 answers without a 5xx, 4 findings "Information"). The lost key: seen again on a slowed Chrome (7 of 20 times), then 40 of 40 after the repair; the new browser test fails 15 of 15 times without it and passes 15 of 15 with it; UC-04 by keyboard 20 of 20 in Chrome, Firefox and Edge. The missing data: one API test on an empty database, with the rows of every table counted before and after. On this computer: lint, format:check, typecheck, build, 158 API tests of the plan files, check:same (154 plans and 40 forecasts identical). Unit tests: in `pnpm test`, three files of the API passed their time limit while the four packages ran at once; the API alone then passed 1,342 of 1,342. gitleaks before each commit.
+* What I accepted / rejected / changed: accepted: the code and the new deviation are approved. Two last points, in a second message (exact):
+
+  ```text
+  My review is done: the code and the new deviation are approved. Two last points, nothing more:
+
+  1. The speed test that can fail by chance: a correct refusal of a random edit is not an error. Count only the refusals that the rules explain (check the error code, not only the status), so that a wrong 400, any other 4xx, a 429 and any 5xx still fail. Prove it with one run on GitHub.
+  2. The ZAP script must not keep the session cookie of the scan in its log or in the files kept on GitHub.
+
+  Update Entry 144: this message, and its "accepted" line. gitleaks before each commit, no AI attribution, push. No full suite again on this computer.
+
+  When all the checks of PR 37 are green: merge it, delete the branch phase-8-close, check that the checks on main are green. Leave main clean and up to date on this computer: Phase 9 starts from it.
+
+  Then tell me in a few lines: the result of each point, the merge commit, and whether main is ready for Phase 9. Notify me on my phone when you finish or when you stop.
+  ```
+
+* How I verified it (tests, manual trace, diff): the files of the scan (127 of 330 minutes, every job finished, session and health 200, 13,680 answers without a 5xx, 4 findings "Information"). The lost key: seen again on a slowed Chrome (7 of 20 times), then 40 of 40 after the repair; the new browser test fails 15 of 15 times without it and passes 15 of 15 with it; UC-04 by keyboard 20 of 20 in Chrome, Firefox and Edge. The missing data: one API test on an empty database, with the rows of every table counted before and after. On this computer: lint, format:check, typecheck, build, 158 API tests of the plan files, check:same (154 plans and 40 forecasts identical). Unit tests: in `pnpm test`, three files of the API passed their time limit while the four packages ran at once; the API alone then passed 1,342 of 1,342. gitleaks before each commit. For the second message: the smoke test on seven fake APIs: the two refusals that the rules explain (ERR-VAL-05a, ERR-PLAN-03) pass; another 400, a 400 without a code, another 422, a 409, a 429 and one single 500 fail; then the real one on GitHub (check "Speed" of PR 37). The cleaning of the ZAP files on the real log that had the cookie: gone, and nothing else changed.
