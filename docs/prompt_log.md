@@ -4873,3 +4873,91 @@ Entry 144 – Phase 8 close: the last part of the ZAP scan, an accepted risk, a 
   ```
 
 * How I verified it (tests, manual trace, diff): the files of the scan (127 of 330 minutes, every job finished, session and health 200, 13,680 answers without a 5xx, 4 findings "Information"). The lost key: seen again on a slowed Chrome (7 of 20 times), then 40 of 40 after the repair; the new browser test fails 15 of 15 times without it and passes 15 of 15 with it; UC-04 by keyboard 20 of 20 in Chrome, Firefox and Edge. The missing data: one API test on an empty database, with the rows of every table counted before and after. On this computer: lint, format:check, typecheck, build, 158 API tests of the plan files, check:same (154 plans and 40 forecasts identical). Unit tests: in `pnpm test`, three files of the API passed their time limit while the four packages ran at once; the API alone then passed 1,342 of 1,342. gitleaks before each commit. For the second message: the smoke test on seven fake APIs: the two refusals that the rules explain (ERR-VAL-05a, ERR-PLAN-03) pass; another 400, a 400 without a code, another 422, a 409, a 429 and one single 500 fail; then the real one on GitHub (check "Speed" of PR 37). The cleaning of the ZAP files on the real log that had the cookie: gone, and nothing else changed.
+
+
+Entry 145 – Phase 9: real UK fuel data, loaded, cleaned and explored in Python (P9-T2)
+
+* Prompt (exact):
+
+  ```text
+  Phase 9, task P9-T2: load, clean and explore the real data, in Python notebooks, plus one small test repair first. Direct build: the design is decided below, no plan to approve. Follow rule 6 of CLAUDE.md and read only the files you need. No model training in this task. No change in apps/ or packages/ except the test repair of commit 1.
+
+  BEFORE YOU START
+  - PR 37 is merged (merge commit 251fd0c). Check that main is clean, up to date and green. If not, stop and tell me. The one exception: a red run caused only by the API test described in COMMIT 1.
+  - Create the branch phase-9-real-data.
+  - Log this prompt as the next entry of docs/prompt_log.md, normally 145 (append only; fill the "accepted" line of the last entry if it is empty).
+
+  COMMIT 1, alone: the API test that failed by chance on main
+  - One API test failed by chance on main with an error 500. First confirm the cause in the log of the failed run on GitHub (it can be an earlier attempt of a run that is green now).
+  - Likely cause: apps/api/test/api/database-time-limit.e2e-spec.ts blocks a plan of DAY (03 Nov 2026) for 10 seconds on purpose. That plan already holds the lock of its day (apps/api/src/core/prisma/day-lock.ts), and this lock is shared by all the test files, because they use the same database. Another file that needs 03 Nov waits until its own 10-second limit.
+  - Repair, if the log confirms it: give this test a day that no other API test uses for a plan, a decision or a resources save, and for which a plan can be generated. Use it for every plan call of the file, the last generate() too. Correct the comment "never the lock of a day" and say why the day is reserved. Change no limit and no product code.
+  - Run only this test file, once. Do not repeat the full suite to prove it.
+  - If the log shows another cause, change nothing: tell me on my phone and go on with the data work.
+
+  RULE FOR REAL DATA
+  - CLAUDE.md, section "Data", says "Never real data". Add one exception: public real data is allowed only in ml/ and private-data/, for Phase 9. The app, its fixtures and its database keep the sample data.
+
+  FILES
+  - Copy these 10 files from my Downloads folder to private-data/phase-9/raw (already ignored by git). Never change them. If one is missing, ask me.
+    20261008_Average_road_fuel_sales_deliveries_and_stock_levels.xlsx
+    Historical_sub_regional_forecourt_metrics_2020.xlsx, _2021.xlsx, _2022.xlsx
+    Historical_sub_regional_metrics_2023.xlsx, _2024.xlsx, _2025.xlsx
+    CSV__2018_-__.csv (weekly prices)
+    domestic-transport-use-by-mode-statistics.ods (traffic)
+    store-sales-time-series-forecasting.zip (Favorita, Ecuador)
+    The names in Downloads can differ a little (spaces, "(1)").
+  - Work in a new folder ml/: README.md, requirements.txt with fixed versions, notebooks/, src/ for shared functions, tests/, results/. Use a Python virtual environment that git, ESLint and Prettier ignore. If Python is missing, ask me before you install it.
+
+  DOWNLOAD (save the raw answers in private-data/phase-9/raw, with source, date and licence)
+  - UK bank holidays: https://www.gov.uk/bank-holidays.json, three lists: England and Wales, Scotland, Northern Ireland. Check that 2020 to 2026 are complete. If old years are missing, fill them with the Python library "holidays", compare both on the common years and report every difference.
+  - Weather: Open-Meteo historical API, daily, 27 Jan 2020 to 27 Sep 2026, one point per region (12 regions, its largest city): mean temperature, rain, wind, weather code. Read their free limits first, wait between requests, and keep each answer so nothing is downloaded twice. Also map the weather code to Venzini's three conditions: sunny, cloudy, rain.
+  - Lockdown dates: from an official source, with the link in the notebook. Fuel panic: 23 Sep to 3 Oct 2021 (sheet "Highlights" of the main file).
+
+  NOTEBOOK 1: ml/notebooks/01_load_and_clean.ipynb
+  1. UK small areas: sheets "Sub-regional data 2020" to 2022, "Sub-regional table 2023" to 2025, and "Sub-regional table 2026" in the main file. The header is on row 8; the last row, "Return to top of the page", is not data. One delivery of 2022 is the text "0".
+  2. Seven West Midlands areas appear twice every day, the second time under the parent TLG3. Keep a row only when the area code (ITL3) starts with its parent code (ITL2).
+  3. The area "Barking & Dagenham and Havering" has two codes. Keep TLI52, which is complete. Remove TLI58, a second partial series that stops on 28 Oct 2020. Use the code, never the name.
+  4. Keep Petrol and Diesel; use Total only as a check (petrol + diesel = total, within 1 litre).
+  5. Never delete an unusual day: mark it (lockdown, fuel panic, Christmas and New Year, other). "Unusual" = under 30% or over 200% of the median of the 28 days before. 14 series are unusual on 24 Jan 2025: look for the reason and write "unknown" if you find none.
+  6. Join by date: weather by region, holidays by nation, prices, traffic. Keep future data out:
+     - a Monday price is known from the Tuesday;
+     - store the traffic with its own date and write in the data dictionary that it is published monthly, so the last known day can be about 5 weeks old. Do not put the traffic of the same day in a column that looks usable for a forecast. Traffic has no value for Northern Ireland: leave it empty, do not invent it.
+  7. Result: ONE clean UK table, one row per day, area and fuel: place, region, nation, fuel (P95 or DIESEL, as in Venzini), sales, deliveries, stock %, weather, holiday, price, traffic, flags.
+  8. Ecuador: total sales per store and day, through the same steps, in a second table with the same columns where they exist. Use holidays_events.csv, with care for the "transferred" days. Mark closed days and the days before a store opened. The two tables stay apart.
+  9. One command makes both tables again from the raw files. Save them as Parquet in private-data/phase-9/clean, with a data dictionary in ml/: column, meaning, unit, source, licence.
+
+  THE NUMBERS I EXPECT (stop and tell me if yours differ)
+  - 1,338,144 small-area rows in the 7 files, Total included; the rule of point 2 removes 51,156; 1,286,988 stay, with no duplicate of day, area code and fuel.
+  - After points 3 and 4: 176 areas, 2 fuels, 2,436 days = 857,472 rows, no missing day.
+  - Prices: 469 weeks. Traffic: 2,473 days. Favorita: 3,000,888 rows, 54 stores, only the four 25 December missing.
+
+  NOTEBOOK 2: ml/notebooks/02_explore_and_map.ipynb
+  - Charts, each with one simple sentence under it on what it shows: sales over time with the marked periods; sales by weekday and by month; holidays and the days before them; temperature and rain; price against sales; traffic against sales; differences between regions; zero deliveries; stock levels; histogram with the normal distribution; correlation heatmap.
+  - One style for all the charts: white background, navy titles (#021C45), diesel blue (#2a5caa), petrol orange (#d9782d), light grid.
+  - Normalization: divide each series by its own average of the 28 days before (never the same day or later). Show one small worked example with real numbers, and that small and big areas, and Ecuador, then have the same scale.
+  - Reference error: "same weekday last week", MAPE (Mean Absolute Percentage Error) per year and per fuel.
+  - Map to Venzini's sales format: date, station_id, fuel_type_id, litres. Read model SalesHistory in apps/api/prisma/schema.prisma for the names. An area plays the role of one station, and the notebook says clearly that it is an average of many stations. Write nothing in the database.
+
+  SAVE FOR THE REPORT
+  - Every chart as PNG in ml/results/charts, and the numbers of every step in ml/results/data-steps.json: rows in, removed, marked, out, and why.
+  - Commit the notebooks with their outputs. Simple English, every technical word explained the first time.
+
+  WHAT MAY GO ON GITHUB
+  - Yes: code, notebooks, charts, total numbers, data dictionary, the SHA-256 of each raw file, the credits (Open Government Licence v3.0, Open-Meteo CC BY 4.0).
+  - The clean UK table: only if it is under 20 MB and the licence of each source in it allows it. Otherwise leave it out and say so.
+  - Never: the raw files, and any row of Favorita, also not in a notebook output. Only charts and totals of it.
+
+  CHECKS
+  - A few small Python tests: the West Midlands rule, the two Barking codes, no duplicates, no missing day, the 28-day average never uses the same day or later, a price is never used before its Tuesday.
+  - Run both notebooks once from start to end in a clean state, then pnpm lint, pnpm format:check and pnpm typecheck. No full app test suite on the computer: GitHub runs it.
+  - Stuck on one point for 30 minutes: tell me on my phone and go on with the rest.
+  - gitleaks before EACH commit. No AI attribution in commits or in the pull request.
+  - Push, open a pull request and watch CI until it is green, or show me the error. DO NOT merge: I paste your report, it is reviewed, then I send "merge".
+
+  REPORT, short: the cause found in the log and the day chosen for the test, the counts of each step against the numbers above, the main things the charts show, the reference error, what went on GitHub and what did not, what is unfinished, and whether I can turn off the computer.
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the API test that failed by chance now blocks a day of its own (19 Nov), and `ml/` has two notebooks, 14 charts, a clean UK table (857,472 rows, 6 MB) and a private Ecuador table. Reference error "same weekday last week" in the UK: 9.6%. Found on the way: the second version of the seven West Midlands areas is not a copy but another average.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): the log of the failed run (attempt 1 of run 52655197550): a wait for the lock of the day cancelled at 01:42:14.037, 4 ms before the blocked plan of the time-limit test; the repaired file run once, green. The data: every count equal to the expected numbers, 13 Python tests, the SHA-256 of the 23 raw files checked by notebook 1, both notebooks run from start to end after the clean tables and results were deleted, every sentence under a chart compared with its numbers. pnpm lint, format:check and typecheck. gitleaks before each commit. The full app suites run on GitHub.
