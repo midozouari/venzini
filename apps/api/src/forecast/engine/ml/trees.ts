@@ -73,9 +73,9 @@ export function buildForest(trees: readonly Tree[]): Forest {
 
 function goesLeft(value: number, threshold: number, type: number): boolean {
   const missing = (type >> 2) & 3;
-  const isNaN = Number.isNaN(value);
-  const x = isNaN && missing !== MISSING_NAN ? 0 : value;
-  if ((missing === MISSING_NAN && isNaN) || (missing === MISSING_ZERO && Math.abs(x) <= ZERO))
+  const unknown = Number.isNaN(value);
+  const x = unknown && missing !== MISSING_NAN ? 0 : value;
+  if ((missing === MISSING_NAN && unknown) || (missing === MISSING_ZERO && Math.abs(x) <= ZERO))
     return (type & DEFAULT_LEFT) !== 0;
   return x <= threshold;
 }
