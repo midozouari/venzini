@@ -361,3 +361,41 @@ A search reads the names inside every entry, so its time grows with the log: abo
 - **One station fewer on TC-AI-03.** With seed 42 the 100 plans serve 1,281 stations with the exchange move and 1,282 without it. The search optimises Equation 23, not the number of stations served, and 43 of 400 plans are worse on Equation 23 with the move.
 - **Which station to leave out is not compared with the optimum by the gate.** In all 10 instances of TC-AI-03b the best plan serves every station. Three checks cover the choice in part: known instance 10, where the best plan leaves out priority 2 and the search does the same (a regression test since the Phase 6 review, not a gate on new cases); SC-02, where the plan leaves 1 station of 19 without a stop; and TC-AI-03, where 619 station visits are left out over the 100 plans. For SC-02 and TC-AI-03 the validator proves that the plan breaks no rule and that each "no stock" reason is true, not that the best station was left out.
 - **0 violations** means 0 of the rules the validator checks.
+
+## TC-AI-05 business effect: Venzini against a simple rule, 28 days
+
+SRS 3 and 16.3: 28 days simulated with Venzini's plans and with a baseline that "refills every station to capacity when it falls under safety stock, using the nearest free tanker, without forecasting". It feeds BG-01 (stockouts), BG-02 (litres above the target stock) and BG-03 (km and route fuel cost per delivered litre). **There is no pass mark**: the difference is reported, also where Venzini loses.
+
+Command: `pnpm --filter @venzini/api eval:business`. Code: `apps/api/test/ai/business-*.ts`.
+
+### Method, written and committed before the first run
+
+**The same for all three**
+
+- **Days:** 06 Oct to 02 Nov 2026, the 28 held-back days of TC-AI-01; all 20 stations, 40 tanks.
+- **Demand:** the recorded sales of the sample data. A missing record is a lost record, not a day without sales: its demand is the mean of the nearest recorded day before and after (only the one before at the end of the data). ST020 Petrol 95 starts to sell on 24 Oct: its demand is 0 before.
+- **A day:** the plan is made at the end of the day before, from the levels and the sales known then. The sales are spread evenly over the 1,440 minutes. A delivery enters the tank at its planned arrival. A tank never goes under 0 (what could not be sold is lost, not sold later) and never over its capacity. All sums are whole numbers, so nothing is lost by rounding.
+- **Resources:** the seed's resource version of the day: 6 tankers, 6 drivers and the stock of each warehouse, new each day as in the seed. The days without a version (06 to 12 Oct, 02 Nov) use the version of 13 Oct. Distances, windows, compartments, unloading times and the fuel price are the seed's.
+- **Start levels, evening of 05 Oct:** the seed has none, so there are two starts and no more:
+  - **Start 1, spread:** each tank gets a level drawn evenly between its safety stock and its capacity (seed 42), as in a network where stations were refilled on different days.
+  - **Start 2, low:** the levels that the seed gives for 02 Nov, many of them under the safety stock. ST017, whose levels are unknown there, starts at its safety stock.
+
+**Venzini:** the production code, called directly: `buildInput`, the engine bound to `FORECAST_ENGINE` (`fc-auto-1.0.0`), `planningProblem` with ALG-03, the ALG-04 planner (seed 42, 200,000 evaluations, no time limit), the PlanValidator and ALG-05. Each evening it plans the next day, and every plan is approved as it is.
+
+- The sales it knows are the litres really sold in its own simulation, so a stockout also lowers the sales it learns from. A lost record stays missing. The deliveries it knows are its own.
+- A station left unserved the day before is carried over, as in the application.
+
+**The baselines:** a station is due when one of its tanks is under its safety stock at the end of the day. All its tanks are then refilled to capacity (free space in whole 100 L). The most urgent station goes first: the lowest level divided by safety stock.
+
+- **Baseline A (SRS):** one station per trip. The nearest free tanker is a tanker with a driver and a trip left, of the closest warehouse that has one and has the most urgent fuel. Between tankers of that warehouse: the one that can carry the most, then the earliest arrival, then the ID. When the station needs more than the tanker holds, the most urgent fuel is loaded first.
+- **Baseline B (kinder):** the same, but a tanker with space left goes on to the nearest other due station, again and again. It goes only when it can bring the most urgent tank there back to its safety stock at least.
+- **Hard rules of both:** the production's own code for compartments, times and pairs: one fuel per compartment, delivery windows, two trips per tanker, 30 minutes to reload, second trip back by 22:00, the day's stock, one visit per station and day. They leave as early as possible. The PlanValidator checks these rules on every baseline plan too.
+
+**Measures, over the 28 days and the 40 tanks**
+
+- Stockouts: times a tank reaches 0, hours at 0, litres lost.
+- Average litres above the target, minute by minute, all tanks together. Target of a tank = safety stock + 7 × its average daily sales from 08 Sep to 05 Oct. ST020 Petrol 95 has no sales there: the average of the other Petrol 95 tanks of the same capacity.
+- Average stock; km; trips; route fuel cost; litres delivered; km and cost per 1,000 L delivered.
+- Stock left at the end: litres delivered and not sold yet are not a gain, but the next days need fewer trips.
+
+After a run nothing is changed to make a result better. Only a real bug may be corrected, and then this section says so.
