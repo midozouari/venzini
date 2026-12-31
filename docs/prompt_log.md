@@ -5481,6 +5481,8 @@ Entry 152 – P8-T9 part 3: the Ponytail pass on the web app, and the numbers af
 * What Claude Code gave back (1–2 lines): the web app, the mock, the browser tests and the scripts made simpler in 8 commits; no function is above complexity 10 any more (26 before); the column "After" of the Ponytail report.
 * What I accepted / rejected / changed: accepted; asked for the speed to be measured with OneDrive closed, and for the ZAP check to run again with the next push.
 * How I verified it (tests, manual trace, diff): 80 pictures of the screens and their HTML compared with those of the tag `before-ponytail`, all identical after each part and at the end; 4,850 random requests answered the same by the old and the new mock; lint, format, types, imports, all the unit tests, `check:same` and the browser tests of the demo in Chrome on the laptop.
+  - Fix after the checks: two purge tests failed on a slow GitHub machine. The tests of `purge.e2e-spec.ts` now remove their rows that are one minute too young, and wait longer; the expected numbers are the same.
+  - Proof: with a temporary wait of 90 seconds the old file fails (2,002 plans instead of 2,001) and the new one passes; without the wait, 15 of 15 tests pass.
 
 
 Entry 153 – P8-T9 part 3: the speed before and after, with OneDrive closed
@@ -5508,5 +5510,5 @@ Entry 153 – P8-T9 part 3: the speed before and after, with OneDrive closed
   ```
 
 * What Claude Code gave back (1–2 lines): the tag and the new code measured in turn, three runs each: no measurable difference; the Ponytail report completed.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted; I checked the pages myself on the real Venzini, and asked for the two purge tests to be corrected before the merge.
 * How I verified it (tests, manual trace, diff): the six runs one after the other with OneDrive closed (I allowed Claude Code to close it, because it was still running after my first tries); the checks of GitHub on PR 44.

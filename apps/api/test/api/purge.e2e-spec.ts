@@ -2,7 +2,7 @@
 // deleted, the sample data of November 2026, two purges together, a failure, and its speed while requests go on.
 // It follows the real date of the database, so the tests move the rows, never the clock.
 import { Client } from 'pg';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { CSRF_HEADER, CSRF_VALUE } from '@venzini/contracts';
 import { PurgeService } from '../../src/core/purge/purge.service';
 import { useApiSuite } from '../support/api-suite';
@@ -114,6 +114,12 @@ const plansLeft = async (...plans: { id: string }[]) =>
     plans.map((p) => p.id),
   );
 
+/** Rows one minute too young are old enough a minute later: a later purge would count them on a slow machine. */
+const removeAfterTest = (table: string, key: string, ids: string[]) =>
+  onTestFinished(async () => {
+    await suite.db.query(`DELETE FROM ${table} WHERE ${key}::text = ANY($1)`, [ids]);
+  });
+
 const login = (name: string, password: string) =>
   suite
     .http()
@@ -129,6 +135,8 @@ describe('each limit, just before and just after', () => {
     ['both more than 30 days old', 31, '- 1 minute', false],
   ])('an undecided plan, %s', async (_name, days, shift, kept) => {
     const plan = await addPlan({ day: `${TODAY} - ${days}`, created: ago('30 days', shift) });
+    removeAfterTest('plan', 'plan_id', [plan.id]);
+    removeAfterTest('plan_edit', 'plan_id', [plan.id]); // runs first: the last one added does
     await purge();
     expect(await plansLeft(plan)).toEqual(kept ? [plan.id] : []);
     for (const table of ['route', 'stop', 'risk', 'plan_edit'])
@@ -140,6 +148,7 @@ describe('each limit, just before and just after', () => {
   it('a forecast no plan uses: 30 days', async () => {
     const young = await addForecast({ created: ago('30 days', '+ 1 minute') });
     const old = await addForecast({ created: ago('30 days', '- 1 minute') });
+    removeAfterTest('forecast', 'forecast_id', [young, old]);
     await purge();
     expect(await left('forecast', 'forecast_id', [young, old])).toEqual([young]);
   });
@@ -160,6 +169,7 @@ describe('each limit, just before and just after', () => {
       await add(ago('7 days', '- 1 minute'), ago('8 days')),
       await add('NULL', ago('7 days 2 hours', '- 1 minute')),
     ];
+    removeAfterTest('session', 'id', [...kept, ...gone]);
     await purge();
     expect(await left('session', 'id', [...kept, ...gone])).toEqual(kept);
   });
@@ -173,6 +183,7 @@ describe('each limit, just before and just after', () => {
     };
     const young = await add(ago('90 days', '+ 1 minute'));
     const old = await add(ago('90 days', '- 1 minute'));
+    removeAfterTest('login_attempt', 'id', [young, old]);
     await purge();
     expect(await left('login_attempt', 'id', [young, old])).toEqual([young]);
   });
@@ -411,7 +422,7 @@ describe('the job', () => {
     });
     expect(times.length).toBeGreaterThan(0);
     expect(Math.max(...times)).toBeLessThan(5_000);
-  });
+  }, 60_000);
 });
 
 it('the app starts it by itself, and again after the wait', async () => {
@@ -422,9 +433,9 @@ it('the app starts it by itself, and again after the wait', async () => {
   const app = await createTestApp({ schema: suite.schema, purge: { first: 50, next: 50 } });
   try {
     const purges = () => logLines.filter((l) => l.includes('daily purge done')).length;
-    await until(() => Promise.resolve(purges() >= 2), 'two purges');
+    await until(() => Promise.resolve(purges() >= 2), 'two purges', 30_000);
   } finally {
     await app.close();
   }
   expect(await plansLeft(plan)).toEqual([]);
-});
+}, 60_000);
