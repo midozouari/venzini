@@ -46,7 +46,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@venzini/contracts": "workspace:*",
-    "helmet": "8.3.0",
+    "helmet": "9.0.0",
     "jose": "6.3.1",
     "nestjs-pino": "5.3.2",
     "pino": "^10.4.0",
