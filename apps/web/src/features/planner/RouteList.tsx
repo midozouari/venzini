@@ -48,6 +48,7 @@ import {
   type Highlight,
 } from './edit';
 import { DecisionChip, RouteSwatch } from './parts';
+import { routeClass } from './route-color';
 import { StopKeyboardSensor } from './stop-keyboard-sensor';
 
 export interface RouteListActions {
@@ -192,7 +193,7 @@ function StopNumber({ route, n }: { route: Route; n: number }) {
     <span
       className={cn(
         'vz-swatch flex size-6 shrink-0 items-center justify-center rounded-full text-caption font-bold tabular-nums text-panel',
-        `vz-r${route.color.slice(6)}`,
+        routeClass(route),
       )}
     >
       {n}
@@ -200,7 +201,12 @@ function StopNumber({ route, n }: { route: Route; n: number }) {
   );
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (20)
+/** What a dragged stop may do here: tankers of another warehouse refuse it (WARN-EDIT-01). */
+function dropOn(route: Route, from: Route): 'accepted' | 'refused' | 'own' {
+  if (from.home_warehouse_id !== route.home_warehouse_id) return 'refused';
+  return from.route_id === route.route_id ? 'own' : 'accepted';
+}
+
 function RouteCard({
   route,
   view,
@@ -228,14 +234,8 @@ function RouteCard({
     id: routeTarget(route.route_id),
     disabled: readOnly,
   });
-  const overloaded = overloads(view, route.route_id).length > 0;
-  const accepts =
-    !!dragFrom &&
-    dragFrom.route_id !== route.route_id &&
-    dragFrom.home_warehouse_id === route.home_warehouse_id;
-  const refuses = !!dragFrom && dragFrom.home_warehouse_id !== route.home_warehouse_id;
+  const drop = dragFrom && dropOn(route, dragFrom);
   const lit = !!highlight?.routes.has(route.route_id);
-  const usedPct = Math.min(100, (route.load.assigned_l / route.load.capacity_l) * 100);
   const bodyId = `route-${route.route_id}-stops`;
 
   return (
@@ -245,72 +245,19 @@ function RouteCard({
       className={cn(
         'rounded-panel border bg-panel transition-[box-shadow,border-color,opacity] duration-200 ease-vz',
         lit ? 'border-navy-900 shadow-float' : 'border-line',
-        accepts && 'border-dashed border-navy-900',
-        accepts && isOver && 'bg-navy-tint shadow-float',
-        refuses && 'opacity-50',
+        drop === 'accepted' && 'border-dashed border-navy-900',
+        drop === 'accepted' && isOver && 'bg-navy-tint shadow-float',
+        drop === 'refused' && 'opacity-50',
       )}
     >
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={isOpen}
-        aria-controls={bodyId}
-        className="flex w-full items-start gap-3 rounded-panel px-4 py-3 text-left transition-colors duration-150 hover:bg-navy-tint"
-      >
-        <RouteSwatch route={route} className="mt-2.5" />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-baseline gap-2">
-            <span className="shrink-0 text-body font-semibold text-ink">{route.tanker_id}</span>
-            <span className="min-w-0 truncate text-caption text-muted">
-              {route.route_id}
-              {route.trip_no === 2 ? ' · second trip' : ''} · {route.driver.full_name}
-            </span>
-            <span
-              className={cn(
-                'ml-auto shrink-0 text-caption tabular-nums text-muted',
-                pending && 'opacity-40',
-              )}
-            >
-              {formatTime(route.est_departure)}–{formatTime(route.est_return)}
-            </span>
-          </span>
-          <span
-            className={cn(
-              'mt-0.5 block text-caption tabular-nums text-muted transition-opacity duration-200',
-              pending && 'opacity-40',
-            )}
-          >
-            {route.stops.length} stops · {route.totals.km.toFixed(1)} km ·{' '}
-            {formatDuration(route.totals.minutes)}
-            {route.totals.cost_usd !== null ? ` · ${formatUsd(route.totals.cost_usd)}` : ''}
-          </span>
-          <span className="mt-2 flex items-center gap-2">
-            <span
-              aria-hidden
-              className="h-1.5 flex-1 overflow-hidden rounded-full bg-navy-tint-strong"
-            >
-              <span
-                className={cn(
-                  'block h-full rounded-full',
-                  overloaded ? 'bg-risk-high' : 'bg-navy-900/70',
-                )}
-                style={{ width: `${usedPct}%` }}
-              />
-            </span>
-            <span className={cn('text-caption tabular-nums text-ink', pending && 'opacity-40')}>
-              {formatLitres(route.load.assigned_l)} of {formatLitres(route.load.capacity_l)}
-            </span>
-          </span>
-          {overloaded ? <RiskBadge level="high" suffix="Overloaded" className="mt-2" /> : null}
-        </span>
-        <ChevronDown
-          aria-hidden
-          className={cn(
-            'mt-1 size-4 shrink-0 text-muted transition-transform duration-200',
-            isOpen && 'rotate-180',
-          )}
-        />
-      </button>
+      <RouteSummary
+        route={route}
+        overloaded={overloads(view, route.route_id).length > 0}
+        pending={pending}
+        isOpen={isOpen}
+        onToggle={onToggle}
+        bodyId={bodyId}
+      />
 
       {isOpen ? (
         <div id={bodyId} className="px-2 pb-2 animate-in fade-in-0 duration-200">
@@ -343,6 +290,88 @@ function RouteCard({
         </div>
       ) : null}
     </li>
+  );
+}
+
+/** The closed card: tanker, driver, hours, totals and load. A click opens its stops. */
+function RouteSummary({
+  route,
+  overloaded,
+  pending,
+  isOpen,
+  onToggle,
+  bodyId,
+}: {
+  route: Route;
+  overloaded: boolean;
+  pending: boolean;
+  isOpen: boolean;
+  onToggle: () => void;
+  bodyId: string;
+}) {
+  const usedPct = Math.min(100, (route.load.assigned_l / route.load.capacity_l) * 100);
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={isOpen}
+      aria-controls={bodyId}
+      className="flex w-full items-start gap-3 rounded-panel px-4 py-3 text-left transition-colors duration-150 hover:bg-navy-tint"
+    >
+      <RouteSwatch route={route} className="mt-2.5" />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline gap-2">
+          <span className="shrink-0 text-body font-semibold text-ink">{route.tanker_id}</span>
+          <span className="min-w-0 truncate text-caption text-muted">
+            {route.route_id}
+            {route.trip_no === 2 ? ' · second trip' : ''} · {route.driver.full_name}
+          </span>
+          <span
+            className={cn(
+              'ml-auto shrink-0 text-caption tabular-nums text-muted',
+              pending && 'opacity-40',
+            )}
+          >
+            {formatTime(route.est_departure)}–{formatTime(route.est_return)}
+          </span>
+        </span>
+        <span
+          className={cn(
+            'mt-0.5 block text-caption tabular-nums text-muted transition-opacity duration-200',
+            pending && 'opacity-40',
+          )}
+        >
+          {route.stops.length} stops · {route.totals.km.toFixed(1)} km ·{' '}
+          {formatDuration(route.totals.minutes)}
+          {route.totals.cost_usd !== null ? ` · ${formatUsd(route.totals.cost_usd)}` : ''}
+        </span>
+        <span className="mt-2 flex items-center gap-2">
+          <span
+            aria-hidden
+            className="h-1.5 flex-1 overflow-hidden rounded-full bg-navy-tint-strong"
+          >
+            <span
+              className={cn(
+                'block h-full rounded-full',
+                overloaded ? 'bg-risk-high' : 'bg-navy-900/70',
+              )}
+              style={{ width: `${usedPct}%` }}
+            />
+          </span>
+          <span className={cn('text-caption tabular-nums text-ink', pending && 'opacity-40')}>
+            {formatLitres(route.load.assigned_l)} of {formatLitres(route.load.capacity_l)}
+          </span>
+        </span>
+        {overloaded ? <RiskBadge level="high" suffix="Overloaded" className="mt-2" /> : null}
+      </span>
+      <ChevronDown
+        aria-hidden
+        className={cn(
+          'mt-1 size-4 shrink-0 text-muted transition-transform duration-200',
+          isOpen && 'rotate-180',
+        )}
+      />
+    </button>
   );
 }
 

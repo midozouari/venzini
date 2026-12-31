@@ -1,6 +1,13 @@
 // Planner edit helpers (UI-05). They only move stops around in the view the server sent: times,
 // costs and risks are never computed here (SDD 5.5); the screen greys them until the answer.
-import type { EditRequest, PlanRisk, PlanView, Route, Stop } from '@venzini/contracts';
+import {
+  RISK_ORDER,
+  type EditRequest,
+  type PlanRisk,
+  type PlanView,
+  type Route,
+  type Stop,
+} from '@venzini/contracts';
 
 /** One card per tanker and trip. An edit gives the routes new IDs, so an ID can't remember a card. */
 export const routeKey = (route: Route) => `${route.tanker_id}/${route.trip_no}`;
@@ -8,24 +15,21 @@ export const routeKey = (route: Route) => `${route.tanker_id}/${route.trip_no}`;
 /** Drop target id of a whole route card (used when the card is collapsed or empty). */
 export const routeTarget = (routeId: string) => `route:${routeId}`;
 
-export function findStop(view: PlanView, stopId: string): { route: Route; stop: Stop } | null {
+function find(
+  view: PlanView,
+  wanted: (stop: Stop) => boolean,
+): { route: Route; stop: Stop } | null {
   for (const route of view.routes) {
-    const stop = route.stops.find((s) => s.stop_id === stopId);
+    const stop = route.stops.find(wanted);
     if (stop) return { route, stop };
   }
   return null;
 }
 
-export function findStation(
-  view: PlanView,
-  stationId: string,
-): { route: Route; stop: Stop } | null {
-  for (const route of view.routes) {
-    const stop = route.stops.find((s) => s.station_id === stationId);
-    if (stop) return { route, stop };
-  }
-  return null;
-}
+export const findStop = (view: PlanView, stopId: string) => find(view, (s) => s.stop_id === stopId);
+
+export const findStation = (view: PlanView, stationId: string) =>
+  find(view, (s) => s.station_id === stationId);
 
 /** The view while an edit waits for the server: only the order of the stops changes. */
 export function previewEdit(view: PlanView, edit: EditRequest): PlanView {
@@ -127,13 +131,11 @@ export function overloads(view: PlanView, routeId?: string): PlanRisk[] {
   );
 }
 
-const SEVERITY_RANK = { high: 0, medium: 1, low: 2 } as const;
-
 /** Risks most serious first; blocking risks before the rest of the same severity. */
 export function sortedRisks(risks: PlanRisk[]): PlanRisk[] {
   return [...risks].sort(
     (a, b) =>
-      SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
+      RISK_ORDER[a.severity] - RISK_ORDER[b.severity] ||
       Number(b.blocks_approval) - Number(a.blocks_approval),
   );
 }

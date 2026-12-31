@@ -1,6 +1,12 @@
 // Planner dialogs: "Move to tanker…" (the keyboard path for moving a stop, SDD 5.12.6) and the
 // quantity editor with its limit hint (FR-58, FR-59, FR-75, FR-76).
-import { formatMessage, type EditRequest, type PlanView, type Stop } from '@venzini/contracts';
+import {
+  formatMessage,
+  type EditRequest,
+  type Limits,
+  type PlanView,
+  type Stop,
+} from '@venzini/contracts';
 import { ArrowRightLeft, Info } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useFuelName, useLimits } from '@/api/hooks';
@@ -128,7 +134,27 @@ export function MoveDialog({
   );
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 25)
+/** What is wrong with the litres typed, or null. The maximum comes from the server (ALG-07); the browser only compares. */
+function litresError(
+  value: string,
+  limits: Limits | undefined,
+  names: { tanker: string; warehouse: string; fuel: string },
+): string | null {
+  if (value.trim() === '') return 'Litres is required.';
+  const litres = Number(value);
+  if (!Number.isInteger(litres) || litres < 0) return 'Litres: must be a whole number, 0 or more.';
+  if (!limits || limits.max_l === null || litres <= limits.max_l) return null;
+  const { fuel, tanker, warehouse } = names;
+  const max = formatNumber(limits.max_l);
+  if (limits.binding_limit === 'tanker') return formatMessage('ERR-VAL-05a', { tanker, max });
+  if (limits.binding_limit === 'tank') return formatMessage('ERR-VAL-05b', { max });
+  return formatMessage('ERR-VAL-05c', { fuel, warehouse, max });
+}
+
+/** The maximum in words, as the API writes it; null while it loads. */
+const hintOf = ({ isPending, data }: { isPending: boolean; data: Limits | undefined }) =>
+  isPending ? null : (data?.hint ?? 'Max for this stop: not available.');
+
 export function QuantityDialog({
   view,
   stop,
@@ -155,32 +181,15 @@ export function QuantityDialog({
   };
   const [value, setValue] = useState(String(current.final_l));
   const [confirmed, setConfirmed] = useState(false);
-  const inputId = useId();
-  const hintId = useId();
-  const errorId = useId();
 
-  const litres = value.trim() === '' ? NaN : Number(value);
-  const max = limits.data?.max_l ?? null;
-  // The maximum comes from the server (ALG-07); the browser only compares the entry with it.
-  const fieldError =
-    value.trim() === ''
-      ? 'Litres is required.'
-      : !Number.isInteger(litres) || litres < 0
-        ? 'Litres: must be a whole number, 0 or more.'
-        : max !== null && litres > max
-          ? limits.data!.binding_limit === 'tanker'
-            ? formatMessage('ERR-VAL-05a', { tanker: route.tanker_id, max: formatNumber(max) })
-            : limits.data!.binding_limit === 'tank'
-              ? formatMessage('ERR-VAL-05b', { max: formatNumber(max) })
-              : formatMessage('ERR-VAL-05c', {
-                  fuel: fuelName(fuel),
-                  warehouse: route.home_warehouse_id,
-                  max: formatNumber(max),
-                })
-          : null;
+  const litres = Number(value);
+  const fieldError = litresError(value, limits.data, {
+    tanker: route.tanker_id,
+    warehouse: route.home_warehouse_id,
+    fuel: fuelName(fuel),
+  });
   const routeEdits = view.plan.kind === 'edited';
-  const unchanged = litres === current.final_l;
-  const shown = fieldError ?? error;
+  const blocked = !!fieldError || litres === current.final_l || (routeEdits && !confirmed);
 
   return (
     <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
@@ -196,7 +205,7 @@ export function QuantityDialog({
           className="mt-6"
           onSubmit={(e) => {
             e.preventDefault();
-            if (fieldError || unchanged || (routeEdits && !confirmed)) return;
+            if (blocked) return;
             onSave({
               kind: 'quantity',
               expected_version: view.plan.version,
@@ -207,32 +216,12 @@ export function QuantityDialog({
             });
           }}
         >
-          <label htmlFor={inputId} className="block text-caption font-semibold text-ink">
-            Litres
-          </label>
-          <input
-            id={inputId}
-            inputMode="numeric"
+          <LitresField
             value={value}
-            onChange={(e) => setValue(e.target.value.replace(/[\s,]/g, ''))}
-            aria-invalid={shown ? true : undefined}
-            aria-describedby={`${hintId}${shown ? ` ${errorId}` : ''}`}
-            className={cn(fieldClass, 'w-56', shown && 'border-risk-high')}
+            onChange={setValue}
+            error={fieldError ?? error}
+            hint={hintOf(limits)}
           />
-          <p id={hintId} className="mt-2 text-caption text-muted">
-            {limits.isPending ? (
-              <Skeleton className="h-4 w-72" />
-            ) : limits.data ? (
-              limits.data.hint
-            ) : (
-              'Max for this stop: not available.'
-            )}
-          </p>
-          {shown ? (
-            <p id={errorId} role="alert" className="mt-1.5 text-caption font-medium text-risk-high">
-              {shown}
-            </p>
-          ) : null}
           <Callout icon={Info} className="mt-5">
             Saving makes a new optimal plan with this quantity (the other stops may change).
           </Callout>
@@ -251,15 +240,52 @@ export function QuantityDialog({
             <Button variant="secondary" onClick={onClose} disabled={saving}>
               Back
             </Button>
-            <Button
-              type="submit"
-              disabled={saving || !!fieldError || unchanged || (routeEdits && !confirmed)}
-            >
+            <Button type="submit" disabled={saving || blocked}>
               {saving ? 'Saving…' : 'Save quantity'}
             </Button>
           </DialogActions>
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function LitresField({
+  value,
+  onChange,
+  error,
+  hint,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  error: string | null;
+  hint: string | null;
+}) {
+  const inputId = useId();
+  const hintId = useId();
+  const errorId = useId();
+  return (
+    <>
+      <label htmlFor={inputId} className="block text-caption font-semibold text-ink">
+        Litres
+      </label>
+      <input
+        id={inputId}
+        inputMode="numeric"
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/[\s,]/g, ''))}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={`${hintId}${error ? ` ${errorId}` : ''}`}
+        className={cn(fieldClass, 'w-56', error && 'border-risk-high')}
+      />
+      <p id={hintId} className="mt-2 text-caption text-muted">
+        {hint ?? <Skeleton className="h-4 w-72" />}
+      </p>
+      {error ? (
+        <p id={errorId} role="alert" className="mt-1.5 text-caption font-medium text-risk-high">
+          {error}
+        </p>
+      ) : null}
+    </>
   );
 }

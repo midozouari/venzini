@@ -1,5 +1,5 @@
 // Small pieces shared by the planner (UI-05) and approvals (UI-06).
-import { fillTemplate, type PlanView, type Route, type Stop } from '@venzini/contracts';
+import { fillTemplate, RISK_ORDER, type PlanView, type Route, type Stop } from '@venzini/contracts';
 import { CircleSlash } from 'lucide-react';
 import { useFuelName } from '@/api/hooks';
 import { RiskBadge } from '@/components/ui/risk-badge';
@@ -58,8 +58,6 @@ export function DecisionChip({ status }: { status: Stop['decision_status'] }) {
   );
 }
 
-const RANK = { high: 0, medium: 1, low: 2 } as const;
-
 const REJECTED = fillTemplate('TPL-UNS-02', {});
 
 /** The whole sentence of one fuel left out: rejected, the station's only gap, or nothing served at all. */
@@ -96,7 +94,7 @@ export function unservedLines(view: PlanView, fuelName: (id: string) => string) 
     const sentence = unservedSentence(u, served.has(u.station_id), fuelName);
     const line = lines.get(sentence);
     if (!line) lines.set(sentence, { station_id: u.station_id, risk: u.risk_level, sentence });
-    else if (RANK[u.risk_level] < RANK[line.risk]) line.risk = u.risk_level;
+    else if (RISK_ORDER[u.risk_level] < RISK_ORDER[line.risk]) line.risk = u.risk_level;
   }
   return [...lines.values()];
 }

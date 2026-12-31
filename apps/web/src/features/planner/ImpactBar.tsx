@@ -25,25 +25,14 @@ import { formatDuration } from './RouteList';
 const usdText = (n: number | null) => (n === null ? 'Not available' : formatUsd(n));
 const signedUsd = (n: number) => `${n < 0 ? '−' : '+'}${formatUsd(Math.abs(n))}`;
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 13)
-export function ImpactBar({
-  view,
-  pending,
-  highlighted,
-  onHighlight,
-}: {
+interface ImpactProps {
   view: PlanView;
   pending: boolean;
   highlighted: string | null;
   onHighlight: (risk: PlanRisk | null) => void;
-}) {
-  const risks = sortedRisks(view.risks);
-  const top = risks[0];
-  const cmp = view.comparison;
-  const totals = view.plan.totals;
-  const unedited = view.plan.kind === 'optimal' && !cmp;
-  const [allOpen, setAllOpen] = useState(false);
+}
 
+export function ImpactBar({ view, pending, highlighted, onHighlight }: ImpactProps) {
   return (
     <Panel
       role="region"
@@ -51,78 +40,13 @@ export function ImpactBar({
       aria-busy={pending}
       className="grid shrink-0 grid-cols-[260px_minmax(0,1fr)_auto] items-stretch gap-5 px-5 py-3 animate-in fade-in-0 slide-in-from-bottom-1 duration-300"
     >
-      <div className={cn('min-w-0 transition-opacity duration-200', pending && 'opacity-40')}>
-        <PanelLabel className="flex items-center gap-1.5">
-          {pending ? (
-            <>
-              <Loader2 aria-hidden className="size-3.5 animate-spin" /> Recalculating…
-            </>
-          ) : (
-            'Cost of the plan'
-          )}
-        </PanelLabel>
-        {cmp ? (
-          <>
-            <p className="mt-0.5 flex items-baseline gap-2 whitespace-nowrap tabular-nums text-ink">
-              <span className="text-section">{usdText(cmp.cost_new)}</span>
-              {cmp.cost_diff !== null && cmp.cost_diff_pct !== null ? (
-                <span className="text-body font-semibold">
-                  {signedUsd(cmp.cost_diff)} ({formatSignedPct(cmp.cost_diff_pct)})
-                </span>
-              ) : null}
-            </p>
-            <p className="text-caption tabular-nums text-muted">
-              Optimal {usdText(cmp.cost_optimal)} · distance {formatSignedPct(cmp.km_diff_pct)} ·
-              time {formatSignedPct(cmp.minutes_diff_pct)}
-            </p>
-          </>
-        ) : (
-          <p className="mt-0.5 flex items-baseline gap-2 whitespace-nowrap tabular-nums text-ink">
-            <span className="text-section">{usdText(totals.cost_usd)}</span>
-            <span className="text-caption text-muted">Optimal plan, no changes</span>
-          </p>
-        )}
-        <p className="mt-1 text-caption tabular-nums text-muted">
-          {totals.km.toFixed(1)} km · {formatDuration(totals.minutes)} ·{' '}
-          {formatLitres(totals.litres)}
-        </p>
-        {view.cost_note ? <p className="mt-1 text-caption text-ink">{view.cost_note}</p> : null}
-      </div>
-
-      <div
-        className={cn(
-          'min-w-0 border-l border-line pl-5 transition-opacity duration-200',
-          pending && 'opacity-40',
-        )}
-      >
-        <PanelLabel>
-          {risks.length > 0 ? `Risks of this plan (${risks.length})` : 'Risks'}
-        </PanelLabel>
-        {top ? (
-          <>
-            <RiskButton
-              risk={top}
-              active={highlighted === top.risk_id}
-              onClick={() => onHighlight(highlighted === top.risk_id ? null : top)}
-            />
-            {risks.length > 1 ? (
-              <button
-                type="button"
-                onClick={() => setAllOpen(true)}
-                className="mt-1 rounded-control text-caption font-medium text-ink underline-offset-2 hover:underline"
-              >
-                Show all {risks.length} risks
-              </button>
-            ) : null}
-          </>
-        ) : (
-          <p className="mt-1 flex items-start gap-2 text-body text-ink">
-            <Check aria-hidden className="mt-0.5 size-4 shrink-0" />
-            {unedited ? 'No risk: this is the optimal plan.' : NO_RISK_MESSAGE}
-          </p>
-        )}
-      </div>
-
+      <PlanCost view={view} pending={pending} />
+      <PlanRisks
+        view={view}
+        pending={pending}
+        highlighted={highlighted}
+        onHighlight={onHighlight}
+      />
       <div className="flex items-center">
         <Button asChild>
           <Link to="/approvals">
@@ -130,6 +54,92 @@ export function ImpactBar({
           </Link>
         </Button>
       </div>
+    </Panel>
+  );
+}
+
+/** The cost beside the one of the optimal plan (FR-43, FR-61). */
+function PlanCost({ view, pending }: { view: PlanView; pending: boolean }) {
+  const cmp = view.comparison;
+  const plan = view.plan;
+  return (
+    <div className={cn('min-w-0 transition-opacity duration-200', pending && 'opacity-40')}>
+      <PanelLabel className="flex items-center gap-1.5">
+        {pending ? (
+          <>
+            <Loader2 aria-hidden className="size-3.5 animate-spin" /> Recalculating…
+          </>
+        ) : (
+          'Cost of the plan'
+        )}
+      </PanelLabel>
+      {cmp ? (
+        <>
+          <p className="mt-0.5 flex items-baseline gap-2 whitespace-nowrap tabular-nums text-ink">
+            <span className="text-section">{usdText(cmp.cost_new)}</span>
+            {cmp.cost_diff !== null && cmp.cost_diff_pct !== null ? (
+              <span className="text-body font-semibold">
+                {signedUsd(cmp.cost_diff)} ({formatSignedPct(cmp.cost_diff_pct)})
+              </span>
+            ) : null}
+          </p>
+          <p className="text-caption tabular-nums text-muted">
+            Optimal {usdText(cmp.cost_optimal)} · distance {formatSignedPct(cmp.km_diff_pct)} · time{' '}
+            {formatSignedPct(cmp.minutes_diff_pct)}
+          </p>
+        </>
+      ) : (
+        <p className="mt-0.5 flex items-baseline gap-2 whitespace-nowrap tabular-nums text-ink">
+          <span className="text-section">{usdText(plan.totals.cost_usd)}</span>
+          <span className="text-caption text-muted">Optimal plan, no changes</span>
+        </p>
+      )}
+      <p className="mt-1 text-caption tabular-nums text-muted">
+        {plan.totals.km.toFixed(1)} km · {formatDuration(plan.totals.minutes)} ·{' '}
+        {formatLitres(plan.totals.litres)}
+      </p>
+      {view.cost_note ? <p className="mt-1 text-caption text-ink">{view.cost_note}</p> : null}
+    </div>
+  );
+}
+
+/** The most serious risk; the others open in a dialog. */
+function PlanRisks({ view, pending, highlighted, onHighlight }: ImpactProps) {
+  const [allOpen, setAllOpen] = useState(false);
+  const risks = sortedRisks(view.risks);
+  const top = risks[0];
+  const unedited = view.plan.kind === 'optimal' && !view.comparison;
+  return (
+    <div
+      className={cn(
+        'min-w-0 border-l border-line pl-5 transition-opacity duration-200',
+        pending && 'opacity-40',
+      )}
+    >
+      <PanelLabel>{risks.length > 0 ? `Risks of this plan (${risks.length})` : 'Risks'}</PanelLabel>
+      {top ? (
+        <>
+          <RiskButton
+            risk={top}
+            active={highlighted === top.risk_id}
+            onClick={() => onHighlight(highlighted === top.risk_id ? null : top)}
+          />
+          {risks.length > 1 ? (
+            <button
+              type="button"
+              onClick={() => setAllOpen(true)}
+              className="mt-1 rounded-control text-caption font-medium text-ink underline-offset-2 hover:underline"
+            >
+              Show all {risks.length} risks
+            </button>
+          ) : null}
+        </>
+      ) : (
+        <p className="mt-1 flex items-start gap-2 text-body text-ink">
+          <Check aria-hidden className="mt-0.5 size-4 shrink-0" />
+          {unedited ? 'No risk: this is the optimal plan.' : NO_RISK_MESSAGE}
+        </p>
+      )}
 
       <Dialog open={allOpen} onOpenChange={setAllOpen}>
         <DialogContent className="w-[600px]">
@@ -159,7 +169,7 @@ export function ImpactBar({
           </DialogActions>
         </DialogContent>
       </Dialog>
-    </Panel>
+    </div>
   );
 }
 

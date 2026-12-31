@@ -3,19 +3,11 @@
 // not draggable (SDD 5.12.6): edits happen in the stop list, and the map follows them live.
 import type { Network, PlanView, RiskLevel, Route } from '@venzini/contracts';
 import L from 'leaflet';
-import { Fragment, useMemo } from 'react';
+import { useMemo } from 'react';
 import { MapContainer, Marker, Polyline, Tooltip } from 'react-leaflet';
 import { routeClass } from './route-color';
-import { FitToCard, ICON_SVG, Tiles, warehouseIcon } from '@/features/network/NetworkMap';
+import { FitToCard, ICON_SVG, Tiles, warehouseIcon, WORD } from '@/features/network/NetworkMap';
 import type { Highlight } from './edit';
-
-const WORD: Record<RiskLevel, string> = {
-  high: 'high risk',
-  medium: 'medium risk',
-  low: 'low risk',
-};
-
-/** The CSS class of a route color token ("route-3" → "vz-r3"). */
 
 const ARROW =
   '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 2.5 11 7 3 11.5Z" fill="currentColor" stroke="#FFFDF9" stroke-width="1.2" stroke-linejoin="round"/></svg>';
@@ -62,6 +54,9 @@ const unservedIcon = L.divIcon({
 
 type Point = [number, number];
 
+/** Every station and warehouse, by its ID. */
+type Places = Map<string, { at: Point; name: string }>;
+
 /** Keeps the routes clear of the tanker filter (top) and the legend (bottom). */
 const FIT_PADDING = { top: 72, bottom: 76 };
 
@@ -93,7 +88,7 @@ export function PlanMap({
   onReady?: (map: L.Map) => void;
 }) {
   const where = useMemo(() => {
-    const m = new Map<string, { at: Point; name: string }>();
+    const m: Places = new Map();
     for (const s of network.stations)
       m.set(s.station_id, { at: [s.latitude, s.longitude], name: s.name });
     for (const w of network.warehouses)
@@ -126,34 +121,9 @@ export function PlanMap({
       <Tiles onTilesFailed={onTilesFailed} />
       <FitToCard points={points} padding={FIT_PADDING} />
 
-      {routes.map((route) => {
-        const dim = !!highlight && !highlight.routes.has(route.route_id);
-        const hl = !!highlight && highlight.routes.has(route.route_id);
-        const ids = [
-          route.home_warehouse_id,
-          ...route.stops.map((s) => s.station_id),
-          route.home_warehouse_id,
-        ];
-        const legs = ids.slice(1).map((to, i) => {
-          const from = ids[i]!;
-          // Km and minutes come from the server; while an edit waits they are not known yet.
-          const seg = route.segments.find((s, j) => j === i && s.from === from && s.to === to);
-          return { from, to, index: i, seg };
-        });
-        const cls = routeClass(route);
-        return (
-          <RouteLines
-            key={route.route_id}
-            route={route}
-            legs={legs}
-            where={where}
-            cls={cls}
-            hl={hl}
-            dim={dim}
-            highlight={highlight}
-          />
-        );
-      })}
+      {routes.map((route) => (
+        <RouteLines key={route.route_id} route={route} where={where} highlight={highlight} />
+      ))}
 
       {network.warehouses.map((w) => (
         <Marker
@@ -224,74 +194,93 @@ export function PlanMap({
   );
 }
 
+/** The route as legs: from its warehouse, stop by stop, and back. */
 function RouteLines({
   route,
-  legs,
   where,
-  cls,
-  hl,
-  dim,
   highlight,
 }: {
   route: Route;
-  legs: {
-    from: string;
-    to: string;
-    index: number;
-    seg: Route['segments'][number] | undefined;
-  }[];
-  where: Map<string, { at: Point; name: string }>;
-  cls: string;
-  hl: boolean;
-  dim: boolean;
+  where: Places;
   highlight: Highlight | null;
 }) {
+  const lit = !!highlight?.routes.has(route.route_id);
+  const ids = [
+    route.home_warehouse_id,
+    ...route.stops.map((s) => s.station_id),
+    route.home_warehouse_id,
+  ];
+  return ids.slice(1).map((to, i) => {
+    const from = ids[i]!;
+    const a = where.get(from)?.at;
+    const b = where.get(to)?.at;
+    if (!a || !b) return null;
+    // Km and minutes come from the server; while an edit waits they are not known yet.
+    const seg = route.segments.find((s, j) => j === i && s.from === from && s.to === to);
+    const legLit = lit || !!highlight?.segments.has(`${route.route_id}#${i}`);
+    return (
+      <Leg
+        key={`${from}-${to}-${i}`}
+        route={route}
+        a={a}
+        b={b}
+        label={`${route.tanker_id}: ${from} → ${to}${seg ? ` · ${seg.km.toFixed(1)} km · ${seg.minutes} min` : ''}`}
+        look={legLit ? 'lit' : highlight ? 'dim' : 'plain'}
+      />
+    );
+  });
+}
+
+const LINE_CLASS = { lit: ' vz-route--hl', dim: ' vz-route--dim', plain: '' } as const;
+
+function Leg({
+  route,
+  a,
+  b,
+  label,
+  look,
+}: {
+  route: Route;
+  a: Point;
+  b: Point;
+  label: string;
+  look: keyof typeof LINE_CLASS;
+}) {
+  const cls = routeClass(route);
+  const lineClass = `vz-route ${cls}${LINE_CLASS[look]}`;
   const dash = route.trip_no === 2 ? '8 9' : undefined;
+  const mid: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   return (
     <>
-      {/* eslint-disable-next-line complexity -- MVP baseline P2-T8 (13) */}
-      {legs.map(({ from, to, index, seg }) => {
-        const a = where.get(from)?.at;
-        const b = where.get(to)?.at;
-        if (!a || !b) return null;
-        const legHl = hl || !!highlight?.segments.has(`${route.route_id}#${index}`);
-        const mid: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        const lineClass = `vz-route ${cls}${legHl ? ' vz-route--hl' : ''}${dim && !legHl ? ' vz-route--dim' : ''}`;
-        const label = `${route.tanker_id}: ${from} → ${to}${seg ? ` · ${seg.km.toFixed(1)} km · ${seg.minutes} min` : ''}`;
-        return (
-          <Fragment key={`${from}-${to}-${index}`}>
-            {/* Leaflet sets a line's class only when it is created, so a new class means a new line. */}
-            {legHl ? (
-              <Polyline
-                key={`halo-${cls}`}
-                positions={[a, b]}
-                interactive={false}
-                className={`vz-halo ${cls}`}
-                pathOptions={{ dashArray: dash }}
-              />
-            ) : null}
-            <Polyline
-              key={`line-${lineClass}`}
-              positions={[a, b]}
-              interactive={false}
-              className={lineClass}
-              pathOptions={{ dashArray: dash }}
-            />
-            {/* A wider invisible line makes the leg easy to hover for its label (FR-51). */}
-            <Polyline positions={[a, b]} className="vz-hit">
-              <Tooltip sticky className="vz-tip">
-                {label}
-              </Tooltip>
-            </Polyline>
-            <Marker
-              position={mid}
-              icon={arrowIcon(route, heading(a, b), dim && !legHl)}
-              interactive={false}
-              keyboard={false}
-            />
-          </Fragment>
-        );
-      })}
+      {/* Leaflet sets a line's class only when it is created, so a new class means a new line. */}
+      {look === 'lit' ? (
+        <Polyline
+          key={`halo-${cls}`}
+          positions={[a, b]}
+          interactive={false}
+          className={`vz-halo ${cls}`}
+          pathOptions={{ dashArray: dash }}
+        />
+      ) : null}
+      <Polyline
+        key={`line-${lineClass}`}
+        positions={[a, b]}
+        interactive={false}
+        className={lineClass}
+        pathOptions={{ dashArray: dash }}
+      />
+      {/* A wider invisible line makes the leg easy to hover for its label (FR-51). */}
+      <Polyline positions={[a, b]} className="vz-hit">
+        <Tooltip sticky className="vz-tip">
+          {label}
+        </Tooltip>
+      </Polyline>
+      <Marker
+        position={mid}
+        icon={arrowIcon(route, heading(a, b), look === 'dim')}
+        interactive={false}
+        keyboard={false}
+      />
     </>
   );
 }
