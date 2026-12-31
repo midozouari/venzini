@@ -9,7 +9,7 @@ describe('Phase 4 parity table', () => {
       const covered = new Set(
         PHASE_4_CASES.filter((c) => c.endpoint === endpoint).map((c) => c.expect.status),
       );
-      expect([...covered].sort()).toEqual([...statuses].sort());
+      expect([...covered].sort((a, b) => a - b)).toEqual([...statuses]);
     },
   );
 

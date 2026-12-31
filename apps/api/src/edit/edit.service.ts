@@ -5,6 +5,7 @@ import { VenziniError } from '../core/errors/venzini-error';
 import type { SessionUser } from '../core/security/session-user';
 import { COST_CALCULATOR } from '../cost/cost.tokens';
 import type { CostCalculator } from '../cost/engine/cost-calculator';
+import { fuelNamer } from '../data/fuel-names';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
 import type { Prisma } from '../generated/prisma/client';
 import { moveStop, type StopMove } from '../routing/engine/recalculate';
@@ -246,9 +247,6 @@ export class EditService {
   }
 
   private async fuelNames(tx: Prisma.TransactionClient): Promise<(id: string) => string> {
-    const names = new Map(
-      (await this.reference.fuelTypes(tx)).map((f) => [f.fuel_type_id, f.name]),
-    );
-    return (id) => names.get(id) ?? id;
+    return fuelNamer(await this.reference.fuelTypes(tx));
   }
 }

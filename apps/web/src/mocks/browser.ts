@@ -16,6 +16,6 @@ export async function startMocks(): Promise<void> {
  * worker registers the page again; the mock data lives in the page and is kept.
  */
 export async function reconnectMocks(): Promise<void> {
-  worker.stop();
+  void worker.stop();
   await worker.start({ ...options, quiet: true });
 }

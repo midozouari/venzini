@@ -20,6 +20,9 @@ export const LocalDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, DATE_RULE)
   .refine(isCalendarDay, DATE_RULE);
+/** A request about one day: the :day of the path (API-06, API-07) or ?day= (API-P2, API-P3). */
+export const DayParam = z.object({ day: LocalDate });
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /**
@@ -62,7 +65,6 @@ export const ID_MAX_LENGTH = 40;
 export const Id = noNul(z.string().min(1).max(ID_MAX_LENGTH));
 
 export const UserRef = z.object({ id: z.string(), full_name: z.string() });
-export type UserRef = z.infer<typeof UserRef>;
 
 export const DriverRef = z.object({ driver_id: z.string(), full_name: z.string() });
 

@@ -3,7 +3,6 @@ import { isDayLocked } from '../core/prisma/day-lock';
 import { PrismaService } from '../core/prisma/prisma.service';
 import { fromDbDate, toDbDate } from '../data/dates';
 import type { Prisma } from '../generated/prisma/client';
-import type { VersionRows } from './resource-save.rules';
 
 /** The latest resource version of a day (TBL-11) with its rows (TBL-12 to TBL-14). */
 export interface ResourceVersionRecord {
@@ -23,8 +22,15 @@ export interface ResourceVersionRecord {
   }[];
 }
 
+/** The rows of a new version: one per active tanker, driver and warehouse x fuel type (TBL-12 to 14). */
+export interface VersionRows {
+  tankers: { tanker_id: string; available: boolean }[];
+  drivers: { driver_id: string; available: boolean }[];
+  stock: { warehouse_id: string; fuel_type_id: string; stock_l: number }[];
+}
+
 /** A new version to write (API-07): its number, who saved it and when, and the full set of rows. */
-export interface NewVersion extends VersionRows {
+interface NewVersion extends VersionRows {
   delivery_day: string;
   version_no: number;
   saved_by: string;

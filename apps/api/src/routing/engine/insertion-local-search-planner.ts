@@ -9,7 +9,8 @@
 import type { CostCalculator } from '../../cost/engine/cost-calculator';
 import { StockLedger } from './allocation';
 import { Construction } from './construction';
-import { improve, type MoveKind } from './local-search';
+import { improve } from './local-search';
+import type { MoveKind } from './moves';
 import { fixedFuels, Network } from './network';
 import { PlanObjective } from './objective';
 import { type PlanState, placeStation } from './placement';

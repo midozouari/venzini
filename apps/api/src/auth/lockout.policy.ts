@@ -4,7 +4,7 @@ export interface Attempt {
   success: boolean;
 }
 
-export type LockState = { locked: false } | { locked: true; until: Date; retryAfterMin: number };
+type LockState = { locked: false } | { locked: true; until: Date; retryAfterMin: number };
 
 const MINUTE_MS = 60_000;
 

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 /** The only database the API tests may touch (never the dev database "venzini"). */
 export const TEST_DATABASE_NAME = 'venzini_test';
 
-export interface TestDatabaseUrls {
+interface TestDatabaseUrls {
   /** Runtime role venzini_app, as the API connects. */
   app: string;
   /** Owner role venzini_owner: creates the database, schemas and runs migrations. */

@@ -67,13 +67,17 @@ def group_year(areas, groups, names):
     group_profiles(areas, groups, names, MONTHS, "18_group_year", "The usual year of each group")
 
 
-def compare_models(table):
-    """`table`: one row per model, columns P95 and DIESEL, MAPE."""
+def two_fuels(table, file, title, down=-0.16):
+    """`table`: one row per forecast, columns P95 and DIESEL, MAPE."""
     fig, ax = plt.subplots(figsize=(11, 4.4))
     _pairs(ax, table[["P95", "DIESEL"]], [name.replace(" ", "\n", 1) for name in table.index], "{:.1f}")
     ax.set_ylabel("MAPE, %")
-    _below(ax, 2, -0.16)
-    _finish(fig, "19_models", "Error of each model, January to June 2025 (lower is better)")
+    _below(ax, 2, down)
+    _finish(fig, file, title)
+
+
+def compare_models(table):
+    two_fuels(table, "19_models", "Error of each model, January to June 2025 (lower is better)")
 
 
 def input_groups(change):

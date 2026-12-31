@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
+import { DialogOverlay } from './dialog';
 
 /**
  * A side panel that slides in from the right (layer 3, like a dialog): the app behind is blurred
@@ -28,13 +29,7 @@ export function SidePanel({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay
-          className={cn(
-            'vz-blur fixed inset-0 z-50 bg-navy-900/25 backdrop-blur-[6px]',
-            'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200',
-            'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-150',
-          )}
-        />
+        <DialogOverlay />
         <DialogPrimitive.Content
           onCloseAutoFocus={onCloseAutoFocus}
           className={cn(

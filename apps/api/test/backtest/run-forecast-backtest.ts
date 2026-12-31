@@ -4,7 +4,7 @@ import { holidayDays, holidayFactor } from '../../src/forecast/engine/stat/facto
 import { FC_STAT_1_0_0 } from '../../src/forecast/engine/stat/fc-stat.params';
 import { forecastSeries } from '../../src/forecast/engine/stat/sales-series';
 import { statisticalForecast } from '../../src/forecast/engine/stat/statistical-engine';
-import { addDays } from '../../src/forecast/engine/stat/days';
+import { addDays } from '../../src/data/dates';
 import {
   inputFor,
   loadSampleData,

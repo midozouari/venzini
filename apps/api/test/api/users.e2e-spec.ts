@@ -8,15 +8,15 @@
 // - gray box: OBS-L4 lines carry before/after and never a password or hash; OBS-L3 events; the stored
 //   password is Argon2id with its own salt.
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { formatMessage } from '@venzini/contracts';
+import { compareText, formatMessage } from '@venzini/contracts';
 import { Client } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seed } from '../../prisma/seed-core';
 import { UserService } from '../../src/admin/user.service';
+import { DEMO_PASSWORD } from '../support/accounts';
 import { createTestApp, resetRateLimits, TestSchema } from '../support/test-app';
 
-const DEMO_PASSWORD = 'test-demo-password';
 const NEW_PASSWORD = 'new-account-password';
 const USERS = '/api/v1/users';
 const ME = '/api/v1/me';
@@ -250,8 +250,8 @@ describe('Equivalence partitioning: lists, duplicates, roles and IDs', () => {
     expect(res.body.total).toBe(Number(rows[0]!.n));
     const names = (res.body.items as { full_name: string }[]).map((u) => u.full_name);
     expect(names).toEqual([...names].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
-    expect(Object.keys(res.body.items[0]).sort()).toEqual(
-      ['created_at', 'full_name', 'id', 'login', 'role', 'status'].sort(),
+    expect(Object.keys(res.body.items[0]).sort(compareText)).toEqual(
+      ['created_at', 'full_name', 'id', 'login', 'role', 'status'].sort(compareText),
     );
     expect(JSON.stringify(res.body)).not.toContain('argon2');
   });
@@ -404,7 +404,7 @@ describe('State transition: the account (SM-04) and its sessions', () => {
         service.update({ ...nadia, sessionId: 'n/a' }, other.id, { status: 'inactive' }),
         service.update({ ...otherActor, sessionId: 'n/a' }, nadia.id, { status: 'inactive' }),
       ]);
-      expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(results.map((r) => r.status).sort(compareText)).toEqual(['fulfilled', 'rejected']);
       const refused = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
       expect(refused.reason).toMatchObject({ code: 'ERR-VAL-07', field: 'status' });
       const { rows } = await db.query(

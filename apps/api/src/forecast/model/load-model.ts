@@ -8,7 +8,7 @@ import { buildModel, ML_VERSION, type MlModel, type ModelFile } from '../engine/
 
 export const MODEL_FILE = join(__dirname, `${ML_VERSION}.json`);
 /** SHA-256 of the file. Another file is another model, so it needs a new version. */
-export const MODEL_SHA256 = '75e6aa0f9542b321d7591d2ca7b7b7c150ece0e835285e2306281e43a530b596';
+const MODEL_SHA256 = '75e6aa0f9542b321d7591d2ca7b7b7c150ece0e835285e2306281e43a530b596';
 
 export function loadModel(file: string = MODEL_FILE): MlModel {
   const problem = (what: string) =>

@@ -1,22 +1,22 @@
 // UI-08 Administration, Users tab (UC-09; FR-05, BR-13, BR-15). The admin creates, edits,
 // deactivates and reactivates accounts and sets their role (three roles only, no drivers).
 // Accounts are never deleted. Deactivating or changing a role ends that user's session.
-import type { Role, UpdateUserRequest, User } from '@venzini/contracts';
+import type { CreateUserRequest, Role, UpdateUserRequest, User } from '@venzini/contracts';
 import { Pencil, UserPlus, UserRoundCheck, UserRoundX, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useCreateUser, useMe, useUpdateUser, useUsers } from '@/api/hooks';
 import { loadState } from '@/api/load-state';
 import { ContentArea } from '@/app/Shell';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogActions, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { SelectField, TextField } from '@/components/ui/field';
 import { Panel } from '@/components/ui/panel';
 import { LoadFailed, Skeleton } from '@/components/ui/states';
+import { Table, TABLE_ROW, type Column } from '@/components/ui/table';
 import {
   AdminTabs,
-  ConfirmDialog,
   formErrors,
-  FormError,
+  RecordDialog,
   RecordStatusChip,
   ResultNote,
   type Result,
@@ -28,6 +28,15 @@ import { cn } from '@/lib/utils';
 const USER_FIELDS = ['full_name', 'login', 'role', 'password'];
 const ROLES: Role[] = ['manager', 'dispatcher', 'admin'];
 
+const COLUMNS: readonly Column[] = [
+  ['Name', 'w-[230px]'],
+  ['Login', 'w-[150px]'],
+  ['Role', 'w-[190px]'],
+  ['Status', 'w-[110px]'],
+  ['Created', 'w-[130px]'],
+  [''],
+];
+
 type Action =
   { kind: 'create' } | { kind: 'edit'; user: User } | { kind: 'deactivate'; user: User };
 
@@ -37,7 +46,15 @@ export function UsersPage() {
   const update = useUpdateUser();
   const [action, setAction] = useState<Action | null>(null);
   const [result, setResult] = useState<Result>(null);
-  const items = users.data?.items ?? [];
+
+  const open = (a: Action) => {
+    setResult(null);
+    setAction(a);
+  };
+  const done = (text: string) => {
+    setAction(null);
+    setResult({ tone: 'status', text });
+  };
 
   const reactivate = (user: User) => {
     setResult(null);
@@ -70,78 +87,34 @@ export function UsersPage() {
               <p className="text-body text-muted">
                 Accounts are never deleted, only deactivated, so past decisions keep their author.
               </p>
-              <Button
-                onClick={() => {
-                  setResult(null);
-                  setAction({ kind: 'create' });
-                }}
-              >
+              <Button onClick={() => open({ kind: 'create' })}>
                 <UserPlus aria-hidden /> New user
               </Button>
             </div>
-            <table className="w-full table-fixed border-separate border-spacing-0 text-left">
-              <colgroup>
-                <col className="w-[230px]" />
-                <col className="w-[150px]" />
-                <col className="w-[190px]" />
-                <col className="w-[110px]" />
-                <col className="w-[130px]" />
-                <col />
-              </colgroup>
-              <thead>
-                <tr>
-                  {['Name', 'Login', 'Role', 'Status', 'Created', ''].map((c, i) => (
-                    <th
-                      key={c || i}
-                      scope="col"
-                      className="border-b border-line px-3 pb-3 pt-2 text-caption font-medium text-muted first:pl-4"
-                    >
-                      {c || <span className="sr-only">Actions</span>}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((u) => (
-                  <UserRow
-                    key={u.id}
-                    user={u}
-                    isMe={u.id === me?.user.id}
-                    busy={update.isPending && update.variables?.id === u.id}
-                    onEdit={() => {
-                      setResult(null);
-                      setAction({ kind: 'edit', user: u });
-                    }}
-                    onDeactivate={() => {
-                      setResult(null);
-                      setAction({ kind: 'deactivate', user: u });
-                    }}
-                    onReactivate={() => reactivate(u)}
-                  />
-                ))}
-              </tbody>
-            </table>
+            <Table columns={COLUMNS}>
+              {users.data?.items.map((u) => (
+                <UserRow
+                  key={u.id}
+                  user={u}
+                  isMe={u.id === me?.user.id}
+                  busy={update.isPending && update.variables?.id === u.id}
+                  onEdit={() => open({ kind: 'edit', user: u })}
+                  onDeactivate={() => open({ kind: 'deactivate', user: u })}
+                  onReactivate={() => reactivate(u)}
+                />
+              ))}
+            </Table>
           </Panel>
         )}
       </div>
 
       {action?.kind === 'deactivate' ? (
-        <DeactivateDialog
-          user={action.user}
-          onClose={() => setAction(null)}
-          onDone={(text) => {
-            setAction(null);
-            setResult({ tone: 'status', text });
-          }}
-        />
+        <DeactivateDialog user={action.user} onClose={() => setAction(null)} onDone={done} />
       ) : action ? (
         <UserDialog
           user={action.kind === 'edit' ? action.user : null}
           onClose={() => setAction(null)}
-          onDone={(text) => {
-            setAction(null);
-            setResult({ tone: 'status', text });
-          }}
+          onDone={done}
         />
       ) : null}
     </ContentArea>
@@ -165,7 +138,7 @@ function UserRow({
 }) {
   const cell = 'px-3 py-3 align-middle text-body text-ink';
   return (
-    <tr className="transition-[background-color] duration-150 ease-vz hover:bg-navy-tint [&>td:first-child]:rounded-l-control [&>td:last-child]:rounded-r-control">
+    <tr className={TABLE_ROW}>
       <td className={cn(cell, 'pl-4 font-medium')}>
         <span className="truncate">{u.full_name}</span>
         {isMe ? <span className="ml-2 text-caption font-normal text-muted">(you)</span> : null}
@@ -209,7 +182,13 @@ function UserRow({
   );
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 17)
+/** Only what changed is sent (PATCH accepts any subset, API-04). */
+const userChanges = (user: User, typed: CreateUserRequest): UpdateUserRequest => ({
+  ...(typed.full_name !== user.full_name ? { full_name: typed.full_name } : {}),
+  ...(typed.role !== user.role ? { role: typed.role } : {}),
+  ...(typed.password ? { password: typed.password } : {}),
+});
+
 function UserDialog({
   user,
   onClose,
@@ -222,27 +201,26 @@ function UserDialog({
   const create = useCreateUser();
   const update = useUpdateUser();
   const mutation = user ? update : create;
-  const [fullName, setFullName] = useState(user?.full_name ?? '');
-  const [login, setLogin] = useState(user?.login ?? '');
-  const [role, setRole] = useState<Role>(user?.role ?? 'dispatcher');
-  const [password, setPassword] = useState('');
+  const [typed, setTyped] = useState<CreateUserRequest>({
+    full_name: '',
+    login: '',
+    role: 'dispatcher',
+    ...user,
+    password: '',
+  });
+  const set = (change: Partial<CreateUserRequest>) => setTyped((t) => ({ ...t, ...change }));
   const { fields, form } = formErrors(mutation.error, USER_FIELDS);
-  const roleChanged = !!user && role !== user.role;
 
   const submit = () => {
     if (!user) {
+      const { full_name, login, password, role } = typed;
       create.mutate(
-        { full_name: fullName, login, password, role },
+        { full_name, login, password, role },
         { onSuccess: (u) => onDone(`${u.full_name} can now log in as ${u.login}.`) },
       );
       return;
     }
-    // Only what changed is sent (PATCH accepts any subset, API-04).
-    const body: UpdateUserRequest = {
-      ...(fullName !== user.full_name ? { full_name: fullName } : {}),
-      ...(roleChanged ? { role } : {}),
-      ...(password ? { password } : {}),
-    };
+    const body = userChanges(user, typed);
     if (Object.keys(body).length === 0) return onClose();
     update.mutate(
       { id: user.id, body },
@@ -251,85 +229,73 @@ function UserDialog({
   };
 
   return (
-    <Dialog open onOpenChange={(o) => !o && !mutation.isPending && onClose()}>
-      <DialogContent className="w-[520px]" aria-describedby={undefined}>
-        <DialogTitle>{user ? `Edit ${user.full_name}` : 'New user'}</DialogTitle>
-        <form
-          noValidate
-          className="mt-6 flex flex-col gap-5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
+    <RecordDialog
+      title={user ? `Edit ${user.full_name}` : 'New user'}
+      submit={user ? 'Save changes' : 'Create user'}
+      pending={mutation.isPending}
+      error={form}
+      className="w-[520px]"
+      formClassName="gap-5"
+      onClose={onClose}
+      onSubmit={submit}
+    >
+      <TextField
+        label="Full name"
+        name="full_name"
+        value={typed.full_name}
+        maxLength={80}
+        autoComplete="off"
+        onChange={(e) => set({ full_name: e.target.value })}
+        error={fields['full_name']}
+      />
+      <TextField
+        label="Login"
+        name="login"
+        value={typed.login}
+        maxLength={40}
+        autoComplete="off"
+        disabled={!!user}
+        onChange={(e) => set({ login: e.target.value })}
+        error={fields['login']}
+      />
+      <div>
+        <SelectField
+          label="Role"
+          name="role"
+          value={typed.role}
+          onChange={(e) => set({ role: e.target.value as Role })}
+          error={fields['role']}
         >
-          <TextField
-            label="Full name"
-            name="full_name"
-            value={fullName}
-            maxLength={80}
-            autoComplete="off"
-            onChange={(e) => setFullName(e.target.value)}
-            error={fields['full_name']}
-          />
-          <TextField
-            label="Login"
-            name="login"
-            value={login}
-            maxLength={40}
-            autoComplete="off"
-            disabled={!!user}
-            onChange={(e) => setLogin(e.target.value)}
-            error={fields['login']}
-          />
-          <div>
-            <SelectField
-              label="Role"
-              name="role"
-              value={role}
-              onChange={(e) => setRole(e.target.value as Role)}
-              error={fields['role']}
-            >
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABEL[r]}
-                </option>
-              ))}
-            </SelectField>
-            {roleChanged ? (
-              <p className="mt-1.5 text-caption text-muted">
-                Changing the role ends this user's current session.
-              </p>
-            ) : null}
-          </div>
-          <div>
-            <TextField
-              label={user ? 'New password (optional)' : 'Initial password'}
-              name="password"
-              type="password"
-              value={password}
-              autoComplete="new-password"
-              onChange={(e) => setPassword(e.target.value)}
-              error={fields['password']}
-            />
-            {!fields['password'] ? (
-              <p className="mt-1.5 text-caption text-muted">
-                At least 10 characters.
-                {password && user ? " A new password ends this user's current session." : ''}
-              </p>
-            ) : null}
-          </div>
-          <FormError message={form} />
-          <DialogActions>
-            <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
-              Back
-            </Button>
-            <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Saving…' : user ? 'Save changes' : 'Create user'}
-            </Button>
-          </DialogActions>
-        </form>
-      </DialogContent>
-    </Dialog>
+          {ROLES.map((r) => (
+            <option key={r} value={r}>
+              {ROLE_LABEL[r]}
+            </option>
+          ))}
+        </SelectField>
+        {user && typed.role !== user.role ? (
+          <p className="mt-1.5 text-caption text-muted">
+            Changing the role ends this user's current session.
+          </p>
+        ) : null}
+      </div>
+      <div>
+        <TextField
+          label={user ? 'New password (optional)' : 'Initial password'}
+          name="password"
+          type="password"
+          value={typed.password}
+          autoComplete="new-password"
+          onChange={(e) => set({ password: e.target.value })}
+          error={fields['password']}
+        />
+        {!fields['password'] ? (
+          <p className="mt-1.5 text-caption text-muted">
+            At least 10 characters.
+            {typed.password && user ? " A new password ends this user's current session." : ''}
+          </p>
+        ) : null}
+      </div>
+    </RecordDialog>
   );
 }
 

@@ -16,6 +16,7 @@ import {
 import type { Station, TankRecord } from '../data/data.types';
 import { highRiskReason } from '../explanation/risk-reasons';
 import type { ResourceVersionRecord } from '../resources/resource.repository';
+import { stockRows } from '../resources/stock-rows';
 import type { TankRisk } from './engine/risk-scorer';
 
 /**
@@ -61,19 +62,7 @@ function kpisOf(input: NetworkInput, highRiskStations: number): Network['kpis'] 
       ? version.tankers.filter((t) => t.available && active.has(t.tanker_id)).length
       : 0,
     tankers_total: active.size,
-    warehouse_stock: version
-      ? [...version.stock]
-          .sort(
-            (a, b) =>
-              a.warehouse_id.localeCompare(b.warehouse_id) ||
-              a.fuel_display_order - b.fuel_display_order,
-          )
-          .map(({ warehouse_id, fuel_type_id, stock_l }) => ({
-            warehouse_id,
-            fuel_type_id,
-            stock_l,
-          }))
-      : [],
+    warehouse_stock: version ? stockRows(version) : [],
     plan_status: input.planStatus,
   };
 }

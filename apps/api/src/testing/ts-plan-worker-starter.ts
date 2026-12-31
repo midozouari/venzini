@@ -8,7 +8,7 @@ import { PlanWorkerStarter, WORKER_LIMITS } from '../routing/plan-worker-starter
 const MISSING_FILE = 'no-such-worker.js';
 
 /** Bodies of workers that fail in one way each, for the next start only. */
-export const BAD_WORKERS = {
+const BAD_WORKERS = {
   crash: `throw new Error('test: the worker crashed')`,
   exit: `process.exit(3)`,
   stuck: `for (;;);`,

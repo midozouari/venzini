@@ -7,7 +7,7 @@ import { impactPct, type MonthlyIndexes, type Multiplier } from './factors';
 import type { DemandDay, DemandMultipliers } from './demand.types';
 import { monthOf } from './days';
 
-export interface FactorSources {
+interface FactorSources {
   referenceDate: string;
   daily: readonly DemandDay[];
   calendar: readonly CalendarEntry[];

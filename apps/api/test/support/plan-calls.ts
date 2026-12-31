@@ -9,8 +9,8 @@ import {
   StopDecisionResponse,
 } from '@venzini/contracts';
 import { expect } from 'vitest';
+import { cookieIn, DEMO_PASSWORD } from './accounts';
 import type { ApiSuite, Role } from './api-suite';
-import { DEMO_PASSWORD } from './route-cases';
 
 /** A request without its version, for each kind of the union. */
 type EditOf<T> = T extends unknown ? Omit<T, 'expected_version'> : never;
@@ -37,6 +37,13 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
       .http()
       .get(`/api/v1/plans${path}`)
       .set('Cookie', await suite.loginAs('manager'));
+
+  /** Generates a plan that must succeed. */
+  const generate = async (day = DAY): Promise<PlanView> => {
+    const res = await post(day);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return PlanView.parse(res.body);
+  };
 
   /** API-07 as the dispatcher, with any rows. */
   const putResources = async (day: string, body: object) =>
@@ -240,8 +247,7 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
         .set(CSRF_HEADER, CSRF_VALUE)
         .send({ login, password: DEMO_PASSWORD });
       expect(res.status, JSON.stringify(res.body)).toBe(200);
-      const cookie = (res.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
-      return { cookie, id: rows[0]!.id };
+      return { cookie: cookieIn(res), id: rows[0]!.id };
     },
 
     edit,
@@ -294,19 +300,12 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
       return next;
     },
 
-    /** Generates a plan that must succeed. */
-    async generate(day = DAY): Promise<PlanView> {
-      const res = await post(day);
-      expect(res.status, JSON.stringify(res.body)).toBe(201);
-      return PlanView.parse(res.body);
-    },
+    generate,
 
     /** A new plan whatever was decided on the one before. */
     async startAgain(day = DAY): Promise<PlanView> {
       await reopen(day);
-      const res = await post(day);
-      expect(res.status, JSON.stringify(res.body)).toBe(201);
-      return PlanView.parse(res.body);
+      return generate(day);
     },
 
     /** While `work` runs, the sales of this day are known, so the forecasts start the day after (SQL). */
@@ -371,9 +370,7 @@ export function planCalls(suite: Pick<ApiSuite, 'http' | 'loginAs' | 'db'>) {
         [stations],
       );
       putAside.push(...rows.map((r) => r.id));
-      const res = await post(day);
-      expect(res.status, JSON.stringify(res.body)).toBe(201);
-      const view = PlanView.parse(res.body);
+      const view = await generate(day);
       const served = view.routes.flatMap((r) => r.stops.map((s) => s.station_id));
       expect(new Set(served)).toEqual(new Set(stations));
       return view;

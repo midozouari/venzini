@@ -2,7 +2,7 @@
 // that compare the formula and the model. Pure.
 import { FORECAST_DAYS, type WeatherDay } from '@venzini/contracts';
 import type { ForecastInput } from '../forecast-engine';
-import { addDays } from '../stat/days';
+import { addDays } from '../../../data/dates';
 
 const between = <T extends { date: string }>(rows: readonly T[], from: string, to: string): T[] =>
   rows.filter((r) => r.date >= from && r.date <= to);

@@ -1,7 +1,7 @@
 // The Phase 5 RiskScorer (MOD-RISK, ALG-03, SDD 5.9.3 Equations 13–17; FR-24, FR-25, BR-26, AI-16).
 // Pure: no NestJS here; RiskModule binds it to RISK_SCORER. Same input, same output (NFR-13), whatever the
 // order of the stations and tanks given.
-import { highestRisk, riskLevelFromHours, stockout, type RiskLevel } from '@venzini/contracts';
+import { highestRisk, RISK_ORDER, riskLevelFromHours, stockout } from '@venzini/contracts';
 import type {
   RiskResult,
   RiskScorer,
@@ -13,8 +13,6 @@ import type {
 
 /** Eq. 17: refills are rounded down to whole 100 L. */
 const REFILL_STEP_L = 100;
-
-const RISK_RANK: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 };
 
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 
@@ -84,7 +82,7 @@ const compareNullLast = (a: number | null, b: number | null): number => {
  */
 export function comparePriority(a: Candidate, b: Candidate): number {
   return (
-    RISK_RANK[a.priority.riskLevel] - RISK_RANK[b.priority.riskLevel] ||
+    RISK_ORDER[a.priority.riskLevel] - RISK_ORDER[b.priority.riskLevel] ||
     Number(b.carriedOver) - Number(a.carriedOver) ||
     compareNullLast(a.priority.hoursToStockout, b.priority.hoursToStockout) ||
     b.priority.refillL - a.priority.refillL ||
@@ -111,10 +109,10 @@ function candidate(station: StationRiskInput, tanks: readonly TankRisk[]): Candi
 const byTank = (a: TankRisk, b: TankRisk) =>
   a.stationId.localeCompare(b.stationId) || a.fuelTypeId.localeCompare(b.fuelTypeId);
 
-/** ALG-03 in Phase 5: every tank's risk, and the ranking of the stations that need fuel. */
 /** Stored with every plan (plan.model_versions, TBL-18): raise it when a change can give another ranking. */
 export const ALG03_VERSION = 'alg03-1.0.0';
 
+/** ALG-03 in Phase 5: every tank's risk, and the ranking of the stations that need fuel. */
 export class Alg03RiskScorer implements RiskScorer {
   score(stations: readonly StationRiskInput[]): RiskResult {
     const ids = new Set<string>();

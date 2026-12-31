@@ -11,8 +11,8 @@ import { FORECAST_ENGINE } from './forecast.tokens';
 
 /**
  * MOD-FC (SDD 5.9.1). Binds the engine of the FORECAST_ENGINE setting to the token FORECAST_ENGINE
- * (create-engine.ts), so other modules inject the token and an engine is swapped here alone. P5-T4: API-10 forecast and API-19 totals
- * (ForecastController), the stored forecasts (TBL-17) and the factor sentences.
+ * (create-engine.ts), so other modules inject the token and an engine is swapped here alone. P5-T4: API-10
+ * forecast and API-19 totals (ForecastController), the stored forecasts (TBL-17) and the factor sentences.
  */
 @Module({
   imports: [DataModule],

@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { typeLogin } from '../steps';
 
 /**
  * Map tiles for tests. The mock service worker fetches every request itself, so Playwright cannot
@@ -21,17 +22,13 @@ export const DEMO_PASSWORD = 'venzini-demo';
 
 export async function login(page: Page, who: string, password = DEMO_PASSWORD) {
   await page.goto('/login');
-  await page.getByLabel('Login').fill(who);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Log in' }).click();
+  await typeLogin(page, who, password);
 }
 
 /** Logs in on the login page already shown, without a reload (a reload resets the mock API). */
 export async function loginHere(page: Page, who: string, password = DEMO_PASSWORD) {
   await expect(page).toHaveURL(/\/login/);
-  await page.getByLabel('Login').fill(who);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Log in' }).click();
+  await typeLogin(page, who, password);
 }
 
 /** In-app navigation without a page reload (a reload resets the mock API, AC-21). */
@@ -55,4 +52,19 @@ export async function openPlanner(page: Page) {
   await expectHeading(page, 'Delivery planner');
   await page.getByRole('button', { name: 'Generate plan' }).click();
   await expect(page.getByRole('region', { name: 'Routes' })).toBeVisible();
+}
+
+/** The scripted edit that puts too much on T-02. */
+export async function moveToT02(page: Page) {
+  await page
+    .getByRole('button', { name: 'Move Westside Terminal (ST012) to another tanker' })
+    .click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to T-02' }).click();
+}
+
+/** The dialog for the litres of Petrol 95 at ST012. */
+export async function openLitres(page: Page) {
+  await page.getByRole('button', { name: /Westside Terminal · ST012/ }).click();
+  await page.getByRole('button', { name: 'Edit quantity of Petrol 95 for ST012' }).click();
+  return page.getByRole('dialog', { name: 'Petrol 95 for ST012' });
 }

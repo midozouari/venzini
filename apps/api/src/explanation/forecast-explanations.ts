@@ -18,7 +18,7 @@ import type { z } from 'zod';
 type FactorRow = z.infer<typeof Factor>;
 
 /** One engine factor with the values its sentence needs (the engine's FactorResult, TPL-FC-01 to 06). */
-export type FactorFacts = { impactPct: number; available: boolean } & (
+type FactorFacts = { impactPct: number; available: boolean } & (
   | { factor: 'recent_sales'; averageLitres: number; day: string; degraded: boolean }
   | {
       factor: 'seasonality';
@@ -55,11 +55,10 @@ export type FactorFacts = { impactPct: number; available: boolean } & (
 );
 
 /** Why a forecast is uncertain (the engine's UncertainReason, BR-27). */
-export type UncertainReason =
-  'short_history' | 'missing_weather' | 'missing_sales_days' | 'variation';
+type UncertainReason = 'short_history' | 'missing_weather' | 'missing_sales_days' | 'variation';
 
 /** What the sentences read from the engine's result (its ForecastResult). */
-export interface ForecastFacts {
+interface ForecastFacts {
   overallConfidence: number;
   baseline: 'own' | 'similar_stations';
   factors: readonly FactorFacts[];
@@ -104,13 +103,13 @@ const pct = (n: number) => `${Math.abs(n)}%`;
 const raisesLowers = (n: number) => (n > 0 ? 'raises' : 'lowers');
 const higherLower = (n: number) => (n > 0 ? 'higher' : 'lower');
 
-export interface ExplainContext {
+interface ExplainContext {
   stationId: string;
   fuelName: string;
   result: ForecastFacts;
 }
 
-export interface Explanations {
+interface Explanations {
   /** The engine's factors with their sentences, in the engine's order. */
   factors: FactorRow[];
   /** TPL-FC-09 for a similar-stations baseline (TBL-17: set exactly then), else null. */

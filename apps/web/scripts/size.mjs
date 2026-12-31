@@ -36,7 +36,7 @@ const entryKey = Object.keys(manifest).find((k) => manifest[k].isEntry);
 const entry = files(entryKey);
 const pages = Object.keys(manifest)
   .filter((k) => /^src\/pages\/.+Page\.tsx$/.test(k) && manifest[k].isDynamicEntry)
-  .sort();
+  .sort((a, b) => a.localeCompare(b));
 if (pages.length === 0) throw new Error('No lazy-loaded pages found in the build manifest.');
 
 let failed = false;

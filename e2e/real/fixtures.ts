@@ -2,6 +2,7 @@
 // the database. Everything is removed after the test, also when it fails.
 import type { PlanView } from '@venzini/contracts';
 import { type Browser, expect, type Page, test as base } from '@playwright/test';
+import { typeLogin } from '../steps';
 import { Apis } from './apis';
 import { serve } from './web';
 
@@ -90,11 +91,8 @@ export async function login(page: Page, who: string, password = PASSWORD) {
 }
 
 /** On the login page already shown. */
-export async function fillLogin(page: Page, who: string, password = PASSWORD) {
-  await page.getByLabel('Login').fill(who);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Log in' }).click();
-}
+export const fillLogin = (page: Page, who: string, password = PASSWORD) =>
+  typeLogin(page, who, password);
 
 /** Logged in, with the first page open: for a test that then types an address. */
 export async function enter(page: Page, who: string) {

@@ -33,7 +33,7 @@ export const Page = z.enum([
 ]);
 export type Page = z.infer<typeof Page>;
 
-export const Capabilities = z.object({
+const Capabilities = z.object({
   edit_plan: z.boolean(),
   decide: z.boolean(),
   save_resources: z.boolean(),

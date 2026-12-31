@@ -2,6 +2,7 @@
 import type { PlanView, StopDecisionResponse } from '@venzini/contracts';
 import type { Page } from '@playwright/test';
 import { answerTo, expect, login, menu, test } from './fixtures';
+import { saveResources } from '../steps';
 
 const generate = async (page: Page) => {
   await menu(page, 'Delivery plan').click();
@@ -42,8 +43,7 @@ test('approve, reject with new resources, decide the rest, record the trips, rea
     .getByRole('switch', { checked: true });
   await expect(drivers.first()).toBeVisible();
   while ((await drivers.count()) > 1) await drivers.first().click();
-  await karim.getByRole('button', { name: 'Save resources' }).click();
-  await karim.getByRole('dialog').getByRole('button', { name: 'Save resources' }).click();
+  await saveResources(karim);
   await expect(karim.getByText(/^Saved as version/)).toBeVisible();
 
   await button('Reject', first!.station_id).click();

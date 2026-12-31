@@ -13,7 +13,7 @@ import {
 import { http } from 'msw';
 import { addDays } from '@/lib/format';
 import { fixtures } from '../fixtures';
-import { api, fail, json, readQuery, route } from '../http';
+import { api, fail, invalid, json, readQuery, route } from '../http';
 import { store } from '../store';
 
 type NetworkStation = Network['stations'][number];
@@ -65,7 +65,7 @@ function refDateError(asked: string | undefined) {
     asked > latest
       ? `can't be after ${displayDay(latest)}`
       : `can't be before ${displayDay(earliest)}`;
-  return fail('ERR-VAL-02', { field: 'Reference date', rule }, { field: 'ref_date' });
+  return invalid('Reference date', rule, 'ref_date');
 }
 
 /** A past day has no plan in the mock, but its resources are locked: its plan is decided (BR-30). */
@@ -121,11 +121,7 @@ export const networkHandlers = [
       if (q.data.level === 'network' && user!.role !== 'manager') return fail('ERR-AUTH-04');
       // As the API (P5-T4): one warehouse only at warehouse level.
       if (q.data.level === 'network' && q.data.warehouse !== undefined)
-        return fail(
-          'ERR-VAL-02',
-          { field: 'Warehouse', rule: 'is only allowed at warehouse level' },
-          { field: 'warehouse' },
-        );
+        return invalid('Warehouse', 'is only allowed at warehouse level', 'warehouse');
       const totals = fixtures.totals[q.data.level][q.data.fuel];
       if (!totals) return fail('ERR-API-01');
       const groups = q.data.warehouse

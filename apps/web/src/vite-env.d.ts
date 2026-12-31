@@ -1,8 +1,9 @@
 /// <reference types="vite/client" />
 
+/** True in the demo, where Mock Service Worker answers /api/v1 in the browser (SDD 7). Set by vite.config.ts. */
+declare const __DEMO__: boolean;
+
 interface ImportMetaEnv {
-  /** "true" builds the demo: Mock Service Worker answers /api/v1 in the browser (SDD 7). */
-  readonly VITE_USE_MOCKS: string;
   /** First delivery day shown (YYYY-MM-DD); tomorrow when empty. */
   readonly VITE_DEFAULT_DELIVERY_DAY?: string;
   /** Map tile URL template (SDD 5.6.6). */

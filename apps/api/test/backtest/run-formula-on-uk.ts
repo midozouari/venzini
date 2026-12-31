@@ -4,19 +4,12 @@
 // Each forecast gets what Venzini would give: the last 393 days of sales, the bank holidays of the nation, the
 // temperature and condition of the 7 target days, no events, no deliveries.
 import { readFileSync, writeFileSync } from 'node:fs';
-import type { WeatherDay } from '@venzini/contracts';
-import type { ForecastInput } from '../../src/forecast/engine/forecast-engine';
-import { addDays } from '../../src/forecast/engine/stat/days';
 import { FC_STAT_1_0_0, type StatParams } from '../../src/forecast/engine/stat/fc-stat.params';
-import { statisticalForecast } from '../../src/forecast/engine/stat/statistical-engine';
-
-export interface UkInput {
-  days: string[];
-  referenceDays: string[];
-  weather: Record<string, { temp_c: number; condition: 'sunny' | 'cloudy' | 'rain' }[]>;
-  holidays: Record<string, { date: string; name: string }[]>;
-  series: { place: string; fuel: string; region: string; nation: string; sales: number[] }[];
-}
+import {
+  StatisticalForecastEngine,
+  statisticalForecast,
+} from '../../src/forecast/engine/stat/statistical-engine';
+import { inputFor, type UkInput } from './uk-input';
 
 /** Version D of docs/forecast-backtest.md: measured only (docs/backlog.md, P5-T2). */
 const VERSION_D: StatParams = {
@@ -24,36 +17,7 @@ const VERSION_D: StatParams = {
   season: { ...FC_STAT_1_0_0.season, denominator: 'baseline_days' },
 };
 
-function inputFor(uk: UkInput, series: UkInput['series'][number], ref: string): ForecastInput {
-  const at = uk.days.indexOf(ref);
-  const from = Math.max(0, at - FC_STAT_1_0_0.historyDays + 1);
-  const firstDay = uk.days[from] ?? ref;
-  const lastDay = addDays(ref, 7);
-  return {
-    stationId: series.place,
-    fuelTypeId: series.fuel,
-    referenceDate: ref,
-    capacityL: 1, // only read for a station with a short history
-    sales: uk.days
-      .slice(from, at + 1)
-      .map((date, i) => ({ date, litres: series.sales[from + i] ?? 0 })),
-    similarStations: [],
-    weather: Array.from({ length: 7 }, (_, i): WeatherDay => {
-      const date = addDays(ref, i + 1);
-      const day = uk.weather[series.region]?.[at + i + 1];
-      return day
-        ? { date, available: true, ...day }
-        : { date, available: false, code: 'ERR-AI-02', input: 'weather' };
-    }),
-    events: [],
-    pastWeather: [],
-    pastEvents: [],
-    calendar: (uk.holidays[series.nation] ?? [])
-      .filter((h) => h.date >= firstDay && h.date <= lastDay)
-      .map((h) => ({ ...h, holiday: true })),
-    pastDeliveries: [],
-  };
-}
+const formulaEngine = new StatisticalForecastEngine();
 
 const [inputFile, outputFile] = process.argv.slice(2);
 if (!inputFile || !outputFile)
@@ -64,7 +28,7 @@ const lines = [
 ];
 for (const series of uk.series) {
   for (const ref of uk.referenceDays) {
-    const input = inputFor(uk, series, ref);
+    const input = inputFor(uk, series, ref, formulaEngine);
     const formula = statisticalForecast(input).result.daily;
     const versionD = statisticalForecast(input, VERSION_D).result.daily;
     formula.forEach((b, i) => {

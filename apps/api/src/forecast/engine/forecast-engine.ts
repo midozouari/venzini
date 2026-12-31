@@ -97,7 +97,7 @@ export interface ForecastDayResult {
 }
 
 /** The factors an engine reports. `current_tank_level` is not one: ForecastModule adds it (TPL-FC-07). */
-export type EngineFactorName = Exclude<z.infer<typeof FactorName>, 'current_tank_level'>;
+type EngineFactorName = Exclude<z.infer<typeof FactorName>, 'current_tank_level'>;
 
 interface FactorBase<F extends EngineFactorName> {
   factor: F;

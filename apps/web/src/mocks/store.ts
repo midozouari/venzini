@@ -58,7 +58,7 @@ export interface DayPlan {
   edits: EditRecord[];
 }
 
-const clone = <T>(v: T): T => structuredClone(v);
+export const clone = <T>(v: T): T => structuredClone(v);
 
 /** The days with resources, and the days of the decision history: each a locked copy of 01 Nov, as in the seed. */
 function initialResources(): Record<string, Resources> {
@@ -124,6 +124,15 @@ class Store {
     return known;
   }
 
+  /** The day whose plan of now has this ID. */
+  findPlan(planId: string): { day: string; dp: DayPlan; cur: PlanView } | null {
+    for (const [day, dp] of this.state.plans) {
+      const cur = dp.current.view;
+      if (cur.plan.plan_id === planId) return { day, dp, cur };
+    }
+    return null;
+  }
+
   nextPlanId(): string {
     return `PL-${this.state.counters.plan++}`;
   }
@@ -142,4 +151,3 @@ class Store {
 }
 
 export const store = new Store();
-export { clone };

@@ -24,6 +24,7 @@ import {
   ResourceRepository,
   type ResourceVersionRecord,
 } from './resource.repository';
+import { stockRows } from './stock-rows';
 
 /** One known master record per ID, or a clear error: a version row always points at a master row (FK). */
 function byId<T>(rows: T[], id: (row: T) => string): (key: string) => T {
@@ -42,8 +43,9 @@ function dayDecided(day: string): VenziniError {
 
 /**
  * ResourceService (MOD-RES, SDD 5.2, 5.6.3): the day's tankers, drivers and warehouse stock.
- * P4-T1: API-06 read; P4-T2: API-07 save; P4-T3: the day lock and BR-30 (409 ERR-VAL-04). Availability and stock come from the day's latest version (FR-12); capacity,
- * compartments, names and home warehouses from the master data (FR-07, FR-08), through DATA.
+ * P4-T1: API-06 read; P4-T2: API-07 save; P4-T3: the day lock and BR-30 (409 ERR-VAL-04). Availability and
+ * stock come from the day's latest version (FR-12); capacity, compartments, names and home warehouses from
+ * the master data (FR-07, FR-08), through DATA.
  */
 @Injectable()
 export class ResourceService {
@@ -56,9 +58,10 @@ export class ResourceService {
   /**
    * API-07 (SDD 5.6.3, SEQ-07; the day and the body's shape are already checked by the controller):
    * every ID exists and is active, no row twice, at least one value changed (not on the day's first
-   * save), and the day not decided (BR-30, 409 ERR-VAL-04); then a full new version (latest + 1) is written in one transaction (NFR-26). Rows left out
-   * keep the latest version's values; on the first save they are unavailable and 0 L. WARN-RES-01 for
-   * an available tanker with a departed trip of an earlier day never blocks the save (FR-07).
+   * save), and the day not decided (BR-30, 409 ERR-VAL-04); then a full new version (latest + 1) is written
+   * in one transaction (NFR-26). Rows left out keep the latest version's values; on the first save they are
+   * unavailable and 0 L. WARN-RES-01 for an available tanker with a departed trip of an earlier day never
+   * blocks the save (FR-07).
    */
   async save(
     day: string,
@@ -208,17 +211,7 @@ export class ResourceService {
             available: row.available,
           };
         }),
-      stock: [...version.stock]
-        .sort(
-          (a, b) =>
-            a.warehouse_id.localeCompare(b.warehouse_id) ||
-            a.fuel_display_order - b.fuel_display_order,
-        )
-        .map((s) => ({
-          warehouse_id: s.warehouse_id,
-          fuel_type_id: s.fuel_type_id,
-          stock_l: s.stock_l,
-        })),
+      stock: stockRows(version),
     };
   }
 }

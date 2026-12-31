@@ -2,24 +2,24 @@
 // dates move about 11 days earlier each year. The Islamic dates below are APPROXIMATE (astronomical
 // estimates; the official dates are announced on the moon sighting and can differ by a day). They are
 // fake sample data, good enough to give the history realistic moving holidays.
-import { addDays, dayRange } from '../dates';
+import { addDays } from '../dates';
 import { HOLIDAYS } from '../master';
 import { HISTORY_RULES } from './rules';
 
 /** Ramadan (first and last day), approximate. */
-export const RAMADAN = [
+const RAMADAN = [
   { from: '2024-03-11', to: '2024-04-09' },
   { from: '2025-03-01', to: '2025-03-29' },
   { from: '2026-02-18', to: '2026-03-19' },
 ] as const;
 
 /** Eid al-Fitr (2 days) and Eid al-Adha (3 days), first day, approximate. */
-export const EID_AL_FITR = ['2024-04-10', '2025-03-30', '2026-03-20'] as const;
-export const EID_AL_ADHA = ['2024-06-16', '2025-06-06', '2026-05-27'] as const;
-export const ISLAMIC_NEW_YEAR = ['2024-07-07', '2025-06-26', '2026-06-16'] as const;
-export const MOULED = ['2024-09-15', '2025-09-04', '2026-08-25'] as const;
+const EID_AL_FITR = ['2024-04-10', '2025-03-30', '2026-03-20'] as const;
+const EID_AL_ADHA = ['2024-06-16', '2025-06-06', '2026-05-27'] as const;
+const ISLAMIC_NEW_YEAR = ['2024-07-07', '2025-06-26', '2026-06-16'] as const;
+const MOULED = ['2024-09-15', '2025-09-04', '2026-08-25'] as const;
 
-export interface CalendarDay {
+interface CalendarDay {
   /** Multiplier of all calendar effects of the day. */
   factor: number;
   /** Holiday (a day off) or a notable period, as stored in external_factor (kind calendar). */
@@ -77,9 +77,4 @@ export function calendarDay(day: string): CalendarDay {
       ? { holiday: false, name: 'Ramadan' }
       : null;
   return { factor, entry, effects };
-}
-
-/** Every calendar day of a range, for tests and the rules document. */
-export function calendarRange(from: string, to: string): Map<string, CalendarDay> {
-  return new Map(dayRange(from, to).map((d) => [d, calendarDay(d)]));
 }

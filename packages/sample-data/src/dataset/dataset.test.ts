@@ -1,7 +1,7 @@
 // P2-T5: the v1 sample data set. Determinism (pinned hash), every database rule the seed will meet
 // (keys, foreign keys, CHECKs of apps/api/prisma/migrations), the documented history rules, and that
 // the MVP fixtures are untouched.
-import { PlanNotes } from '@venzini/contracts';
+import { compareText, PlanNotes } from '@venzini/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { addDays } from '../dates';
 import { generateFixtures } from '../fixtures';
@@ -57,8 +57,8 @@ describe('determinism', () => {
 describe('the MVP demo state is kept', () => {
   it('uses the IDs and values the web app shows', () => {
     const fx = generateFixtures();
-    expect(d.decision_log_entry.map((e) => e.entry_id).sort()).toEqual(
-      fx.decisions.map((e) => e.entry_id).sort(),
+    expect(d.decision_log_entry.map((e) => e.entry_id).sort(compareText)).toEqual(
+      fx.decisions.map((e) => e.entry_id).sort(compareText),
     );
     expect(d.app_user.map((u) => u.id)).toEqual(fx.users.map((u) => u.id));
     expect(d.forecast.map((f) => f.forecast_id)).toEqual(fx.forecasts.map((f) => f.forecast_id));
@@ -312,7 +312,7 @@ describe('the v1 history (docs/sample-data-rules.md)', () => {
     expect(HISTORY_START).toBe('2023-11-03');
     expect(HISTORY_END).toBe(REFERENCE_DATE);
     expect(HOLDOUT_START).toBe(addDays(HISTORY_END, -(HOLDOUT_DAYS - 1)));
-    const days = d.sales_history.map((s) => s.sale_date).sort();
+    const days = d.sales_history.map((s) => s.sale_date).sort(compareText);
     expect([days[0], days.at(-1)]).toEqual([HISTORY_START, HISTORY_END]);
     const truth = result.history.truth;
     expect(truth).toHaveLength(20 * 2 * 1096);

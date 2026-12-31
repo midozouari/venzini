@@ -98,19 +98,10 @@ export class ForecastRepository {
   async insert(rows: readonly StoredForecast[]): Promise<void> {
     if (rows.length === 0) return;
     await this.prisma.forecast.createMany({
-      data: rows.map((r) => ({
-        forecast_id: r.forecast_id,
-        station_id: r.station_id,
-        fuel_type_id: r.fuel_type_id,
+      data: rows.map(({ daily, ...r }) => ({
+        ...r,
         reference_date: toDbDate(r.reference_date),
-        model_version: r.model_version,
-        input_version: r.input_version,
-        daily_values: r.daily,
-        factors: r.factors,
-        overall_confidence: r.overall_confidence,
-        baseline: r.baseline,
-        baseline_note: r.baseline_note,
-        uncertain_reason: r.uncertain_reason,
+        daily_values: daily,
       })),
       skipDuplicates: true,
     });

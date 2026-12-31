@@ -10,6 +10,17 @@
 // To add an endpoint or a status, add its cases here and its statuses to PARITY_STATUSES; the guard test
 // (phase-4.test.ts) fails while any endpoint lacks a case for a status it can return.
 import type { EndpointId, PlanView } from '@venzini/contracts';
+import {
+  decided,
+  forbidden,
+  invalid,
+  missing,
+  noCsrf,
+  notFound,
+  ok,
+  unauthenticated,
+  type Outcome,
+} from './outcomes';
 
 type Phase4Endpoint = 'API-06' | 'API-07' | 'API-08' | 'API-P3';
 export type ParityEndpoint = EndpointId;
@@ -32,8 +43,7 @@ export interface ParityCase {
   csrf?: boolean;
   /** The request changes data on success. */
   writes?: boolean;
-  /** `message` only where the reason matters (the same code and field can come from another rule). */
-  expect: { status: number; code?: string; field?: string; message?: string };
+  expect: Outcome;
   /** A part of the good answer that both sides must give with the same values (checked with toMatchObject). */
   content?: Record<string, unknown>;
 }
@@ -50,22 +60,9 @@ const OPEN_DAY = '2026-11-03'; // planned, not decided: resources can change
 const DECIDED_DAY = '2026-11-01'; // decided: resources locked, trips to record
 const FUTURE = '2099-12-31T07:00:00Z'; // 31 Dec 2099 08:00 Tunis time (the contract takes UTC, Z)
 
-const ok = { status: 200 };
-const unauthenticated = { status: 401, code: 'ERR-AUTH-05' };
-const forbidden = { status: 403, code: 'ERR-AUTH-04' };
-const noCsrf = { status: 403, code: 'ERR-AUTH-06' };
-const decided = { status: 409, code: 'ERR-VAL-04' };
-const invalid = (field: string) => ({ status: 400, code: 'ERR-VAL-02', field });
-const missing = (field: string) => ({ status: 400, code: 'ERR-VAL-01', field });
-
 const save = (body: object) => ({ tankers: [], drivers: [], stock: [], ...body });
 
-const read = (
-  name: string,
-  as: ParityCaller,
-  day: string,
-  expect: ParityCase['expect'],
-): ParityCase => ({
+const read = (name: string, as: ParityCaller, day: string, expect: Outcome): ParityCase => ({
   name,
   endpoint: 'API-06',
   as,
@@ -81,14 +78,14 @@ const API_06: ParityCase[] = [
   read('dispatcher', 'dispatcher', OPEN_DAY, ok),
   read('a decided day is still readable', 'dispatcher', DECIDED_DAY, ok),
   read('31 Nov is not a date', 'dispatcher', '2026-11-31', invalid('day')),
-  read('a day without resources', 'dispatcher', '2026-11-02', { status: 404, code: 'ERR-API-01' }),
+  read('a day without resources', 'dispatcher', '2026-11-02', notFound),
 ];
 
 const put = (
   name: string,
   as: ParityCaller,
   body: unknown,
-  expect: ParityCase['expect'],
+  expect: Outcome,
   extra: Partial<ParityCase> = {},
 ): ParityCase => ({
   name,
@@ -145,7 +142,7 @@ const patch = (
   as: ParityCaller,
   routeId: string,
   body: unknown,
-  expect: ParityCase['expect'],
+  expect: Outcome,
   extra: Partial<ParityCase> = {},
 ): ParityCase => ({
   name,
@@ -165,7 +162,7 @@ const API_08: ParityCase[] = [
   patch('manager', 'manager', 'R-09', DEPART, forbidden),
   patch('admin', 'admin', 'R-09', DEPART, forbidden),
   patch('no CSRF header', 'dispatcher', 'R-09', DEPART, noCsrf, { csrf: false }),
-  patch('an unknown trip', 'dispatcher', 'R-99', DEPART, { status: 404, code: 'ERR-API-01' }),
+  patch('an unknown trip', 'dispatcher', 'R-99', DEPART, notFound),
   patch(
     'an unknown trip, bad body: body first',
     'dispatcher',
@@ -233,12 +230,7 @@ const API_08: ParityCase[] = [
   patch('a correction after the return', 'dispatcher', 'R-09', DEPART, decided),
 ];
 
-const list = (
-  name: string,
-  as: ParityCaller,
-  query: string,
-  expect: ParityCase['expect'],
-): ParityCase => ({
+const list = (name: string, as: ParityCaller, query: string, expect: Outcome): ParityCase => ({
   name,
   endpoint: 'API-P3',
   as,
@@ -268,7 +260,7 @@ interface ErrorAnswer {
 }
 
 /** What both runners compare: the answer's status, error code and field (and message if the case has one). */
-export function outcomeOf(c: ParityCase, status: number, body: unknown): ParityCase['expect'] {
+export function outcomeOf(c: ParityCase, status: number, body: unknown): Outcome {
   const error = (body as ErrorAnswer | null)?.error;
   return {
     status,
@@ -279,7 +271,7 @@ export function outcomeOf(c: ParityCase, status: number, body: unknown): ParityC
 }
 
 /** The case's expected outcome, in the same shape as outcomeOf. */
-export const expectedOf = (c: ParityCase): ParityCase['expect'] => ({
+export const expectedOf = (c: ParityCase): Outcome => ({
   code: undefined,
   field: undefined,
   ...c.expect,

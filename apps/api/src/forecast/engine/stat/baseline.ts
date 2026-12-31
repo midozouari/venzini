@@ -1,9 +1,10 @@
 // ALG-01 Equation 2: the weekday baseline, with the 28-day fallback (SDD 5.9.1).
 import type { StatParams } from './fc-stat.params';
-import { addDays, daysEndingOn, mean } from './days';
+import { addDays } from '../../../data/dates';
+import { daysEndingOn, mean } from './days';
 import type { Series } from './sales-series';
 
-export interface Baseline {
+interface Baseline {
   litres: number;
   /** True when fewer than 2 same-weekday values existed and the 28-day mean was used. */
   degraded: boolean;

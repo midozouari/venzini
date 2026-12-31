@@ -2,6 +2,7 @@
 // missing resource (SC-03) gives no plan, and says which one.
 import type { PlanView } from '@venzini/contracts';
 import { answerTo, call, DAY, enter, expect, menu, planNow, someoneElse, test } from './fixtures';
+import { saveResources } from '../steps';
 
 const plans = `SELECT count(*)::int AS n FROM plan WHERE delivery_day = '${DAY}'`;
 
@@ -69,8 +70,7 @@ test.describe('SC-03, no driver', () => {
     const drivers = karim.getByRole('region', { name: 'Drivers' });
     await expect(drivers).toContainText('0 of 6 available');
     await drivers.getByRole('switch').first().click();
-    await karim.getByRole('button', { name: 'Save resources' }).click();
-    await karim.getByRole('dialog').getByRole('button', { name: 'Save resources' }).click();
+    await saveResources(karim);
     await expect(karim.getByText(/^Saved as version/)).toBeVisible();
     await karim.reload();
     await expect(drivers).toContainText('1 of 6 available');

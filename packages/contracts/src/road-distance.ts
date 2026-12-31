@@ -4,6 +4,7 @@
 // lives here because contracts is the only package both sides can import (the API depends on
 // sample-data for its seed, and the API image leaves sample-data out). See docs/sdd-deviations.md.
 // Pure: no NestJS, Prisma or Node import (NFR-12). Covered by the engine coverage gate (80% lines).
+import { compareText, round2 } from './format';
 
 export interface RoadPoint {
   id: string;
@@ -38,8 +39,6 @@ export interface DistanceEntryRow {
   minutes: number;
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
-
 /** Straight-line distance in km (haversine, Earth radius 6371 km). */
 export function haversineKm(a: RoadPoint, b: RoadPoint): number {
   const R = 6371;
@@ -68,7 +67,7 @@ export function roadMinutes(km: number): number {
  * Roads to unknown points and roads from a point to itself are ignored.
  */
 export function buildDistanceMatrix(pointIds: string[], roads: Road[]): DistanceMatrixResult {
-  const ids = [...new Set(pointIds)].sort();
+  const ids = [...new Set(pointIds)].sort(compareText);
   const n = ids.length;
   const index = new Map(ids.map((id, i) => [id, i]));
   const km = ids.map((_, i) => ids.map((__, j) => (i === j ? 0 : Infinity)));

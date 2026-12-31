@@ -16,7 +16,7 @@ Every document of the Venzini project, in reading order, and where to find each 
 | [ponytail-report.md](ponytail-report.md) | The size, complexity and speed of the code, before and after the Ponytail pass. |
 | [performance-report.md](performance-report.md) | The speed tests: load, stress, spike, soak and the targets of the SRS. |
 | [security-report.md](security-report.md) | The 27 security items, the review and the ZAP scans. |
-| [usability/](usability/) | Sheets for the tests with people (TC-USE-01), the sentences to read (TC-USE-02), what to sign (AC-21). |
+| [usability/](usability/) | The sentences to read (TC-USE-02), what to sign (AC-21). |
 | [stqa-plan.md](stqa-plan.md) | How Venzini is tested: techniques, gates, defects. |
 | [security-checklist.md](security-checklist.md) | The 27 security checks of Phase 3 and their tests. |
 | [ai-evaluation.md](ai-evaluation.md), [forecast-backtest.md](forecast-backtest.md) | How good the forecast is, and how it was measured. |

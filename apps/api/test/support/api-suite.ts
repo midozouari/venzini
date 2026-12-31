@@ -7,7 +7,7 @@ import { Client } from 'pg';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import { seed } from '../../prisma/seed-core';
-import { ACCOUNTS, DEMO_PASSWORD } from './route-cases';
+import { ACCOUNTS, cookieIn, DEMO_PASSWORD } from './accounts';
 import {
   createTestApp,
   workersOf,
@@ -78,7 +78,7 @@ export function useApiSuite(
         .set(CSRF_HEADER, CSRF_VALUE)
         .send({ login: ACCOUNTS[role], password: DEMO_PASSWORD });
       expect(res.status, `login ${role}`).toBe(200);
-      const cookie = (res.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
+      const cookie = cookieIn(res);
       cookies.set(role, cookie);
       return cookie;
     },

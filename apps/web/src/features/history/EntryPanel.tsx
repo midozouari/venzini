@@ -4,12 +4,12 @@
 import type { DecisionEntry, PlanLabel } from '@venzini/contracts';
 import { ChevronDown, Eye, FileQuestion } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
-import { useDecision } from '@/api/hooks';
+import { useDecision, useFuelName } from '@/api/hooks';
 import { Button } from '@/components/ui/button';
 import { RiskBadge } from '@/components/ui/risk-badge';
 import { SidePanel } from '@/components/ui/side-panel';
 import { EmptyState, Skeleton } from '@/components/ui/states';
-import { DecisionChip, useFuelName } from '@/features/planner/parts';
+import { DecisionChip } from '@/features/planner/parts';
 import {
   formatCostDiff,
   formatDay,
@@ -37,7 +37,12 @@ export function ViewOnly() {
   );
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 13)
+function titleOf(e: DecisionEntry): string {
+  if (e.scope === 'plan') return `Whole plan ${e.decision}`;
+  const station = [e.station_id, snapshotStationName(e.original_recommendation)];
+  return `${e.decision === 'approved' ? 'Approved' : 'Rejected'}: ${station.filter(Boolean).join(' ')}`;
+}
+
 export function EntryPanel({
   entryId,
   open,
@@ -51,20 +56,13 @@ export function EntryPanel({
 }) {
   const entry = useDecision(entryId);
   const e = entry.data;
-  const station = e ? snapshotStationName(e.original_recommendation) : null;
-
-  const title = e
-    ? e.scope === 'plan'
-      ? `Whole plan ${e.decision}`
-      : `${e.decision === 'approved' ? 'Approved' : 'Rejected'}: ${e.station_id ?? ''}${station ? ` ${station}` : ''}`
-    : 'Decision';
 
   return (
     <SidePanel
       open={open}
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
-      title={title}
+      title={e ? titleOf(e) : 'Decision'}
       description={
         e ? (
           <>
@@ -74,13 +72,15 @@ export function EntryPanel({
         ) : undefined
       }
     >
-      {entry.isPending ? (
+      {e ? (
+        <EntryDetail entry={e} />
+      ) : entry.isPending ? (
         <div className="flex flex-col gap-4">
           <Skeleton className="h-8 w-40" />
           <Skeleton className="h-40" />
           <Skeleton className="h-24" />
         </div>
-      ) : entry.error && !e ? (
+      ) : entry.error ? (
         <EmptyState
           icon={FileQuestion}
           title="This entry could not be loaded"
@@ -88,14 +88,12 @@ export function EntryPanel({
         >
           {entry.error.message}
         </EmptyState>
-      ) : !e ? (
+      ) : (
         <EmptyState icon={FileQuestion} title="We couldn't find this decision.">
-          {import.meta.env.VITE_USE_MOCKS === 'true'
+          {__DEMO__
             ? 'It may belong to an earlier session of the demo.'
             : 'Check the address, or open the decision from the list.'}
         </EmptyState>
-      ) : (
-        <EntryDetail entry={e} />
       )}
     </SidePanel>
   );
@@ -223,14 +221,7 @@ function EntryDetail({ entry: e }: { entry: DecisionEntry }) {
         </p>
       </Section>
 
-      <details className="group rounded-control bg-cream px-4 py-3">
-        <summary className="flex cursor-pointer list-none items-center justify-between rounded-control text-body font-medium text-ink [&::-webkit-details-marker]:hidden">
-          Input versions
-          <ChevronDown
-            aria-hidden
-            className="size-4 text-muted transition-transform duration-200 ease-vz group-open:rotate-180"
-          />
-        </summary>
+      <Folded title="Input versions">
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-caption">
           <dt className="text-muted">Plan</dt>
           <dd className="tabular-nums text-ink">{e.plan_id}</dd>
@@ -240,8 +231,32 @@ function EntryDetail({ entry: e }: { entry: DecisionEntry }) {
           <dt className="text-muted">Reference</dt>
           <dd className="break-all tabular-nums text-ink">{e.correlation_id}</dd>
         </dl>
-      </details>
+      </Folded>
     </div>
+  );
+}
+
+/** A part of the entry that opens with one click. */
+function Folded({
+  title,
+  className,
+  children,
+}: {
+  title: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className={cn('group', className, 'rounded-control bg-cream px-4 py-3')}>
+      <summary className="flex cursor-pointer list-none items-center justify-between rounded-control text-body font-medium text-ink [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown
+          aria-hidden
+          className="size-4 text-muted transition-transform duration-200 ease-vz group-open:rotate-180"
+        />
+      </summary>
+      {children}
+    </details>
   );
 }
 
@@ -249,14 +264,7 @@ function EntryDetail({ entry: e }: { entry: DecisionEntry }) {
 function Trips({ trips }: { trips: SnapshotTrip[] }) {
   if (trips.length === 0) return null;
   return (
-    <details className="group mt-3 rounded-control bg-cream px-4 py-3">
-      <summary className="flex cursor-pointer list-none items-center justify-between rounded-control text-body font-medium text-ink [&::-webkit-details-marker]:hidden">
-        Trips of the final version ({trips.length})
-        <ChevronDown
-          aria-hidden
-          className="size-4 text-muted transition-transform duration-200 ease-vz group-open:rotate-180"
-        />
-      </summary>
+    <Folded className="mt-3" title={`Trips of the final version (${trips.length})`}>
       <ul className="mt-3 flex flex-col gap-4">
         {trips.map((t) => (
           <li key={`${t.tanker_id}/${t.trip_no}`} className="text-caption text-ink">
@@ -279,7 +287,7 @@ function Trips({ trips }: { trips: SnapshotTrip[] }) {
           </li>
         ))}
       </ul>
-    </details>
+    </Folded>
   );
 }
 

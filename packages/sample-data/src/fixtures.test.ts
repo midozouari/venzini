@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { roundHalfEven } from '@venzini/contracts';
+import { compareText, roundHalfEven } from '@venzini/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildState, generateFixtures, ROAD_NETWORK_FILE, roadNetworkFile } from './fixtures';
 import {
@@ -167,7 +167,7 @@ describe('optimal plan for 03 Nov 2026 (UI-05, SDD 7.2)', () => {
       .flatMap((r) => r.stops)
       .filter((s) => s.uncertain)
       .map((s) => s.station_id);
-    expect(uncertain.sort()).toEqual(['ST014', 'ST020']);
+    expect(uncertain.sort(compareText)).toEqual(['ST014', 'ST020']);
     expect(f.optimal.view.fallback_forecast).toEqual([
       { station_id: 'ST020', fuel_type_id: 'P95', confidence: 60 },
     ]);

@@ -18,7 +18,7 @@ export { DAY, planCalls } from './plan-calls';
 
 const engine = createPlanner();
 
-export class WatchedSolver {
+class WatchedSolver {
   /** Runs once, while the next calculation is running. */
   during: (() => Promise<unknown>) | null = null;
   /** Changes the result of the next calculation only. */

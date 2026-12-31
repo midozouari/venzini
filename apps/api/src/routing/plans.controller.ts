@@ -1,6 +1,6 @@
 import { Controller, Get, Post } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { GeneratePlanRequest, PlanDayQuery, PlanView } from '@venzini/contracts';
+import { GeneratePlanRequest, DayParam, PlanView } from '@venzini/contracts';
 import type { z } from 'zod';
 import { RateLimit } from '../core/security/rate-limit';
 import { Roles } from '../core/security/roles.decorator';
@@ -51,9 +51,9 @@ export class PlansController {
       'resources_changed is true when newer resources were saved after the plan was made and it is not ' +
       'decided yet (FR-11). 404 ERR-API-01 when the day has no plan; 400 for a missing or malformed day.',
   })
-  @ApiZodQuery(PlanDayQuery)
+  @ApiZodQuery(DayParam)
   @ZodResponse(200, PlanView, 'The current plan')
-  async ofDay(@ZodQuery(PlanDayQuery) query: z.infer<typeof PlanDayQuery>): Promise<PlanView> {
+  async ofDay(@ZodQuery(DayParam) query: z.infer<typeof DayParam>): Promise<PlanView> {
     return PlanView.parse(await this.plans.ofDay(query.day));
   }
 

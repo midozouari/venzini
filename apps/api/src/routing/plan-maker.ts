@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { DISPLAY_TIME_ZONE, displayDay, TEMPLATE_CATALOG_VERSION } from '@venzini/contracts';
+import { displayDay, TEMPLATE_CATALOG_VERSION } from '@venzini/contracts';
 import { Clock } from '../core/clock/clock';
 import { VenziniError } from '../core/errors/venzini-error';
 import { ALG05_VERSION } from '../cost/engine/cost-calculator';
+import { fuelNamer } from '../data/fuel-names';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
 import {
   dayRefusal,
@@ -14,7 +15,7 @@ import {
   unservedReason,
 } from '../explanation/plan-reasons';
 import type { ForecastEngine } from '../forecast/engine/forecast-engine';
-import { addDays } from '../forecast/engine/stat/days';
+import { firstForecastDay } from '../data/dates';
 import { ForecastService } from '../forecast/forecast.service';
 import { FORECAST_ENGINE } from '../forecast/forecast.tokens';
 import { ALG03_VERSION } from '../risk/engine/alg03-risk-scorer';
@@ -47,10 +48,6 @@ import { PLAN_VALIDATOR } from './routing.tokens';
 /** plan.model_versions besides the forecast engine and the sentence catalogue (TBL-18). */
 const ENGINE_VERSIONS = { risk: ALG03_VERSION, routing: ALG04_VERSION, cost: ALG05_VERSION };
 
-/** The local date in Tunis, as YYYY-MM-DD: only for a network without any sales. */
-const localDate = (at: Date) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: DISPLAY_TIME_ZONE }).format(at);
-
 /** What a plan is made for; it decides the text when none is possible. */
 export type PlanPurpose = 'new_plan' | 'quantity' | 'rejection';
 
@@ -58,7 +55,7 @@ export type PlanPurpose = 'new_plan' | 'quantity' | 'rejection';
 type CallerHeader = 'kind' | 'parent_plan_id' | 'status' | 'version' | 'created_by';
 
 /** A calculated and checked plan, not stored yet. */
-export interface MadePlan {
+interface MadePlan {
   header: Omit<PlanHeader, CallerHeader>;
   rows: NewPlan;
   line: Omit<PlanningLine, 'plan_id'>;
@@ -116,9 +113,7 @@ export class PlanMaker {
   async checkRange(day: string, purpose: PlanPurpose = 'new_plan'): Promise<string> {
     const missing = await this.inputs.missingData(this.clock.now());
     if (missing.length > 0) throw this.nothing(missingDataText(missing), day, purpose);
-    // Day 1 of the forecasts: the latest sales date + 1.
-    const latest = (await this.reference.latestSalesDate()) ?? localDate(this.clock.now());
-    const firstDay = addDays(latest, 1);
+    const firstDay = firstForecastDay(await this.reference.latestSalesDate(), this.clock.now());
     const last = lastPlanDay(firstDay);
     if (day >= firstDay && day <= last) return firstDay;
     if (purpose !== 'new_plan') throw this.noPlan(dayRefusal(firstDay, last), purpose);
@@ -210,8 +205,8 @@ export class PlanMaker {
     left: readonly Omit<FixedRefusal, 'fuel'>[],
   ): void {
     if (left.length === 0) return;
-    const names = new Map(inputs.fuels.map((f) => [f.fuel_type_id, f.name]));
-    const named = left.map((l) => ({ ...l, fuel: names.get(l.fuelTypeId) ?? l.fuelTypeId }));
+    const nameOf = fuelNamer(inputs.fuels);
+    const named = left.map((l) => ({ ...l, fuel: nameOf(l.fuelTypeId) }));
     throw this.noPlan(fixedRefusalText(named), purpose);
   }
 
@@ -242,7 +237,7 @@ export class PlanMaker {
     { unserved }: RoutingResult,
     purpose: PlanPurpose,
   ): void {
-    const names = new Map(inputs.fuels.map((f) => [f.fuel_type_id, f.name]));
+    const nameOf = fuelNamer(inputs.fuels);
     const fixed = new Map(
       problem.stations.flatMap((s) =>
         s.fuels.map((f) => [tankKey(s.stationId, f.fuelTypeId), f.fixedL ?? 0] as const),
@@ -254,7 +249,7 @@ export class PlanMaker {
       unserved.flatMap(({ stationId, fuelTypeId, reason }) => {
         const litres = fixed.get(tankKey(stationId, fuelTypeId))!;
         if (litres === 0) return [];
-        const text = unservedReason(reason, names.get(fuelTypeId) ?? fuelTypeId);
+        const text = unservedReason(reason, nameOf(fuelTypeId));
         return [{ stationId, fuelTypeId, litres, reason: text }];
       }),
     );

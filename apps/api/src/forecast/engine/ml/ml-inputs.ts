@@ -2,7 +2,8 @@
 // except the temperature of the target day, which is a weather forecast. "Ratio" = divided by the average
 // sales of the 28 days up to the reference day. Pure.
 import type { Series } from '../stat/sales-series';
-import { addDays, daysEndingOn, mean } from '../stat/days';
+import { addDays } from '../../../data/dates';
+import { daysEndingOn, mean } from '../stat/days';
 
 /** The inputs in the order the trees read them. ml-inputs.spec.ts compares it with the model's own list. */
 export const ML_INPUTS = [
@@ -29,7 +30,7 @@ export const ML_INPUTS = [
   'special_3',
   'special_4',
 ] as const;
-export type MlInputName = (typeof ML_INPUTS)[number];
+type MlInputName = (typeof ML_INPUTS)[number];
 /** One row for the trees. A missing temperature is NaN. */
 export type MlInputs = Record<MlInputName, number>;
 

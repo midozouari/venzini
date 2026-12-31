@@ -34,7 +34,7 @@ export interface SimilarStationsUsed {
   stationIds: string[];
 }
 
-export interface ForecastSeries {
+interface ForecastSeries {
   series: Series;
   baseline: 'own' | 'similar_stations';
   similar: SimilarStationsUsed | null;

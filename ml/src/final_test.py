@@ -8,7 +8,7 @@ import pandas as pd
 from scipy.stats import binomtest
 
 from features import FINAL, WINDOW, make_rows
-from models import coverage, errors, fit_lightgbm, put_in_order
+from models import FUEL_GROUPS, coverage, errors, fit_lightgbm, put_in_order
 from paths import REHEARSAL
 from saved_model import PARTS, SavedModel
 from split import PERIODS, limits, load_uk
@@ -88,7 +88,7 @@ def join_formula(rows, formula):
 def scores(about, ratio, low=None, high=None):
     """The errors for petrol, diesel and both, with the coverage and the width of the range if there is one."""
     out = {}
-    for name, fuels in {"both": ["P95", "DIESEL"], "petrol": ["P95"], "diesel": ["DIESEL"]}.items():
+    for name, fuels in FUEL_GROUPS.items():
         mask = about["fuel_type_id"].isin(fuels).to_numpy()
         out[name] = errors(about[mask], ratio[mask])
         if low is not None:

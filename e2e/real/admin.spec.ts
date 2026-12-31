@@ -1,6 +1,7 @@
 // UI-08 Administration on the real API: UC-09 users, UC-11 stations (FR-05, FR-06, BR-13, BR-15).
 import type { Page } from '@playwright/test';
 import { expect, fillLogin, login, menu, test } from './fixtures';
+import { fillStation } from '../steps';
 
 const row = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text });
 
@@ -85,15 +86,7 @@ test('stations: create, change, deactivate, reactivate; a reload keeps them', as
   await menu(page, 'Stations').click();
   await page.getByRole('button', { name: 'New station' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Station ID').fill('st001');
-  await dialog.getByLabel('Name').fill('Test Corner');
-  await dialog.getByLabel('Region').selectOption({ index: 1 });
-  await dialog.getByLabel('Latitude').fill('36.8');
-  await dialog.getByLabel('Longitude').fill('10.1');
-  await dialog.getByLabel('Fuel type').selectOption({ label: 'Diesel' });
-  await dialog.getByLabel('Capacity (L)').fill('20000');
-  await dialog.getByLabel('Safety stock (L)').fill('30000');
-  await dialog.getByLabel('Current level (L)').fill('9000');
+  await fillStation(dialog, 'st001', '30000', '9000');
   await dialog.getByRole('button', { name: 'Create station' }).click();
   await expect(dialog.locator('.text-risk-high')).toHaveCount(1);
   await dialog.getByLabel('Safety stock (L)').fill('3000');

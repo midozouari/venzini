@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 import { HISTORY_END, HOLDOUT_START } from '@venzini/sample-data/dataset';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ForecastEngine } from '../../src/forecast/engine/forecast-engine';
-import { addDays } from '../../src/forecast/engine/stat/days';
+import { addDays } from '../../src/data/dates';
 import { ChoosingForecastEngine } from '../../src/forecast/engine/auto/choosing-engine';
 import { loadSampleData, type SampleData } from '../backtest/forecast-backtest';
 import {

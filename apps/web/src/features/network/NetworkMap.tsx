@@ -11,7 +11,7 @@ export const ICON_SVG: Record<RiskLevel, string> = {
     '<path d="M12 6v8M12 18h.01" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
   low: '<path d="m6 12.5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
 };
-const WORD: Record<RiskLevel, string> = {
+export const WORD: Record<RiskLevel, string> = {
   high: 'high risk',
   medium: 'medium risk',
   low: 'low risk',

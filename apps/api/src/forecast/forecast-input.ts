@@ -10,7 +10,7 @@ import {
 } from '@venzini/contracts';
 import type { CalendarEntry, SalesDay } from '../data/data.types';
 import type { DeliveryDay, ForecastInput, SimilarStationSales } from './engine/forecast-engine';
-import { addDays } from './engine/stat/days';
+import { addDays } from '../data/dates';
 
 /** An active station with a tank of the fuel. */
 export interface FuelTank {

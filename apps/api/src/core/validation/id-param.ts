@@ -3,7 +3,7 @@ import { VenziniError } from '../errors/venzini-error';
 
 /** PostgreSQL text cannot hold a NUL character, so no row has such an ID: "not found", never a 500. */
 @Injectable()
-export class IdPipe implements PipeTransform<string, string> {
+class IdPipe implements PipeTransform<string, string> {
   transform(id: string): string {
     if (id.includes('\0')) throw new VenziniError('ERR-API-01');
     return id;

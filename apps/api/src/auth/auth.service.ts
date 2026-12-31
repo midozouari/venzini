@@ -5,22 +5,14 @@ import { APP_CONFIG } from '../core/config/config.module';
 import type { AppConfig } from '../core/config/config.schema';
 import { VenziniError } from '../core/errors/venzini-error';
 import { SecurityLog } from '../core/security/security-log';
-import type { UserRole } from '../generated/prisma/enums';
 import { type Attempt, LockoutPolicy } from './lockout.policy';
 import { LoginAlerts } from './login-alerts';
 import { type LoginAccount, LoginAttemptRepository } from './login-attempt.repository';
 import { PasswordHasher } from './password-hasher';
-import { type ClientInfo, SessionService } from './session.service';
-
-/** The checked account: its ID, name and role only, never the hash. */
-export interface VerifiedUser {
-  id: string;
-  fullName: string;
-  role: UserRole;
-}
+import { type ClientInfo, SessionService, type VerifiedUser } from './session.service';
 
 /** A successful login: the API-01 body plus the session token, which goes only into the cookie. */
-export interface LoginResult {
+interface LoginResult {
   body: LoginResponse;
   token: string;
   maxAgeMs: number;

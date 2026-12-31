@@ -7,11 +7,14 @@ import {
   distanceBetween,
   type DistanceMatrixResult,
   PlanNotes,
+  compareText,
+  displayDay,
   round1,
+  round2,
   toDistanceEntries,
 } from '@venzini/contracts';
-import { addDays, displayDate, localMinutesToIso } from '../dates';
-import { buildState, generateFixtures, PAST_PLAN_ID } from '../fixtures';
+import { addDays, localMinutesToIso } from '../dates';
+import { buildState, generateFixtures, pairDrivers, PAST_PLAN_ID } from '../fixtures';
 import {
   DELIVERY_DAY,
   DEMO_NOW,
@@ -21,11 +24,13 @@ import {
   PAST_DAY,
   REFERENCE_DATE,
   STATIONS,
+  sum,
   TANKERS,
   UNLOADING_BASE_MIN,
   UNLOADING_MIN_PER_1000L,
   WAREHOUSES,
 } from '../master';
+import { tanker, unloadingMin } from '../planning';
 import { rngFor } from '../prng';
 import type { Fixtures, HistoryFixture } from '../schemas';
 import { generateHistory, type HistoryResult } from './history';
@@ -55,7 +60,6 @@ const minutesBetween = (a: string, b: string) =>
   Math.round((Date.parse(b) - Date.parse(a)) / 60000);
 const plusMinutes = (iso: string, m: number) =>
   new Date(Date.parse(iso) + m * 60000).toISOString().replace('.000Z', 'Z');
-const round2 = (x: number) => Math.round(x * 100) / 100;
 
 /** Splits litres per fuel over a tanker's compartments, front to back (BR-31). */
 function fillCompartments(
@@ -83,32 +87,7 @@ function fillCompartments(
   return plan;
 }
 
-/** Tanker → driver pairing: same home warehouse, ID order (FR-35), as in the MVP trips. */
-function driverPairing(): Map<string, string> {
-  const pairs = new Map<string, string>();
-  for (const wh of WAREHOUSES) {
-    const tankers = TANKERS.filter((t) => t.warehouse === wh.warehouse_id)
-      .map((t) => t.id)
-      .sort();
-    const drivers = DRIVERS.filter((d) => d.home_warehouse_id === wh.warehouse_id)
-      .map((d) => d.driver_id)
-      .sort();
-    tankers.forEach((t, i) => {
-      const d = drivers[i];
-      if (d) pairs.set(t, d);
-    });
-  }
-  return pairs;
-}
-
-const tankerSpec = (id: string) => {
-  const t = TANKERS.find((x) => x.id === id);
-  if (!t) throw new Error(`Unknown tanker ${id}`);
-  return t;
-};
 const stationName = (id: string) => STATIONS.find((s) => s.id === id)?.name ?? id;
-const unloading = (litres: number) =>
-  UNLOADING_BASE_MIN + (UNLOADING_MIN_PER_1000L * litres) / 1000;
 
 export interface DatasetResult {
   dataset: Dataset;
@@ -125,7 +104,7 @@ interface BuildContext {
   matrix: DistanceMatrixResult;
   sara: string;
   karim: string;
-  pairing: Map<string, string>;
+  drivers: ReturnType<typeof pairDrivers>;
   modelVersions: PlanRow['model_versions'];
   resourceOfDay: Map<string, string>;
 }
@@ -151,7 +130,7 @@ export function buildDataset(): DatasetResult {
     matrix,
     sara: userIdOf(fx, 'sara.m'),
     karim,
-    pairing: driverPairing(),
+    drivers: pairDrivers(),
     modelVersions: { ...fx.demo.model_versions },
     resourceOfDay: res.resourceOfDay,
   });
@@ -219,7 +198,7 @@ function referenceTables(fx: Fixtures, matrix: DistanceMatrixResult) {
   );
   const tanker = TANKERS.map((t) => ({
     tanker_id: t.id,
-    capacity_l: t.compartments.reduce((a, b) => a + b, 0),
+    capacity_l: sum(t.compartments),
     consumption_l_per_km: t.consumption,
     home_warehouse_id: t.warehouse,
     status: 'active' as const,
@@ -338,7 +317,7 @@ function resourceTables(fx: Fixtures, karim: string) {
         stock_l: s.stock_l,
       });
   };
-  const decisionDays = [...new Set(fx.decisions.map((e) => e.delivery_day))].sort();
+  const decisionDays = [...new Set(fx.decisions.map((e) => e.delivery_day))].sort(compareText);
   const resourceOfDay = new Map<string, string>();
   decisionDays
     .filter((d) => d !== PAST_DAY)
@@ -444,10 +423,7 @@ const NO_NOTES = PlanNotes.parse({});
 
 /** The legs along a path of points: km as stored (2 decimals), whole minutes. */
 const segmentsAlong = (matrix: DistanceMatrixResult, path: string[]): RouteRow['segments'] =>
-  path.slice(1).map((to, i) => {
-    const leg = distanceBetween(matrix, path[i]!, to);
-    return { from: path[i]!, to, km: round2(leg.km), minutes: Math.round(leg.minutes) };
-  });
+  path.slice(1).map((to, i) => ({ from: path[i]!, to, ...distanceBetween(matrix, path[i]!, to) }));
 
 /** Stations by serving warehouse, in fixture order. */
 function stationsByWarehouse(fx: Fixtures): Map<string, string[]> {
@@ -470,7 +446,7 @@ function addPastPlan(t: PlanTables, ctx: BuildContext): void {
   const used = new Set<string>();
   const rank = { next: 1 };
   for (const trip of ctx.fx.trips) {
-    const spec = tankerSpec(trip.tanker_id);
+    const spec = tanker(trip.tanker_id);
     const stations = (byWarehouse.get(spec.warehouse) ?? [])
       .filter((s) => !used.has(s))
       .slice(0, 2);
@@ -514,7 +490,7 @@ function addPastTrip(
   loads: { P95: number; DIESEL: number }[],
   rank: { next: number },
 ): void {
-  const spec = tankerSpec(trip.tanker_id);
+  const spec = tanker(trip.tanker_id);
   const perFuel = new Map([
     ['P95', loads.reduce((a, l) => a + l.P95, 0)],
     ['DIESEL', loads.reduce((a, l) => a + l.DIESEL, 0)],
@@ -525,10 +501,10 @@ function addPastTrip(
   stations.forEach((s, i) => {
     const leg = distanceBetween(ctx.matrix, path[i]!, s);
     km += leg.km;
-    clock = plusMinutes(clock, Math.round(leg.minutes));
+    clock = plusMinutes(clock, leg.minutes);
     const l = loads[i]!;
     addPastStop(t, trip.route_id, s, i + 1, clock, rank.next++, l);
-    clock = plusMinutes(clock, Math.round(unloading(l.P95 + l.DIESEL)));
+    clock = plusMinutes(clock, Math.round(unloadingMin(l.P95 + l.DIESEL)));
   });
   km += distanceBetween(ctx.matrix, stations.at(-1) ?? spec.warehouse, spec.warehouse).km;
   const recorded = trip.actual_return ?? trip.actual_departure;
@@ -578,7 +554,7 @@ function addPastStop(
     priority_rank: rank,
     risk_level: 'low',
     hours_to_stockout: null,
-    reason: `Delivery to ${stationName(stationId)} planned for ${displayDate(PAST_DAY)}.`,
+    reason: `Delivery to ${stationName(stationId)} planned for ${displayDay(PAST_DAY)}.`,
     uncertain: false,
     decision_status: 'approved',
     decided_at: PAST_DECIDED_AT,
@@ -659,10 +635,10 @@ function addDecidedStop(
 ): void {
   const orig = e.original_recommendation as StopSnapshot;
   const fin = e.final_version as StopSnapshot;
-  const leg = distanceBetween(ctx.matrix, tankerSpec(fin.tanker_id).warehouse, fin.station_id);
+  const leg = distanceBetween(ctx.matrix, tanker(fin.tanker_id).warehouse, fin.station_id);
   const litres = fin.quantities.reduce((a, q) => a + q.litres, 0);
-  const departure = plusMinutes(fin.est_arrival, -Math.round(leg.minutes));
-  const back = plusMinutes(fin.est_arrival, Math.round(unloading(litres) + leg.minutes));
+  const departure = plusMinutes(fin.est_arrival, -leg.minutes);
+  const back = plusMinutes(fin.est_arrival, Math.round(unloadingMin(litres) + leg.minutes));
   const routeId = t.newRouteId();
   const stopId = t.newStopId();
   t.route.push(decidedRoute(ctx, e, fin, { routeId, departure, back, km: leg.km, litres }));
@@ -677,7 +653,7 @@ function addDecidedStop(
     priority_rank: 1,
     risk_level: 'medium',
     hours_to_stockout: null,
-    reason: `Delivery to ${stationName(fin.station_id)} on ${displayDate(e.delivery_day)}.`,
+    reason: `Delivery to ${stationName(fin.station_id)} on ${displayDay(e.delivery_day)}.`,
     uncertain: false,
     decision_status: e.decision,
     decided_at: e.decided_at,
@@ -708,16 +684,16 @@ function decidedRoute(
   trip: { routeId: string; departure: string; back: string; km: number; litres: number },
 ): RouteRow {
   const approved = e.decision === 'approved';
-  const home = tankerSpec(fin.tanker_id).warehouse;
+  const home = tanker(fin.tanker_id).warehouse;
   return {
     route_id: trip.routeId,
     plan_id: e.plan_id,
     tanker_id: fin.tanker_id,
     trip_no: 1,
-    driver_id: ctx.pairing.get(fin.tanker_id)!,
+    driver_id: ctx.drivers.get(fin.tanker_id)!.driver_id,
     color: 'route-1',
     compartment_plan: fillCompartments(
-      tankerSpec(fin.tanker_id).compartments,
+      tanker(fin.tanker_id).compartments,
       new Map(fin.quantities.map((q) => [q.fuel_type_id, q.litres])),
     ),
     segments: segmentsAlong(ctx.matrix, [home, fin.station_id, home]),

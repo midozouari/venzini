@@ -30,6 +30,9 @@ export default defineConfig(({ mode }) => {
     '/api': { target: process.env.API_PROXY_TARGET ?? 'http://localhost:3000' },
   };
   return {
+    // Written into the code as true or false, so that the real build drops everything only the demo needs. A
+    // constant of a module is not enough: the mock then stays in the real build.
+    define: { __DEMO__: JSON.stringify(demo) },
     plugins: [react(), tailwindcss(), ...(demo ? [] : [withoutMockWorker()])],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

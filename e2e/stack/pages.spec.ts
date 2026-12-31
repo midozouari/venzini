@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { menu } from '../real/fixtures';
 import { expect, login, test } from './browser';
 import { PAGES } from './stack';
+import { resourcesTab, saveResources, twoDaysBack } from '../steps';
 
 /** Opens a dialog, checks that its own style was accepted (the page behind it stands still), closes it. */
 async function look(page: Page, open: () => Promise<unknown>, close: string | RegExp = 'Close') {
@@ -26,19 +27,15 @@ test('the dispatcher: resources, trips and the warehouse forecast', async ({ pag
   const stock = page.getByRole('region', { name: 'Warehouse stock' }).getByRole('textbox').first();
   await stock.fill('61000');
   await look(page, press(page, 'Save resources'), 'Keep editing');
-  await page.getByRole('button', { name: 'Save resources' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Save resources' }).click();
+  await saveResources(page);
   await expect(page.getByText(/^Saved as version/)).toBeVisible();
 
   // The idle warning, after 28 minutes without a move.
   await page.clock.fastForward('28:30');
   await look(page, async () => undefined, 'Stay signed in');
 
-  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Previous day' }).click();
-  await page
-    .getByRole('navigation', { name: 'Resources views' })
-    .getByRole('link', { name: 'Trips' })
-    .click();
+  await twoDaysBack(page);
+  await resourcesTab(page, 'Trips').click();
   await expect(page.getByRole('region', { name: 'Trips of 01 Nov 2026' })).toBeVisible();
   await look(page, press(page, 'Record departure'), 'Back');
   await look(page, press(page, 'Record return'), 'Back');

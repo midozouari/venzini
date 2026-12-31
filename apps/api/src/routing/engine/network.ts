@@ -24,6 +24,9 @@ export const wantedL = (f: FuelRequest) => f.fixedL ?? f.requestedL;
 /** The fuels whose litres the manager fixed above 0: delivered whole or not at all. */
 export const fixedFuels = (s: RoutingStation) => s.fuels.filter((f) => (f.fixedL ?? 0) > 0);
 
+/** A trip of a plan as the key of a map. */
+export const tripKey = (tankerId: string, tripNo: number) => `${tankerId}|${tripNo}`;
+
 /** Rounds litres down to whole 100 L. */
 export const floorStep = (litres: number) => Math.floor(litres / LITRE_STEP) * LITRE_STEP;
 
@@ -48,6 +51,7 @@ export class Network {
   readonly drivers: readonly RoutingDriver[];
   private readonly index: ReadonlyMap<string, number>;
   private readonly stationById: ReadonlyMap<string, RoutingStation>;
+  private readonly wantedById: ReadonlyMap<string, readonly FuelRequest[]>;
 
   constructor(readonly problem: RoutingProblem) {
     this.stations = [...problem.stations].sort(
@@ -65,10 +69,18 @@ export class Network {
     this.drivers = [...problem.drivers].sort((a, b) => byText(a.driverId, b.driverId));
     this.index = new Map(problem.matrix.points.map((p, i) => [p, i]));
     this.stationById = new Map(this.stations.map((s) => [s.stationId, s]));
+    this.wantedById = new Map(
+      this.stations.map((s) => [s.stationId, s.fuels.filter((f) => wantedL(f) > 0)]),
+    );
   }
 
   station(id: string): RoutingStation {
     return this.stationById.get(id)!;
+  }
+
+  /** The fuels of a station with litres to deliver, above 0. */
+  wantedFuels(stationId: string): readonly FuelRequest[] {
+    return this.wantedById.get(stationId)!;
   }
 
   hasDistances(pointId: string): boolean {

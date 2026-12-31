@@ -9,9 +9,9 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seed } from '../../prisma/seed-core';
 import { FixedClock } from '../../src/testing/fixed-clock';
+import { DEMO_PASSWORD } from '../support/accounts';
 import { createTestApp, resetRateLimits, TEST_JWT_SECRET, TestSchema } from '../support/test-app';
 
-const DEMO_PASSWORD = 'test-demo-password';
 const WRONG_PASSWORD = 'wrong-PASSWORD-typed-123';
 /** A distinctive typed login that must never appear in a log line. */
 const TYPED_LOGIN = 'typed-login-SECRET-xyz';

@@ -1,7 +1,7 @@
 import { Controller, Get, HttpCode, Param, Put } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import {
-  DayQuery,
+  DayParam,
   Resources,
   SaveResourcesRequest,
   SaveResourcesResponse,
@@ -37,7 +37,7 @@ export class ResourcesController {
   @ApiParam({ name: 'day', description: 'Delivery day, YYYY-MM-DD', example: '2026-11-03' })
   @ZodResponse(200, Resources, "The day's resources")
   async get(
-    @Param(new ZodValidationPipe(DayQuery)) params: z.infer<typeof DayQuery>,
+    @Param(new ZodValidationPipe(DayParam)) params: z.infer<typeof DayParam>,
   ): Promise<Resources> {
     // Parsed with the contract, so only its fields ever leave the API.
     return Resources.parse(await this.resources.get(params.day));
@@ -60,7 +60,7 @@ export class ResourcesController {
   @ZodResponse(200, SaveResourcesResponse, 'The new version and any warnings')
   async save(
     @CurrentUser() actor: SessionUser,
-    @Param(new ZodValidationPipe(DayQuery)) params: z.infer<typeof DayQuery>,
+    @Param(new ZodValidationPipe(DayParam)) params: z.infer<typeof DayParam>,
     @ZodBody(SaveResourcesRequest, {
       change: {
         summary: 'A tanker unavailable, a driver available, a stock figure',

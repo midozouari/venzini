@@ -40,13 +40,13 @@ function tankerLimit(
   stationId: string,
   fuelTypeId: string,
 ): QuantityLimit['tanker'] {
-  const rest = route.stops.map((s) => {
-    const quantities = s.quantities.filter(
-      (q) => s.stationId !== stationId || q.fuelTypeId !== fuelTypeId,
-    );
-    return { ...s, quantities, litres: quantities.reduce((sum, q) => sum + q.litres, 0) };
-  });
-  const load = loadOf(rest).filter(([, litres]) => litres > 0);
+  const load = loadOf(
+    route.stops.map((s) => ({
+      quantities: s.quantities.filter(
+        (q) => s.stationId !== stationId || q.fuelTypeId !== fuelTypeId,
+      ),
+    })),
+  );
   const sizes = problem.tankers
     .find((t) => t.tankerId === route.tankerId)!
     .compartments.map((c) => c.sizeL);
@@ -55,7 +55,7 @@ function tankerLimit(
   return {
     tankerId: route.tankerId,
     capacityL: sizes.reduce((sum, size) => sum + size, 0),
-    assignedOtherL: rest.reduce((sum, s) => sum + s.litres, 0),
+    assignedOtherL: load.reduce((sum, [, litres]) => sum + litres, 0),
     freeL: atLeast0(roomBeside(sizes, others) - sameFuel),
   };
 }

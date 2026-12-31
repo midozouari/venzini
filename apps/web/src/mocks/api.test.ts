@@ -1,6 +1,7 @@
 // @vitest-environment node
 import {
   canCall,
+  compareText,
   DecisionEntry,
   DecisionList,
   ENDPOINT_ACCESS,
@@ -77,7 +78,7 @@ describe('role matrix on every endpoint (SDD 6.1.1, TC-SEC-01, AC-01)', () => {
     const all = Object.keys(ENDPOINT_ACCESS).filter(
       (e) => !['API-01', 'API-02', 'API-P4'].includes(e),
     );
-    expect([...covered].sort()).toEqual(all.sort());
+    expect([...covered].sort(compareText)).toEqual(all.sort(compareText));
   });
 
   for (const role of ['manager', 'dispatcher', 'admin'] as Role[])
@@ -802,7 +803,7 @@ describe('planner and approvals with the scripted outcomes (UC-05 to UC-07, SDD 
     const entry = DecisionEntry.parse(
       (await call('GET', `/decisions/${planEntry!.entry_id}`)).body,
     );
-    expect(Object.keys(entry.final_version).sort()).toEqual([
+    expect(Object.keys(entry.final_version).sort(compareText)).toEqual([
       'plan_id',
       'routes',
       'stops',

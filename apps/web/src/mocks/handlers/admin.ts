@@ -14,7 +14,7 @@ import {
 import { http } from 'msw';
 import { nowIso } from '../clock';
 import { fixtures } from '../fixtures';
-import { api, fail, json, readBody, readQuery, route } from '../http';
+import { api, fail, invalid, json, page, readBody, readQuery, route } from '../http';
 import { store, type UserRecord } from '../store';
 
 const toUser = (u: UserRecord): User => ({
@@ -26,24 +26,13 @@ const toUser = (u: UserRecord): User => ({
   created_at: u.created_at,
 });
 
-const page = <T>(items: T[], p: { page: number; page_size: number }) => ({
-  items: items.slice((p.page - 1) * p.page_size, p.page * p.page_size),
-  page: p.page,
-  page_size: p.page_size,
-  total: items.length,
-});
-
-const knownFuels = new Set(fixtures.reference.fuel_types.map((f) => f.fuel_type_id));
+const fuelOrder = fixtures.reference.fuel_types.map((f) => f.fuel_type_id);
 
 function unknownFuel(tanks: { fuel_type_id: string }[]) {
-  const i = tanks.findIndex((t) => !knownFuels.has(t.fuel_type_id));
+  const i = tanks.findIndex((t) => !fuelOrder.includes(t.fuel_type_id));
   return i < 0
     ? null
-    : fail(
-        'ERR-VAL-02',
-        { field: 'Fuel type ID', rule: 'must be a known fuel type' },
-        { field: `tanks[${i}].fuel_type_id` },
-      );
+    : invalid('Fuel type ID', 'must be a known fuel type', `tanks[${i}].fuel_type_id`);
 }
 
 /** At least one active admin always remains (SRS 12). */
@@ -52,10 +41,14 @@ function isLastAdmin(user: UserRecord): boolean {
   return admins.length === 1 && admins[0] === user;
 }
 
+/** The field by which an edit takes the user's access: the account, or the role. */
+function lossOf(user: UserRecord, d: UpdateUserRequest): 'status' | 'role' | null {
+  if (d.status === 'inactive' && user.status === 'active') return 'status';
+  return d.role !== undefined && d.role !== user.role ? 'role' : null;
+}
+
 /** Coordinates are kept with 6 decimals (TBL-06). */
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
-
-const fuelOrder = fixtures.reference.fuel_types.map((f) => f.fuel_type_id);
 
 /** The station's tanks with the listed ones added or changed; the others stay (as on the API). */
 function mergeTanks(current: Tank[], listed: Tank[]): Tank[] {
@@ -126,19 +119,17 @@ export const adminHandlers = [
 
   http.patch<{ id: string }>(
     api('/users/:id'),
-    // eslint-disable-next-line complexity -- MVP baseline P2-T8 (14)
     route('API-04', async ({ request, params, user: me }) => {
       const body = await readBody(request, UpdateUserRequest);
       if ('error' in body) return body.error;
       const user = store.state.users.find((u) => u.id === params.id);
       if (!user) return fail('ERR-API-01');
       const d = body.data;
-      const deactivated = d.status === 'inactive' && user.status === 'active';
-      const newRole = d.role !== undefined && d.role !== user.role;
-      const deactivatesSelf = deactivated && user.id === me!.id;
-      if (deactivatesSelf || ((deactivated || newRole) && isLastAdmin(user)))
-        return fail('ERR-VAL-07', {}, { field: deactivated ? 'status' : 'role' });
-      const revoke = deactivated || newRole || d.password !== undefined;
+      const lost = lossOf(user, d);
+      const deactivatesSelf = lost === 'status' && user.id === me!.id;
+      if (deactivatesSelf || (lost && isLastAdmin(user)))
+        return fail('ERR-VAL-07', {}, { field: lost });
+      const revoke = lost !== null || d.password !== undefined;
       // The body holds only the given fields (UpdateUserRequest).
       Object.assign(user, d);
       // Deactivation, a new role and a new password end the user's session at once (SDD 6.1.2, API-04).
@@ -193,11 +184,7 @@ export const adminHandlers = [
       const open = d.window_open ?? station.window_open;
       const close = d.window_close ?? station.window_close;
       if (open >= close)
-        return fail(
-          'ERR-VAL-02',
-          { field: 'Window close', rule: 'must be after the opening time' },
-          { field: 'window_close' },
-        );
+        return invalid('Window close', 'must be after the opening time', 'window_close');
       const bad = unknownFuel(d.tanks ?? []);
       if (bad) return bad;
       Object.assign(station, d, placeOf(station, d), {

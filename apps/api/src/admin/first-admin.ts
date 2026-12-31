@@ -12,8 +12,12 @@ import { Logger } from '@nestjs/common';
 import { CreateUserRequest, formatMessage, toValidationFailure } from '@venzini/contracts';
 import { PasswordHasher } from '../auth/password-hasher';
 import { ConfigError, getConfig } from '../core/config/config';
-import { DatabaseUnavailableError, PrismaService } from '../core/prisma/prisma.service';
-import { isDuplicateLogin, UserRepository } from './user.repository';
+import {
+  DatabaseUnavailableError,
+  isDuplicate,
+  PrismaService,
+} from '../core/prisma/prisma.service';
+import { UserRepository } from './user.repository';
 
 const USAGE =
   'Usage: first-admin [--name "Full Name"] [--login login]. The password is never an argument: it is asked, or ' +
@@ -22,7 +26,7 @@ const USAGE =
 /** Why no account was made; its message is for the person at the keyboard. */
 export class FirstAdminRefused extends Error {}
 
-export interface Terminal {
+interface Terminal {
   input: Readable & { isTTY?: boolean };
   output: Writable;
 }
@@ -130,7 +134,7 @@ export async function createFirstAdmin(
     });
     return created.login;
   } catch (error) {
-    if (isDuplicateLogin(error))
+    if (isDuplicate(error))
       throw new FirstAdminRefused(formatMessage('ERR-VAL-03', { item: 'login' }));
     throw error;
   }

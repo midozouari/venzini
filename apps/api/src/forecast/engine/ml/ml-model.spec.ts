@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadModel } from '../../model/load-model';
 import { daysEndingOn } from '../stat/days';
-import { addDays } from '../stat/days';
+import { addDays } from '../../../data/dates';
 import { type MlFacts, ML_INPUTS, mlInputs, mlWindow, toRow, TUNISIA } from './ml-inputs';
 import { predictMiddle, predictRatios, putInOrder } from './ml-model';
 import { buildForest, predict, type Tree } from './trees';

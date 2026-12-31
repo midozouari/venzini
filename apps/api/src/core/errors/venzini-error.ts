@@ -1,7 +1,7 @@
 import { type ErrorCode, type ErrorVariant, formatMessage } from '@venzini/contracts';
 
 /** The optional parts of a VenziniError. */
-export interface VenziniErrorOptions<C extends ErrorCode> {
+interface VenziniErrorOptions<C extends ErrorCode> {
   /** The request field at fault. */
   field?: string;
   details?: Record<string, unknown>;

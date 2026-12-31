@@ -15,7 +15,8 @@ import {
   tankVariation,
   type DayConfidenceInput,
 } from './confidence';
-import { addDays, daysEndingOn } from './days';
+import { addDays } from '../../../data/dates';
+import { daysEndingOn } from './days';
 import { FC_STAT_1_0_0, type StatParams } from './fc-stat.params';
 
 const C = FC_STAT_1_0_0.confidence;

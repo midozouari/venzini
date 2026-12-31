@@ -8,7 +8,7 @@ import { Access } from '../../src/core/security/roles.decorator';
 import { ZodBody } from '../../src/core/validation/zod-body';
 
 /** A small body with a nested list, to check field paths such as "stock[1].stock_l". */
-export const TestStockBody = z.strictObject({
+const TestStockBody = z.strictObject({
   name: z.string().min(1),
   stock: z.array(z.strictObject({ stock_l: z.number().int().min(0) })),
 });

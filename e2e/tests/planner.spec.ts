@@ -1,7 +1,8 @@
 // UI-05 Delivery planner: UC-05 generate, UC-06 edits with the scripted outcomes of SDD 7.2
 // (FR-38, FR-43 to FR-46, FR-54 to FR-60, FR-65, FR-66, FR-75 to FR-77).
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { clientNav, login, loginHere, openPlanner, stubTiles } from './helpers';
+import { clientNav, login, loginHere, openLitres, openPlanner, stubTiles } from './helpers';
+import { saveResources } from '../steps';
 
 const NO_RISK = 'No risk: this change keeps all deliveries on time and within limits.';
 const OVERLOAD = 'Tanker T-02 is overloaded: 34,000 L on a 32,000 L tanker.';
@@ -117,9 +118,7 @@ test('demo 4: a quantity above the limit shows ERR-VAL-05a and cannot be saved (
   page,
 }) => {
   await openPlanner(page);
-  await page.getByRole('button', { name: /Westside Terminal · ST012/ }).click();
-  await page.getByRole('button', { name: 'Edit quantity of Petrol 95 for ST012' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Petrol 95 for ST012' });
+  const dialog = await openLitres(page);
   await expect(dialog).toContainText('Max for this stop: 6,400 L.');
   const litres = dialog.getByLabel('Litres');
   await litres.fill('7000');
@@ -165,8 +164,7 @@ test('new resources: "Make a new plan" is offered for a draft, not once a delive
   const changeResources = async (version: number) => {
     await as('karim.b');
     await page.getByRole('switch', { name: 'T-01 available' }).click();
-    await page.getByRole('button', { name: 'Save resources' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Save resources' }).click();
+    await saveResources(page);
     await expect(page.getByText(`Saved as version ${version}.`)).toBeVisible();
     await as('sara.m');
     await expect(page).toHaveURL(/\/network$/);

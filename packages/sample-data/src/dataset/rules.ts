@@ -11,7 +11,7 @@ export const HISTORY_END = REFERENCE_DATE; // 2026-11-02
 export const HOLDOUT_DAYS = 28;
 export const HOLDOUT_START = addDays(HISTORY_END, -(HOLDOUT_DAYS - 1)); // 2026-10-06
 
-export type Archetype = 'commuter' | 'mixed' | 'leisure';
+type Archetype = 'commuter' | 'mixed' | 'leisure';
 
 /** Weekday multipliers, Monday … Sunday. Each profile averages 1.00. */
 export const WEEKLY_PROFILE: Record<Archetype, readonly number[]> = {
@@ -20,7 +20,7 @@ export const WEEKLY_PROFILE: Record<Archetype, readonly number[]> = {
   leisure: [0.92, 0.92, 0.94, 0.98, 1.1, 1.12, 1.02],
 };
 
-export interface StationProfile {
+interface StationProfile {
   archetype: Archetype;
   /** Share of the network's summer peak (1 = average). */
   summer: number;

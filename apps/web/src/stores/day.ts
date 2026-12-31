@@ -4,10 +4,9 @@ import { create } from 'zustand';
 import { addDays, tomorrow } from '@/lib/format';
 
 const KEY = 'vz:day';
-const kept = import.meta.env.VITE_USE_MOCKS !== 'true';
 
 function savedDay(): string | null {
-  if (!kept) return null;
+  if (__DEMO__) return null;
   try {
     const day = sessionStorage.getItem(KEY);
     return day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) ? day : null;
@@ -17,7 +16,7 @@ function savedDay(): string | null {
 }
 
 function saveDay(day: string) {
-  if (!kept) return;
+  if (__DEMO__) return;
   try {
     sessionStorage.setItem(KEY, day);
   } catch {

@@ -4,7 +4,7 @@
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seed } from '../../prisma/seed-core';
-import { DEMO_PASSWORD } from '../support/route-cases';
+import { DEMO_PASSWORD } from '../support/accounts';
 import { TestSchema } from '../support/test-app';
 
 const MIGRATION = '20261223090000_forecast_api';

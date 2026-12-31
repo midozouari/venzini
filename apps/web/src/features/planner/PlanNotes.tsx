@@ -2,7 +2,7 @@
 // station left out, nor a risk. The sentences are fixed templates; the API's own ones are shown as they are.
 import { fillTemplate, type PlanView } from '@venzini/contracts';
 import { Info } from 'lucide-react';
-import { useFirstForecastDay } from '@/api/hooks';
+import { useFirstForecastDay, useFuelName } from '@/api/hooks';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -14,7 +14,6 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { formatDay, formatLitres, lowerFirst } from '@/lib/format';
-import { useFuelName } from './parts';
 
 export function planNotes(view: PlanView, fuelName: (id: string) => string): string[] {
   return [

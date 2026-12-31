@@ -2,7 +2,7 @@
 import type { WeatherDay } from '@venzini/contracts';
 import type { SalesDay } from '../data/data.types';
 import type { ForecastInput } from '../forecast/engine/forecast-engine';
-import { addDays } from '../forecast/engine/stat/days';
+import { addDays } from '../data/dates';
 
 /** Daily sales on every day from `from` to `to`, litres given by `litres(day)` (null = no sales row). */
 export function dailySales(

@@ -2,6 +2,7 @@
 // AC-02, AC-19), with the manager's read-only view and the dispatcher's access limits.
 import { expect, test, type Page } from '@playwright/test';
 import { clientNav, expectHeading, login, stubTiles } from './helpers';
+import { resourcesTab, twoDaysBack } from '../steps';
 
 async function asDispatcher(page: Page) {
   await stubTiles(page);
@@ -10,8 +11,7 @@ async function asDispatcher(page: Page) {
 }
 
 async function goToPastDay(page: Page) {
-  await page.getByRole('button', { name: 'Previous day' }).click();
-  await page.getByRole('button', { name: 'Previous day' }).click();
+  await twoDaysBack(page);
   await expect(page.getByRole('banner')).toContainText('Sun 01 Nov 2026');
 }
 
@@ -76,10 +76,7 @@ test.describe('dispatcher: trips', () => {
   }) => {
     await asDispatcher(page);
     await goToPastDay(page);
-    await page
-      .getByRole('navigation', { name: 'Resources views' })
-      .getByRole('link', { name: /Trips/ })
-      .click();
+    await resourcesTab(page, 'Trips').click();
     await expectHeading(page, 'Trips');
     await expect(page.getByText('Plan for 01 Nov 2026 decided: 3 trips to record.')).toBeVisible();
     await expect(page.getByLabel('3 to record')).toBeVisible();
@@ -117,10 +114,7 @@ test.describe('dispatcher: trips', () => {
 
   test('says when a day has no trips yet', async ({ page }) => {
     await asDispatcher(page);
-    await page
-      .getByRole('navigation', { name: 'Resources views' })
-      .getByRole('link', { name: /Trips/ })
-      .click();
+    await resourcesTab(page, 'Trips').click();
     await expect(page.getByText('No trips for 03 Nov 2026')).toBeVisible();
   });
 });
@@ -150,10 +144,7 @@ test('manager: resources and trips are read-only (FR-04, FR-79)', async ({ page 
   await expect(page.getByRole('button', { name: 'Save resources' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Warehouse forecast' })).toHaveCount(0);
   await goToPastDay(page);
-  await page
-    .getByRole('navigation', { name: 'Resources views' })
-    .getByRole('link', { name: /Trips/ })
-    .click();
+  await resourcesTab(page, 'Trips').click();
   await expect(page.getByText('Gap +45 min (+9.4%)')).toBeVisible();
   await expect(page.getByRole('button', { name: /Record/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Cancel trip' })).toHaveCount(0);

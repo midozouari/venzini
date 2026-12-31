@@ -2,11 +2,12 @@
 // chart with its band and recent actuals, the factors behind it, and the special states
 // (uncertain forecast, similar-stations baseline, missing input, no forecast).
 import * as Collapsible from '@radix-ui/react-collapsible';
-import { formatMessage, type Forecast } from '@venzini/contracts';
+import { formatMessage, type Forecast, type Station } from '@venzini/contracts';
 import { ChevronDown, CircleHelp, CloudOff, LineChart, Users } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { ApiError } from '@/api/client';
-import { useForecast, useReference, useStations } from '@/api/hooks';
+import { useForecast, useFuelTypes, useReference, useStations } from '@/api/hooks';
 import { loadState } from '@/api/load-state';
 import { ContentArea } from '@/app/Shell';
 import { Callout } from '@/components/ui/callout';
@@ -30,31 +31,23 @@ function noUsableSales(error: Error | null): boolean {
   return error instanceof ApiError && error.code === 'ERR-DATA-01';
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 25)
-export function ForecastPage() {
+const activeStations = (all: Station[]) =>
+  all.filter((s) => s.status === 'active').sort((a, b) => a.station_id.localeCompare(b.station_id));
+
+const nameOf = (chosen: { name: string } | undefined) => chosen?.name ?? '';
+
+/** The station and the fuel of the address; the first ones until the user picks others. */
+function useForecastChoice() {
   const [params, setParams] = useSearchParams();
   const stations = useStations();
-  const reference = useReference();
-  const active = (stations.data?.items ?? [])
-    .filter((s) => s.status === 'active')
-    .sort((a, b) => a.station_id.localeCompare(b.station_id));
+  const active = activeStations(stations.data?.items ?? []);
   const stationId = params.get('station') ?? active[0]?.station_id ?? null;
   const station = active.find((s) => s.station_id === stationId);
   // Only the fuel types the station has a tank for (FR-17).
-  const fuels = (reference.data?.fuel_types ?? [])
-    .filter((f) => !station || station.tanks.some((t) => t.fuel_type_id === f.fuel_type_id))
-    .sort((a, b) => a.display_order - b.display_order);
-  const fuelParam = params.get('fuel');
-  const fuelId = fuels.some((f) => f.fuel_type_id === fuelParam)
-    ? fuelParam
-    : (fuels[0]?.fuel_type_id ?? null);
-  const fuelName = fuels.find((f) => f.fuel_type_id === fuelId)?.name ?? '';
-  // Asked only when the tanks of the station are known: before that the fuel may be one it doesn't sell.
-  const forecast = useForecast(stationId, stations.data ? fuelId : null);
-  // Without the stations and the fuels there is no forecast to ask for.
-  const needed = [stations, reference, forecast];
-  const load = loadState(needed);
-
+  const fuels = useFuelTypes().filter(
+    (f) => !station || station.tanks.some((t) => t.fuel_type_id === f.fuel_type_id),
+  );
+  const fuel = fuels.find((f) => f.fuel_type_id === params.get('fuel')) ?? fuels[0];
   const choose = (next: { station?: string; fuel?: string }) =>
     setParams(
       (p) => {
@@ -66,6 +59,63 @@ export function ForecastPage() {
       // later, and a key or a click in between is lost with the old view (400 ms on a slow computer).
       { replace: true, flushSync: true },
     );
+
+  return {
+    stations,
+    active,
+    stationId,
+    stationName: nameOf(station),
+    fuels,
+    fuelId: fuel?.fuel_type_id ?? null,
+    fuelName: nameOf(fuel),
+    choose,
+  };
+}
+
+export function ForecastPage() {
+  const { stations, active, stationId, stationName, fuels, fuelId, fuelName, choose } =
+    useForecastChoice();
+  const reference = useReference();
+  // Asked only when the tanks of the station are known: before that the fuel may be one it doesn't sell.
+  const forecast = useForecast(stationId, stations.data ? fuelId : null);
+  // Without the stations and the fuels there is no forecast to ask for.
+  const needed = [stations, reference, forecast];
+
+  const content = () => {
+    if (noUsableSales(forecast.error))
+      // 422 ERR-DATA-01: no station has usable sales of this fuel (the final SRS has no manual planning).
+      return (
+        <NoForecast title="No forecast for this station yet">
+          {formatMessage('ERR-DATA-01', { station: stationId ?? '' })}
+        </NoForecast>
+      );
+    const load = loadState(needed);
+    if (load === 'failed')
+      return (
+        <LoadFailed icon={LineChart} title="The forecast could not be loaded" queries={needed} />
+      );
+    if (stations.data && !stationId)
+      return (
+        <NoForecast title="No active station">
+          Forecasts appear here once a station is active.
+        </NoForecast>
+      );
+    if (load === 'loading') return <ForecastLoading />;
+    if (!forecast.data)
+      return (
+        <NoForecast title="No forecast for this station yet">
+          {formatMessage('ERR-API-01')}
+        </NoForecast>
+      );
+    return (
+      <ForecastView
+        key={`${stationId}-${fuelId}`}
+        forecast={forecast.data}
+        stationName={stationName}
+        fuelName={fuelName}
+      />
+    );
+  };
 
   return (
     <ContentArea>
@@ -90,42 +140,28 @@ export function ForecastPage() {
           </Panel>
         </div>
 
-        {load === 'failed' && !noUsableSales(forecast.error) ? (
-          <LoadFailed icon={LineChart} title="The forecast could not be loaded" queries={needed} />
-        ) : stations.data && !stationId ? (
-          <Panel className="mx-auto w-[560px] animate-in fade-in-0 duration-200">
-            <EmptyState icon={LineChart} title="No active station">
-              Forecasts appear here once a station is active.
-            </EmptyState>
-          </Panel>
-        ) : load === 'loading' ? (
-          <div className="grid grid-cols-[minmax(0,1fr)_360px] gap-[var(--vz-gap)]">
-            <Skeleton className="h-[460px] rounded-panel" />
-            <Skeleton className="h-[460px] rounded-panel" />
-          </div>
-        ) : noUsableSales(forecast.error) ? (
-          // 422 ERR-DATA-01: no station has usable sales of this fuel (the final SRS has no manual planning).
-          <Panel className="mx-auto w-[560px] animate-in fade-in-0 duration-200">
-            <EmptyState icon={LineChart} title="No forecast for this station yet">
-              {formatMessage('ERR-DATA-01', { station: stationId ?? '' })}
-            </EmptyState>
-          </Panel>
-        ) : !forecast.data ? (
-          <Panel className="mx-auto w-[560px] animate-in fade-in-0 duration-200">
-            <EmptyState icon={LineChart} title="No forecast for this station yet">
-              {formatMessage('ERR-API-01')}
-            </EmptyState>
-          </Panel>
-        ) : (
-          <ForecastView
-            key={`${stationId}-${fuelId}`}
-            forecast={forecast.data}
-            stationName={station?.name ?? ''}
-            fuelName={fuelName}
-          />
-        )}
+        {content()}
       </div>
     </ContentArea>
+  );
+}
+
+function NoForecast({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Panel className="mx-auto w-[560px] animate-in fade-in-0 duration-200">
+      <EmptyState icon={LineChart} title={title}>
+        {children}
+      </EmptyState>
+    </Panel>
+  );
+}
+
+function ForecastLoading() {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_360px] gap-[var(--vz-gap)]">
+      <Skeleton className="h-[460px] rounded-panel" />
+      <Skeleton className="h-[460px] rounded-panel" />
+    </div>
   );
 }
 

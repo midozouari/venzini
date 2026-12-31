@@ -21,7 +21,7 @@ export function highRiskReason(
 }
 
 /** The station's most urgent fuel, as the reason of its stop needs it. */
-export interface StopRisk {
+interface StopRisk {
   stationId: string;
   riskLevel: RiskLevel;
   /** Time to stockout as API-09 counts it; null when the tank lasts the 7 days. */

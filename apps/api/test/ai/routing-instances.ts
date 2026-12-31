@@ -234,7 +234,7 @@ export function problemOf(raw: RawInstance): RoutingProblem {
  * 120%, each tanker and driver unavailable with probability 0.2, and a third of the stations with a random
  * 2- to 5-hour window between 06:00 and 20:00.
  */
-export function variantOf(raw: RawInstance, rng: Rng): RawInstance {
+function variantOf(raw: RawInstance, rng: Rng): RawInstance {
   return {
     ...raw,
     tanks: raw.tanks.map((t) => ({ ...t, levelL: Math.round(t.levelL * rng.uniform(0.1, 1)) })),
@@ -255,7 +255,7 @@ export function variantOf(raw: RawInstance, rng: Rng): RawInstance {
 export const SCENARIOS: Scenario[] = ['SC-01', 'SC-02', 'SC-03c', 'SC-04'];
 export const PLANS = 100;
 
-export interface Tc03Summary {
+interface Tc03Summary {
   plans: number;
   stoppedByPreflight: number;
   /** Of the construction alone and of the final plans together. */

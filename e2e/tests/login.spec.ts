@@ -1,6 +1,6 @@
 // UI-01, UC-01 for each role, with the error states (SDD 7.3).
 import { expect, test } from '@playwright/test';
-import { clientNav, expectHeading, login, stubTiles } from './helpers';
+import { clientNav, expectHeading, login, loginHere, stubTiles } from './helpers';
 
 test.beforeEach(async ({ page }) => stubTiles(page));
 
@@ -72,9 +72,7 @@ test('a deactivated account and a locked account are refused (ERR-AUTH-02, ERR-A
 test('a protected page sends to login, then back to that page (FR-01)', async ({ page }) => {
   await page.goto('/admin/stations');
   await expect(page).toHaveURL(/\/login\?next=%2Fadmin%2Fstations$/);
-  await page.getByLabel('Login').fill('sara.m');
-  await page.getByLabel('Password', { exact: true }).fill('venzini-demo');
-  await page.getByRole('button', { name: 'Log in' }).click();
+  await loginHere(page, 'sara.m');
   await expect(page).toHaveURL(/\/admin\/stations$/);
   await expectHeading(page, 'Administration');
 });

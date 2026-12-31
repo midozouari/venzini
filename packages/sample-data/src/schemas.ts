@@ -16,7 +16,7 @@ import {
 } from '@venzini/contracts';
 import { z } from 'zod';
 
-export const DemoFixture = z.object({
+const DemoFixture = z.object({
   /** Mock clock start: 02 Nov 2026 08:00 Tunis time. */
   now: IsoDateTime,
   reference_date: LocalDate,
@@ -26,7 +26,7 @@ export const DemoFixture = z.object({
   model_versions: z.record(z.string(), z.string()),
 });
 
-export const UserFixture = User.extend({
+const UserFixture = User.extend({
   /** Minutes the account stays locked from the demo clock start (NFR-21), or null. */
   locked_for_min: z.number().int().nullable(),
 });
@@ -38,7 +38,7 @@ export const PlanOutcome = z.object({
 });
 export type PlanOutcome = z.infer<typeof PlanOutcome>;
 
-export const ScriptedEdits = z.object({
+const ScriptedEdits = z.object({
   base_plan_id: z.string(),
   /** Move a station to another route (FR-56), from the optimal plan. */
   moves: z.array(
@@ -61,9 +61,8 @@ export const ScriptedEdits = z.object({
   /** Re-plan after rejecting a station (FR-82). */
   replans: z.array(z.object({ rejected_station_id: z.string(), outcome: PlanOutcome })),
 });
-export type ScriptedEdits = z.infer<typeof ScriptedEdits>;
 
-export const TotalsFixture = z.object({
+const TotalsFixture = z.object({
   network: z.record(z.string(), ForecastTotals),
   warehouse: z.record(z.string(), ForecastTotals),
 });

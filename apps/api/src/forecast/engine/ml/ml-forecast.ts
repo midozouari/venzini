@@ -9,7 +9,7 @@ import type {
   ForecastInput,
   ForecastResult,
 } from '../forecast-engine';
-import { addDays } from '../stat/days';
+import { addDays } from '../../../data/dates';
 import { eventFactor, holidayDays, impactPct } from '../stat/factors';
 import { toSeries } from '../stat/sales-series';
 import {
@@ -40,7 +40,7 @@ export function mlFacts(input: ForecastInput, country: CountrySettings): MlFacts
 }
 
 /** One target day, ready for the trees. */
-export interface MlDay {
+interface MlDay {
   date: string;
   inputs: MlInputs;
   /** Equation 4 for this day: 1 without event. */

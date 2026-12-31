@@ -17,9 +17,9 @@ import {
   type DistanceMatrixResult,
   type Road,
 } from '@venzini/contracts';
-import { addDays, localMinutesToIso } from './dates';
+import { addDays, hhmmToMinutes, localMinutesToIso } from './dates';
 import { forecastPair, toForecast, type ForecastResult } from './forecast';
-import { generateExternal, generateSales } from './history';
+import { generateExternal, generateSales, type External, type SalesHistory } from './history';
 import {
   DELIVERY_DAY,
   DEMO_NOW,
@@ -27,14 +27,19 @@ import {
   FORECAST_MODEL_VERSION,
   FUEL_IDS,
   FUEL_TYPES,
+  fuelName,
   PAST_DAY,
   REFERENCE_DATE,
   REGIONS,
   STATIONS,
+  sum,
+  tankKey,
   TANKERS,
   USERS,
   WAREHOUSES,
   type FuelId,
+  type StationSpec,
+  type TankerSpec,
 } from './master';
 import {
   analyseEdit,
@@ -43,11 +48,11 @@ import {
   computeTanks,
   dataUnavailable,
   neededFuels,
+  plannedLitres,
   priorityRanks,
   quantityLimits,
   stationRisk,
   tanker,
-  tankKeyOf,
   toPlanView,
   unservedReason,
   validatePlan,
@@ -55,15 +60,14 @@ import {
   type PlanContext,
   type RouteSpec,
 } from './planning';
-import { rngFor, SAMPLE_DATA_SEED } from './prng';
+import { type Rng, rngFor, SAMPLE_DATA_SEED } from './prng';
 import { buildRoads, type Point } from './roads';
 import type { Fixtures, PlanOutcome } from './schemas';
 
-export const OPTIMAL_PLAN_ID = 'PL-2211';
+const OPTIMAL_PLAN_ID = 'PL-2211';
 export const PAST_PLAN_ID = 'PL-2204';
 const RESOURCE_VERSION_DEMO = 'RV-0192';
 const RESOURCE_VERSION_PAST = 'RV-0188';
-const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 /** The demo-day plan before optimisation of the stop order: which stations each trip serves. */
 const OPTIMAL_ASSIGNMENT: RouteSpec[] = [
@@ -76,10 +80,11 @@ const OPTIMAL_ASSIGNMENT: RouteSpec[] = [
 ];
 const UNAVAILABLE_TANKER_DEMO = 'T-06';
 
-export interface GeneratorState {
+interface GeneratorState {
+  ext: External;
+  sales: SalesHistory;
   matrix: DistanceMatrixResult;
   ctx: PlanContext;
-  forecasts: Map<string, ForecastResult>;
   optimal: PlanCalc;
   optimalSpecs: RouteSpec[];
 }
@@ -121,7 +126,7 @@ function orderByInsertion(ctx: PlanContext, spec: RouteSpec): RouteSpec {
 }
 
 /** The simulated road network behind ALG-09 (SDD 5.9.9): the 23 points and their roads. */
-export function generateRoadNetwork(): { points: Point[]; roads: Road[] } {
+function generateRoadNetwork(): { points: Point[]; roads: Road[] } {
   const points = [
     ...WAREHOUSES.map((w) => ({ id: w.warehouse_id, lat: w.latitude, lon: w.longitude })),
     ...STATIONS.map((s) => ({ id: s.id, lat: s.lat, lon: s.lon })),
@@ -146,37 +151,44 @@ export function roadNetworkFile() {
   };
 }
 
+/** Tanker → driver: same home warehouse, both in ID order (FR-35). */
+export function pairDrivers(
+  unavailable?: string,
+): Map<string, { driver_id: string; full_name: string }> {
+  return new Map(
+    WAREHOUSES.flatMap(({ warehouse_id }) => {
+      const drivers = DRIVERS.filter((d) => d.home_warehouse_id === warehouse_id);
+      return TANKERS.filter((t) => t.warehouse === warehouse_id && t.id !== unavailable)
+        .slice(0, drivers.length)
+        .map((t, i) => {
+          const { driver_id, full_name } = drivers[i]!;
+          return [t.id, { driver_id, full_name }] as const;
+        });
+    }),
+  );
+}
+
 export function buildState(): GeneratorState {
   const ext = generateExternal();
   const sales = generateSales(ext);
   const forecasts = new Map<string, ForecastResult>();
   for (const st of STATIONS)
     for (const fuel of FUEL_IDS)
-      forecasts.set(tankKeyOf(st.id, fuel), forecastPair(st, fuel, sales, ext));
+      forecasts.set(tankKey(st.id, fuel), forecastPair(st, fuel, sales, ext));
   const tanks = computeTanks(forecasts);
 
   const { points, roads } = generateRoadNetwork();
-  const matrix = buildDistanceMatrix(points.map((p) => p.id).sort(), roads);
-
-  // Driver pairing: same home warehouse, ID order (FR-35).
-  const drivers = new Map<string, { driver_id: string; full_name: string }>();
-  for (const wh of WAREHOUSES) {
-    const ts = TANKERS.filter(
-      (t) => t.warehouse === wh.warehouse_id && t.id !== UNAVAILABLE_TANKER_DEMO,
-    );
-    const ds = DRIVERS.filter((d) => d.home_warehouse_id === wh.warehouse_id);
-    ts.forEach((t, i) => {
-      const d = ds[i];
-      if (d) drivers.set(t.id, { driver_id: d.driver_id, full_name: d.full_name });
-    });
-  }
+  const matrix = buildDistanceMatrix(
+    points.map((p) => p.id),
+    roads,
+  );
 
   const ctx: PlanContext = {
     matrix,
     serving: servingWarehouses(matrix),
     tanks,
     stock: new Map(),
-    drivers,
+    drivers: pairDrivers(UNAVAILABLE_TANKER_DEMO),
     rank: new Map(),
   };
   ctx.rank = priorityRanks(ctx);
@@ -186,22 +198,16 @@ export function buildState(): GeneratorState {
 
   // Demo-day stock: plenty everywhere except Petrol 95 at WH-SUD, which is nearly used up, so the
   // warehouse can be the binding quantity limit (BR-28, AC-11).
-  const planned = (wh: string, fuel: string) =>
-    sum(
-      optimal.routes
-        .filter((r) => tanker(r.spec.tanker).warehouse === wh)
-        .map((r) => r.loads.get(fuel) ?? 0),
-    );
   ctx.stock = new Map([
     ['WH-NOR|P95', 260000],
     ['WH-NOR|DIESEL', 380000],
     ['WH-RIV|P95', 320000],
     ['WH-RIV|DIESEL', 480000],
-    ['WH-SUD|P95', planned('WH-SUD', 'P95') + 1200],
+    ['WH-SUD|P95', plannedLitres(optimal, 'WH-SUD', 'P95') + 1200],
     ['WH-SUD|DIESEL', 350000],
   ]);
   validatePlan(ctx, optimal);
-  return { matrix, ctx, forecasts, optimal, optimalSpecs };
+  return { ext, sales, matrix, ctx, optimal, optimalSpecs };
 }
 
 const routeIds = (n: number) =>
@@ -232,7 +238,7 @@ function unservedOf(
     .sort((a, b) => ctx.rank.get(a.id)! - ctx.rank.get(b.id)!)
     .flatMap((s) =>
       neededFuels(ctx, s.id).map(({ fuel }) => {
-        const t = ctx.tanks.get(tankKeyOf(s.id, fuel))!;
+        const t = ctx.tanks.get(tankKey(s.id, fuel))!;
         return {
           station_id: s.id,
           fuel_type_id: fuel,
@@ -345,11 +351,17 @@ function scriptedEdits(state: GeneratorState): Fixtures['scriptedEdits'] {
   };
 }
 
+const stockRows = (ctx: PlanContext) =>
+  [...ctx.stock].map(([k, stock_l]) => {
+    const [warehouse_id, fuel_type_id] = k.split('|') as [string, string];
+    return { warehouse_id, fuel_type_id, stock_l };
+  });
+
 function networkFixture(state: GeneratorState): Network {
   const { ctx } = state;
   const stations = STATIONS.map((s) => {
     const tanks = FUEL_IDS.map((f) => {
-      const t = ctx.tanks.get(tankKeyOf(s.id, f))!;
+      const t = ctx.tanks.get(tankKey(s.id, f))!;
       return {
         fuel_type_id: f,
         current_level_l: t.level,
@@ -373,7 +385,7 @@ function networkFixture(state: GeneratorState): Network {
     };
   });
   const alerts = STATIONS.flatMap((s) =>
-    FUEL_IDS.map((f) => ctx.tanks.get(tankKeyOf(s.id, f))!)
+    FUEL_IDS.map((f) => ctx.tanks.get(tankKey(s.id, f))!)
       .filter((t) => t.risk === 'high' && t.hours !== null)
       .map((t) => ({
         station_id: s.id,
@@ -381,7 +393,7 @@ function networkFixture(state: GeneratorState): Network {
         hours_to_stockout: t.hours!,
         reason: fillTemplate('TPL-RISK-H', {
           station: s.id,
-          fuel: FUEL_TYPES.find((x) => x.fuel_type_id === t.fuel)!.name,
+          fuel: fuelName(t.fuel),
           hours: Math.floor(t.hours!),
         }),
       })),
@@ -394,10 +406,7 @@ function networkFixture(state: GeneratorState): Network {
       high_risk_stations: stations.filter((s) => s.risk_level === 'high').length,
       tankers_available: TANKERS.length - 1,
       tankers_total: TANKERS.length,
-      warehouse_stock: [...ctx.stock].map(([k, stock_l]) => {
-        const [warehouse_id, fuel_type_id] = k.split('|') as [string, string];
-        return { warehouse_id, fuel_type_id, stock_l };
-      }),
+      warehouse_stock: stockRows(ctx),
       plan_status: null,
     },
     stations,
@@ -503,18 +512,14 @@ function resourcesFixture(
       updated_at: '2026-11-01T16:40:00Z',
       tankers: tankers([UNAVAILABLE_TANKER_DEMO]),
       drivers,
-      stock: [...state.ctx.stock].map(([k, stock_l]) => {
-        const [warehouse_id, fuel_type_id] = k.split('|') as [string, string];
-        return { warehouse_id, fuel_type_id, stock_l };
-      }),
+      stock: stockRows(state.ctx),
     },
   };
 }
 
 /** Trips of the decided past day 01 Nov: returned, departed (open) and planned (SDD 7.2). */
 function tripsFixture(): Trip[] {
-  const local = (hhmm: string) =>
-    localMinutesToIso(PAST_DAY, Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)));
+  const local = (hhmm: string) => localMinutesToIso(PAST_DAY, hhmmToMinutes(hhmm));
   const trip = (
     route_id: string,
     tankerId: string,
@@ -556,12 +561,90 @@ function tripsFixture(): Trip[] {
   ];
 }
 
+/** The recommendation behind an entry: the totals of the plan, or one delivery. */
+function drawRecommendation(
+  rng: Rng,
+  scope: 'action' | 'plan',
+  planId: string,
+  day: string,
+  st: StationSpec,
+  tankerId: string,
+) {
+  // Drawn for both scopes, so the next draws stay the same.
+  const fuel = rng.pick(FUEL_IDS);
+  const litres = rng.int(30, 110) * 100;
+  const arrival = localMinutesToIso(day, rng.int(6 * 60, 15 * 60));
+  if (scope === 'plan')
+    return {
+      plan_id: planId,
+      routes: rng.int(4, 6),
+      stops: rng.int(14, 18),
+      total_litres: rng.int(1150, 1550) * 100,
+    };
+  return {
+    plan_id: planId,
+    station_id: st.id,
+    station_name: st.name,
+    tanker_id: tankerId,
+    est_arrival: arrival,
+    quantities: [{ fuel_type_id: fuel, litres }],
+  };
+}
+
+/** What the edit of an entry changed: its cost and its risks; nothing for the other entries. */
+function drawEffect(rng: Rng, modified: boolean) {
+  const costDiff = modified ? round1(rng.uniform(2, 25)) : 0;
+  const costOptimal = round1(rng.uniform(320, 460));
+  if (!modified) return { costDiff, costOptimal, riskCount: 0, maxSeverity: null };
+  const riskCount = rng.int(1, 3);
+  const maxSeverity = rng.pick(['low', 'medium'] as const);
+  return { costDiff, costOptimal, riskCount, maxSeverity };
+}
+
+/** The risks of a modified entry: a late arrival first, then more distance. */
+function drawRisks(
+  rng: Rng,
+  count: number,
+  lateness: 'low' | 'medium' | null,
+  stationId: string,
+): DecisionEntry['risks_shown'] {
+  return Array.from({ length: count }, (_, k) =>
+    k === 0
+      ? {
+          type: 'RISK-04',
+          severity: lateness ?? 'low',
+          reason: fillTemplate('TPL-EDIT-04', { station: stationId, minutes: rng.int(20, 150) }),
+        }
+      : {
+          type: 'RISK-05',
+          severity: 'low',
+          reason: fillTemplate('TPL-EDIT-05', {
+            amount: `${round1(rng.uniform(2, 20)).toFixed(1)} km`,
+            pct: `+${round1(rng.uniform(0.5, 6)).toFixed(1)}%`,
+          }),
+        },
+  );
+}
+
+/** Another tanker of the same warehouse, or the same one when it is alone. */
+const otherTankerThan = (tk: TankerSpec): string =>
+  TANKERS.find((t) => t.warehouse === tk.warehouse && t.id !== tk.id)?.id ?? tk.id;
+
+/** One entry in ten is about a whole plan; a rejection never is. */
+const scopeOf = (i: number, label: DecisionEntry['plan_label']): 'action' | 'plan' =>
+  i % 10 === 3 && label !== 'not dispatched' ? 'plan' : 'action';
+
+const REJECTION_NOTES = [
+  'Station closed for maintenance.',
+  'Delivery already arranged by the station.',
+  null,
+];
+
 /** 30 past decision log entries (SDD 7.2): as recommended, modified, not dispatched. */
 function decisionsFixture(users: Fixtures['users']): DecisionEntry[] {
   const rng = rngFor('decisions');
-  const managers = users.filter(
-    (u) => u.role === 'manager' && u.status === 'active' && u.locked_for_min === null,
-  );
+  const sara = users.find((u) => u.login === 'sara.m')!;
+  const youssef = users.find((u) => u.login === 'youssef.t')!;
   const labels = [
     ...Array<'as recommended'>(18).fill('as recommended'),
     ...Array<'modified'>(7).fill('modified'),
@@ -571,55 +654,33 @@ function decisionsFixture(users: Fixtures['users']): DecisionEntry[] {
     const j = rng.int(0, i);
     [labels[i], labels[j]] = [labels[j]!, labels[i]!];
   }
-  // eslint-disable-next-line complexity -- MVP baseline P2-T8 (21)
   const entries: DecisionEntry[] = labels.map((label, i) => {
     const day = addDays(PAST_DAY, -Math.floor(i * 0.66)); // 30 entries over 20 delivery days
     const decidedAt = localMinutesToIso(addDays(day, -1), rng.int(15 * 60, 18 * 60));
-    const manager = rng.chance(0.7)
-      ? managers.find((m) => m.login === 'sara.m')!
-      : managers.find((m) => m.login === 'youssef.t')!;
-    const scope: 'action' | 'plan' = i % 10 === 3 && label !== 'not dispatched' ? 'plan' : 'action';
+    const manager = rng.chance(0.7) ? sara : youssef;
+    const scope = scopeOf(i, label);
     const st = rng.pick(STATIONS.filter((s) => s.targets !== 'no_level'));
     const tk = rng.pick(TANKERS.filter((t) => t.warehouse === st.warehouse));
     const planId = `PL-${2140 + Math.floor(i * 2.1)}`;
-    const fuel = rng.pick(FUEL_IDS);
-    const litres = rng.int(30, 110) * 100;
-    const arrival = localMinutesToIso(day, rng.int(6 * 60, 15 * 60));
-    const original =
-      scope === 'plan'
-        ? {
-            plan_id: planId,
-            routes: rng.int(4, 6),
-            stops: rng.int(14, 18),
-            total_litres: rng.int(1150, 1550) * 100,
-          }
-        : {
-            plan_id: planId,
-            station_id: st.id,
-            station_name: st.name,
-            tanker_id: tk.id,
-            est_arrival: arrival,
-            quantities: [{ fuel_type_id: fuel, litres }],
-          };
+    const original = drawRecommendation(rng, scope, planId, day, st, tk.id);
     const modified = label === 'modified';
-    const otherTanker =
-      TANKERS.find((t) => t.warehouse === st.warehouse && t.id !== tk.id)?.id ?? tk.id;
+    const rejected = label === 'not dispatched';
+    const otherTanker = otherTankerThan(tk);
     const final =
       modified && scope === 'action' ? { ...original, tanker_id: otherTanker } : original;
-    const costDiff = modified ? round1(rng.uniform(2, 25)) : 0;
-    const costOptimal = round1(rng.uniform(320, 460));
-    const riskCount = modified ? rng.int(1, 3) : 0;
-    const maxSeverity = modified ? rng.pick(['low', 'medium'] as const) : null;
+    const { costDiff, costOptimal, riskCount, maxSeverity } = drawEffect(rng, modified);
+    /** A rejected delivery has no cost to show. */
+    const cost = (usd: number) => (rejected ? null : usd);
     return {
       entry_id: rng.uuid(),
       decided_at: decidedAt,
       manager: { id: manager.id, full_name: manager.full_name },
       scope,
-      decision: label === 'not dispatched' ? 'rejected' : 'approved',
+      decision: rejected ? 'rejected' : 'approved',
       station_id: scope === 'action' ? st.id : null,
       plan_label: label,
-      cost_diff_usd: label === 'not dispatched' ? null : costDiff,
-      cost_diff_pct: label === 'not dispatched' ? null : round1((costDiff / costOptimal) * 100),
+      cost_diff_usd: cost(costDiff),
+      cost_diff_pct: cost(round1((costDiff / costOptimal) * 100)),
       risk_count: riskCount,
       max_severity: maxSeverity,
       plan_id: planId,
@@ -638,32 +699,10 @@ function decisionsFixture(users: Fixtures['users']): DecisionEntry[] {
             },
           ]
         : [],
-      risks_shown: Array.from({ length: riskCount }, (_, k) =>
-        k === 0
-          ? {
-              type: 'RISK-04',
-              severity: maxSeverity ?? 'low',
-              reason: fillTemplate('TPL-EDIT-04', { station: st.id, minutes: rng.int(20, 150) }),
-            }
-          : {
-              type: 'RISK-05',
-              severity: 'low' as const,
-              reason: fillTemplate('TPL-EDIT-05', {
-                amount: `${round1(rng.uniform(2, 20)).toFixed(1)} km`,
-                pct: `+${round1(rng.uniform(0.5, 6)).toFixed(1)}%`,
-              }),
-            },
-      ),
-      cost_optimal: label === 'not dispatched' ? null : costOptimal,
-      cost_final: label === 'not dispatched' ? null : round1(costOptimal + costDiff),
-      note:
-        label === 'not dispatched'
-          ? rng.pick([
-              'Station closed for maintenance.',
-              'Delivery already arranged by the station.',
-              null,
-            ])
-          : null,
+      risks_shown: drawRisks(rng, riskCount, maxSeverity, st.id),
+      cost_optimal: cost(costOptimal),
+      cost_final: cost(round1(costOptimal + costDiff)),
+      note: rejected ? rng.pick(REJECTION_NOTES) : null,
       input_versions: {
         resource_version: `RV-0${150 + i}`,
         forecast: FORECAST_MODEL_VERSION,
@@ -687,7 +726,7 @@ function stationsFixture(state: GeneratorState): Station[] {
     serving_warehouse_id: state.ctx.serving.get(s.id)!,
     status: 'active' as const,
     tanks: FUEL_IDS.map((f) => {
-      const t = state.ctx.tanks.get(tankKeyOf(s.id, f))!;
+      const t = state.ctx.tanks.get(tankKey(s.id, f))!;
       return {
         fuel_type_id: f,
         capacity_l: t.capacity,
@@ -700,12 +739,10 @@ function stationsFixture(state: GeneratorState): Station[] {
 
 export function generateFixtures(): Fixtures {
   const state = buildState();
-  const { ctx, optimal } = state;
-  const ext = generateExternal();
-  const sales = generateSales(ext);
+  const { ext, sales, ctx, optimal } = state;
   const forecasts = STATIONS.flatMap((s) =>
     FUEL_IDS.map((f) => {
-      const t = ctx.tanks.get(tankKeyOf(s.id, f))!;
+      const t = ctx.tanks.get(tankKey(s.id, f))!;
       return toForecast(t.forecast, ext, sales, { level: t.level, runOutDay: t.runOutDay });
     }),
   );

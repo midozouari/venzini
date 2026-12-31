@@ -40,7 +40,7 @@ export function totalsGroup(warehouseId: string | null, members: readonly Totals
   };
 }
 
-export interface TotalsRequest {
+interface TotalsRequest {
   level: 'network' | 'warehouse';
   /** Only this warehouse's group (warehouse level). */
   warehouse?: string;

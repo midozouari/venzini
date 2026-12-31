@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { dailySales, forecastInput, plainWeek } from '../../../testing/forecast-input';
 import { forecastRuleViolations } from '../../../testing/forecast-engine-rules';
 import type { ForecastInput, SimilarStationSales } from '../forecast-engine';
-import { addDays } from './days';
+import { addDays } from '../../../data/dates';
 import { NoUsableSalesError } from './sales-series';
 import { statisticalForecast, StatisticalForecastEngine } from './statistical-engine';
 

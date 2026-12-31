@@ -2,7 +2,7 @@
 // is tested on its own (resource-save.rules.spec.ts). The service runs them inside the save transaction.
 import { formatMessage, type ResourceWarning, type SaveResourcesRequest } from '@venzini/contracts';
 import { VenziniError } from '../core/errors/venzini-error';
-import type { OpenTripRecord, ResourceVersionRecord } from './resource.repository';
+import type { OpenTripRecord, ResourceVersionRecord, VersionRows } from './resource.repository';
 
 /** The active master data a version covers (every ID sorted): tankers, drivers, warehouses, fuels. */
 export interface ActiveMasters {
@@ -12,15 +12,8 @@ export interface ActiveMasters {
   fuelTypeIds: string[];
 }
 
-/** The rows of a new version: one per active tanker, driver and warehouse x fuel type (TBL-12 to 14). */
-export interface VersionRows {
-  tankers: { tanker_id: string; available: boolean }[];
-  drivers: { driver_id: string; available: boolean }[];
-  stock: { warehouse_id: string; fuel_type_id: string; stock_l: number }[];
-}
-
 /** The values a save starts from: the latest version's, or none on the day's first save. */
-export interface SaveBase {
+interface SaveBase {
   tankers: Map<string, boolean>;
   drivers: Map<string, boolean>;
   stock: Map<string, number>;

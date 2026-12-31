@@ -9,7 +9,7 @@ const MINUTE_MS = 60_000;
  * - plan: plan generation (Phase 6), 6 per minute per user (replaces the default there).
  * The counts are kept in memory, which is right for the one API instance of v1 (docs/security-checklist.md).
  */
-export const RATE_LIMITS = {
+const RATE_LIMITS = {
   default: { limit: 120, ttl: MINUTE_MS },
   login: { limit: 10, ttl: MINUTE_MS },
   plan: { limit: 6, ttl: MINUTE_MS },

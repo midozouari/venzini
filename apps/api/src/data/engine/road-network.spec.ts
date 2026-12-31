@@ -1,7 +1,13 @@
 // The simulated road network for stations that are new, moved or gone (P2-T7 midpoint rule).
 import { describe, expect, it } from 'vitest';
 import baseNetwork from '../simulated/road-network.json';
-import { buildDistanceMatrix, haversineKm, type RoadPoint, roadMinutes } from '@venzini/contracts';
+import {
+  compareText,
+  buildDistanceMatrix,
+  haversineKm,
+  type RoadPoint,
+  roadMinutes,
+} from '@venzini/contracts';
 import { NEW_ROAD_WINDING, type RoadNetwork, roadsFor } from './road-network';
 
 const base = baseNetwork as RoadNetwork;
@@ -30,8 +36,8 @@ describe('roadsFor', () => {
     const nearest = [...base.points]
       .sort((p, q) => haversineKm(fresh, p) - haversineKm(fresh, q))
       .slice(0, 3);
-    expect(added.map((r) => (r.a === 'ST021' ? r.b : r.a)).sort()).toEqual(
-      nearest.map((p) => p.id).sort(),
+    expect(added.map((r) => (r.a === 'ST021' ? r.b : r.a)).sort(compareText)).toEqual(
+      nearest.map((p) => p.id).sort(compareText),
     );
     for (const r of added) {
       const other = base.points.find((p) => p.id === (r.a === 'ST021' ? r.b : r.a))!;

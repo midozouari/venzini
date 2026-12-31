@@ -61,6 +61,18 @@ export function fail<C extends ErrorCode>(
   );
 }
 
+/** 400 ERR-VAL-02: the value of a field breaks a rule. `path` is the field of the request. */
+export const invalid = (field: string, rule: string, path: string) =>
+  fail('ERR-VAL-02', { field, rule }, { field: path });
+
+/** One page of a list, as every list of the API answers. */
+export const page = <T>(items: T[], p: { page: number; page_size: number }) => ({
+  items: items.slice((p.page - 1) * p.page_size, p.page * p.page_size),
+  page: p.page,
+  page_size: p.page_size,
+  total: items.length,
+});
+
 /** The first Zod issue as ERR-VAL-01 or ERR-VAL-02, naming the field: the API's own function. */
 function validationError(error: z.ZodError) {
   const { code, params, field } = toValidationFailure(error);

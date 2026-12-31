@@ -5,7 +5,8 @@ import { FORECAST_DAYS, type WeatherDay } from '@venzini/contracts';
 import type { ForecastInput } from '../forecast-engine';
 import { weekdayBaseline } from './baseline';
 import { buildFactors } from './demand-factors';
-import { addDays, monthOf } from './days';
+import { addDays } from '../../../data/dates';
+import { monthOf } from './days';
 import { FC_STAT_1_0_0, type StatParams } from './fc-stat.params';
 import {
   eventFactor,

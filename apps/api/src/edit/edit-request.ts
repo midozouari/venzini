@@ -13,12 +13,8 @@ import { quantityLimit } from './engine/quantity-limit';
 export type MoveEdit = Extract<EditRequest, { kind: 'reorder' | 'move' }>;
 export type QuantityEdit = Extract<EditRequest, { kind: 'quantity' }>;
 
-const outOfRange = (last: number) =>
-  new VenziniError(
-    'ERR-VAL-02',
-    { field: 'Position', rule: `must be between 1 and ${last}` },
-    { field: 'position' },
-  );
+const wrong = (field: string, name: string, rule: string) =>
+  new VenziniError('ERR-VAL-02', { field: name, rule }, { field });
 
 /** The trip a move goes to: another one of the plan, loading at the same warehouse. */
 function targetOf(
@@ -29,12 +25,7 @@ function targetOf(
 ): StoredRoute {
   const to = plan.routes.find((r) => r.route_id === toRouteId);
   if (!to) throw new VenziniError('ERR-API-01');
-  if (to === from)
-    throw new VenziniError(
-      'ERR-VAL-02',
-      { field: 'To route ID', rule: 'must be another route' },
-      { field: 'to_route_id' },
-    );
+  if (to === from) throw wrong('to_route_id', 'To route ID', 'must be another route');
   // The warehouse of the plan's own inputs, not today's.
   const homeOf = (r: StoredRoute) =>
     problem.tankers.find((t) => t.tankerId === r.tanker_id)!.homeWarehouseId;
@@ -54,7 +45,7 @@ export function requestedMove(
   if (!from || !stop) throw new VenziniError('ERR-API-01');
   const to = edit.kind === 'move' ? targetOf(plan, problem, from, edit.to_route_id) : from;
   const last = to.stops.length + (to === from ? 0 : 1);
-  if (edit.position > last) throw outOfRange(last);
+  if (edit.position > last) throw wrong('position', 'Position', `must be between 1 and ${last}`);
   if (to === from && edit.position === stop.stop_order) return null;
   return {
     stationId: stop.station_id,
@@ -62,9 +53,6 @@ export function requestedMove(
     position: edit.position,
   };
 }
-
-const wrong = (field: string, name: string, rule: string) =>
-  new VenziniError('ERR-VAL-02', { field: name, rule }, { field });
 
 /** The litres the manager sets, and what the system had recommended there. */
 interface RequestedQuantity {

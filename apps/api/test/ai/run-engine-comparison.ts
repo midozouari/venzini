@@ -9,7 +9,7 @@ import {
 import type { ForecastResult } from '../../src/forecast/engine/forecast-engine';
 import { mlFacts, mlForecast, mlWeek } from '../../src/forecast/engine/ml/ml-forecast';
 import { TUNISIA } from '../../src/forecast/engine/ml/ml-inputs';
-import { addDays } from '../../src/forecast/engine/stat/days';
+import { addDays } from '../../src/data/dates';
 import { loadModel } from '../../src/forecast/model/load-model';
 import { statisticalForecast } from '../../src/forecast/engine/stat/statistical-engine';
 import { FC_STAT_1_0_0 } from '../../src/forecast/engine/stat/fc-stat.params';

@@ -26,11 +26,11 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { seed } from '../../prisma/seed-core';
+import { DEMO_PASSWORD } from '../support/accounts';
 import {
   type CaseContext,
   type Caller,
   cookieOf,
-  DEMO_PASSWORD,
   editablePlan,
   newStation,
   ROUTE_CASES,

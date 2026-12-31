@@ -4,9 +4,9 @@ import * as Collapsible from '@radix-ui/react-collapsible';
 import type { Network, RiskLevel } from '@venzini/contracts';
 import { ChevronDown, CircleCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useFuelName } from '@/api/hooks';
 import { RiskBadge } from '@/components/ui/risk-badge';
 import { EmptyState } from '@/components/ui/states';
-import { useFuelName } from '@/features/planner/parts';
 import { formatHours, formatInstant } from '@/lib/format';
 import { DataGap } from './DataGap';
 

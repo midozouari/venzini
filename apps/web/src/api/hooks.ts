@@ -31,7 +31,7 @@ import {
   type UpdateTripRequest,
   type UpdateUserRequest,
 } from '@venzini/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { ApiError, markSession, request, TIMEOUT_CODE, UNREACHABLE_CODE } from './client';
 
 export const keys = {
@@ -60,16 +60,10 @@ export const PLAN_RELOADED_MESSAGE =
  * or removed it (409, 404): the new version is on the screen before the message is. The answer never came:
  * the change may have been saved all the same, and the message does not wait for the check.
  */
-async function reloadIfOutdated(
-  e: unknown,
-  reload: () => Promise<unknown>,
-  arrived: () => boolean = () => false,
-) {
+async function reloadIfOutdated(e: unknown, reload: () => Promise<unknown>) {
   if (!(e instanceof ApiError)) return;
-  if (e.status === 409 || e.status === 404) {
-    await reload();
-    if (e.code === 'ERR-API-03' && arrived()) e.message = PLAN_RELOADED_MESSAGE;
-  } else if (e.code === TIMEOUT_CODE || e.code === UNREACHABLE_CODE) void reload();
+  if (e.status === 409 || e.status === 404) await reload();
+  else if (e.code === TIMEOUT_CODE || e.code === UNREACHABLE_CODE) void reload();
 }
 
 /** Treats 404 ERR-API-01 as "nothing yet" for reads that may legitimately be empty. */
@@ -134,6 +128,22 @@ export function useReference() {
   });
 }
 
+/** The fuel types in their order on the screen; none while they load. */
+export function useFuelTypes() {
+  const fuels = useReference().data?.fuel_types ?? [];
+  return [...fuels].sort((a, b) => a.display_order - b.display_order);
+}
+
+export function useFuelName() {
+  const fuels = useReference().data?.fuel_types ?? [];
+  return (id: string) => fuels.find((f) => f.fuel_type_id === id)?.name ?? id;
+}
+
+export function useWarehouseName() {
+  const warehouses = useReference().data?.warehouses ?? [];
+  return (id: string) => warehouses.find((w) => w.warehouse_id === id)?.name ?? id;
+}
+
 export function useNetwork(day: string) {
   return useQuery({
     queryKey: keys.network(day),
@@ -146,14 +156,7 @@ export function usePlanOfDay(day: string, enabled = true) {
   return useQuery({
     queryKey: keys.plan(day),
     enabled,
-    queryFn: async () => {
-      try {
-        return await request('GET', `/plans?day=${day}`, { schema: PlanView });
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 404) return null;
-        throw e;
-      }
-    },
+    queryFn: () => orNull(() => request('GET', `/plans?day=${day}`, { schema: PlanView })),
   });
 }
 
@@ -178,24 +181,23 @@ export function useForecast(station: string | null, fuel: string | null) {
   });
 }
 
+const totalsQuery = (level: 'network' | 'warehouse', fuel: string | null) => ({
+  queryKey: keys.totals(level, fuel ?? ''),
+  enabled: !!fuel,
+  queryFn: () =>
+    request('GET', `/forecasts/totals?level=${level}&fuel=${fuel}`, { schema: ForecastTotals }),
+});
+
 /** API-19: network or per-warehouse totals (D-17: dispatchers read warehouse level only). */
 export function useTotals(level: 'network' | 'warehouse', fuel: string | null) {
-  return useQuery({
-    queryKey: keys.totals(level, fuel ?? ''),
-    enabled: !!fuel,
-    queryFn: () =>
-      request('GET', `/forecasts/totals?level=${level}&fuel=${fuel}`, { schema: ForecastTotals }),
-  });
+  return useQuery(totalsQuery(level, fuel));
 }
 
 /** The day from which the hours to stockout are counted: the first day of the forecasts. */
 export function useFirstForecastDay() {
   const fuel = useReference().data?.fuel_types[0]?.fuel_type_id ?? null;
   return useQuery({
-    queryKey: keys.totals('network', fuel ?? ''),
-    enabled: !!fuel,
-    queryFn: () =>
-      request('GET', `/forecasts/totals?level=network&fuel=${fuel}`, { schema: ForecastTotals }),
+    ...totalsQuery('network', fuel),
     select: (totals) => totals.groups[0]?.days[0]?.date ?? null,
   });
 }
@@ -266,12 +268,13 @@ export function useGeneratePlan(day: string) {
   });
 }
 
-const afterPlanError = (qc: ReturnType<typeof useQueryClient>, day: string, e: unknown) =>
-  reloadIfOutdated(
-    e,
-    () => afterDecision(qc, day),
-    () => qc.getQueryState(keys.plan(day))?.status === 'success',
-  );
+/** ERR-API-03 says "reload the page": once the latest plan is on the screen, the message says that instead. */
+async function afterPlanError(qc: QueryClient, day: string, e: unknown) {
+  await reloadIfOutdated(e, () => afterDecision(qc, day));
+  const reloaded = qc.getQueryState(keys.plan(day))?.status === 'success';
+  if (e instanceof ApiError && e.code === 'ERR-API-03' && reloaded)
+    e.message = PLAN_RELOADED_MESSAGE;
+}
 
 /**
  * API-13: one edit of the plan (reorder, move, quantity, reset). The answer replaces the plan;
@@ -301,7 +304,7 @@ export function useLimits(planId: string, stopId: string, fuel: string) {
 }
 
 /** Everything a decision changes: the plan, the network status, the locked day and its trips. */
-async function afterDecision(qc: ReturnType<typeof useQueryClient>, day: string) {
+async function afterDecision(qc: QueryClient, day: string) {
   await Promise.all([
     qc.invalidateQueries({ queryKey: keys.plan(day) }),
     qc.invalidateQueries({ queryKey: keys.network(day) }),
@@ -389,7 +392,7 @@ export function useUpdateUser() {
 }
 
 /** Station records feed the map and the station pickers, so every change reloads both. */
-async function afterStationChange(qc: ReturnType<typeof useQueryClient>) {
+async function afterStationChange(qc: QueryClient) {
   await Promise.all([
     qc.invalidateQueries({ queryKey: keys.stations }),
     qc.invalidateQueries({ queryKey: ['network'] }),

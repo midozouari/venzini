@@ -1,8 +1,8 @@
 // UI-01 Login (UC-01, FR-01): the app's navy canvas with the logo on a floating off-white card.
 import { zodResolver } from '@hookform/resolvers/zod';
-import { formatMessage, ROLE_HOME } from '@venzini/contracts';
+import { formatMessage, ROLE_HOME, type LoginResponse } from '@venzini/contracts';
 import { Eye, EyeOff } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { useForm } from 'react-hook-form';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
@@ -27,13 +27,22 @@ const LoginForm = z.object({
 });
 type LoginForm = z.infer<typeof LoginForm>;
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 15)
+/** Where a login leads: the page asked for before it (FR-01), if the role may open it, or home. */
+const pageAfterLogin = (next: string | null, { user, home }: LoginResponse) =>
+  next && canOpen(next.split('?')[0] ?? '', user.role) ? next : home;
+
+/** Why the login failed, or that the session ended. */
+function noticeOf(error: Error | null, expired: boolean): string | null {
+  if (error instanceof ApiError) return error.message;
+  if (error) return formatMessage('ERR-SYS-01', {}, 'unexpected');
+  return expired ? formatMessage('ERR-AUTH-05') : null;
+}
+
 export function LoginPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const me = useMe();
   const login = useLogin();
-  const [showPassword, setShowPassword] = useState(false);
   const form = useForm<LoginForm>({
     resolver: zodResolver(LoginForm),
     defaultValues: { login: '', password: '' },
@@ -42,28 +51,16 @@ export function LoginPage() {
   // UI-01: focus on the first field.
   useEffect(() => form.setFocus('login'), [form]);
 
-  const next = params.get('next');
-  const expired = params.get('expired') === '1';
-
   // Already signed in (not just now): go home.
   if (me.data && login.isIdle) return <Navigate to={ROLE_HOME[me.data.user.role]} replace />;
 
   const onSubmit = form.handleSubmit((values) =>
     login.mutate(values, {
-      onSuccess: (res) => {
-        const target = next && canOpen(next.split('?')[0] ?? '', res.user.role) ? next : res.home;
-        navigate(target, { replace: true });
-      },
+      onSuccess: (res) => void navigate(pageAfterLogin(params.get('next'), res), { replace: true }),
     }),
   );
 
-  const serverError =
-    login.error instanceof ApiError
-      ? login.error.message
-      : login.error
-        ? formatMessage('ERR-SYS-01', {}, 'unexpected')
-        : null;
-  const notice = serverError ?? (expired ? formatMessage('ERR-AUTH-05') : null);
+  const notice = noticeOf(login.error, params.get('expired') === '1');
 
   return (
     <main className="relative flex min-h-full items-center justify-center overflow-hidden px-6 py-16">
@@ -81,23 +78,8 @@ export function LoginPage() {
               error={form.formState.errors.login?.message}
               {...form.register('login')}
             />
-            <TextField
-              label="Password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
+            <PasswordField
               error={form.formState.errors.password?.message}
-              trailing={
-                <Button
-                  variant="quiet"
-                  size="icon"
-                  className="size-10"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  aria-pressed={showPassword}
-                  onClick={() => setShowPassword((v) => !v)}
-                >
-                  {showPassword ? <EyeOff /> : <Eye />}
-                </Button>
-              }
               {...form.register('password')}
             />
 
@@ -114,12 +96,37 @@ export function LoginPage() {
             </Button>
           </form>
         </div>
-        {import.meta.env.VITE_USE_MOCKS === 'true' ? (
+        {__DEMO__ ? (
           <p className="mt-6 text-center text-caption text-on-navy">
             MVP prototype · fake sample data only
           </p>
         ) : null}
       </div>
     </main>
+  );
+}
+
+/** The password, with a button that shows it. */
+function PasswordField(props: Omit<ComponentProps<typeof TextField>, 'label'>) {
+  const [shown, setShown] = useState(false);
+  return (
+    <TextField
+      label="Password"
+      type={shown ? 'text' : 'password'}
+      autoComplete="current-password"
+      trailing={
+        <Button
+          variant="quiet"
+          size="icon"
+          className="size-10"
+          aria-label={shown ? 'Hide password' : 'Show password'}
+          aria-pressed={shown}
+          onClick={() => setShown((v) => !v)}
+        >
+          {shown ? <EyeOff /> : <Eye />}
+        </Button>
+      }
+      {...props}
+    />
   );
 }

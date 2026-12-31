@@ -1,8 +1,9 @@
 // P2-T2 platform tables (SDD 5.5.3 TBL-01 to TBL-03, TBL-11 to TBL-14; SDD 5.5.4) in a real PostgreSQL
 // (venzini_test, own schema, created from the migrations). Connected as the runtime role venzini_app, as
 // the API is: users and sessions, login attempts, the versioned daily resources and the BR-30 lock.
-import { Client, type DatabaseError } from 'pg';
+import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { refusalsOf } from '../support/database-refusals';
 import { TestSchema } from '../support/test-app';
 
 const PLATFORM_TABLES = [
@@ -23,15 +24,7 @@ describe('platform tables (P2-T2, SDD 5.5)', () => {
   const schema = new TestSchema();
   let db: Client;
 
-  /** Runs SQL and returns the PostgreSQL error it raised (fails the test if it raised none). */
-  async function rejection(sql: string, params: unknown[] = []): Promise<DatabaseError> {
-    try {
-      await db.query(sql, params);
-    } catch (error) {
-      return error as DatabaseError;
-    }
-    throw new Error(`Expected the database to refuse: ${sql}`);
-  }
+  const { rejection } = refusalsOf(() => db);
 
   /** Saves a resource version with one row in each child table, as the dispatcher, and returns its ID. */
   async function saveVersion(day: string, versionNo: number): Promise<string> {

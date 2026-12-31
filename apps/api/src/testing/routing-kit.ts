@@ -9,7 +9,7 @@ import type {
   RoutingTanker,
 } from '../routing/engine/routing-types';
 
-export interface KitFuel {
+interface KitFuel {
   fuel: string;
   litres: number;
   /** Hours to stockout of this tank; null = lasts the week. */
@@ -28,14 +28,14 @@ export interface KitStation {
   close?: number;
 }
 
-export interface KitWarehouse {
+interface KitWarehouse {
   id: string;
   x: number;
   y: number;
   stock: Record<string, number>;
 }
 
-export interface KitTanker {
+interface KitTanker {
   id: string;
   home: string;
   sizes: number[];
@@ -57,7 +57,7 @@ export interface KitProblem {
 const riskOf = (hours: number | null): RiskLevel =>
   hours === null || hours > 72 ? 'low' : hours >= 24 ? 'medium' : 'high';
 
-export function kitStation(s: KitStation, rank: number): RoutingStation {
+function kitStation(s: KitStation, rank: number): RoutingStation {
   const hours = s.fuels.map((f) => f.hours ?? null);
   const known = hours.filter((h): h is number => h !== null);
   const min = known.length > 0 ? Math.min(...known) : null;

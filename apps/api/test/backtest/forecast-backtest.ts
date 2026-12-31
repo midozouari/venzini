@@ -11,7 +11,7 @@ import type {
   SimilarStationSales,
   UncertainReason as EngineReason,
 } from '../../src/forecast/engine/forecast-engine';
-import { addDays } from '../../src/forecast/engine/stat/days';
+import { addDays } from '../../src/data/dates';
 import { forecastDemand } from '../../src/forecast/engine/stat/demand';
 import type { DemandForecast } from '../../src/forecast/engine/stat/demand.types';
 import { FC_STAT_1_0_0, type StatParams } from '../../src/forecast/engine/stat/fc-stat.params';
@@ -211,7 +211,7 @@ const METHOD_PARAMS: Record<Method, StatParams> = {
 };
 
 /** One day's confidence and 80% band under one ALG-02 method. */
-export interface DayAlg02 {
+interface DayAlg02 {
   confidence: number;
   low: number;
   high: number;
@@ -292,7 +292,7 @@ export interface Backtest {
 }
 
 /** Sales days a new station keeps in the new-station experiment. */
-export const NEW_STATION_DAYS = 10;
+const NEW_STATION_DAYS = 10;
 
 /** Block 1 is the last week (reference date − 7 … − 1 days); block `blocks` is the oldest. */
 export function runBacktest(data: SampleData, blocks: number): Backtest {
@@ -402,7 +402,7 @@ function newStationPoints(
 
 const litres = (r: DemandForecast, i: number) => r.daily[i]?.litres ?? 0;
 
-export interface Metrics {
+interface Metrics {
   n: number;
   /** Mean of |F − A| / A, in %. */
   mape: number;

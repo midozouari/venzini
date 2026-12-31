@@ -1,7 +1,7 @@
 // UI-07 Decision history (UC-08; FR-72, FR-73, NFR-14). Read-only for all three roles: who decided
 // what and when, newest first. One search box (station or manager), the action filter and a date
 // range; the full entry opens in a side panel at /history/{entryId}. Nothing here edits or deletes.
-import type { DecisionListItem } from '@venzini/contracts';
+import type { DecisionList, DecisionListItem } from '@venzini/contracts';
 import { ChevronLeft, ChevronRight, History, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -12,6 +12,7 @@ import { Panel } from '@/components/ui/panel';
 import { RiskBadge } from '@/components/ui/risk-badge';
 import { Select } from '@/components/ui/select';
 import { EmptyState, LoadFailed, Skeleton } from '@/components/ui/states';
+import { Table, TABLE_ROW, type Column } from '@/components/ui/table';
 import { EntryPanel, PLAN_LABEL, ViewOnly } from '@/features/history/EntryPanel';
 import {
   ACTION_FILTERS,
@@ -28,20 +29,11 @@ import { DecisionChip } from '@/features/planner/parts';
 import { formatCostDiff, formatInstant, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 14)
-export function HistoryPage() {
+/** The filters of the address, and how to change them. */
+function useFilters() {
   const [params, setParams] = useSearchParams();
-  const { entryId } = useParams();
-  const navigate = useNavigate();
-  const filters = readFilters(params);
-  const invalidRange = rangeError(filters);
-  const decisions = useDecisions(apiQuery(filters), !invalidRange);
   const search = params.toString();
-  const listUrl = `/history${search ? `?${search}` : ''}`;
-
-  // The panel keeps the last entry while it slides out, and focus goes back to its row.
-  const [shownEntry, setShownEntry] = useState(entryId);
-  if (entryId && entryId !== shownEntry) setShownEntry(entryId);
+  const filters = readFilters(params);
 
   // The newest filters, also before the address catches up, so quick changes in a row (From,
   // then To) all count.
@@ -54,66 +46,49 @@ export function HistoryPage() {
     setParams(writeFilters(latest.current), { replace: true });
   };
 
-  const data = decisions.data;
-  const items = data?.items ?? [];
+  return { search, filters, update, clear: () => setParams({}, { replace: true }) };
+}
+
+export function HistoryPage() {
+  const { entryId } = useParams();
+  const navigate = useNavigate();
+  const { search, filters, update, clear } = useFilters();
+  const invalidRange = rangeError(filters);
+  const decisions = useDecisions(apiQuery(filters), !invalidRange);
+
+  // The panel keeps the last entry while it slides out, and focus goes back to its row.
+  const [shownEntry, setShownEntry] = useState(entryId);
+  if (entryId && entryId !== shownEntry) setShownEntry(entryId);
 
   return (
     <ContentArea>
       <div className="flex min-h-full flex-col gap-[var(--vz-gap)]">
         <Filters filters={filters} rangeError={invalidRange} onChange={update} />
 
-        {decisions.error && !data ? (
+        {decisions.data ? (
+          <Decisions
+            page={decisions.data}
+            search={search}
+            filtered={hasFilters(filters)}
+            loadingNext={decisions.isFetching && decisions.isPlaceholderData}
+            onPage={(page) => update({ page })}
+            onClear={clear}
+          />
+        ) : decisions.error ? (
           <LoadFailed
             icon={History}
             title="The decision history could not be loaded"
             queries={[decisions]}
           />
-        ) : !data ? (
-          invalidRange ? null : (
-            <Skeleton className="h-[460px] rounded-panel" />
-          )
-        ) : items.length === 0 ? (
-          <Panel className="mx-auto mt-6 w-[540px] animate-in fade-in-0 duration-200">
-            {hasFilters(filters) ? (
-              <EmptyState
-                icon={Search}
-                title="No decisions match these filters."
-                action={
-                  <Button variant="secondary" onClick={() => setParams({}, { replace: true })}>
-                    <X aria-hidden /> Clear filters
-                  </Button>
-                }
-              />
-            ) : (
-              <EmptyState icon={History} title="No decisions recorded yet.">
-                Approvals and rejections appear here as soon as a manager decides.
-              </EmptyState>
-            )}
-          </Panel>
-        ) : (
-          <Panel
-            className={cn(
-              'p-2 transition-opacity duration-150 ease-vz animate-in fade-in-0',
-              decisions.isFetching && decisions.isPlaceholderData && 'opacity-70',
-            )}
-            role="region"
-            aria-label="Decisions"
-          >
-            <DecisionTable items={items} search={search} />
-            <Pager
-              page={data.page}
-              total={data.total}
-              shown={items.length}
-              onPage={(page) => update({ page })}
-            />
-          </Panel>
+        ) : invalidRange ? null : (
+          <Skeleton className="h-[460px] rounded-panel" />
         )}
       </div>
 
       <EntryPanel
         entryId={shownEntry}
         open={!!entryId}
-        onClose={() => navigate(listUrl)}
+        onClose={() => navigate(withSearch('/history', search))}
         onCloseAutoFocus={(e) => {
           const row = document.querySelector<HTMLElement>(
             `[data-entry-link="${shownEntry ?? ''}"]`,
@@ -125,6 +100,63 @@ export function HistoryPage() {
         }}
       />
     </ContentArea>
+  );
+}
+
+const withSearch = (path: string, search: string) => (search ? `${path}?${search}` : path);
+
+/** One page of decisions, or why there is none. */
+function Decisions({
+  page,
+  search,
+  filtered,
+  loadingNext,
+  onPage,
+  onClear,
+}: {
+  page: DecisionList;
+  search: string;
+  filtered: boolean;
+  loadingNext: boolean;
+  onPage: (page: number) => void;
+  onClear: () => void;
+}) {
+  if (page.items.length === 0)
+    return (
+      <Panel className="mx-auto mt-6 w-[540px] animate-in fade-in-0 duration-200">
+        {filtered ? (
+          <EmptyState
+            icon={Search}
+            title="No decisions match these filters."
+            action={
+              <Button variant="secondary" onClick={onClear}>
+                <X aria-hidden /> Clear filters
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState icon={History} title="No decisions recorded yet.">
+            Approvals and rejections appear here as soon as a manager decides.
+          </EmptyState>
+        )}
+      </Panel>
+    );
+  return (
+    <Panel
+      className={cn(
+        'p-2 transition-opacity duration-150 ease-vz animate-in fade-in-0',
+        loadingNext && 'opacity-70',
+      )}
+      role="region"
+      aria-label="Decisions"
+    >
+      <Table caption="Decisions, newest first. Open a row to see the details." columns={COLUMNS}>
+        {page.items.map((d) => (
+          <Row key={d.entry_id} item={d} search={search} />
+        ))}
+      </Table>
+      <Pager page={page.page} total={page.total} shown={page.items.length} onPage={onPage} />
+    </Panel>
   );
 }
 
@@ -241,58 +273,23 @@ function DateInput({
   );
 }
 
-const COLUMNS = [
-  'Date and time',
-  'Manager',
-  'Decision',
-  'Station',
-  'Plan',
-  'Cost difference',
-  'Risk warnings',
+const COLUMNS: readonly Column[] = [
+  ['Date and time', 'w-[180px]'],
+  ['Manager', 'w-[115px]'],
+  ['Decision', 'w-[190px]'],
+  ['Station', 'w-[80px]'],
+  ['Plan', 'w-[145px]'],
+  ['Cost difference', 'w-[150px]'],
+  ['Risk warnings'],
 ];
-
-function DecisionTable({ items, search }: { items: DecisionListItem[]; search: string }) {
-  return (
-    <table className="w-full table-fixed border-separate border-spacing-0 text-left">
-      <caption className="sr-only">Decisions, newest first. Open a row to see the details.</caption>
-      <colgroup>
-        <col className="w-[180px]" />
-        <col className="w-[115px]" />
-        <col className="w-[190px]" />
-        <col className="w-[80px]" />
-        <col className="w-[145px]" />
-        <col className="w-[150px]" />
-        <col />
-      </colgroup>
-      <thead>
-        <tr>
-          {COLUMNS.map((c) => (
-            <th
-              key={c}
-              scope="col"
-              className="border-b border-line px-3 pb-3 pt-2 text-caption font-medium text-muted first:pl-4"
-            >
-              {c}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((d) => (
-          <Row key={d.entry_id} item={d} search={search} />
-        ))}
-      </tbody>
-    </table>
-  );
-}
 
 function Row({ item: d, search }: { item: DecisionListItem; search: string }) {
   const cell = 'whitespace-nowrap px-3 py-3.5 align-middle text-body text-ink';
   return (
-    <tr className="group relative transition-[background-color] duration-150 ease-vz hover:bg-navy-tint [&>td:first-child]:rounded-l-control [&>td:last-child]:rounded-r-control">
+    <tr className={cn('group relative', TABLE_ROW)}>
       <td className={cn(cell, 'pl-4')}>
         <Link
-          to={`/history/${d.entry_id}${search ? `?${search}` : ''}`}
+          to={withSearch(`/history/${d.entry_id}`, search)}
           data-entry-link={d.entry_id}
           className="font-medium tabular-nums text-ink outline-none after:absolute after:inset-0 after:rounded-control after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
         >

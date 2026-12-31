@@ -5302,5 +5302,213 @@ Entry 150 – Phase 8: everything measured before the Ponytail pass (P8-T9, part
   ```
 
 * What Claude Code gave back (1–2 lines): the tag before-ponytail on 13c6e10, scripts/measure-code.mjs, and docs/ponytail-report.md with the numbers before (81,508 lines of code, 34 complex functions, 0.96% duplicated, a plan in 646 ms, but between 404 and 657 ms over 6 runs). 8 sentences added to the list to read; TC-USE-01 written as not done, a known limit.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted as it is after a review.
 * How I verified it (tests, manual trace, diff): each number comes from the command written beside it, on the code of 13c6e10, or from CI #201; check:same: 154 plans, 40 forecasts, 40 engine forecasts and 104 engine plans identical; the list of sentences compared by a script with the catalogue, the messages and the pages.
+
+
+Entry 151 – P8-T9 part 2: the Ponytail pass on the server side
+
+* Prompt (exact):
+
+  ```text
+  Venzini, P8-T9 part 2: the Ponytail pass on the server side. Direct build, no plan to approve. Follow rule 6 of CLAUDE.md. Use the Ponytail skill, level full: this is the moment it was kept for. Do not start other agents.
+
+  GOAL
+  Go through EVERY module listed below, not only the known items. Find what can be deleted, merged or made simpler: dead code, unused exports, copies, layers and options nobody uses, needless conversions. The app must behave exactly the same. Fewer lines is the result, not the aim: never delete useful comments, never squeeze several lines into one, never add an abstraction that is harder to read than the copies it replaces. If a module is already lean, say so and go on.
+
+  0. START
+  - git status must be clean. Create the branch optimize-ponytail from origin/ponytail-before (PR 43, commit 58e2241, being merged by another chat; that is normal). Check that main itself was green at 13c6e10. Never touch main or the tag before-ponytail.
+  - Database: pnpm db:up if it is off. Never delete a volume, never reset my database, never open .env.
+  - pnpm check:same once before any change: all 4 groups must be identical. If not, stop and tell me.
+
+  READ ONLY
+  - docs/phase-8-plan.md: section 7, and lines 25 to 42 of the tables in section 3.
+  - docs/backlog.md, by grep: P5-T1, P4-T1 (module rules), P5-T2/T3 (switches), CQ-P4-02 to 05, CQ-P5-03, CQ-P5-05, CQ-P6-03, CQ-P6-04, CQ-P6-10, CQ-P6-17, CQ-P7-04 to 08, CQ-P7-13, CQ-P7-14.
+  - The code of the module you are working on. Use graphify query to find who uses something.
+
+  NEVER CHANGE
+  - Field names, error codes, statuses and sentences of the contracts.
+  - The database, the Prisma schema, the migrations.
+  - The security logic: guards, roles, sessions, passwords, lockout, rate limits, headers, validation of requests, security logs. In auth and core, only dead code, exact copies and the circular import.
+  - The plan validator (routing/engine/validator): it keeps its own copies on purpose.
+  - The order of the random draws, random.ts, the seeds, the fixtures.
+  - ml/models, forecast/model/fc-ml-1.0.0.json, the notebooks, ml/results, the raw data.
+  - The order of calculations with decimals: a sum in another order can change the last digit.
+  - Error handling, time limits, transactions and locks.
+  If you see a problem in one of these, write it in the list "seen, not changed". Do not touch it.
+
+  THE MODULES, IN THIS ORDER, ONE COMMIT EACH
+  1. packages/contracts. DayQuery and PlanDayQuery become one DayParam (CQ-P4-03).
+  2. packages/sample-data, its 8 functions above complexity 10 included. Then generate the fixtures again: git diff must show no change in them.
+  3. apps/api/src/data and cost. One place for the dates: addDays, localDate, firstForecastDay (CQ-P5-03, CQ-P6-04).
+  4. forecast, with engine/stat, engine/ml, engine/auto. gapShare (CQ-P5-05). The switches that only the backtest uses move to the backtest if that is simpler; if not, they stay and you write why.
+  5. risk and explanation.
+  6. resources, its circular import included (CQ-P4-02, CQ-P4-04).
+  7. routing (CQ-P6-03, CQ-P6-10, CQ-P7-06, CQ-P7-07, CQ-P7-13). Only what keeps all the plans identical.
+  8. edit (CQ-P7-08).
+  9. decision (CQ-P7-04, CQ-P7-05).
+  10. admin, auth, core, and the files at the root of apps/api/src. The circular import between auth.service.ts and session.service.ts.
+  11. ml/src: only dead code and exact copies. No calculation changes, and no name used by a notebook changes, because the notebooks are not run again.
+  12. apps/api/test, apps/api/src/testing, apps/api/scripts and prisma scripts: the import cycle between plan-calls.ts and route-cases.ts, copies in the helpers, the set-up of the migration tests (CQ-P7-14). Do not split long test files.
+
+  SORTING (CQ-P6-17)
+  There are about 38 bare .sort() calls in the project. Here, only those of the modules above. The new compare function must give exactly the same order as the default one (compare with < and >). Do not use localeCompare where the result goes into a plan, a hash, a fixture or a stored value.
+
+  AFTER EACH MODULE, BEFORE ITS COMMIT
+  - Types and lint of the packages concerned, the unit tests of this module, and its API test files if its services changed.
+  - pnpm check:same: all 4 groups identical. For modules 11 and 12, only if API code changed. For module 11: the Python tests and ruff.
+  - One difference or one red test: undo the change that caused it. Never update a fingerprint, a snapshot, a pinned hash or an expected value. If a test needs another expected value, the code is wrong.
+  - No test is deleted, skipped or made easier. A test may only change its imports and names. If a test is an exact duplicate or tests something you removed, keep a list with the reason.
+  - gitleaks, then commit: "refactor: P8-T9 <module>: <what>". No AI attribution.
+  - Add one line for this module in docs/ponytail-report.md: lines before and after, what went away.
+  So I can stop you at any moment and keep the finished modules.
+
+  THE CHECK FOR LATER (P5-T1, P4-T1), after the modules
+  A small check, with no new dependency, that fails on a circular import in the product code or the test helpers of the API and the packages, and on an import between API modules that the real structure does not allow. Write the allowed imports from the code as it is now. Run it in CI inside an existing job, with one new step. Show once that it fails on a cycle made on purpose, then remove that cycle. The table of SDD 5.4 that no longer matches: one row in docs/sdd-deviations.md (backlog 32).
+
+  ALSO, IN ITS OWN COMMIT
+  - I canceled the test with 5 people (TC-USE-01). Remove its lines from docs/known-limits.md, docs/quality-report.md and docs/README.md, and delete docs/usability/tc-use-01-guide.md and tc-use-01-testers.md, with every link to them. In quality-report.md, "the three tests that need people" becomes the two that remain. Leave the history as it is: prompt log, plans, reviews, report notes. Write nowhere that this test passed or that every planned test was done.
+  - docs/backlog.md: close the items that are really finished, with one short line each.
+
+  THE END
+  - Once, on the laptop: pnpm lint, pnpm format:check, pnpm typecheck, pnpm test, pnpm check:same, and pnpm --filter @venzini/api eval:routing. Its quality numbers must equal docs/ai-evaluation.md; only the times may change. If three API unit files run out of time because everything runs together, run those files alone. GitHub does the API tests with the database, the browsers and Docker.
+  - docs/ponytail-report.md: the list "seen, not changed", and 2 real pieces of code, before and after, that show the gain best. Leave the "after" column empty: the next build fills it.
+  - docs/prompt_log.md, append only: the "accepted" line of Entry 150 is "accepted as it is after a review", then Entry 151 with this prompt, exact.
+  - Push. Open a DRAFT pull request from optimize-ponytail into main, titled "P8-T9 Ponytail pass". Do not merge: the web app comes on the same branch in the next build.
+  - Give me the report as soon as it is pushed. Then watch the checks (gh pr checks --watch) and tell me when all are green, or show me the error and stop without fixing it.
+
+  If you are stuck for 30 minutes on one point, tell me on my phone, leave that point as it was, and go on with the rest.
+
+  The report, short: a table by module (lines before, lines after, what went away), the result of check:same, the tests changed and why, what you left alone and why, "seen, not changed", the link of the pull request, what is not finished, and whether I can turn off the computer.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+  Then, during the work:
+
+  ```text
+  Go on with your work, this is only for the end. Before your final tests and your push: git fetch, then merge origin/ponytail-before into optimize-ponytail. It brings one small security fix, js-yaml 4.3.2 to 4.3.3, made by the other chat inside PR 43. Then run pnpm install. If that commit is not there yet, push without it and tell me: the Security check will fail for this reason only. In Entry 151 of the prompt log, add one line about this fix and copy this message.
+  ```
+
+* What Claude Code gave back (1–2 lines): the 12 modules made simpler, one commit each (129 lines fewer, 3 circular imports removed, the copies merged), a check of the imports in CI, the test with 5 people removed from the documents, the backlog updated, and a draft pull request. The security fix of the other chat (js-yaml 4.3.2 to 4.3.3) came in with a merge of `ponytail-before` before the final tests.
+* What I accepted / rejected / changed: accepted as it is after a review.
+* How I verified it (tests, manual trace, diff): after each module, its types, lint and tests, and `pnpm check:same` with the 4 groups identical; at the end lint, format, types, all the unit tests, `check:same` and `eval:routing` on the laptop; the import check failed on a cycle made on purpose, then passed without it.
+
+
+Entry 152 – P8-T9 part 3: the Ponytail pass on the web app, and the numbers after
+
+* Prompt (exact):
+
+  ```text
+  Venzini, P8-T9 part 3: the Ponytail pass on the web app, then the "after" numbers. Direct build, no plan to approve. Follow rule 6 of CLAUDE.md. Use the Ponytail skill, level full. Do not start other agents.
+
+  GOAL
+  Same as part 2, now for the web app, the mock, the browser tests and the scripts: go through EVERY part, find what can be deleted, merged or made simpler. Nobody may see or feel a difference: same screens, texts, keyboard, focus, animations, speed. Fewer lines is the result, not the aim: never delete useful comments, never squeeze lines, never add an abstraction that is harder to read than what it replaces. If a part is already lean, say so and go on.
+
+  0. START
+  - git status must be clean, on optimize-ponytail, equal to origin (PR 44). Look at its checks: if one failed, stop and show me. If they still run, go on and look again later.
+  - Never touch main or the tag before-ponytail. Never delete a volume, never reset my database, never open .env.
+  - Look at what OneDrive does: if it runs, tell me on my phone and go on. It must be closed for step 4.
+
+  READ ONLY
+  - docs/ponytail-report.md: the table and the 26 functions still above complexity 10 (npx eslint . --no-inline-config, rule complexity).
+  - docs/backlog.md, by grep: CQ-P8-01, CQ-P8-08, CQ-P8-09, CQ-P8-10, S9383, CQ-P4-05, CQ-P6-11, CQ-P7-02.
+  - The code of the part you are working on. Use graphify query to find who uses something.
+
+  NEVER CHANGE
+  - What the user sees or hears from a screen reader: texts, roles, labels, order of the elements, classes that change the look, focus, keyboard, animations, colours.
+  - The contracts, the API, the fixtures, the answers of the mock (status, code, fields, texts).
+  - The security: session, access by role, the CSRF header, the page policy, no style="" in HTML strings.
+  - The mock must never enter the real build. The pages stay loaded one by one, and each stays under 250 kB.
+  - The order of the React hooks' effects, and the fixes that look strange but have a reason: flushSync in ForecastPage, stop-keyboard-sensor.ts, setApiRecovery in main.tsx, the wait for the login jump.
+  If you see a bug, write it in "seen, not changed". Do not fix it here.
+
+  1. PICTURES BEFORE
+  In a temporary folder outside the repository, a clone of the tag before-ponytail, and a small Playwright script (not committed) that opens the demo build in Chrome at 1366x768, with a fixed clock, animations off and the map tiles replaced. It takes a picture of: login; network and a station's panel; forecast as chart and as table; totals; resources; trips; planner before and after a plan, with a tanker selected, with an edit that causes a risk, and the quantity dialog; approvals with the reject dialog and the overload message; history with an entry open; stations and users with their dialogs; no access; page not found. Take them twice first: the two series must be the same, otherwise make the script stable.
+
+  2. THE PARTS, IN THIS ORDER, ONE COMMIT EACH
+  a. app, stores, lib, api client, components/ui. The question "is this the demo?" in one place (CQ-P8-08), reloadIfOutdated (CQ-P8-09), Shell.
+  b. features/charts, features/forecast and the forecast page.
+  c. network, resources and trips pages.
+  d. features/planner and the planner page: Planner, RouteCard, QuantityDialog, PlanMap, ImpactBar (CQ-P7-02).
+  e. approvals page.
+  f. features/history, the history page, admin pages, login (S9383), Placeholder: "This screen arrives in Step…" goes away only if no address can reach it; NotFound stays.
+  g. the mock (CQ-P6-11, CQ-P7-02, CQ-P4-05, S9383): the edit handler has complexity 43.
+  h. e2e helpers (CQ-P8-10), web test helpers, scripts, perf and demo-video. No browser test changes what it checks. perf/report.mjs sorts a Float64Array: that .sort() is right, leave it.
+  The bare .sort() that remain in these parts: compareText of the contracts, or the same order as today.
+
+  COMPLEXITY
+  The 26 functions go to 10 or less, and their eslint exceptions go away. Split by meaning, into parts that have a name a reader understands: a hook for the data, a component for a piece of the screen. Do not split only to please the number. If one is really clearer above 10, leave it, correct its comment and tell me why.
+
+  AFTER EACH PART, BEFORE ITS COMMIT
+  - Types, lint, the unit tests of this part.
+  - The browser tests of the demo for these pages, in Chrome only.
+  - The pictures of these pages against the pictures before: not one pixel different. If one differs, look at it, and correct the code, not the script.
+  - For part a and g: pnpm build and pnpm size, and the test that searches the build for mock code.
+  - One difference or one red test: undo the change that caused it. Never change an expected value. No test is deleted, skipped or made easier.
+  - gitleaks, then commit "refactor: P8-T9 <part>: <what>". No AI attribution.
+  - One line for this part in docs/ponytail-report.md.
+
+  3. THE END OF THE CLEANING
+  - All the pictures once more, all identical.
+  - Once, on the laptop: pnpm lint, pnpm format:check, pnpm check:imports, pnpm typecheck, pnpm test, pnpm check:same, and pnpm e2e in Chrome. GitHub does the real API, the three browsers and Docker.
+
+  4. THE NUMBERS AFTER
+  Same commands as in docs/ponytail-report.md, to fill the column "After":
+  - measure-code, complexity, pnpm dup, pnpm build and pnpm size, docker compose build and the sizes of the 4 images (build only, start nothing).
+  - Speed: measure the tag and the new code TODAY, one after the other, with nothing else running: tag, new, tag, new, tag, new, each time pnpm --filter @venzini/api perf:plans, the tag from its temporary clone. Replace the old "before" speeds by these new ones and say so. Give all the runs and the middle one. If the difference is smaller than the difference between two runs of the same code, write "no measurable difference".
+  - graphify update . : files, points, links, communities, import cycles. Do not commit graphify-out.
+  - Tests and coverage: from the CI run of this pull request, once it is green.
+  Explain in one line each number that got worse. Then delete the temporary clone.
+
+  5. DOCUMENTS
+  - docs/ponytail-report.md: the "After" column, the table by module, "seen, not changed", and one real piece of code of the web app, before and after.
+  - docs/quality-report.md: only the lines about complexity and duplication that are no longer true.
+  - docs/backlog.md: close the items that are really finished.
+  - docs/prompt_log.md, append only: the "accepted" line of Entry 151 is "accepted as it is after a review", then Entry 152 with this prompt, exact.
+
+  6. PUSH
+  - Push to optimize-ponytail, take PR 44 out of draft, do not merge.
+  - Give me the report as soon as it is pushed. Then watch the checks (gh pr checks --watch) and tell me when all are green, or show me the error and stop without fixing it.
+
+  If you are stuck for 30 minutes on one point, tell me on my phone, leave that point as it was, and go on with the rest.
+
+  The report, short: the before/after table, the functions still above 10 and why, the result of the pictures, the tests changed and why, "seen, not changed", what is not finished, how I start the demo to look at it myself, and whether I can turn off the computer.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the web app, the mock, the browser tests and the scripts made simpler in 8 commits; no function is above complexity 10 any more (26 before); the column "After" of the Ponytail report.
+* What I accepted / rejected / changed: accepted; asked for the speed to be measured with OneDrive closed, and for the ZAP check to run again with the next push.
+* How I verified it (tests, manual trace, diff): 80 pictures of the screens and their HTML compared with those of the tag `before-ponytail`, all identical after each part and at the end; 4,850 random requests answered the same by the old and the new mock; lint, format, types, imports, all the unit tests, `check:same` and the browser tests of the demo in Chrome on the laptop.
+  - Fix after the checks: two purge tests failed on a slow GitHub machine. The tests of `purge.e2e-spec.ts` now remove their rows that are one minute too young, and wait longer; the expected numbers are the same.
+  - Proof: with a temporary wait of 90 seconds the old file fails (2,002 plans instead of 2,001) and the new one passes; without the wait, 15 of 15 tests pass.
+
+
+Entry 153 – P8-T9 part 3: the speed before and after, with OneDrive closed
+
+* Prompt (exact):
+
+  ```text
+  OneDrive is closed now. Do not run the ZAP job again by hand: your next push starts it again.
+
+  1. Check that OneDrive is really stopped and that nothing of Venzini runs except the database. If not, tell me.
+  2. Measure the speed as planned in step 4: tag, new, tag, new, tag, new, with pnpm --filter @venzini/api perf:plans, the tag from a temporary clone outside C:\Venzini. Nothing else runs meanwhile.
+  3. In docs/ponytail-report.md, replace the old "before" speeds with these new ones, fill "after", give all the runs and the middle one, and correct the notes that say the speed is not measured. If the difference is smaller than between two runs of the same code, write "no measurable difference".
+  4. Delete the temporary clone. gitleaks, one commit, no AI attribution, push to optimize-ponytail. Do not merge.
+  5. Tell me as soon as it is pushed. Then watch all the checks, ZAP included. If "ZAP API scan (public)" fails again because the port is in use, run only that job once more, and find in its log what uses the port. Tell me the result, and fix nothing without asking me.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+
+  (then)
+
+  OneDrive is closed now, go on
+
+  (then)
+
+  Yes, close OneDrive with OneDrive.exe /shutdown. If one of its processes is still running after one minute, you may end the OneDrive processes only, nothing else. Then check that they are gone, and measure.
+  ```
+
+* What Claude Code gave back (1–2 lines): the tag and the new code measured in turn, three runs each: no measurable difference; the Ponytail report completed.
+* What I accepted / rejected / changed: accepted; I checked the pages myself on the real Venzini, and asked for the two purge tests to be corrected before the merge.
+* How I verified it (tests, manual trace, diff): the six runs one after the other with OneDrive closed (I allowed Claude Code to close it, because it was still running after my first tries); the checks of GitHub on PR 44.

@@ -11,15 +11,12 @@ import {
 import { PinoLogger } from 'nestjs-pino';
 import { Clock } from '../core/clock/clock';
 import { VenziniError } from '../core/errors/venzini-error';
+import { isDuplicate } from '../core/prisma/prisma.service';
 import type { SessionUser } from '../core/security/session-user';
 import { DistanceMatrixService, type RebuildResult } from '../data/distance-matrix.service';
 import type { Prisma } from '../generated/prisma/client';
-import { AdminChangeLog, type StationValues } from './admin-change-log';
-import {
-  isDuplicateStation,
-  type StationFieldChanges,
-  StationRepository,
-} from './station.repository';
+import { AdminChangeLog, type StationChangeEvent, type StationValues } from './admin-change-log';
+import { type StationFieldChanges, StationRepository } from './station.repository';
 
 const FIELDS = [
   'name',
@@ -42,7 +39,7 @@ interface TankWrite {
 }
 
 /** What a PATCH really changes, compared with the stored station. */
-export interface StationDiff {
+interface StationDiff {
   before: StationValues;
   after: StationValues;
   fields: StationFieldChanges;
@@ -149,7 +146,7 @@ export class StationService {
         return { station, before: null, after: { ...fields, tanks }, distances };
       });
     } catch (error) {
-      if (isDuplicateStation(error)) throw duplicate();
+      if (isDuplicate(error)) throw duplicate();
       throw error;
     }
     return this.afterCommit(actor, 'station.created', saved);
@@ -198,7 +195,7 @@ export class StationService {
   /** After the commit: clear the cached matrix, then log (OBS-L4, and ERR-DATA-02 when unreachable). */
   private afterCommit(
     actor: SessionUser,
-    event: 'station.created' | 'station.updated',
+    event: StationChangeEvent,
     { station, before, after, distances }: Saved,
   ): Station {
     if (distances) this.distances.invalidate();

@@ -3,6 +3,7 @@
 // - boundary values: login and password lengths, and the 10/min per IP rate limit;
 // - gray box: the session row, the JWT claims, the cookie flags, and no token or password in the response
 //   body or the logs (NFR-25).
+import { compareText } from '@venzini/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { jwtVerify } from 'jose';
 import { Client } from 'pg';
@@ -10,9 +11,9 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seed } from '../../prisma/seed-core';
 import { FixedClock } from '../../src/testing/fixed-clock';
+import { DEMO_PASSWORD } from '../support/accounts';
 import { createTestApp, resetRateLimits, TEST_JWT_SECRET, TestSchema } from '../support/test-app';
 
-const DEMO_PASSWORD = 'test-demo-password';
 /** The sample data's demo clock (DEMO_NOW): 02 Nov 2026 08:00 Tunis time. */
 const DEMO_NOW = '2026-11-02T07:00:00Z';
 const LOGIN = '/api/v1/auth/login';
@@ -163,9 +164,9 @@ describe('Decision table: login outcomes', () => {
     async (name, role, home) => {
       const res = await login({ login: name, password: DEMO_PASSWORD });
       expect(res.status).toBe(200);
-      expect(Object.keys(res.body).sort()).toEqual(['home', 'idle_timeout_min', 'user']);
+      expect(Object.keys(res.body).sort(compareText)).toEqual(['home', 'idle_timeout_min', 'user']);
       expect(res.body).toMatchObject({ user: { role }, home, idle_timeout_min: 30 });
-      expect(Object.keys(res.body.user).sort()).toEqual(['full_name', 'id', 'role']);
+      expect(Object.keys(res.body.user).sort(compareText)).toEqual(['full_name', 'id', 'role']);
     },
   );
 });
@@ -262,7 +263,7 @@ describe('Gray box: session row, JWT, cookie, and no secrets in the body or the 
 
   it('the JWT payload holds only sub, role and sid, plus iat and exp 12 hours apart', async () => {
     const payload = await claims();
-    expect(Object.keys(payload).sort()).toEqual(['exp', 'iat', 'role', 'sid', 'sub']);
+    expect(Object.keys(payload).sort(compareText)).toEqual(['exp', 'iat', 'role', 'sid', 'sub']);
     expect(payload).toMatchObject({ sub: res.body.user.id, role: 'dispatcher' });
     expect(payload.exp! - payload.iat!).toBe(TWELVE_HOURS_S);
   });

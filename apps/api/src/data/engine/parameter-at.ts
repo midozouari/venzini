@@ -10,7 +10,7 @@ export interface ParameterRow {
 }
 
 /** The value in force, with when it started, so a plan can record which value it used (SDD 5.10). */
-export interface ParameterValue {
+interface ParameterValue {
   key: string;
   available: true;
   value: number;
@@ -19,7 +19,7 @@ export interface ParameterValue {
 }
 
 /** No value in force (unknown key, or a time before the first value): the caller decides, e.g. ERR-DATA-03. */
-export interface ParameterUnavailable {
+interface ParameterUnavailable {
   key: string;
   available: false;
 }

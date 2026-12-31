@@ -1,9 +1,8 @@
 // Developer controls of the MVP mock API (SDD 7.1 "Errors on demand"): scenario sets and forced
 // error responses, used by the hidden developer toolbar. Demo build only; the real build has none of it.
-import { canCall, type EndpointId } from '@venzini/contracts';
+import { canCall, displayDay, type EndpointId } from '@venzini/contracts';
 import { http, type HttpResponseResolver, type PathParams } from 'msw';
 import { fixtures } from './fixtures';
-import { displayDay } from './handlers/util';
 import { api, fail } from './http';
 import { store } from './store';
 
@@ -83,11 +82,7 @@ export function signInAs(login: string): void {
   if (user) store.state.sessionUserId = user.id;
 }
 
-const dayOfPlan = (planId: string) => {
-  for (const [day, dp] of store.state.plans)
-    if (dp.current.view.plan.plan_id === planId) return day;
-  return DEMO_DAY;
-};
+const dayOfPlan = (planId: string) => store.findPlan(planId)?.day ?? DEMO_DAY;
 
 /**
  * Answers with the forced error when it is switched on, after the same session and role checks as

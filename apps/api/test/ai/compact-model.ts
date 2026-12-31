@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Tree } from '../../src/forecast/engine/ml/trees';
 
-export const ML_MODELS = join(__dirname, '../../../../ml/models');
+const ML_MODELS = join(__dirname, '../../../../ml/models');
 
 interface ModelAbout {
   version: string;
@@ -14,10 +14,10 @@ interface ModelAbout {
   files: Record<'low' | 'middle' | 'high', string>;
 }
 
-export const readMl = (file: string) => readFileSync(join(ML_MODELS, file), 'utf8');
+const readMl = (file: string) => readFileSync(join(ML_MODELS, file), 'utf8');
 
 /** The trees of one LightGBM text file ("Tree=0", then lines "name=values"). */
-export function parseTrees(text: string): Tree[] {
+function parseTrees(text: string): Tree[] {
   const blocks = text
     .split('end of trees')[0]!
     .split(/^Tree=\d+$/m)

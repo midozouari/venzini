@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { Role, Station, Tank, User } from '@venzini/contracts';
+import type { Role, Tank, User } from '@venzini/contracts';
 import { PinoLogger } from 'nestjs-pino';
+import type { StationFieldChanges } from './station.repository';
 
 /** The admin change events of OBS-L4 (SDD 6.3): accounts (API-04) and stations (API-05). */
-export type AdminChangeEvent = 'user.created' | 'user.updated';
+type AdminChangeEvent = 'user.created' | 'user.updated';
 export type StationChangeEvent = 'station.created' | 'station.updated';
 
 /**
@@ -27,14 +28,7 @@ const ALLOWED_VALUES = new Set<string>([
 ]);
 
 /** The station values an OBS-L4 line may show before and after a change (API-05). */
-export interface StationValues {
-  name?: string;
-  latitude?: number;
-  longitude?: number;
-  region?: string;
-  window_open?: string;
-  window_close?: string;
-  status?: Station['status'];
+export interface StationValues extends StationFieldChanges {
   serving_warehouse_id?: string | null;
   /** Only the tanks that were added or changed. */
   tanks?: Tank[];

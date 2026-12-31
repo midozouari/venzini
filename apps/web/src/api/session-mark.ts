@@ -4,11 +4,10 @@
 // keeps it in memory: there a reload ends the session.
 
 const STORED_AS = 'vz:signed-in';
-const shared = import.meta.env.VITE_USE_MOCKS !== 'true';
 let memory: string | null = null;
 
 export function sessionMark(): string | null {
-  if (!shared) return memory;
+  if (__DEMO__) return memory;
   try {
     return localStorage.getItem(STORED_AS);
   } catch {
@@ -18,7 +17,7 @@ export function sessionMark(): string | null {
 
 export function setSessionMark(userId: string | null): void {
   memory = userId;
-  if (!shared) return;
+  if (__DEMO__) return;
   try {
     if (userId === null) localStorage.removeItem(STORED_AS);
     else if (localStorage.getItem(STORED_AS) !== userId) localStorage.setItem(STORED_AS, userId);

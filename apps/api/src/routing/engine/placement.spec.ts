@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { planState, tripsOf } from '../../testing/plan-kit';
 import { type KitProblem, type KitStation, kitProblem, oneDepot } from '../../testing/routing-kit';
-import { type Move, tryMove } from './local-search';
+import { tryMove } from './local-search';
+import type { Move } from './moves';
 import {
   emptyFuels,
   type PlanState,

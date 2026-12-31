@@ -1,8 +1,15 @@
 // The v1 sales history and external factors (P2-T5): three years of daily sales per station and fuel,
 // built from the true rules in rules.ts and calendar.ts. Used by the database seed (P2-T6) and the CSV
 // export for model experiments; the MVP fixtures keep their own history (src/history.ts), unchanged.
+import { round2 } from '@venzini/contracts';
 import { addDays, dayRange, weekdayIndex } from '../dates';
-import { generateExternal as generateMvpExternal } from '../history';
+import {
+  generateExternal as generateMvpExternal,
+  RAIN_CHANCE,
+  type Condition,
+  type LocalEvent,
+  type WeatherDay,
+} from '../history';
 import { FUEL_IDS, REFERENCE_DATE, REGIONS, SIZE_PROFILE, STATIONS, type FuelId } from '../master';
 import { rngFor } from '../prng';
 import { calendarDay } from './calendar';
@@ -16,22 +23,11 @@ import {
   WEEKLY_PROFILE,
 } from './rules';
 
-export type Condition = 'sunny' | 'cloudy' | 'rain';
-
-export interface WeatherValue {
-  temp_c: number;
-  condition: Condition;
-}
-export interface EventValue {
-  name: string;
-  impact_pct: number;
-}
-
 export interface ExternalFactorRow {
   factor_date: string;
   area: string;
   kind: 'weather' | 'event' | 'calendar';
-  value: WeatherValue | EventValue | { holiday: boolean; name: string };
+  value: WeatherDay | LocalEvent | { holiday: boolean; name: string };
   source: 'simulated';
 }
 
@@ -44,7 +40,7 @@ export interface SalesHistoryRow {
 }
 
 /** One row per station, fuel and day, observed or not: the ground truth, for evaluation only. */
-export interface TruthRow {
+interface TruthRow {
   station_id: string;
   fuel_type_id: FuelId;
   sale_date: string;
@@ -91,7 +87,7 @@ function yearsFromEnd(day: string): number {
   );
 }
 
-function weatherFactor(w: WeatherValue | undefined): number {
+function weatherFactor(w: WeatherDay | undefined): number {
   const r = HISTORY_RULES.weather;
   if (!w) return 1;
   let f = 1;
@@ -103,12 +99,9 @@ function weatherFactor(w: WeatherValue | undefined): number {
 
 /** Weather and event values by region|day, as the sales rules read them. */
 interface ExternalMaps {
-  weather: Map<string, WeatherValue>;
-  events: Map<string, EventValue>;
+  weather: Map<string, WeatherDay>;
+  events: Map<string, LocalEvent>;
 }
-
-/** Chance of rain per month (January first). */
-const RAIN_CHANCE = [0.3, 0.28, 0.22, 0.15, 0.08, 0.03, 0.01, 0.02, 0.1, 0.18, 0.15, 0.28];
 
 /** Weather, events and calendar rows: generated for the history, the MVP's values for the forecast week. */
 function generateExternalRows(): { rows: ExternalFactorRow[] } & ExternalMaps {
@@ -268,8 +261,8 @@ function generateSeries(
       split: day >= HOLDOUT_START ? 'holdout' : 'train',
       litres_sold: missingReason ? null : litres,
       missing_reason: missingReason,
-      expected_l: Math.round(f.expected * 100) / 100,
-      base_l: Math.round(b * 100) / 100,
+      expected_l: round2(f.expected),
+      base_l: round2(b),
       trend: round4(f.trend),
       yearly: round4(f.yearly),
       weekly: f.weekly,

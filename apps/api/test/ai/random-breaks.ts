@@ -52,7 +52,7 @@ function change(rng: Rng, { parent, key }: Place, ids: readonly string[]): void 
 }
 
 /** A copy of the plan and its problem with one to three random changes. */
-export function randomlyBroken(
+function randomlyBroken(
   rng: Rng,
   problem: RoutingProblem,
   result: RoutingResult,
@@ -72,7 +72,7 @@ export function randomlyBroken(
 }
 
 /** The number of random breaks and the plans they start from: 4 scenarios, 10 small instances, 26 variants. */
-export const BREAKS = 6000;
+const BREAKS = 6000;
 
 /** What a validator answers on `BREAKS` broken plans: a fingerprint of every answer, and how often each rule. */
 export function answersOnBreaks(check: PlanValidator['check']): {

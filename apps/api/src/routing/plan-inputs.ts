@@ -90,3 +90,5 @@ export const PlanConstraints = z.strictObject({
     .default([]),
 });
 export type PlanConstraints = z.infer<typeof PlanConstraints>;
+
+export const NO_CONSTRAINTS: PlanConstraints = { fixed: [], rejected: [] };

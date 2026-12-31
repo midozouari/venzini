@@ -8,9 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkResetTarget } from '../../prisma/db-reset';
 import { parseSeedArgs } from '../../prisma/seed';
 import { seed, SeedRefusedError, type SeedResult, type TableName } from '../../prisma/seed-core';
+import { DEMO_PASSWORD } from '../support/accounts';
 import { TestSchema } from '../support/test-app';
-
-const DEMO_PASSWORD = 'test-demo-password';
 
 async function countAll(db: Client, tables: string[]): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};

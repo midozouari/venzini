@@ -15,7 +15,7 @@ import { EVENTS_PROVIDER, WEATHER_PROVIDER } from '../data/data.module';
 import type { SalesDay, Station } from '../data/data.types';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
 import type { ForecastEngine, ForecastResult } from './engine/forecast-engine';
-import { addDays } from './engine/stat/days';
+import { addDays } from '../data/dates';
 import { NoUsableSalesError } from './engine/stat/sales-series';
 import {
   explainForecast,
@@ -36,7 +36,7 @@ import { type ForecastKey, ForecastRepository, type StoredForecast } from './for
 import { FORECAST_ENGINE } from './forecast.tokens';
 
 /** ref_date may go back 364 days from the latest sales date: one year of reference dates (P5-T4). */
-export const REF_DATE_MAX_DAYS_BACK = 364;
+const REF_DATE_MAX_DAYS_BACK = 364;
 
 /**
  * A tank's 7 forecast values in litres (day 1 first) with what a plan notes about them, or forecastL null

@@ -5,6 +5,16 @@
 // Not in the table: 422 ERR-DATA-01 of API-10, which needs a fuel without any sales in the whole network; 429 and
 // 5xx; and the risk of a new station, which the API forecasts from similar stations while the mock calculates
 // nothing (SDD 7.1; docs/sdd-deviations.md).
+import {
+  forbidden,
+  invalid,
+  missing,
+  noCsrf,
+  notFound,
+  ok,
+  unauthenticated,
+  type Outcome as Expect,
+} from './outcomes';
 import type { ParityCaller, ParityCase } from './phase-4';
 
 /** The three from other tables are here only for the days before 01 Nov. */
@@ -49,23 +59,10 @@ export function withPassword(body: unknown, password: string): unknown {
   return isLogin && body.password === RIGHT ? { ...body, password } : body;
 }
 
-type Expect = ParityCase['expect'];
 type Extra = Partial<ParityCase>;
 
-const ok = { status: 200 };
 const created = { status: 201 };
-const unauthenticated = { status: 401, code: 'ERR-AUTH-05' };
 const wrongLogin = { status: 401, code: 'ERR-AUTH-01' };
-const forbidden = { status: 403, code: 'ERR-AUTH-04' };
-const noCsrf = { status: 403, code: 'ERR-AUTH-06' };
-const notFound = { status: 404, code: 'ERR-API-01' };
-const invalid = (field?: string, message?: string): Expect => ({
-  status: 400,
-  code: 'ERR-VAL-02',
-  ...(field ? { field } : {}),
-  ...(message ? { message } : {}),
-});
-const missing = (field: string) => ({ status: 400, code: 'ERR-VAL-01', field });
 const nul = (field: string, label: string) =>
   invalid(field, `${label}: contains a character that is not allowed`);
 

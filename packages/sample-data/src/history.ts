@@ -10,8 +10,9 @@ import {
   SIZE_PROFILE,
   ST014_DIESEL_SATURDAY_CV,
   STATIONS,
+  tankKey,
 } from './master';
-import { rngFor } from './prng';
+import { type Rng, rngFor } from './prng';
 
 export type Condition = 'sunny' | 'cloudy' | 'rain';
 export interface WeatherDay {
@@ -29,16 +30,17 @@ export interface External {
   events: Map<string, LocalEvent[]>;
 }
 
-export const HISTORY_FROM = addDays(REFERENCE_DATE, -364);
-export const FORECAST_TO = addDays(REFERENCE_DATE, 7);
+const HISTORY_FROM = addDays(REFERENCE_DATE, -364);
+const FORECAST_TO = addDays(REFERENCE_DATE, 7);
 
 const key = (region: string, day: string) => `${region}|${day}`;
-export const seriesKey = (station: string, fuel: string) => `${station}|${fuel}`;
 
 /** Average daily sales relative to the year, per month (summer peak). */
 const MONTH_FACTOR = [0.93, 0.92, 0.95, 0.99, 1.03, 1.08, 1.14, 1.16, 1.02, 0.99, 0.98, 0.97];
 /** Monday … Sunday. */
 const WEEKDAY_FACTOR = [0.97, 0.98, 1.0, 1.02, 1.1, 1.08, 0.85];
+/** Chance of rain per month (January first). */
+export const RAIN_CHANCE = [0.3, 0.28, 0.22, 0.15, 0.08, 0.03, 0.01, 0.02, 0.1, 0.18, 0.15, 0.28];
 
 export function holidayName(day: string): string | null {
   return HOLIDAYS[day.slice(5)] ?? null;
@@ -56,27 +58,24 @@ export function eventFactor(events: LocalEvent[]): number {
   return 1 + events.reduce((sum, e) => sum + e.impact_pct, 0) / 100;
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (14)
+function drawWeather(rng: Rng, month: number): WeatherDay {
+  const seasonal = 19 + 10 * Math.cos(((month - 7.5) / 12) * 2 * Math.PI);
+  const temp_c = Math.round(seasonal + rng.normal() * 3);
+  if (rng.chance(RAIN_CHANCE[month - 1] ?? 0.1)) return { temp_c, condition: 'rain' };
+  return { temp_c, condition: rng.chance(0.4) ? 'cloudy' : 'sunny' };
+}
+
 export function generateExternal(): External {
   const weather = new Map<string, WeatherDay | null>();
   const events = new Map<string, LocalEvent[]>();
   for (const region of REGIONS) {
     const rng = rngFor('external', region);
     for (const day of dayRange(HISTORY_FROM, FORECAST_TO)) {
-      const m = monthOf(day);
-      const seasonal = 19 + 10 * Math.cos(((m - 7.5) / 12) * 2 * Math.PI);
-      const temp = Math.round(seasonal + rng.normal() * 3);
-      const rainChance =
-        [0.3, 0.28, 0.22, 0.15, 0.08, 0.03, 0.01, 0.02, 0.1, 0.18, 0.15, 0.28][m - 1] ?? 0.1;
-      const condition: Condition = rng.chance(rainChance)
-        ? 'rain'
-        : rng.chance(0.4)
-          ? 'cloudy'
-          : 'sunny';
+      const { temp_c, condition } = drawWeather(rng, monthOf(day));
       const inDemoWeek = day > REFERENCE_DATE;
       // The demo week is fixed by DEMO_WEEK_EXTERNAL; no random rain or events there.
       weather.set(key(region, day), {
-        temp_c: temp,
+        temp_c,
         condition: inDemoWeek && condition === 'rain' ? 'cloudy' : condition,
       });
       if (!inDemoWeek && rng.chance(0.05)) {
@@ -89,6 +88,11 @@ export function generateExternal(): External {
       }
     }
   }
+  setDemoWeek({ weather, events });
+  return { weather, events };
+}
+
+function setDemoWeek({ weather, events }: External): void {
   for (const r of DEMO_WEEK_EXTERNAL.rainyDays) {
     const w = weather.get(key(r.region, r.date));
     if (w) weather.set(key(r.region, r.date), { ...w, condition: 'rain' });
@@ -96,7 +100,6 @@ export function generateExternal(): External {
   for (const e of DEMO_WEEK_EXTERNAL.events)
     events.set(key(e.region, e.date), [{ name: e.name, impact_pct: e.impact_pct }]);
   for (const m of DEMO_WEEK_EXTERNAL.missingWeather) weather.set(key(m.region, m.date), null);
-  return { weather, events };
 }
 
 export function weatherOn(ext: External, region: string, day: string): WeatherDay | null {
@@ -118,7 +121,18 @@ export interface SalesHistory {
   deliveryRatio: Map<string, number>;
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
+/** The sales of a day before the noise: the base times each factor, in this order. */
+function expectedSales(base: number, ext: External, region: string, day: string): number {
+  return (
+    base *
+    (MONTH_FACTOR[monthOf(day) - 1] ?? 1) *
+    (WEEKDAY_FACTOR[weekdayIndex(day)] ?? 1) *
+    (holidayName(day) ? 1.1 : 1) *
+    weatherFactor(weatherOn(ext, region, day)) *
+    eventFactor(eventsOn(ext, region, day))
+  );
+}
+
 export function generateSales(ext: External): SalesHistory {
   const series = new Map<string, Series>();
   const base = new Map<string, number>();
@@ -139,24 +153,17 @@ export function generateSales(ext: External): SalesHistory {
           rng.next();
           continue;
         }
-        const value =
-          b *
-          (MONTH_FACTOR[monthOf(day) - 1] ?? 1) *
-          (WEEKDAY_FACTOR[weekdayIndex(day)] ?? 1) *
-          (holidayName(day) ? 1.1 : 1) *
-          weatherFactor(weatherOn(ext, st.region, day)) *
-          eventFactor(eventsOn(ext, st.region, day)) *
-          (1 + noise * rng.normal());
+        const value = expectedSales(b, ext, st.region, day) * (1 + noise * rng.normal());
         s.set(day, Math.max(0, Math.round(value)));
       }
-      series.set(seriesKey(st.id, fuel), s);
-      base.set(seriesKey(st.id, fuel), b);
-      deliveryRatio.set(seriesKey(st.id, fuel), rng.uniform(0.93, 1.07));
+      series.set(tankKey(st.id, fuel), s);
+      base.set(tankKey(st.id, fuel), b);
+      deliveryRatio.set(tankKey(st.id, fuel), rng.uniform(0.93, 1.07));
     }
   }
 
   shapeWeekdayVariation(
-    series.get(seriesKey('ST014', 'DIESEL'))!,
+    series.get(tankKey('ST014', 'DIESEL'))!,
     addDays(REFERENCE_DATE, 5),
     ST014_DIESEL_SATURDAY_CV,
   );

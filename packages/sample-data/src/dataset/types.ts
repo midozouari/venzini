@@ -9,12 +9,12 @@ import type { ExternalFactorRow, SalesHistoryRow } from './history';
 type Json = unknown;
 type Segment = z.infer<typeof SegmentSchema>;
 
-export interface FuelTypeRow {
+interface FuelTypeRow {
   fuel_type_id: string;
   name: string;
   display_order: number;
 }
-export interface WarehouseRow {
+interface WarehouseRow {
   warehouse_id: string;
   name: string;
   latitude: number;
@@ -22,7 +22,7 @@ export interface WarehouseRow {
   status: 'active' | 'inactive';
   source: 'simulated';
 }
-export interface StationRow {
+interface StationRow {
   station_id: string;
   name: string;
   latitude: number;
@@ -34,7 +34,7 @@ export interface StationRow {
   status: 'active' | 'inactive';
   source: 'simulated';
 }
-export interface TankRow {
+interface TankRow {
   station_id: string;
   fuel_type_id: string;
   capacity_l: number;
@@ -42,7 +42,7 @@ export interface TankRow {
   current_level_l: number | null;
   level_updated_at: string | null;
 }
-export interface TankerRow {
+interface TankerRow {
   tanker_id: string;
   capacity_l: number;
   consumption_l_per_km: number;
@@ -50,25 +50,25 @@ export interface TankerRow {
   status: 'active' | 'inactive';
   source: 'simulated';
 }
-export interface TankerCompartmentRow {
+interface TankerCompartmentRow {
   tanker_id: string;
   position: number;
   size_l: number;
 }
-export interface DriverRow {
+interface DriverRow {
   driver_id: string;
   full_name: string;
   home_warehouse_id: string;
   status: 'active' | 'inactive';
 }
-export interface DistanceEntryRow {
+interface DistanceEntryRow {
   from_point_id: string;
   to_point_id: string;
   km: number;
   minutes: number;
   source: 'simulated';
 }
-export interface ParameterRow {
+interface ParameterRow {
   key: string;
   valid_from: string;
   value: number;

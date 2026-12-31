@@ -1,7 +1,7 @@
 // Small pieces shared by the planner (UI-05) and approvals (UI-06).
-import { fillTemplate, type PlanView, type Route, type Stop } from '@venzini/contracts';
-import { CircleSlash } from 'lucide-react';
-import { useReference } from '@/api/hooks';
+import { fillTemplate, RISK_ORDER, type PlanView, type Route, type Stop } from '@venzini/contracts';
+import { CircleHelp, CircleSlash } from 'lucide-react';
+import { useFuelName } from '@/api/hooks';
 import { RiskBadge } from '@/components/ui/risk-badge';
 import { formatDay, formatLitres } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -24,11 +24,6 @@ export function RouteSwatch({ route, className }: { route: Route; className?: st
   );
 }
 
-export function useFuelName() {
-  const fuels = useReference().data?.fuel_types ?? [];
-  return (id: string) => fuels.find((f) => f.fuel_type_id === id)?.name ?? id;
-}
-
 /** "Petrol 95 6,000 L · Diesel 5,000 L" */
 export function LitresLine({ stop, className }: { stop: Stop; className?: string }) {
   const fuelName = useFuelName();
@@ -41,6 +36,13 @@ export function LitresLine({ stop, className }: { stop: Stop; className?: string
     </span>
   );
 }
+
+/** "? Uncertain forecast", small, in a line of details (FR-23). */
+export const UncertainMark = () => (
+  <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line-strong/70 px-2 py-0.5 font-semibold text-ink">
+    <CircleHelp aria-hidden className="size-3" /> Uncertain forecast
+  </span>
+);
 
 const DECISION = {
   pending: { label: 'Pending', className: 'border border-dashed border-line-strong/70 text-ink' },
@@ -62,8 +64,6 @@ export function DecisionChip({ status }: { status: Stop['decision_status'] }) {
     </span>
   );
 }
-
-const RANK = { high: 0, medium: 1, low: 2 } as const;
 
 const REJECTED = fillTemplate('TPL-UNS-02', {});
 
@@ -101,7 +101,7 @@ export function unservedLines(view: PlanView, fuelName: (id: string) => string) 
     const sentence = unservedSentence(u, served.has(u.station_id), fuelName);
     const line = lines.get(sentence);
     if (!line) lines.set(sentence, { station_id: u.station_id, risk: u.risk_level, sentence });
-    else if (RANK[u.risk_level] < RANK[line.risk]) line.risk = u.risk_level;
+    else if (RISK_ORDER[u.risk_level] < RISK_ORDER[line.risk]) line.risk = u.risk_level;
   }
   return [...lines.values()];
 }

@@ -110,6 +110,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Circular imports and module boundaries of the API
+        run: pnpm check:imports
+
       - name: Check formatting
         run: pnpm format:check
 

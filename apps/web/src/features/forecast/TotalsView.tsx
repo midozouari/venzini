@@ -3,7 +3,7 @@
 import type { ForecastTotals } from '@venzini/contracts';
 import { CircleCheck, LineChart, ListX } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { useReference, useTotals } from '@/api/hooks';
+import { useFuelTypes, useReference, useTotals, useWarehouseName } from '@/api/hooks';
 import { loadState } from '@/api/load-state';
 import { Callout } from '@/components/ui/callout';
 import { Panel, PanelLabel } from '@/components/ui/panel';
@@ -74,26 +74,18 @@ const firstDay = (day: string | undefined) =>
 
 const notIncluded = (n: number) => `${n} ${n === 1 ? 'station' : 'stations'} not included`;
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (19)
 export function TotalsView({ levels, header }: { levels: Level[]; header?: ReactNode }) {
   const reference = useReference();
-  const fuels = [...(reference.data?.fuel_types ?? [])].sort(
-    (a, b) => a.display_order - b.display_order,
-  );
-  const [fuel, setFuel] = useState<string | null>(null);
+  const fuels = useFuelTypes();
+  const [chosen, setChosen] = useState<string | null>(null);
   const [level, setLevel] = useState<Level>(levels[0]!);
   const [asTable, setAsTable] = useState(false);
-  const fuelId = fuel ?? fuels[0]?.fuel_type_id ?? null;
+  // The first fuel until one is chosen; none while they load.
+  const fuel = fuels.find((f) => f.fuel_type_id === chosen) ?? fuels[0];
+  const fuelId = fuel?.fuel_type_id ?? null;
   const totals = useTotals(level, fuelId);
   const needed = [reference, totals];
   const load = loadState(needed);
-  const fuelName = fuels.find((f) => f.fuel_type_id === fuelId)?.name ?? '';
-  const warehouseName = (id: string | null) =>
-    reference.data?.warehouses.find((w) => w.warehouse_id === id)?.name ?? id ?? '';
-
-  const groups = totals.data?.groups ?? [];
-  // Small multiples share one scale, so the warehouses can be compared at a glance.
-  const yMax = Math.max(1, ...groups.flatMap((g) => g.days.map((d) => d.band_high)));
 
   return (
     <div className="flex flex-col gap-[var(--vz-gap)]">
@@ -105,7 +97,7 @@ export function TotalsView({ levels, header }: { levels: Level[]; header?: React
               label="Fuel type"
               value={fuelId}
               options={fuels.map((f) => ({ value: f.fuel_type_id, label: f.name }))}
-              onChange={setFuel}
+              onChange={setChosen}
             />
           ) : null}
           {levels.length > 1 ? (
@@ -132,78 +124,113 @@ export function TotalsView({ levels, header }: { levels: Level[]; header?: React
 
       {load === 'failed' ? (
         <LoadFailed icon={LineChart} title="The totals could not be loaded" queries={needed} />
-      ) : load === 'loading' ? (
+      ) : !totals.data || !fuel ? (
         <Skeleton className="h-[420px] rounded-panel" />
       ) : (
-        <>
-          <div
-            key={`${level}-${fuelId}-${asTable}`}
-            className={
-              level === 'network'
-                ? 'animate-in fade-in-0 duration-200'
-                : 'grid grid-cols-3 gap-[var(--vz-gap)] animate-in fade-in-0 duration-200'
-            }
-          >
-            {groups.map((g) => {
-              const name = g.warehouse_id ? warehouseName(g.warehouse_id) : 'All stations';
-              const caption = `${fuelName} forecast total, ${name}`;
-              return (
-                <Panel
-                  key={g.warehouse_id ?? 'network'}
-                  className="p-5"
-                  role="region"
-                  aria-label={caption}
-                >
-                  <PanelLabel>
-                    {level === 'network' ? `Network · ${fuelName}` : fuelName} · litres per day
-                  </PanelLabel>
-                  <h2 className="text-section text-ink">{name}</h2>
-                  <p className="mt-1 text-body text-muted">
-                    {firstDay(g.days[0]?.date)}{' '}
-                    <span className="font-semibold text-ink">
-                      {formatLitres(g.days[0]?.total_l ?? 0)}
-                    </span>
-                  </p>
-                  <div className="mt-4">
-                    {asTable ? (
-                      <TotalsTable days={g.days} caption={caption} />
-                    ) : (
-                      <LineBandChart
-                        label={`7-day ${caption}`}
-                        forecast={toBand(g.days)}
-                        yMax={level === 'warehouse' ? yMax : undefined}
-                        height={level === 'network' ? 300 : 220}
-                        compact={level === 'warehouse'}
-                        details={shareOf(g.days)}
-                      />
-                    )}
-                  </div>
-                </Panel>
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            {!asTable ? (
-              <Panel className="rounded-full px-5 py-2.5 shadow-panel">
-                <ChartLegend actuals={false} />
-              </Panel>
-            ) : (
-              <span />
-            )}
-            {totals.data && totals.data.excluded_count > 0 ? (
-              // A dispatcher gets only the count (D-17): no station is named.
-              <Callout icon={ListX} title={notIncluded(totals.data.excluded_count)}>
-                {totals.data.excluded.map((e) => `${e.station_id}: ${e.reason}`).join(' · ')}
-              </Callout>
-            ) : (
-              <p className="flex items-center gap-2 rounded-full bg-panel px-4 py-2 text-caption text-ink shadow-panel">
-                <CircleCheck aria-hidden className="size-4" />
-                All active stations are included.
-              </p>
-            )}
-          </div>
-        </>
+        <Totals totals={totals.data} level={level} fuel={fuel} asTable={asTable} />
       )}
     </div>
+  );
+}
+
+function Totals({
+  totals,
+  level,
+  fuel,
+  asTable,
+}: {
+  totals: ForecastTotals;
+  level: Level;
+  fuel: { fuel_type_id: string; name: string };
+  asTable: boolean;
+}) {
+  const warehouseName = useWarehouseName();
+  // Small multiples share one scale, so the warehouses can be compared at a glance.
+  const yMax = Math.max(1, ...totals.groups.flatMap((g) => g.days.map((d) => d.band_high)));
+
+  return (
+    <>
+      <div
+        key={`${level}-${fuel.fuel_type_id}-${asTable}`}
+        className={
+          level === 'network'
+            ? 'animate-in fade-in-0 duration-200'
+            : 'grid grid-cols-3 gap-[var(--vz-gap)] animate-in fade-in-0 duration-200'
+        }
+      >
+        {totals.groups.map((g) => (
+          <TotalsPanel
+            key={g.warehouse_id ?? 'network'}
+            days={g.days}
+            name={g.warehouse_id ? warehouseName(g.warehouse_id) : 'All stations'}
+            fuelName={fuel.name}
+            asTable={asTable}
+            sharedTop={level === 'warehouse' ? yMax : undefined}
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        {!asTable ? (
+          <Panel className="rounded-full px-5 py-2.5 shadow-panel">
+            <ChartLegend actuals={false} />
+          </Panel>
+        ) : (
+          <span />
+        )}
+        {totals.excluded_count > 0 ? (
+          // A dispatcher gets only the count (D-17): no station is named.
+          <Callout icon={ListX} title={notIncluded(totals.excluded_count)}>
+            {totals.excluded.map((e) => `${e.station_id}: ${e.reason}`).join(' · ')}
+          </Callout>
+        ) : (
+          <p className="flex items-center gap-2 rounded-full bg-panel px-4 py-2 text-caption text-ink shadow-panel">
+            <CircleCheck aria-hidden className="size-4" />
+            All active stations are included.
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** The totals of the network, or of one warehouse among several that share the top of their axis. */
+function TotalsPanel({
+  days,
+  name,
+  fuelName,
+  asTable,
+  sharedTop,
+}: {
+  days: Day[];
+  name: string;
+  fuelName: string;
+  asTable: boolean;
+  sharedTop?: number;
+}) {
+  const small = sharedTop !== undefined;
+  const caption = `${fuelName} forecast total, ${name}`;
+  return (
+    <Panel className="p-5" role="region" aria-label={caption}>
+      <PanelLabel>{small ? fuelName : `Network · ${fuelName}`} · litres per day</PanelLabel>
+      <h2 className="text-section text-ink">{name}</h2>
+      <p className="mt-1 text-body text-muted">
+        {firstDay(days[0]?.date)}{' '}
+        <span className="font-semibold text-ink">{formatLitres(days[0]?.total_l ?? 0)}</span>
+      </p>
+      <div className="mt-4">
+        {asTable ? (
+          <TotalsTable days={days} caption={caption} />
+        ) : (
+          <LineBandChart
+            label={`7-day ${caption}`}
+            forecast={toBand(days)}
+            yMax={sharedTop}
+            height={small ? 220 : 300}
+            compact={small}
+            details={shareOf(days)}
+          />
+        )}
+      </div>
+    </Panel>
   );
 }

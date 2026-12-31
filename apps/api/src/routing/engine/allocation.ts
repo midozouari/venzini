@@ -12,7 +12,7 @@
 // have all of them left, and one tanker must be able to hold them. Stock is taken only when the station is placed on
 // a trip (point b): a station that fits no trip gives it back before the next station's turn.
 import { sizeCap, type Load } from './compartments';
-import { byText, fixedFuels, floorStep, LITRE_STEP, type Network, wantedL } from './network';
+import { byText, fixedFuels, floorStep, LITRE_STEP, type Network } from './network';
 import type { Pairing } from './preflight';
 import type {
   FallbackFuel,
@@ -72,20 +72,20 @@ export function byUrgency(a: FuelRequest, b: FuelRequest): number {
   return b.requestedL - a.requestedL || byText(a.fuelTypeId, b.fuelTypeId);
 }
 
-export interface Allocation {
+interface Allocation {
   warehouseId: string;
   /** In fuel ID order, each above 0 except the fuels the manager set to 0. */
   quantities: StopQuantityResult[];
   fallbacks: FallbackFuel[];
 }
 
-export interface AllocationOutcome {
+interface AllocationOutcome {
   /** Null when no fuel can be given. */
   allocation: Allocation | null;
   unserved: UnservedFuel[];
 }
 
-export interface AllocationRules {
+interface AllocationRules {
   closestWarehouse: boolean;
   homeWarehouse: boolean;
 }
@@ -198,6 +198,7 @@ function quantitiesAt(
   const cap = sizeCap(tankersFor(ctx, warehouseId), request, fixed.length);
   const given: StopQuantityResult[] = [];
   stocked.forEach(([f, litres], i) => {
+    // The cap of fixed litres is all of them or 0, so 100 L (or less, when fewer are fixed) tells the two apart.
     if (cap[i]! >= Math.min(enoughL(f), LITRE_STEP))
       given.push({ fuelTypeId: f.fuelTypeId, requestedL: f.requestedL, litres: cap[i]! });
     else
@@ -218,7 +219,7 @@ function quantitiesAt(
  * The warehouse a no_stock reason names: null when none has 100 L of the fuel. Another warehouse can still have it
  * when the fixed litres of the station keep it away from there.
  */
-const without = (
+const namedWarehouse = (
   ctx: AllocationContext,
   station: RoutingStation,
   f: FuelRequest,
@@ -242,7 +243,7 @@ function nowhere(station: RoutingStation, requested: readonly FuelRequest[]): Un
 
 /** Rule a, Eq. 19 and the size cap for one station, in its priority turn. */
 export function allocate(ctx: AllocationContext, station: RoutingStation): AllocationOutcome {
-  const requested = station.fuels.filter((f) => wantedL(f) > 0).toSorted(byUrgency);
+  const requested = ctx.net.wantedFuels(station.stationId).toSorted(byUrgency);
   const zero = station.fuels.filter((f) => f.fixedL === 0);
   const setToZero = unservedAs(station.stationId, zero, { code: 'set_to_zero' });
   const decision = decide(ctx, station, requested);
@@ -252,7 +253,7 @@ export function allocate(ctx: AllocationContext, station: RoutingStation): Alloc
   const missing = requested.slice(0, index).flatMap((f) =>
     unservedAs(station.stationId, [f], {
       code: 'no_stock',
-      warehouseId: without(ctx, station, f, warehouseId),
+      warehouseId: namedWarehouse(ctx, station, f, warehouseId),
     }),
   );
   const rest = requested.slice(index);

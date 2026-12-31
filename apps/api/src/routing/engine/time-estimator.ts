@@ -26,7 +26,7 @@ export interface Schedule {
   returnMin: number;
 }
 
-export type TimeFailure = 'window' | 'depot_close';
+type TimeFailure = 'window' | 'depot_close';
 
 export class TimeEstimator {
   constructor(
