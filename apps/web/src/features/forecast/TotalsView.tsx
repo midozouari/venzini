@@ -3,7 +3,7 @@
 import type { ForecastTotals } from '@venzini/contracts';
 import { CircleCheck, LineChart, ListX } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { useFuelTypes, useReference, useTotals } from '@/api/hooks';
+import { useFuelTypes, useReference, useTotals, useWarehouseName } from '@/api/hooks';
 import { loadState } from '@/api/load-state';
 import { Callout } from '@/components/ui/callout';
 import { Panel, PanelLabel } from '@/components/ui/panel';
@@ -144,9 +144,7 @@ function Totals({
   fuel: { fuel_type_id: string; name: string };
   asTable: boolean;
 }) {
-  const warehouses = useReference().data?.warehouses ?? [];
-  const nameOf = (id: string | null) =>
-    id ? (warehouses.find((w) => w.warehouse_id === id)?.name ?? id) : 'All stations';
+  const warehouseName = useWarehouseName();
   // Small multiples share one scale, so the warehouses can be compared at a glance.
   const yMax = Math.max(1, ...totals.groups.flatMap((g) => g.days.map((d) => d.band_high)));
 
@@ -164,7 +162,7 @@ function Totals({
           <TotalsPanel
             key={g.warehouse_id ?? 'network'}
             days={g.days}
-            name={nameOf(g.warehouse_id)}
+            name={g.warehouse_id ? warehouseName(g.warehouse_id) : 'All stations'}
             fuelName={fuel.name}
             asTable={asTable}
             sharedTop={level === 'warehouse' ? yMax : undefined}

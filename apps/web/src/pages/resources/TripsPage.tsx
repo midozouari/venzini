@@ -25,9 +25,8 @@ import { cn } from '@/lib/utils';
 import { useDayStore } from '@/stores/day';
 import { ResourcesTabs, toRecord } from './ResourcesTabs';
 
-type Action = { kind: 'departure' | 'return'; trip: Trip } | { kind: 'cancel'; trip: Trip };
+type Action = { kind: 'departure' | 'return' | 'cancel'; trip: Trip };
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (11)
 export function TripsPage() {
   const day = useDayStore((s) => s.day);
   const trips = useTrips(day);
@@ -78,16 +77,7 @@ export function TripsPage() {
         )}
       </div>
 
-      {action?.kind === 'cancel' ? (
-        <CancelDialog trip={action.trip} day={day} onClose={() => setAction(null)} />
-      ) : action ? (
-        <RecordDialog
-          trip={action.trip}
-          kind={action.kind}
-          day={day}
-          onClose={() => setAction(null)}
-        />
-      ) : null}
+      {action ? <TripDialog action={action} day={day} onClose={() => setAction(null)} /> : null}
     </ContentArea>
   );
 }
@@ -180,6 +170,21 @@ function TripRow({
   );
 }
 
+function TripDialog({
+  action: { kind, trip },
+  ...rest
+}: {
+  action: Action;
+  day: string;
+  onClose: () => void;
+}) {
+  return kind === 'cancel' ? (
+    <CancelDialog trip={trip} {...rest} />
+  ) : (
+    <RecordDialog trip={trip} kind={kind} {...rest} />
+  );
+}
+
 function RecordDialog({
   trip,
   kind,
@@ -199,16 +204,15 @@ function RecordDialog({
   const [time, setTime] = useState(start.time);
   const field = kind === 'departure' ? 'actual_departure' : 'actual_return';
   const err = update.error instanceof ApiError ? update.error : null;
-  const word = kind === 'departure' ? 'departure' : 'return';
 
   return (
     <Dialog open onOpenChange={(o) => !o && !update.isPending && onClose()}>
       <DialogContent>
         <DialogTitle>
-          Record the {word} of {trip.route_id}
+          Record the {kind} of {trip.route_id}
         </DialogTitle>
         <DialogDescription>
-          Tanker {trip.tanker_id} · driver {trip.driver.full_name} · estimated {word}{' '}
+          Tanker {trip.tanker_id} · driver {trip.driver.full_name} · estimated {kind}{' '}
           {formatTime(kind === 'departure' ? trip.est_departure : trip.est_return)}. Times are in
           Tunis time.
         </DialogDescription>
@@ -254,7 +258,7 @@ function RecordDialog({
               Back
             </Button>
             <Button type="submit" disabled={update.isPending}>
-              {update.isPending ? 'Saving…' : `Record ${word}`}
+              {update.isPending ? 'Saving…' : `Record ${kind}`}
             </Button>
           </DialogActions>
         </form>

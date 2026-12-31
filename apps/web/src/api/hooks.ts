@@ -139,6 +139,11 @@ export function useFuelName() {
   return (id: string) => fuels.find((f) => f.fuel_type_id === id)?.name ?? id;
 }
 
+export function useWarehouseName() {
+  const warehouses = useReference().data?.warehouses ?? [];
+  return (id: string) => warehouses.find((w) => w.warehouse_id === id)?.name ?? id;
+}
+
 export function useNetwork(day: string) {
   return useQuery({
     queryKey: keys.network(day),
