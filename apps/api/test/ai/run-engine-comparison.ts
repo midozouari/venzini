@@ -1,6 +1,7 @@
 // P9-T5: the formula, the model and the engine that chooses, on the sample data (pnpm --filter @venzini/api
 // eval:engines [weeks]). `weeks` weekly forecasts of each tank (52 by default), the last one ending on the latest sales
-// day; the last 4 are the held-back period of TC-AI-01. The numbers go into docs/ai-evaluation.md by hand.
+// day; the last 4 are the held-back period of TC-AI-01. The same text is saved in docs/evaluation-results/, so the
+// numbers written by hand in docs/ai-evaluation.md can be checked.
 import { HOLDOUT_START } from '@venzini/sample-data/dataset';
 import {
   autoForecast,
@@ -16,6 +17,7 @@ import { FC_STAT_1_0_0 } from '../../src/forecast/engine/stat/fc-stat.params';
 import { inputAt } from '../../src/forecast/engine/auto/past-input';
 import { loadSampleData } from '../backtest/forecast-backtest';
 import { type EvalPoint, scores } from './forecast-evaluation';
+import { printAndSave } from './evaluation-output';
 import { productionInput } from './production-input';
 
 const weeks = Number(process.argv[2] ?? 52);
@@ -25,9 +27,13 @@ const engine = new ChoosingForecastEngine(model);
 
 type Name = 'formula' | 'model' | 'chooser';
 const points: Record<Name, EvalPoint[]> = { formula: [], model: [], chooser: [] };
-/** The formula on the days where the model alone can forecast, and both on the days it was chosen for. */
+/** The formula on the days where the model alone can forecast, and all on the days the model was chosen for. */
 const sameDays: EvalPoint[] = [];
-const chosen: Record<'formula' | 'model', EvalPoint[]> = { formula: [], model: [] };
+const chosen: Record<'formula' | 'saved' | 'model', EvalPoint[]> = {
+  formula: [],
+  saved: [],
+  model: [],
+};
 const why = new Map<string, number>();
 
 for (let w = weeks; w >= 1; w--) {
@@ -62,6 +68,7 @@ for (let w = weeks; w >= 1; w--) {
       sameDays.push(...toPoints(formula));
       if (auto.choice.use === 'model') {
         chosen.formula.push(...toPoints(formula));
+        chosen.saved.push(...toPoints(alone));
         chosen.model.push(...toPoints(auto.result));
       }
     }
@@ -79,34 +86,30 @@ const table = (keep: (p: EvalPoint) => boolean) => [
   row('Model alone, the days it can forecast', points.model.filter(keep)),
   row('Chooser (fc-auto-1.0.0), every day', points.chooser.filter(keep)),
   row('Where the model was chosen: the formula', chosen.formula.filter(keep)),
-  row('Where the model was chosen: the model', chosen.model.filter(keep)),
+  row('Where the model was chosen: the model, saved range', chosen.saved.filter(keep)),
+  row('Where the model was chosen: the model, range of each tank', chosen.model.filter(keep)),
 ];
-process.stdout.write(
-  [
-    `## ${weeks} weeks`,
-    ...table(() => true),
-    '',
-    `## Held-back period, from ${HOLDOUT_START}`,
-    ...table((p) => p.date >= HOLDOUT_START),
-    '',
-    `Choices: ${[...why].map(([k, n]) => `${k} ${n}`).join(', ')}`,
-    '',
-    '## The latest reference date',
-    ...data.stations.flatMap((s) =>
-      data.fuels.flatMap((fuel) => {
-        const input = productionInput(data, s.id, fuel, data.referenceDate, engine);
-        if (!input) return [];
-        const { choice } = autoForecast(input, model);
-        const errors =
-          'modelMape' in choice
-            ? ` formula ${choice.formulaMape.toFixed(2)}%, model ${choice.modelMape.toFixed(2)}%`
-            : '';
-        const range = choice.use === 'model' ? `, range + ${choice.widening.toFixed(4)}` : '';
-        return [
-          `${s.id} ${fuel}: ${choice.use === 'model' ? 'MODEL' : choice.why}${errors}${range}`,
-        ];
-      }),
-    ),
-    '',
-  ].join('\n'),
-);
+printAndSave(`engines-${weeks}-weeks.md`, [
+  `## ${weeks} weeks`,
+  ...table(() => true),
+  '',
+  `## Held-back period, from ${HOLDOUT_START}`,
+  ...table((p) => p.date >= HOLDOUT_START),
+  '',
+  `Choices: ${[...why].map(([k, n]) => `${k} ${n}`).join(', ')}`,
+  '',
+  '## The latest reference date',
+  ...data.stations.flatMap((s) =>
+    data.fuels.flatMap((fuel) => {
+      const input = productionInput(data, s.id, fuel, data.referenceDate, engine);
+      if (!input) return [];
+      const { choice } = autoForecast(input, model);
+      const errors =
+        'modelMape' in choice
+          ? ` formula ${choice.formulaMape.toFixed(2)}%, model ${choice.modelMape.toFixed(2)}%`
+          : '';
+      const range = choice.use === 'model' ? `, range + ${choice.widening.toFixed(4)}` : '';
+      return [`${s.id} ${fuel}: ${choice.use === 'model' ? 'MODEL' : choice.why}${errors}${range}`];
+    }),
+  ),
+]);

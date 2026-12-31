@@ -43,7 +43,7 @@ const against = (t: { levelL: number; safetyStockL: number }) => t.levelL / t.sa
 const lowest = (s: EveningStation) => Math.min(...s.tanks.map(against));
 
 /** The due stations, the most urgent first, asking for all their free space, the most urgent fuel first. */
-export function dueStations(stations: readonly EveningStation[]): RoutingStation[] {
+function dueStations(stations: readonly EveningStation[]): RoutingStation[] {
   return stations
     .filter((s) => s.tanks.some((t) => t.levelL < t.safetyStockL))
     .sort((a, b) => lowest(a) - lowest(b) || byText(a.stationId, b.stationId))

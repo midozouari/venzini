@@ -1,5 +1,6 @@
 // Prints TC-AI-05 as Markdown (pnpm --filter @venzini/api eval:business): 28 days with Venzini and with the
-// two baselines, from both starts. No gate. The numbers go into docs/ai-evaluation.md by hand.
+// two baselines, from both starts. No gate. The same text is saved in docs/evaluation-results/, so the numbers
+// written by hand in docs/ai-evaluation.md can be checked.
 import {
   DAYS,
   measures,
@@ -8,6 +9,7 @@ import {
   simulate,
   type StartName,
 } from './business-simulation';
+import { printAndSave } from './evaluation-output';
 
 type Measures = ReturnType<typeof measures>;
 const n = (digits: number) => (x: number) =>
@@ -30,6 +32,11 @@ const ROWS: [string, keyof Measures, (x: number) => string][] = [
   ['Stock at the start (L)', 'startL', n(0)],
   ['Stock at the end (L)', 'endL', n(0)],
   ['Demand (L)', 'demandL', n(0)],
+  ['Needed a delivery and got none that day (stations)', 'notServed', n(0)],
+  ['Searches stopped by their limit', 'searchesStopped', n(0)],
+  ['Litres per stop, average', 'litresPerStop', n(0)],
+  ['Litres per stop, median', 'medianStopL', n(0)],
+  ['Stops at a station of another warehouse', 'stopsAway', n(0)],
 ];
 
 async function table(start: StartName): Promise<string[]> {
@@ -50,7 +57,7 @@ async function table(start: StartName): Promise<string[]> {
 async function main(): Promise<void> {
   const out = [`## TC-AI-05, ${DAYS[0]} to ${DAYS.at(-1)}`, ''];
   for (const start of ['spread', 'low'] as const) out.push(...(await table(start)));
-  process.stdout.write(`${out.join('\n')}\n`);
+  printAndSave('business-28-days.md', out);
 }
 
 void main();

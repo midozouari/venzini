@@ -190,7 +190,13 @@ export async function forecastsOf(
   );
 }
 
-type Policy = (day: string, evening: Evening) => Promise<RoutingResult>;
+/** One evening's plan, and the stations that needed a delivery. */
+interface Planned {
+  asked: readonly string[];
+  result: RoutingResult;
+}
+
+type Policy = (day: string, evening: Evening) => Promise<Planned>;
 
 /** The rules a baseline must keep; the others ask for a forecast or for Venzini's own ranking. */
 const BASELINE_RULES = new Set<ViolationRule>([
@@ -242,7 +248,7 @@ function venzini(): Policy {
     const result = outcome.kind === 'plan' ? checked(problem, outcome.result) : NO_PLAN;
     const visited = new Set(result.routes.flatMap((r) => r.stops.map((s) => s.stationId)));
     carriedOver = new Set(result.unserved.map((u) => u.stationId).filter((s) => !visited.has(s)));
-    return result;
+    return { asked: problem.stations.map((s) => s.stationId), result };
   };
 }
 
@@ -263,7 +269,10 @@ function baseline(kind: BaselineKind): Policy {
       })),
     }));
     const { problem, result } = baselinePlan(kind, stations, resources);
-    return Promise.resolve(checked(problem, result, BASELINE_RULES));
+    return Promise.resolve({
+      asked: problem.stations.map((s) => s.stationId),
+      result: checked(problem, result, BASELINE_RULES),
+    });
   };
 }
 
@@ -277,6 +286,8 @@ export interface Simulation {
   tanks: readonly SimTank[];
   totals: ReadonlyMap<string, TankTotals>;
   plans: readonly RoutingResult[];
+  /** Stations that needed a delivery and got none that day, added up over the days. */
+  notServed: number;
 }
 
 /** The records of a tank up to the evening before the period. */
@@ -294,10 +305,18 @@ export async function simulate(
   const sales = new Map(tanks.map((t) => [t.key, historyOf(t.key)]));
   const deliveries = new Map(tanks.map((t) => [t.key, [] as DeliveryDay[]]));
   const plans: RoutingResult[] = [];
+  let notServed = 0;
   for (const [i, day] of days.entries()) {
     const levels = new Map([...totals].map(([k, t]) => [k, Math.floor(t.level / DAY_MIN)]));
-    const plan = await policy(day, { ref: addDays(day, -1), levels, sales, deliveries });
+    const { asked, result: plan } = await policy(day, {
+      ref: addDays(day, -1),
+      levels,
+      sales,
+      deliveries,
+    });
     plans.push(plan);
+    const visited = new Set(plan.routes.flatMap((r) => r.stops.map((s) => s.stationId)));
+    notServed += asked.filter((s) => !visited.has(s)).length;
     const arrivals = arrivalsOf(plan);
     for (const tank of tanks) {
       const arriving = arrivals.get(tank.key) ?? new Map<number, number>();
@@ -309,15 +328,32 @@ export async function simulate(
         deliveries.get(tank.key)!.push({ date: day, litres: sum([...arriving.values()]) });
     }
   }
-  return { tanks, totals, plans };
+  return { tanks, totals, plans, notServed };
 }
 
-/** The measures of BG-01 to BG-03 over the period, all tanks together. */
-export function measures({ tanks, totals, plans }: Simulation) {
+const servingWarehouse = new Map(
+  dataset.station.map((s) => [s.station_id, s.serving_warehouse_id]),
+);
+
+/** The middle value; with an even number, the mean of the two in the middle. */
+export function median(xs: readonly number[]): number {
+  const sorted = [...xs].sort((a, b) => a - b);
+  const half = sorted.length / 2;
+  return mean(sorted.slice(Math.ceil(half) - 1, Math.floor(half) + 1));
+}
+
+/** The measures of BG-01 to BG-03 over the period, all tanks together, and the counts that explain them. */
+export function measures({ tanks, totals, plans, notServed }: Simulation) {
   const all = [...totals.values()];
   const total = (f: (t: TankTotals) => number) => sum(all.map(f));
   const minutes = plans.length * DAY_MIN;
   const routes = plans.flatMap((p) => p.routes);
+  const stops = routes.flatMap((r) =>
+    r.stops.map((s) => ({
+      litres: sum(s.quantities.map((q) => q.litres)),
+      away: servingWarehouse.get(s.stationId) !== r.warehouseId,
+    })),
+  );
   const km = sum(routes.map((r) => r.kmHundredths)) / 100;
   const costUsd = sum(routes.map((r) => r.cost!.milli)) / 1000;
   const deliveredL = total((t) => t.deliveredL);
@@ -329,7 +365,7 @@ export function measures({ tanks, totals, plans }: Simulation) {
     averageStockL: total((t) => t.levelSum) / DAY_MIN / minutes,
     km,
     trips: routes.length,
-    stops: sum(routes.map((r) => r.stops.length)),
+    stops: stops.length,
     costUsd,
     deliveredL,
     kmPer1000L: (km / deliveredL) * 1000,
@@ -337,5 +373,12 @@ export function measures({ tanks, totals, plans }: Simulation) {
     startL: sum(tanks.map((t) => t.startL)),
     endL: total((t) => t.level) / DAY_MIN,
     demandL: sum(tanks.map((t) => sum(t.demandL.slice(0, plans.length)))),
+    notServed,
+    searchesStopped: plans.filter(
+      (p) => p.stats.timeLimited || p.stats.evaluations >= SEARCH.maxEvals,
+    ).length,
+    litresPerStop: deliveredL / stops.length,
+    medianStopL: median(stops.map((s) => s.litres)),
+    stopsAway: stops.filter((s) => s.away).length,
   };
 }

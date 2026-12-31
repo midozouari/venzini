@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from edge_cases import FILE as EDGE_FILE, cases as edge_cases
 from engine_proof import scores, weekly_reference_days
 from input_cases import FILE, cases
 
@@ -16,6 +17,16 @@ def test_the_cases_for_typescript_are_up_to_date():
     assert len(saved) == len(now) == 32
     for old, new in zip(saved, now):
         np.testing.assert_allclose(old.pop("expected"), new.pop("expected"), rtol=0, atol=1e-6)
+        assert old == new
+
+
+def test_the_missing_and_extreme_cases_are_up_to_date():
+    saved = json.loads(EDGE_FILE.read_text("utf-8"))["cases"]
+    _, now = edge_cases()
+    assert len(saved) == len(now) == 20
+    for old, new in zip(saved, now):
+        for key in ("raw", "output"):
+            assert old.pop(key) == pytest.approx(new.pop(key), rel=0, abs=1e-12)
         assert old == new
 
 

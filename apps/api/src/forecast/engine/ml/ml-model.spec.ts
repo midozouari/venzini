@@ -1,5 +1,5 @@
 // The trained model in TypeScript against the Python one (P9-T5): the 200 reference cases of ml/models, the
-// 22 inputs of real UK rows, and LightGBM's rules for a missing value.
+// 22 inputs of real UK rows, missing and extreme values, and LightGBM's rules for a missing value.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -42,6 +42,30 @@ describe('fc-ml-1.0.0 gives the numbers of the Python model', () => {
       expect(predictMiddle(model, c.inputs)).toBe(final.middle);
     }
     expect(worst).toBeLessThan(1e-9);
+  });
+});
+
+describe('missing and extreme values: the answers of the Python model (ml/src/edge_cases.py)', () => {
+  const { inputs, cases } = readCases<{
+    what: string;
+    inputs: (number | null)[];
+    raw: Part;
+    output: Part;
+  }>('edge-cases.json');
+
+  it('has each kind of case', () => {
+    expect(inputs).toEqual([...ML_INPUTS]);
+    expect(cases).toHaveLength(20);
+    expect(cases.some((c) => c.inputs.includes(null))).toBe(true);
+  });
+
+  it.each(cases.map((c, i) => [`${i + 1}. ${c.what}`, c] as const))('%s', (_, c) => {
+    const x = c.inputs.map((v) => v ?? Number.NaN); // JSON has no NaN: null in the file
+    const final = predictRatios(model, x);
+    for (const part of PARTS) {
+      expect(Math.abs(predict(model[part], x) - c.raw[part])).toBeLessThan(1e-9);
+      expect(Math.abs(final[part] - c.output[part])).toBeLessThan(1e-9);
+    }
   });
 });
 

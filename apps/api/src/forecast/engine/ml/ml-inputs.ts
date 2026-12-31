@@ -5,7 +5,7 @@ import type { Series } from '../stat/sales-series';
 import { addDays } from '../../../data/dates';
 import { daysEndingOn, mean } from '../stat/days';
 
-/** The inputs in the order the trees read them. ml-inputs.spec.ts compares it with the model's own list. */
+/** The inputs in the order the trees read them. ml-model.spec.ts compares it with the model's own list. */
 export const ML_INPUTS = [
   'days_ahead',
   'is_diesel',
