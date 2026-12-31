@@ -1,6 +1,6 @@
 # CLAUDE.md: working rules for Venzini
 
-Venzini is a fuel demand forecasting and delivery planning web platform. The MVP is built; the **v1 is built phase by phase, each on its own branch (Phases 1 to 9 and the Ponytail pass ✅ merged; next, the release 1.0.0)**.
+Venzini is a fuel demand forecasting and delivery planning web platform. **Version 1.0.0 is built**: the MVP, then the v1 phase by phase, each on its own branch (Phases 1 to 9, the Ponytail pass and the release ✅).
 
 ## Source documents (read before each step)
 

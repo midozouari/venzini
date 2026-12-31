@@ -1,4 +1,4 @@
-# Known limits of Venzini v1
+# Known limits of Venzini 1.0.0
 
 What version 1 does not do, or does only up to a point. Everything here is known and accepted; the open work is in the [backlog](backlog.md).
 
@@ -47,4 +47,5 @@ What version 1 does not do, or does only up to a point. Everything here is known
 | Limit | Source |
 | --- | --- |
 | Never tried on macOS: no machine. Windows and Linux are tested | TC-PORT-01 |
+| The published images are for Intel and AMD processors. On another one, build them ([installation guide](installation-guide.md#a-venzini-in-docker)) | Release 1.0.0 |
 | The unit tests of the web app (91.4% of its lines) have no layout: the drawing of the maps and the real drags are tested in the browser only | [Quality report](quality-report.md) |
