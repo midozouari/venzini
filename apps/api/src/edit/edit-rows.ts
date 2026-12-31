@@ -2,6 +2,7 @@
 import type { Limits, PlanView } from '@venzini/contracts';
 import { z } from 'zod';
 import { editRiskReason, limitHint } from '../explanation/edit-reasons';
+import { tripKey } from '../routing/engine/network';
 import type { TripRef } from '../routing/engine/routing-types';
 import type { StoredPlan } from '../routing/plan-view';
 import type { EditRisk } from './engine/edit-analyzer';
@@ -28,11 +29,11 @@ export function riskRows(
   risks: readonly EditRisk[],
   fuelName: FuelName,
 ): RiskRow[] {
-  const routeIds = new Map(plan.routes.map((r) => [`${r.tanker_id}|${r.trip_no}`, r.route_id]));
+  const routeIds = new Map(plan.routes.map((r) => [tripKey(r.tanker_id, r.trip_no), r.route_id]));
   const stopIds = new Map(
     plan.routes.flatMap((r) => r.stops.map((s) => [s.station_id, s.stop_id] as const)),
   );
-  const routeId = ({ tankerId, tripNo }: TripRef) => routeIds.get(`${tankerId}|${tripNo}`)!;
+  const routeId = ({ tankerId, tripNo }: TripRef) => routeIds.get(tripKey(tankerId, tripNo))!;
   return risks.map((risk) => ({
     type: risk.type,
     severity: risk.severity,

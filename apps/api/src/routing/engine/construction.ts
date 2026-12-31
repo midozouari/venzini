@@ -47,7 +47,7 @@ interface Best {
 }
 
 /** The load of a trip per fuel, in fuel ID order (Load). */
-export function loadOf(stops: readonly StopLoad[]): Load {
+export function loadOf(stops: readonly Pick<StopLoad, 'quantities'>[]): Load {
   const byFuel = new Map<string, number>();
   for (const s of stops)
     for (const q of s.quantities)

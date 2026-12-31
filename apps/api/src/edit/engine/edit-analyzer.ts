@@ -7,6 +7,7 @@ import { increaseSeverity, latenessSeverity, type Severity } from '@venzini/cont
 import { changePct } from '../../cost/engine/cost-calculator';
 import { fewestToRemove, type Load } from '../../routing/engine/compartments';
 import { loadOf } from '../../routing/engine/construction';
+import { tripKey } from '../../routing/engine/network';
 import type {
   PlannedRoute,
   PlannedStop,
@@ -56,7 +57,7 @@ const refOf = ({ tankerId, tripNo }: PlannedRoute): TripRef => ({ tankerId, trip
 function overload(problem: RoutingProblem, route: PlannedRoute): EditRisk[] {
   const tanker = problem.tankers.find((t) => t.tankerId === route.tankerId)!;
   const sizes = tanker.compartments.map((c) => c.sizeL);
-  const excess = fewestToRemove(sizes, loadOf(route.stops.map(withLitres)));
+  const excess = fewestToRemove(sizes, loadOf(route.stops));
   if (excess.length === 0) return [];
   const capacityL = sizes.reduce((sum, size) => sum + size, 0);
   const trip = refOf(route);
@@ -73,11 +74,6 @@ function overload(problem: RoutingProblem, route: PlannedRoute): EditRisk[] {
     },
   ];
 }
-
-const withLitres = (s: PlannedStop) => ({
-  ...s,
-  litres: s.quantities.reduce((sum, q) => sum + q.litres, 0),
-});
 
 /** The first delivered fuel to run out, and its minute of the delivery day; null when none does in the week. */
 function firstStockout(station: RoutingStation, stop: PlannedStop) {
@@ -139,9 +135,9 @@ const figuresOf = (r: PlannedRoute) =>
 
 /** Eq. 34 on the plan totals. The cost is the shown one, as in the comparison panel (Eq. 28 and 29). */
 function totalRisks(optimal: RoutingResult, edited: RoutingResult): EditRisk[] {
-  const before = new Map(optimal.routes.map((r) => [`${r.tankerId}|${r.tripNo}`, figuresOf(r)]));
+  const before = new Map(optimal.routes.map((r) => [tripKey(r.tankerId, r.tripNo), figuresOf(r)]));
   const changed = edited.routes.filter(
-    (r) => before.get(`${r.tankerId}|${r.tripNo}`) !== figuresOf(r),
+    (r) => before.get(tripKey(r.tankerId, r.tripNo)) !== figuresOf(r),
   );
   const affected = { trips: changed.map(refOf), stations: [], segments: [] };
   const measures = [

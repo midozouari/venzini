@@ -1,6 +1,7 @@
 // FR-77, BR-21: no approval on an overloaded tanker (docs/phase-7-plan.md, Q3). Pure.
-import { formatLitres, formatNumber, type PlanView } from '@venzini/contracts';
+import { formatNumber, type PlanView } from '@venzini/contracts';
 import { VenziniError } from '../core/errors/venzini-error';
+import { excessText } from '../explanation/edit-reasons';
 import { fewestToRemove } from '../routing/engine/compartments';
 
 type RouteView = PlanView['routes'][number];
@@ -33,7 +34,7 @@ export function overloadError(
       'ERR-PLAN-04',
       {
         tanker: tanker_id,
-        excess: excess.map(([fuel, l]) => `${formatLitres(l)} of ${fuelName(fuel)}`).join(' and '),
+        excess: excessText(excess, fuelName),
       },
       { variant: 'compartments' },
     );

@@ -51,3 +51,9 @@ export function compareText(a: string, b: string): number {
 export function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
+
+/** Minutes from 00:00 as "05:45" (24 h). */
+export function timeOf(minutes: number): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+}

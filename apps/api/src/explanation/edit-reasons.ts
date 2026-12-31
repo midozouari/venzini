@@ -8,6 +8,7 @@ import {
   formatSignedPct,
   formatUsd,
   roundHalfEven,
+  timeOf,
 } from '@venzini/contracts';
 
 type FuelName = (fuelTypeId: string) => string;
@@ -31,8 +32,7 @@ const DAY_MIN = 24 * 60;
 
 /** "14:05", or "00:20 the next day" for a trip that ends after midnight (BR-23). */
 function timeText(minutes: number): string {
-  const two = (n: number) => String(n).padStart(2, '0');
-  const time = `${two(Math.floor((minutes % DAY_MIN) / 60))}:${two(minutes % 60)}`;
+  const time = timeOf(minutes % DAY_MIN);
   return minutes < DAY_MIN ? time : `${time} the next day`;
 }
 
@@ -86,6 +86,12 @@ export function editRiskReason(cause: RiskCause, fuelName: FuelName): string {
   }
 }
 
+/** What to take off, per fuel: "2,000 L of Diesel and 500 L of Petrol 95". */
+export const excessText = (
+  excess: readonly (readonly [fuelTypeId: string, litres: number])[],
+  fuelName: FuelName,
+) => excess.map(([fuel, l]) => `${formatLitres(l)} of ${fuelName(fuel)}`).join(' and ');
+
 /** TPL-EDIT-01, or its second text when the total fits and the compartments do not (BR-31). */
 function overloadReason(
   { trip, over, loadL, capacityL, excess }: Extract<RiskCause, { type: 'RISK-01' }>,
@@ -94,7 +100,7 @@ function overloadReason(
   if (over === 'compartments')
     return fillTemplate('TPL-EDIT-01C', {
       tanker: trip.tankerId,
-      excess: excess.map(([fuel, l]) => `${formatLitres(l)} of ${fuelName(fuel)}`).join(' and '),
+      excess: excessText(excess, fuelName),
     });
   return fillTemplate('TPL-EDIT-01', {
     tanker: trip.tankerId,

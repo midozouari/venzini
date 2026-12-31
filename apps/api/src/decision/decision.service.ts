@@ -7,6 +7,7 @@ import {
   type PlanView,
   type StopDecisionRequest,
   type StopDecisionResponse,
+  timeOf,
 } from '@venzini/contracts';
 import { Clock } from '../core/clock/clock';
 import { VenziniError } from '../core/errors/venzini-error';
@@ -54,9 +55,6 @@ interface Decided extends Decider {
 
 const stopsOf = (view: PlanView) => view.routes.flatMap((r) => r.stops);
 const isPending = (s: Pick<StopView, 'decision_status'>) => s.decision_status === 'pending';
-const twoDigits = (n: number) => String(n).padStart(2, '0');
-const clockTime = (minutes: number) =>
-  `${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
 
 /** The pending stop the manager decides, or the refusal (SM-02). */
 function pendingStop<S extends Pick<StopView, 'stop_id' | 'decision_status'>>(
@@ -322,8 +320,8 @@ export class DecisionService {
     );
     for (const s of inputs?.stations ?? [])
       windows.set(s.stationId, {
-        open: clockTime(s.windowOpenMin),
-        close: clockTime(s.windowCloseMin),
+        open: timeOf(s.windowOpenMin),
+        close: timeOf(s.windowCloseMin),
       });
     return {
       fuel: (id) => fuels.get(id) ?? id,
