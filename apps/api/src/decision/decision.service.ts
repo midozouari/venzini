@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   displayDay,
@@ -11,8 +10,7 @@ import {
 } from '@venzini/contracts';
 import { Clock } from '../core/clock/clock';
 import { VenziniError } from '../core/errors/venzini-error';
-import type { SessionUser } from '../core/security/session-user';
-import { toDbDate } from '../data/dates';
+import { fuelNamer } from '../data/fuel-names';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
 import { EditRepository } from '../edit/edit.repository';
 import type { Prisma } from '../generated/prisma/client';
@@ -22,36 +20,13 @@ import { PlanRepository } from '../routing/plan.repository';
 import { decisionFailure, lockPlan, planStatus } from '../routing/plan-write';
 import { rejectStation, replanSummary } from '../routing/rejection';
 import { ReplanService } from '../routing/replan.service';
-import { DecisionLogRepository, type NewLogEntry } from './decision-log.repository';
+import { DecisionLogRepository } from './decision-log.repository';
+import { type Decided, type Decider, logEntries } from './log-entries';
 import { blockingTrip, overloadError } from './overload';
-import {
-  decidedAction,
-  decidedPlan,
-  inputVersions,
-  loggedEdits,
-  recommendedAction,
-  recommendedPlan,
-  type SnapshotNames,
-} from './snapshots';
+import type { SnapshotNames } from './snapshots';
 
-/** Who decides, and the request it came with. */
-interface Decider {
-  actor: SessionUser;
-  correlationId: string;
-}
-
-type Decision = 'approved' | 'rejected';
-type StopView = PlanView['routes'][number]['stops'][number];
-
-/** What was decided at one moment, for its log entries. */
-interface Decided extends Decider {
-  decision: Decision;
-  at: Date;
-  stops: readonly StopView[];
-  note?: string | undefined;
-  /** API-16: one more entry for the whole plan. */
-  wholePlan?: boolean;
-}
+type Decision = Decided['decision'];
+type StopView = Decided['stops'][number];
 
 const stopsOf = (view: PlanView) => view.routes.flatMap((r) => r.stops);
 const isPending = (s: Pick<StopView, 'decision_status'>) => s.decision_status === 'pending';
@@ -240,75 +215,33 @@ export class DecisionService {
   ): Promise<void> {
     const trip = blockingTrip(view, tankerId);
     if (!trip) return;
-    const names = new Map(
-      (await this.reference.fuelTypes(tx)).map((f) => [f.fuel_type_id, f.name]),
-    );
-    throw overloadError(trip, (id) => names.get(id) ?? id);
+    throw overloadError(trip, fuelNamer(await this.reference.fuelTypes(tx)));
   }
 
-  /** Writes one entry per delivery, and one for the plan when it was decided whole (FR-72, FR-80). Their IDs. */
+  /** Writes the entries of the decision (FR-72, FR-80). Their IDs. */
   private async log(
     tx: Prisma.TransactionClient,
     based: BasedPlan,
     view: PlanView,
-    { actor, correlationId, decision, at, stops, note, wholePlan = false }: Decided,
+    decided: Decided,
   ): Promise<string[]> {
-    const { plan, comparison, risks } = view;
-    const { fixed } = based.constraints;
+    const { plan } = view;
     const optimal =
       plan.kind === 'edited' ? await this.planService.view(plan.parent_plan_id!, tx) : view;
     const names = await this.names(tx, based);
     const edits = await this.edits.inForce(
       tx,
       plan.plan_id,
-      fixed.map((f) => f.edit_id),
+      based.constraints.fixed.map((f) => f.edit_id),
     );
-    const noDifference = plan.totals.cost_usd === null ? null : 0;
-    const common = {
-      decided_at: at,
-      user_id: actor.id,
-      plan_id: plan.plan_id,
-      delivery_day: toDbDate(plan.delivery_day),
-      decision,
-      // AI-07: litres the manager set are a change too, although the plan is optimal with them.
-      was_edited: plan.kind === 'edited' || fixed.length > 0,
-      edits: loggedEdits(edits, fixed, names.fuel),
-      risks_shown: risks.map(({ type, severity, reason }) => ({ type, severity, reason })),
-      cost_optimal: comparison ? comparison.cost_optimal : plan.totals.cost_usd,
-      cost_final: plan.totals.cost_usd,
-      cost_diff_pct:
-        decision === 'rejected' ? null : comparison ? comparison.cost_diff_pct : noDifference,
-      input_versions: inputVersions(plan.resource_version_id, based),
-      correlation_id: correlationId,
-    };
-    const entries: NewLogEntry[] = stops.map(({ stop_id, station_id }) => ({
-      ...common,
-      entry_id: randomUUID(),
-      scope: 'action',
-      stop_id,
-      station_id,
-      note: note || null,
-      original_recommendation: recommendedAction(optimal, station_id, names),
-      final_version: decidedAction(view, station_id, names, actor.fullName),
-    }));
-    if (wholePlan)
-      entries.push({
-        ...common,
-        entry_id: randomUUID(),
-        scope: 'plan',
-        note: null,
-        original_recommendation: recommendedPlan(optimal, names),
-        final_version: decidedPlan(view, names, actor.fullName),
-      });
+    const entries = logEntries({ based, view, optimal, edits, names }, decided);
     await this.decisions.append(tx, entries);
     return entries.map((e) => e.entry_id);
   }
 
   /** The names as they are now; the windows of the plan's own inputs, or today's for a plan without them. */
   private async names(tx: Prisma.TransactionClient, { inputs }: BasedPlan): Promise<SnapshotNames> {
-    const fuels = new Map(
-      (await this.reference.fuelTypes(tx)).map((f) => [f.fuel_type_id, f.name]),
-    );
+    const fuel = fuelNamer(await this.reference.fuelTypes(tx));
     const warehouses = new Map(
       (await this.reference.warehouses({}, tx)).map((w) => [w.warehouse_id, w.name]),
     );
@@ -324,7 +257,7 @@ export class DecisionService {
         close: timeOf(s.windowCloseMin),
       });
     return {
-      fuel: (id) => fuels.get(id) ?? id,
+      fuel,
       warehouse: (id) => warehouses.get(id) ?? id,
       window: (id) => windows.get(id)!,
     };

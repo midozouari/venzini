@@ -3,6 +3,7 @@ import { displayDay, TEMPLATE_CATALOG_VERSION } from '@venzini/contracts';
 import { Clock } from '../core/clock/clock';
 import { VenziniError } from '../core/errors/venzini-error';
 import { ALG05_VERSION } from '../cost/engine/cost-calculator';
+import { fuelNamer } from '../data/fuel-names';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
 import {
   dayRefusal,
@@ -204,8 +205,8 @@ export class PlanMaker {
     left: readonly Omit<FixedRefusal, 'fuel'>[],
   ): void {
     if (left.length === 0) return;
-    const names = new Map(inputs.fuels.map((f) => [f.fuel_type_id, f.name]));
-    const named = left.map((l) => ({ ...l, fuel: names.get(l.fuelTypeId) ?? l.fuelTypeId }));
+    const nameOf = fuelNamer(inputs.fuels);
+    const named = left.map((l) => ({ ...l, fuel: nameOf(l.fuelTypeId) }));
     throw this.noPlan(fixedRefusalText(named), purpose);
   }
 
@@ -236,7 +237,7 @@ export class PlanMaker {
     { unserved }: RoutingResult,
     purpose: PlanPurpose,
   ): void {
-    const names = new Map(inputs.fuels.map((f) => [f.fuel_type_id, f.name]));
+    const nameOf = fuelNamer(inputs.fuels);
     const fixed = new Map(
       problem.stations.flatMap((s) =>
         s.fuels.map((f) => [tankKey(s.stationId, f.fuelTypeId), f.fixedL ?? 0] as const),
@@ -248,7 +249,7 @@ export class PlanMaker {
       unserved.flatMap(({ stationId, fuelTypeId, reason }) => {
         const litres = fixed.get(tankKey(stationId, fuelTypeId))!;
         if (litres === 0) return [];
-        const text = unservedReason(reason, names.get(fuelTypeId) ?? fuelTypeId);
+        const text = unservedReason(reason, nameOf(fuelTypeId));
         return [{ stationId, fuelTypeId, litres, reason: text }];
       }),
     );
