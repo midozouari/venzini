@@ -1,6 +1,6 @@
 {
   "name": "@venzini/sample-data",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Deterministic sample-data generator (seed 42): the MVP fixtures (SDD 7.2) and the v1 data set for the database seed",
   "type": "module",

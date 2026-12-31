@@ -1,6 +1,6 @@
 {
   "name": "@venzini/demo-video",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Automated MVP demo video: edge-tts voice-over, Playwright screen capture, ffmpeg assembly (docs/demo-script.md)",
   "type": "module",
