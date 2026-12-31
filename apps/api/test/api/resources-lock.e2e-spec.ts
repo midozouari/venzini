@@ -138,7 +138,7 @@ describe('concurrency: the per-day advisory lock (SDD 5.10.3)', () => {
     }
 
     expect(results.map((r) => r.status)).toEqual([200, 200]);
-    expect(results.map((r) => r.body.version_no).sort()).toEqual([4, 5]);
+    expect(results.map((r) => r.body.version_no).sort((a, b) => a - b)).toEqual([4, 5]);
     const after = await versions(DAY);
     expect(after.map((v) => v.version_no)).toEqual([...before.map((v) => v.version_no), 4, 5]);
 

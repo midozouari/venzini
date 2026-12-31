@@ -16,7 +16,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { FixedClock } from '../../src/testing/fixed-clock';
 import { useApiSuite } from '../support/api-suite';
-import { DEMO_PASSWORD } from '../support/route-cases';
+import { DEMO_PASSWORD } from '../support/accounts';
 
 describe.each([
   ['Phase 4', PHASE_4_CASES],

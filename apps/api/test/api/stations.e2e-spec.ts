@@ -13,7 +13,7 @@
 //   serving warehouse is recomputed (BR-17), two changes at once are serialised, and OBS-L4 has
 //   before/after.
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { formatMessage, haversineKm } from '@venzini/contracts';
+import { compareText, formatMessage, haversineKm } from '@venzini/contracts';
 import { Client } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,9 +21,9 @@ import { seed } from '../../prisma/seed-core';
 import { StationRepository } from '../../src/admin/station.repository';
 import { DistanceMatrixService } from '../../src/data/distance-matrix.service';
 import { NEW_ROAD_WINDING } from '../../src/data/engine/road-network';
+import { DEMO_PASSWORD } from '../support/accounts';
 import { createTestApp, resetRateLimits, TestSchema } from '../support/test-app';
 
-const DEMO_PASSWORD = 'test-demo-password';
 const STATIONS = '/api/v1/stations';
 const CSRF = { 'X-Requested-With': 'venzini' };
 
@@ -210,7 +210,7 @@ describe('GET /stations: list, status filter and paging', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ page: 1, page_size: 50 });
     const ids = (res.body.items as { station_id: string }[]).map((s) => s.station_id);
-    expect(ids).toEqual([...ids].sort());
+    expect(ids).toEqual([...ids].sort(compareText));
     expect(res.body.items[0]).toMatchObject({
       station_id: 'ST001',
       name: 'Ariana Centre',

@@ -4,7 +4,7 @@
 import { CSRF_HEADER, CSRF_VALUE, formatMessage, PlanView } from '@venzini/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { PlanQueue } from '../../src/routing/plan-queue';
-import { DEMO_PASSWORD } from '../support/route-cases';
+import { DEMO_PASSWORD } from '../support/accounts';
 import { dayLockWaiters, holdDayLock, until } from '../support/day-lock';
 import { DAY, usePlanSuite } from '../support/plan-suite';
 

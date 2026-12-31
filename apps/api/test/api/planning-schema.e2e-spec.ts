@@ -1,8 +1,9 @@
 // P2-T3 planning tables (SDD 5.5.3 TBL-17 to TBL-24; SDD 5.5.4, 5.5.5) in a real PostgreSQL
 // (venzini_test, own schema, created from the migrations). Connected as the runtime role venzini_app, as
 // the API is: forecasts, plans, routes, stops, quantities, risks, edits and the decision log.
-import { Client, type DatabaseError } from 'pg';
+import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { refusalsOf } from '../support/database-refusals';
 import { TestSchema } from '../support/test-app';
 
 const PLANNING_TABLES = [
@@ -33,27 +34,7 @@ describe('planning tables (P2-T3, SDD 5.5)', () => {
   let db: Client;
   let resourceVersion: string;
 
-  /** Runs SQL and returns the PostgreSQL error it raised (fails the test if it raised none). */
-  async function rejection(sql: string, params: unknown[] = []): Promise<DatabaseError> {
-    try {
-      await db.query(sql, params);
-    } catch (error) {
-      return error as DatabaseError;
-    }
-    throw new Error(`Expected the database to refuse: ${sql}`);
-  }
-
-  /** Runs statements in one transaction and returns the error raised at COMMIT (deferred checks). */
-  async function commitRejection(statements: string[]): Promise<DatabaseError> {
-    await db.query('BEGIN');
-    try {
-      for (const sql of statements) await db.query(sql);
-    } catch (error) {
-      await db.query('ROLLBACK');
-      throw error;
-    }
-    return rejection('COMMIT');
-  }
+  const { rejection, commitRejection } = refusalsOf(() => db);
 
   /** Returns the single value of the first row. */
   async function value<T>(sql: string, params: unknown[] = []): Promise<T> {

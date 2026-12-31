@@ -6,13 +6,10 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CSRF_HEADER, CSRF_VALUE, type PlanView } from '@venzini/contracts';
 import type { Client } from 'pg';
 import request from 'supertest';
+import { ACCOUNTS, cookieIn, DEMO_PASSWORD } from './accounts';
 import { planCalls } from './plan-calls';
 import type { ScannedRoute } from './route-scan';
 
-/** The demo password of the seeded accounts in the API tests. */
-export const DEMO_PASSWORD = 'test-demo-password';
-
-export const ACCOUNTS = { manager: 'sara.m', dispatcher: 'karim.b', admin: 'nadia.a' } as const;
 export type Caller = 'none' | keyof typeof ACCOUNTS;
 export const CALLERS: readonly Caller[] = ['none', 'manager', 'dispatcher', 'admin'];
 
@@ -170,7 +167,7 @@ export async function editablePlan(
 }
 
 /** The route's path with its `:params` filled in. */
-export function pathOf(route: ScannedRoute, params: Record<string, string> = {}): string {
+function pathOf(route: ScannedRoute, params: Record<string, string> = {}): string {
   return route.path.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name] ?? ''));
 }
 
@@ -200,5 +197,5 @@ export async function cookieOf(
     .set(CSRF_HEADER, CSRF_VALUE)
     .send({ login: ACCOUNTS[caller], password: DEMO_PASSWORD });
   if (res.status !== 200) throw new Error(`login ${caller}: ${res.status}`);
-  return (res.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
+  return cookieIn(res);
 }

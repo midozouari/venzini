@@ -2,8 +2,9 @@
 // the migrations). Connected as the runtime role venzini_app, as the API is: checks that the tables exist,
 // that valid rows are accepted, that the database itself refuses invalid ones, and that venzini_app
 // cannot change the schema.
-import { Client, type DatabaseError } from 'pg';
+import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { refusalsOf } from '../support/database-refusals';
 import { TestSchema } from '../support/test-app';
 
 const NETWORK_TABLES = [
@@ -24,27 +25,7 @@ describe('network tables (P2-T1, SDD 5.5)', () => {
   const schema = new TestSchema();
   let db: Client;
 
-  /** Runs SQL and returns the PostgreSQL error it raised (fails the test if it raised none). */
-  async function rejection(sql: string, params: unknown[] = []): Promise<DatabaseError> {
-    try {
-      await db.query(sql, params);
-    } catch (error) {
-      return error as DatabaseError;
-    }
-    throw new Error(`Expected the database to refuse: ${sql}`);
-  }
-
-  /** Runs statements in one transaction and returns the error raised at COMMIT (deferred checks). */
-  async function commitRejection(statements: string[]): Promise<DatabaseError> {
-    await db.query('BEGIN');
-    try {
-      for (const sql of statements) await db.query(sql);
-    } catch (error) {
-      await db.query('ROLLBACK');
-      throw error;
-    }
-    return rejection('COMMIT');
-  }
+  const { rejection, commitRejection } = refusalsOf(() => db);
 
   beforeAll(async () => {
     await schema.create();

@@ -8,9 +8,9 @@ import { formatMessage } from '@venzini/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seed } from '../../prisma/seed-core';
+import { DEMO_PASSWORD } from '../support/accounts';
 import { createTestApp, resetRateLimits, TestSchema } from '../support/test-app';
 
-const DEMO_PASSWORD = 'test-demo-password';
 const CSRF = { 'X-Requested-With': 'venzini' };
 const ECHO = '/api/v1/test-only/echo';
 

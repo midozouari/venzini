@@ -8,18 +8,24 @@
 // Response contracts (backlog item from P3-T8): every success body parses against its route's
 // @ZodResponse schema, made strict at every level, so no field beyond the contract can leak.
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { type Access, ENDPOINT_ACCESS, type EndpointId, formatMessage } from '@venzini/contracts';
+import {
+  type Access,
+  compareText,
+  ENDPOINT_ACCESS,
+  type EndpointId,
+  formatMessage,
+} from '@venzini/contracts';
 import { Client } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { seed } from '../../prisma/seed-core';
 import { deepStrict } from '@venzini/sample-data/parity';
+import { DEMO_PASSWORD } from '../support/accounts';
 import {
   CALLERS,
   type Caller,
   type CaseContext,
   cookieOf,
-  DEMO_PASSWORD,
   editablePlan,
   ROUTE_CASES,
   send,
@@ -68,7 +74,9 @@ function expectedStatus(access: Access, caller: Caller, success: number): number
 
 describe('TC-SEC-01: the case table covers exactly the registered routes', () => {
   it('every scanned route has a case, and every case a route', () => {
-    expect([...routes.keys()].sort()).toEqual(Object.keys(ROUTE_CASES).sort());
+    expect([...routes.keys()].sort(compareText)).toEqual(
+      Object.keys(ROUTE_CASES).sort(compareText),
+    );
   });
 
   it('every route has an endpoint ID from ENDPOINT_ACCESS', () => {

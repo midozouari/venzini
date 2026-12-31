@@ -12,7 +12,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { ResourceRepository } from '../../src/resources/resource.repository';
 import { FixedClock } from '../../src/testing/fixed-clock';
-import { ACCOUNTS } from '../support/route-cases';
+import { ACCOUNTS } from '../support/accounts';
 import { useApiSuite, type Role } from '../support/api-suite';
 
 const RESOURCES = '/api/v1/resources';

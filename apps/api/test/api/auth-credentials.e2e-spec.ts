@@ -2,6 +2,7 @@
 // anywhere in the database after the seed (TC-SEC-02, NFR-06), and AuthService.verifyCredentials through
 // the real Nest module and PostgreSQL: recorded attempts, the lock stored on the account (NFR-21), the
 // seeded lock of rania.m, the inactive omar.b, and logins matched ignoring case but never as a pattern.
+import { compareText } from '@venzini/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,9 +11,9 @@ import { AuthService } from '../../src/auth/auth.service';
 import { PasswordHasher } from '../../src/auth/password-hasher';
 import { VenziniError } from '../../src/core/errors/venzini-error';
 import { FixedClock } from '../../src/testing/fixed-clock';
+import { DEMO_PASSWORD } from '../support/accounts';
 import { createTestApp, TestSchema } from '../support/test-app';
 
-const DEMO_PASSWORD = 'test-demo-password';
 /** The sample data's demo clock (DEMO_NOW): 02 Nov 2026 08:00 Tunis time. */
 const DEMO_NOW = '2026-11-02T07:00:00Z';
 
@@ -104,7 +105,7 @@ describe('TC-SEC-03 verifyCredentials and the lockout on PostgreSQL', () => {
     const before = (await attemptsOf('sara.m')).length;
     const user = await auth.verifyCredentials('sara.m', DEMO_PASSWORD, '192.0.2.99');
     expect(user.role).toBe('manager');
-    expect(Object.keys(user).sort()).toEqual(['fullName', 'id', 'role']);
+    expect(Object.keys(user).sort(compareText)).toEqual(['fullName', 'id', 'role']);
     const rows = await attemptsOf('sara.m');
     expect(rows).toHaveLength(before + 1);
     expect(rows.at(-1)).toEqual({ user_id: user.id, success: true });

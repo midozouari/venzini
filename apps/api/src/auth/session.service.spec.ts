@@ -1,5 +1,6 @@
 // P3-T3 SessionService and AuthService.login (SDD 6.1.2, ADR-06, API-01): the session row, the JWT
 // claims and lifetime (gray box), and the API-01 body for each role (equivalence partitioning).
+import { compareText } from '@venzini/contracts';
 import { decodeProtectedHeader, jwtVerify } from 'jose';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../core/config/config.schema';
@@ -92,7 +93,7 @@ describe('SessionService.start (gray box)', () => {
     const started = await service.start(SARA);
     expect(decodeProtectedHeader(started.token)).toEqual({ alg: 'HS256', typ: 'JWT' });
     const claims = await claimsOf(started.token);
-    expect(Object.keys(claims).sort()).toEqual(['exp', 'iat', 'role', 'sid', 'sub']);
+    expect(Object.keys(claims).sort(compareText)).toEqual(['exp', 'iat', 'role', 'sid', 'sub']);
     expect(claims).toMatchObject({ sub: SARA.id, role: 'manager', sid: started.sessionId });
     expect(started.token).not.toContain('Sara');
   });

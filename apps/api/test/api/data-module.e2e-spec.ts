@@ -4,12 +4,13 @@
 // ALG-09 rebuild compared with the seeded distance_entry rows.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
+  compareText,
   type DistanceProvider,
   type EventsProvider,
   Reference,
   Station,
-  type WeatherProvider,
   WeatherDay,
+  type WeatherProvider,
 } from '@venzini/contracts';
 import { buildDataset, type Dataset } from '@venzini/sample-data/dataset';
 import { Client } from 'pg';
@@ -53,7 +54,9 @@ async function storedDistances(): Promise<string[]> {
   return rows.map((r) => `${r.f}>${r.t}:${Number(r.km)}:${r.minutes}`);
 }
 const seededDistances = () =>
-  data.distance_entry.map((r) => `${r.from_point_id}>${r.to_point_id}:${r.km}:${r.minutes}`).sort();
+  data.distance_entry
+    .map((r) => `${r.from_point_id}>${r.to_point_id}:${r.km}:${r.minutes}`)
+    .sort(compareText);
 
 beforeAll(async () => {
   await schema.create();
@@ -80,7 +83,9 @@ afterAll(async () => {
 describe('ReferenceDataRepository: network', () => {
   it('reads the 20 stations with their tanks, matching the Station contract', async () => {
     const stations = await repo.stations();
-    expect(stations.map((s) => s.station_id)).toEqual(data.station.map((s) => s.station_id).sort());
+    expect(stations.map((s) => s.station_id)).toEqual(
+      data.station.map((s) => s.station_id).sort(compareText),
+    );
     for (const s of stations) expect(Station.parse(s)).toEqual(s);
     const st014 = stations.find((s) => s.station_id === 'ST014')!;
     expect(st014.tanks.map((t) => t.fuel_type_id)).toEqual(['P95', 'DIESEL']);
@@ -110,7 +115,7 @@ describe('ReferenceDataRepository: network', () => {
       expect(typeof t.consumption_l_per_km).toBe('number');
     }
     expect((await repo.drivers()).map((d) => d.driver_id)).toEqual(
-      data.driver.map((d) => d.driver_id).sort(),
+      data.driver.map((d) => d.driver_id).sort(compareText),
     );
   });
 
@@ -237,7 +242,7 @@ describe('IF-WEATHER and IF-EVENTS (simulated adapters)', () => {
         .map((r) => r.factor_date),
     );
     const sales = data.sales_history.map((r) => r.sale_date);
-    const gap = [...new Set(sales)].sort().find((d) => !stored.has(d))!;
+    const gap = [...new Set(sales)].sort(compareText).find((d) => !stored.has(d))!;
     expect(gap).toBeDefined();
     expect(await weather.daily('Tunis South', gap, gap)).toEqual([
       { date: gap, available: false, code: 'ERR-AI-02', input: 'weather' },
@@ -273,7 +278,7 @@ describe('IF-DIST and ALG-09 (distance matrix)', () => {
     expect(m.points).toHaveLength(23);
     expect(m.pairs).toHaveLength(506);
     expect(m.missing).toEqual([]);
-    expect(m.pairs.map((p) => `${p.from}>${p.to}:${p.km}:${p.minutes}`).sort()).toEqual(
+    expect(m.pairs.map((p) => `${p.from}>${p.to}:${p.km}:${p.minutes}`).sort(compareText)).toEqual(
       seededDistances(),
     );
   });

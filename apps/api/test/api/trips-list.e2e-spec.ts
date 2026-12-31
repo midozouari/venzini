@@ -9,7 +9,7 @@
 import { TripList } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
 import { FixedClock } from '../../src/testing/fixed-clock';
-import { ACCOUNTS } from '../support/route-cases';
+import { ACCOUNTS } from '../support/accounts';
 import { useApiSuite, type Role } from '../support/api-suite';
 
 const TRIPS = '/api/v1/trips';

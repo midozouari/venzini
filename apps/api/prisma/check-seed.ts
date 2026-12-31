@@ -7,7 +7,7 @@ import { loadRootEnv } from './seed';
 import type { TableName } from './seed-core';
 
 /** Table → expected and actual row counts; only the tables that differ. */
-export async function seedDifferences(
+async function seedDifferences(
   connectionString: string,
 ): Promise<Record<string, { expected: number; actual: number }>> {
   const { dataset } = buildDataset();

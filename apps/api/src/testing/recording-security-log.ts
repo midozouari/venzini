@@ -7,7 +7,7 @@ import {
 } from '../core/security/security-log';
 
 /** One security event as written (after the field filter). */
-export interface RecordedEvent {
+interface RecordedEvent {
   level: SecurityLevel;
   event: SecurityEvent;
   fields: Record<string, unknown>;

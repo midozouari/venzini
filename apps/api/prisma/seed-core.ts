@@ -1,6 +1,6 @@
 // Database seed (SDD 5.11.3, FR-74; P2-T6): loads the v1 sample data set of @venzini/sample-data into
 // an empty database, in one transaction, as the owner role venzini_owner. Used by prisma/seed.ts
-// (pnpm seed, the Docker migrate service), scripts/db-reset.ts and the API tests.
+// (pnpm seed, the Docker migrate service), prisma/db-reset.ts and the API tests.
 //
 // - Role: venzini_owner (MIGRATE_DATABASE_URL), like the migrations: only it may move the ID sequences
 //   (setval), and the runtime role venzini_app stays minimal. The P2-T4 triggers still apply to it.
@@ -23,7 +23,7 @@ const BATCH_SIZE = 5_000;
 
 export type TableName = keyof Dataset;
 
-export interface SeedOptions {
+interface SeedOptions {
   /** Owner connection (MIGRATE_DATABASE_URL), possibly bound to a schema (tests). */
   connectionString: string;
   /** Password of every sample account; hashed, never stored or printed. */
@@ -49,7 +49,7 @@ export type SeedResult =
 export class SeedRefusedError extends Error {}
 
 /** Refuses a missing, short or placeholder DEMO_PASSWORD (SRS DE-01: at least 10 characters). */
-export function checkDemoPassword(password: string | undefined): string {
+function checkDemoPassword(password: string | undefined): string {
   if (!password) throw new SeedRefusedError('DEMO_PASSWORD is not set (see .env.example).');
   if (password.length < 10)
     throw new SeedRefusedError('DEMO_PASSWORD must have at least 10 characters.');

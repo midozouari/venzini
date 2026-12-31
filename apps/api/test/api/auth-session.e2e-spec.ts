@@ -14,9 +14,9 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seed } from '../../prisma/seed-core';
 import { FixedClock } from '../../src/testing/fixed-clock';
+import { DEMO_PASSWORD } from '../support/accounts';
 import { createTestApp, resetRateLimits, TEST_JWT_SECRET, TestSchema } from '../support/test-app';
 
-const DEMO_PASSWORD = 'test-demo-password';
 /** The sample data's demo clock (DEMO_NOW): 02 Nov 2026 08:00 Tunis time. */
 const DEMO_NOW = '2026-11-02T07:00:00Z';
 const ME = '/api/v1/me';

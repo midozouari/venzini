@@ -29,8 +29,6 @@ export function station(id: string, levels: Record<string, number | null>): Stat
   };
 }
 
-const rows = (o: Record<string, boolean>) => Object.entries(o);
-
 export function version(o: {
   tankers: Record<string, boolean>;
   drivers: Record<string, boolean>;
@@ -42,8 +40,8 @@ export function version(o: {
     locked: false,
     saved_by: { id: 'u1', full_name: 'Test Dispatcher' },
     saved_at: '2026-11-02T07:00:00.000Z',
-    tankers: rows(o.tankers).map(([tanker_id, available]) => ({ tanker_id, available })),
-    drivers: rows(o.drivers).map(([driver_id, available]) => ({ driver_id, available })),
+    tankers: Object.entries(o.tankers).map(([tanker_id, available]) => ({ tanker_id, available })),
+    drivers: Object.entries(o.drivers).map(([driver_id, available]) => ({ driver_id, available })),
     stock: ['P95', 'DIESEL'].map((fuel_type_id, i) => ({
       warehouse_id: 'W1',
       fuel_type_id,

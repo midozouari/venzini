@@ -19,7 +19,7 @@ import { errorMetrics, type SampleData } from '../backtest/forecast-backtest';
 export const GATES = { mapeMax: 15, absBiasMax: 5, coverageMin: 75 } as const;
 
 /** The held-back period: 4 weekly forecasts, the last one ending on the latest sales day (SDD 8.2). */
-export const WEEKS = HOLDOUT_DAYS / 7;
+const WEEKS = HOLDOUT_DAYS / 7;
 
 /** The reference dates of the 4 weekly forecasts, oldest first: 05, 12, 19 and 26 Oct 2026. */
 export const REFERENCE_DATES: readonly string[] = Array.from({ length: WEEKS }, (_, i) =>
@@ -67,7 +67,7 @@ export const withoutWeather = (input: ForecastInput): ForecastInput => ({
   })),
 });
 
-export interface EvalOptions {
+interface EvalOptions {
   /** Change the input before forecasting (the no-weather report). */
   adapt?: (input: ForecastInput) => ForecastInput;
 }
@@ -184,7 +184,7 @@ function seeded(seed: number): () => number {
 }
 
 /** TC-AI-01b: the fixed seed of the removed sales days. */
-export const THINNING_SEED = 42;
+const THINNING_SEED = 42;
 
 /**
  * The sample data with 10% of every series' sales records up to `ref` removed (rounded), chosen with

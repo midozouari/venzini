@@ -5,15 +5,15 @@
 //   only the fields selectors need leave the API;
 // - contract: the body parses against the strict contracts schema and is documented in Swagger.
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { formatMessage, Reference, WarehousePoint } from '@venzini/contracts';
+import { compareText, formatMessage, Reference, WarehousePoint } from '@venzini/contracts';
 import { buildDataset } from '@venzini/sample-data/dataset';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { seed } from '../../prisma/seed-core';
+import { DEMO_PASSWORD } from '../support/accounts';
 import { createTestApp, resetRateLimits, TestSchema } from '../support/test-app';
 
-const DEMO_PASSWORD = 'test-demo-password';
 const REFERENCE = '/api/v1/reference';
 const CSRF = { 'X-Requested-With': 'venzini' };
 
@@ -137,7 +137,7 @@ describe('Gray box: the seeded values, in a stable order', () => {
       'WH-RIV',
       'WH-SUD',
     ]);
-    expect(body.regions).toEqual([...new Set(data.station.map((s) => s.region))].sort());
+    expect(body.regions).toEqual([...new Set(data.station.map((s) => s.region))].sort(compareText));
     expect(body.regions).toEqual(['Tunis Centre', 'Tunis North', 'Tunis South']);
   });
 
@@ -163,7 +163,7 @@ describe('Gray box: the seeded values, in a stable order', () => {
     expect(off.body.status).toBe('inactive');
     const { body } = await reference();
     expect(body.regions).toContain('Zaghouan');
-    expect(body.regions).toEqual([...body.regions].sort());
+    expect(body.regions).toEqual([...body.regions].sort(compareText));
   });
 });
 

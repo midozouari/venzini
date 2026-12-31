@@ -19,7 +19,7 @@ import { FixedClock } from '../../src/testing/fixed-clock';
 import { SM03_DEP, SM03_REQUESTS, SM03_RET, SM03_TABLE } from '../../src/testing/sm-03';
 import { DRAFT_ROUTE_ID, insertDraftPlan } from '../support/draft-plan';
 import { dayLockWaiters, holdDayLock, until } from '../support/day-lock';
-import { ACCOUNTS } from '../support/route-cases';
+import { ACCOUNTS } from '../support/accounts';
 import { useApiSuite, type Role } from '../support/api-suite';
 
 const TRIPS = '/api/v1/trips';
@@ -510,7 +510,7 @@ describe("the same-trip race: the trip's row lock (FOR UPDATE)", () => {
       await holder.end();
     }
 
-    const statuses = results.map((r) => r.status).sort();
+    const statuses = results.map((r) => r.status).sort((a, b) => a - b);
     expect(statuses, JSON.stringify(results.map((r) => r.body))).toEqual([200, 409]);
     const trip = await stored(id);
     if (results[0]!.status === 200)

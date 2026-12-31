@@ -13,7 +13,7 @@ import { compareKeys, type Keys, rateOf } from './result-objective';
 
 export const SMALL_INSTANCES = 10;
 
-export type SmallKind = 'plain' | 'tight windows' | 'second trip';
+type SmallKind = 'plain' | 'tight windows' | 'second trip';
 export const kindOf = (i: number): SmallKind =>
   (['plain', 'tight windows', 'second trip'] as const)[i % 3]!;
 

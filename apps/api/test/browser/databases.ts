@@ -6,14 +6,13 @@ import { Client } from 'pg';
 import { buildDataset, type Scenario } from '@venzini/sample-data/dataset';
 import { seed } from '../../prisma/seed-core';
 import { testDatabaseUrls, withDatabase } from '../support/test-env';
+import { DEMO_PASSWORD } from '../support/accounts';
 import { migrate } from '../support/test-schema';
 
 const PREFIX = 'venzini_e2e_';
-/** The password of every sample account here; e2e/real/fixtures.ts types it. */
-const DEMO_PASSWORD = 'test-demo-password';
 
 const urls = testDatabaseUrls();
-export const ownerUrl = (database: string) => withDatabase(urls.owner, database);
+const ownerUrl = (database: string) => withDatabase(urls.owner, database);
 export const appUrl = (database: string) => withDatabase(urls.app, database);
 const readyMade = (scenario: Scenario) =>
   `${PREFIX}ready_${scenario.toLowerCase().replaceAll('-', '_')}`;
