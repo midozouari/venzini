@@ -1,8 +1,8 @@
 // API-17, API-18 · Decision history, read-only for all roles (SDD 5.6.5, FR-73, NFR-14).
 // There is no handler that changes or deletes an entry.
-import { DecisionQuery, type DecisionListItem } from '@venzini/contracts';
+import { DecisionQuery, type DecisionEntry, type DecisionListItem } from '@venzini/contracts';
 import { http } from 'msw';
-import { api, fail, json, readQuery, route } from '../http';
+import { api, fail, json, page, readQuery, route } from '../http';
 import { store } from '../store';
 
 /** The names of today, beside those of the entry: the search finds both, as the API does. */
@@ -10,6 +10,21 @@ const namesToday = (stationId: string | null, managerId: string) => [
   store.state.stations.find((s) => s.station_id === stationId)?.name ?? '',
   store.state.users.find((u) => u.id === managerId)?.full_name ?? '',
 ];
+
+/** What the list shows of an entry. */
+const listItem = (e: DecisionEntry): DecisionListItem => ({
+  entry_id: e.entry_id,
+  decided_at: e.decided_at,
+  manager: e.manager,
+  scope: e.scope,
+  decision: e.decision,
+  station_id: e.station_id,
+  plan_label: e.plan_label,
+  cost_diff_usd: e.cost_diff_usd,
+  cost_diff_pct: e.cost_diff_pct,
+  risk_count: e.risk_count,
+  max_severity: e.max_severity,
+});
 
 const TUNIS_OFFSET_MS = 60 * 60_000;
 const localDate = (iso: string) =>
@@ -54,22 +69,7 @@ export const decisionHandlers = [
             a.entry_id.localeCompare(b.entry_id),
         );
 
-      const items: DecisionListItem[] = entries
-        .slice((q.page - 1) * q.page_size, q.page * q.page_size)
-        .map((e) => ({
-          entry_id: e.entry_id,
-          decided_at: e.decided_at,
-          manager: e.manager,
-          scope: e.scope,
-          decision: e.decision,
-          station_id: e.station_id,
-          plan_label: e.plan_label,
-          cost_diff_usd: e.cost_diff_usd,
-          cost_diff_pct: e.cost_diff_pct,
-          risk_count: e.risk_count,
-          max_severity: e.max_severity,
-        }));
-      return json({ items, page: q.page, page_size: q.page_size, total: entries.length });
+      return json(page(entries.map(listItem), q));
     }),
   ),
 

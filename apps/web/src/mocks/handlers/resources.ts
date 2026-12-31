@@ -1,5 +1,6 @@
 // API-06, API-07 resources; API-08, API-P3 trips (SDD 5.6.3, SEQ-07, SEQ-08, SM-03).
 import {
+  displayDay,
   formatMessage,
   LocalDate,
   round1,
@@ -13,9 +14,8 @@ import {
 import { http } from 'msw';
 import { nowIso, nowMs } from '../clock';
 import { fixtures, history } from '../fixtures';
-import { api, fail, json, readBody, readQuery, route } from '../http';
+import { api, fail, invalid, json, page, readBody, readQuery, route } from '../http';
 import { clone, store } from '../store';
-import { displayDay } from './util';
 
 /** A departed trip of an earlier day that has not returned blocks nothing but raises WARN-RES-01 (FR-07). */
 function openTrip(tankerId: string, day: string): Trip | undefined {
@@ -54,10 +54,6 @@ function emptyDay(day: string): Resources {
 
 const ONCE = 'must appear only once';
 
-function rowError(field: string, rule: string, path: string) {
-  return fail('ERR-VAL-02', { field, rule }, { field: path });
-}
-
 /** True when the key was already seen (a row given twice); remembers it otherwise. */
 function repeated(seen: Set<string>, key: string): boolean {
   if (seen.has(key)) return true;
@@ -68,8 +64,8 @@ function repeated(seen: Set<string>, key: string): boolean {
 /** A stock row of no warehouse x fuel pair: name the warehouse, or else the fuel type. */
 function unknownStock(day: Resources, warehouseId: string, i: number) {
   return day.stock.some((x) => x.warehouse_id === warehouseId)
-    ? rowError('Fuel type ID', 'must be a fuel type', `stock[${i}].fuel_type_id`)
-    : rowError('Warehouse ID', 'must be an active warehouse', `stock[${i}].warehouse_id`);
+    ? invalid('Fuel type ID', 'must be a fuel type', `stock[${i}].fuel_type_id`)
+    : invalid('Warehouse ID', 'must be an active warehouse', `stock[${i}].warehouse_id`);
 }
 
 /**
@@ -90,16 +86,16 @@ function applyRows(next: Resources, data: SaveResourcesRequest) {
   const seen = new Set<string>();
   for (const [i, t] of data.tankers.entries()) {
     const row = next.tankers.find((x) => x.tanker_id === t.tanker_id);
-    if (!row) return rowError('Tanker ID', 'must be an active tanker', `tankers[${i}].tanker_id`);
+    if (!row) return invalid('Tanker ID', 'must be an active tanker', `tankers[${i}].tanker_id`);
     if (repeated(seen, `T|${t.tanker_id}`))
-      return rowError('Tanker ID', ONCE, `tankers[${i}].tanker_id`);
+      return invalid('Tanker ID', ONCE, `tankers[${i}].tanker_id`);
     row.available = t.available;
   }
   for (const [i, d] of data.drivers.entries()) {
     const row = next.drivers.find((x) => x.driver_id === d.driver_id);
-    if (!row) return rowError('Driver ID', 'must be an active driver', `drivers[${i}].driver_id`);
+    if (!row) return invalid('Driver ID', 'must be an active driver', `drivers[${i}].driver_id`);
     if (repeated(seen, `D|${d.driver_id}`))
-      return rowError('Driver ID', ONCE, `drivers[${i}].driver_id`);
+      return invalid('Driver ID', ONCE, `drivers[${i}].driver_id`);
     row.available = d.available;
   }
   for (const [i, s] of data.stock.entries()) {
@@ -108,7 +104,7 @@ function applyRows(next: Resources, data: SaveResourcesRequest) {
     );
     if (!row) return unknownStock(next, s.warehouse_id, i);
     if (repeated(seen, `S|${s.warehouse_id}|${s.fuel_type_id}`))
-      return rowError('Warehouse and fuel type', ONCE, `stock[${i}].warehouse_id`);
+      return invalid('Warehouse and fuel type', ONCE, `stock[${i}].warehouse_id`);
     row.stock_l = s.stock_l;
   }
   return null;
@@ -136,7 +132,7 @@ function openTripWarnings(next: Resources, day: string): SaveResourcesResponse['
 /** 400 ERR-VAL-02 on a trip time, naming the field. */
 function timeError(field: 'actual_departure' | 'actual_return', rule: string) {
   const label = field === 'actual_departure' ? 'Actual departure' : 'Actual return';
-  return fail('ERR-VAL-02', { field: label, rule }, { field });
+  return invalid(label, rule, field);
 }
 
 /**
@@ -178,11 +174,7 @@ export const resourceHandlers = [
     api('/resources/:day'),
     route('API-06', ({ params }) => {
       if (!LocalDate.safeParse(params.day).success)
-        return fail(
-          'ERR-VAL-02',
-          { field: 'Day', rule: 'must be a date (YYYY-MM-DD)' },
-          { field: 'day' },
-        );
+        return invalid('Day', 'must be a date (YYYY-MM-DD)', 'day');
       const r = store.state.resources[params.day];
       return r ? json(withOpenTrips(r)) : fail('ERR-API-01'); // UI: "No resources uploaded for this day" (FR-13)
     }),
@@ -193,11 +185,7 @@ export const resourceHandlers = [
     route('API-07', async ({ request, params, user }) => {
       const day = params.day;
       if (!LocalDate.safeParse(day).success)
-        return fail(
-          'ERR-VAL-02',
-          { field: 'Day', rule: 'must be a date (YYYY-MM-DD)' },
-          { field: 'day' },
-        );
+        return invalid('Day', 'must be a date (YYYY-MM-DD)', 'day');
       const body = await readBody(request, SaveResourcesRequest);
       if ('error' in body) return body.error;
       const current = store.state.resources[day];
@@ -240,14 +228,12 @@ export const resourceHandlers = [
       // approved stop (onDecided in plans.ts): the API's rule. Same order and paging as the API.
       const q = readQuery(request, TripsQuery);
       if ('error' in q) return q.error;
-      const { day, page, page_size } = q.data;
       const all = store.state.trips
-        .filter((t) => t.delivery_day === day)
+        .filter((t) => t.delivery_day === q.data.day)
         .sort(
           (a, b) => a.route_id.length - b.route_id.length || a.route_id.localeCompare(b.route_id),
         );
-      const items = all.slice((page - 1) * page_size, page * page_size);
-      return json({ items, page, page_size, total: all.length });
+      return json(page(all, q.data));
     }),
   ),
 
