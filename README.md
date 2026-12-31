@@ -65,7 +65,13 @@ Both use the same fake sample data, all 8 screens (UI-01 to UI-08) and all 11 us
 
    To check, type `pnpm --version`.
 
-On Windows, "a terminal" means **PowerShell** or **Command Prompt** (search for it in the Start menu).
+On Windows, "a terminal" means **PowerShell** (search for it in the Start menu). The commands of this page also work in the terminals of macOS and Linux.
+
+If PowerShell answers "running scripts is disabled on this system" to `npm` or `pnpm`, run this once, then try again. It lets your own account run scripts that are on this computer:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
 
 ### Download and install
 
@@ -85,7 +91,7 @@ Then open **http://localhost:5173** in Chrome, Firefox or Edge, in a window at l
 
 ### Start the real Venzini with one command (Docker)
 
-You need Git and Docker Desktop only. The first time, make your settings file:
+You need Git and Docker Desktop only, and Docker Desktop must be running. The first time, get the project (not again if you already have it) and make your settings file:
 
 ```bash
 git clone https://github.com/midozouari/venzini.git
@@ -130,6 +136,7 @@ The rest is the same: the addresses, the accounts, and `docker compose down` to 
 The first time only: install Docker Desktop and make your settings file (section 7, "First-time setup"), then run:
 
 ```bash
+pnpm install    # downloads the libraries, if not done yet
 pnpm db:up      # starts the database
 pnpm db:reset   # makes the tables and fills them with the sample data (deletes what was in the dev database)
 ```

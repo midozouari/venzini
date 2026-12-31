@@ -9,7 +9,7 @@ Venzini on your own computer: Windows, macOS or Linux. The short version is in t
 | To change its code | Git, Docker Desktop, Node.js 26, pnpm 12 | [B](#b-venzini-for-development) |
 | Only the demo, nothing saved | Git, Node.js 26, pnpm 12 | [C](#c-the-demo) |
 
-Docker Desktop must be **running**, with 4 processors and 4 GB of memory free for Venzini. The first build downloads about 1 GB.
+On Windows, type the commands in **PowerShell**, not in Command Prompt: `cp` does not exist there. In parts A, B and D, Docker Desktop must be **running**, with 4 processors and 4 GB of memory free for Venzini. The first build downloads about 1 GB.
 
 ## A. Venzini in Docker
 
@@ -69,7 +69,7 @@ The password is never part of the command: other programs on the computer could 
 
 ## B. Venzini for development
 
-Make `.env` as in part A. Then, once:
+Get the project and make `.env` as in part A (without starting it). Then, once:
 
 ```bash
 npm install -g pnpm@12
@@ -90,6 +90,8 @@ To start without the demo data, run `pnpm db:migrate` instead of `pnpm db:reset`
 ## C. The demo
 
 ```bash
+git clone https://github.com/midozouari/venzini.git
+cd venzini
 npm install -g pnpm@12
 pnpm install
 pnpm dev:demo
@@ -133,7 +135,9 @@ Both files must be named to start it: with `docker compose up` alone, Docker bui
 | You see | Why | What to do |
 | --- | --- | --- |
 | `Cannot connect to the Docker daemon` | Docker Desktop is not running | Start it and wait until it says "running" |
-| `port is already allocated` | Another program uses 8080 or 8443 | Write other numbers in `WEB_PORT` and `WEB_HTTPS_PORT` in `.env` |
+| `running scripts is disabled on this system` | PowerShell refuses `npm` and `pnpm` on a new Windows | Once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, then try again |
+| `port is already allocated`, with 8080 or 8443 | Another program uses that port | Write other numbers in `WEB_PORT` and `WEB_HTTPS_PORT` in `.env` |
+| `port is already allocated`, with 5433 | The database of another copy of Venzini is running. For development this port cannot be changed | Stop the other copy: `docker compose down` in its folder. Its data is kept |
 | `required variable ... is missing a value` | `.env` is missing, or a line was deleted | Make it again from `.env.example` |
 | The API does not start and speaks of `JWT_SECRET` | It is still the example, or too short | See the table above |
 | The API does not start and speaks of `The forecast model file` | The file of the trained model is missing or was changed | Get the file again: `git checkout -- apps/api/src/forecast/model`, then build again. Or write `FORECAST_ENGINE=formula` in `.env`: Venzini then works without the model |
