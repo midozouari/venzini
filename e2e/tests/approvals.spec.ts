@@ -1,7 +1,7 @@
 // UI-06 Review and approve: UC-07 approve, reject with re-plan, adjust, approve all, reject all,
 // blocked by overload (FR-67 to FR-71, FR-77, FR-80 to FR-82; BR-30).
 import { expect, test, type Page } from '@playwright/test';
-import { expectHeading, login, openPlanner, stubTiles } from './helpers';
+import { expectHeading, login, moveToT02, openPlanner, stubTiles } from './helpers';
 
 async function openApprovals(page: Page) {
   await openPlanner(page);
@@ -92,10 +92,7 @@ test('an overload blocks approval and says how to fix it (FR-77, ERR-PLAN-04)', 
   page,
 }) => {
   await openPlanner(page);
-  await page
-    .getByRole('button', { name: 'Move Westside Terminal (ST012) to another tanker' })
-    .click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Move to T-02' }).click();
+  await moveToT02(page);
   await expect(page.getByRole('alert').filter({ hasText: 'Approval is blocked.' })).toBeVisible();
   await page.getByRole('link', { name: 'Go to approvals' }).click();
 

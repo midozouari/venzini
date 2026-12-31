@@ -16,6 +16,7 @@ import {
   test,
 } from './fixtures';
 import { litres, RISK } from './words';
+import { fillStation } from '../steps';
 
 const active = `SELECT station_id FROM station WHERE status = 'active' ORDER BY 1`;
 
@@ -73,15 +74,7 @@ test('TC-SCAL-01: a station added on the page is on the map, has a forecast and 
   await menu(page, 'Stations').click();
   await page.getByRole('button', { name: 'New station' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Station ID').fill('ST021');
-  await dialog.getByLabel('Name').fill('Test Corner');
-  await dialog.getByLabel('Region').selectOption({ index: 1 });
-  await dialog.getByLabel('Latitude').fill('36.8');
-  await dialog.getByLabel('Longitude').fill('10.1');
-  await dialog.getByLabel('Fuel type').selectOption({ label: 'Diesel' });
-  await dialog.getByLabel('Capacity (L)').fill('20000');
-  await dialog.getByLabel('Safety stock (L)').fill('3000');
-  await dialog.getByLabel('Current level (L)').fill('3500');
+  await fillStation(dialog, 'ST021', '3000', '3500');
   await dialog.getByRole('button', { name: 'Create station' }).click();
   await expect(page.getByRole('status')).toContainText('Station ST021 Test Corner created.');
   await page.reload();

@@ -1,7 +1,8 @@
 // Accessibility (SDD 5.12.6, AC-18): no serious or critical axe-core violation on each screen.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { clientNav, login, openPlanner, stubTiles } from './helpers';
+import { clientNav, login, moveToT02, openLitres, openPlanner, stubTiles } from './helpers';
+import { resourcesTab, twoDaysBack } from '../steps';
 
 async function seriousViolations(page: Page) {
   // Measure the final look: wait until every entry animation (fade, slide) has finished.
@@ -124,12 +125,8 @@ test('resources, the save confirmation, trips and the record dialog (dispatcher)
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Previous day' }).click();
-  await page.getByRole('button', { name: 'Previous day' }).click();
-  await page
-    .getByRole('navigation', { name: 'Resources views' })
-    .getByRole('link', { name: /Trips/ })
-    .click();
+  await twoDaysBack(page);
+  await resourcesTab(page, 'Trips').click();
   await expect(page.getByText('Plan for 01 Nov 2026 decided: 3 trips to record.')).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
   await page.getByRole('button', { name: 'Record departure' }).first().click();
@@ -149,9 +146,7 @@ test('delivery planner, with its move and quantity dialogs', async ({ page }) =>
   expect(await seriousViolations(page)).toEqual([]);
   await page.getByRole('dialog').getByRole('button', { name: 'Back' }).click();
 
-  await page.getByRole('button', { name: /Westside Terminal · ST012/ }).click();
-  await page.getByRole('button', { name: 'Edit quantity of Petrol 95 for ST012' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Petrol 95 for ST012' });
+  const dialog = await openLitres(page);
   await dialog.getByLabel('Litres').fill('7000');
   await expect(dialog.getByRole('alert')).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
@@ -159,10 +154,7 @@ test('delivery planner, with its move and quantity dialogs', async ({ page }) =>
 
 test('planner with an overload, and approvals blocked by it', async ({ page }) => {
   await openPlanner(page);
-  await page
-    .getByRole('button', { name: 'Move Westside Terminal (ST012) to another tanker' })
-    .click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Move to T-02' }).click();
+  await moveToT02(page);
   await expect(page.getByRole('alert').filter({ hasText: 'Approval is blocked.' })).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
   await page.getByRole('link', { name: 'Go to approvals' }).click();

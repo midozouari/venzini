@@ -3,6 +3,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { enter, expect, login, madePlan, menu, still, test } from './fixtures';
+import { twoDaysBack } from '../steps';
 
 async function clean(page: Page) {
   await still(page);
@@ -83,8 +84,7 @@ test('axe: resources, trips and the warehouse forecast', async ({ page }) => {
   await clean(page);
 
   await menu(page, 'Resources').click();
-  await page.getByRole('button', { name: 'Previous day' }).click();
-  await page.getByRole('button', { name: 'Previous day' }).click();
+  await twoDaysBack(page);
   await page.getByRole('link', { name: 'Trips' }).last().click();
   await expect(page.getByRole('region', { name: 'Trips of 01 Nov 2026' })).toBeVisible();
   await clean(page);

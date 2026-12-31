@@ -3,6 +3,7 @@
 import type { Resources, TripList } from '@venzini/contracts';
 import { answerTo, call, DAY, enter, expect, someoneElse, test } from './fixtures';
 import { litres, time } from './words';
+import { saveResources } from '../steps';
 
 test('the resources saved by the dispatcher are read by the manager, who cannot change them', async ({
   page,
@@ -13,8 +14,7 @@ test('the resources saved by the dispatcher are read by the manager, who cannot 
   const stock = page.getByLabel(/^Stock, .*, Diesel, litres$/).first();
   await stock.fill('43210');
   await page.getByRole('switch', { name: 'T-04 available' }).click();
-  await page.getByRole('button', { name: 'Save resources' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Save resources' }).click();
+  await saveResources(page);
   await expect(page.getByText(/^Saved as version/)).toBeVisible();
   await page.reload();
   await expect(stock).toHaveValue('43210');

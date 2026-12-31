@@ -4,6 +4,7 @@
 // of each flow live in the screen specs; the matrix is in e2e/AC-21.md.
 import { expect, test, type Page } from '@playwright/test';
 import { clientNav, expectHeading, login, stubTiles } from './helpers';
+import { resourcesTab, saveResources, twoDaysBack } from '../steps';
 
 test.beforeEach(async ({ page }) => stubTiles(page));
 
@@ -57,10 +58,7 @@ test('operations manager: UC-01, UC-03 to UC-08 and UC-11 end to end', async ({ 
   await menu(page, 'Resources');
   await opens(page, 'Resources');
   await expect(page.getByRole('button', { name: 'Save resources' })).toHaveCount(0);
-  await page
-    .getByRole('navigation', { name: 'Resources views' })
-    .getByRole('link', { name: /Trips/ })
-    .click();
+  await resourcesTab(page, 'Trips').click();
   await opens(page, 'Trips');
 
   // UC-05 generate the plan → UC-06 edit it (scripted "No risk" reorder).
@@ -113,8 +111,7 @@ test('dispatcher: UC-01, UC-02, UC-10 and UC-08 end to end', async ({ page }) =>
 
   // UC-02 upload the day's resources.
   await page.getByRole('switch', { name: 'T-06 available' }).click();
-  await page.getByRole('button', { name: 'Save resources' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Save resources' }).click();
+  await saveResources(page);
   await expect(page.getByText('Saved as version 4.')).toBeVisible();
 
   // Warehouse forecast (D-17).
@@ -123,8 +120,7 @@ test('dispatcher: UC-01, UC-02, UC-10 and UC-08 end to end', async ({ page }) =>
 
   // UC-10 record a trip of the decided day 01 Nov 2026.
   await menu(page, 'Trips');
-  await page.getByRole('button', { name: 'Previous day' }).click();
-  await page.getByRole('button', { name: 'Previous day' }).click();
+  await twoDaysBack(page);
   await opens(page, 'Trips');
   const r09 = page.getByRole('listitem').filter({ hasText: 'R-09 · T-03' });
   await r09.getByRole('button', { name: 'Record departure' }).click();

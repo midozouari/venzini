@@ -1,6 +1,7 @@
 // UI-04 Resources and trips on the real API (UC-02, UC-10): what the dispatcher types is saved once, kept
 // after a reload, and not lost when the API fails.
 import { expect, login, menu, test } from './fixtures';
+import { resourcesTab, saveResources, twoDaysBack } from '../steps';
 
 test('the dispatcher saves tankers, drivers and stock', async ({ page, venzini }) => {
   await login(page, 'karim.b');
@@ -61,8 +62,7 @@ test('a day decided meanwhile: the saved values come back, with the reason', asy
     const res = await route.fetch();
     return route.fulfill({ response: res, json: { ...(await res.json()), locked: true } });
   });
-  await page.getByRole('button', { name: 'Save resources' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Save resources' }).click();
+  await saveResources(page);
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('already decided');
   await page.getByRole('dialog').getByRole('button', { name: 'Keep editing' }).click();
   await expect(page.getByRole('status')).toContainText('already decided');
@@ -74,12 +74,8 @@ test('trips: departure, return and cancellation, with the refusals of the API', 
   page,
 }) => {
   await login(page, 'karim.b');
-  await page.getByRole('button', { name: 'Previous day' }).click();
-  await page.getByRole('button', { name: 'Previous day' }).click();
-  await page
-    .getByRole('navigation', { name: 'Resources views' })
-    .getByRole('link', { name: 'Trips' })
-    .click();
+  await twoDaysBack(page);
+  await resourcesTab(page, 'Trips').click();
   await expect(page.getByRole('region', { name: 'Trips of 01 Nov 2026' })).toBeVisible();
   const dialog = page.getByRole('dialog');
   const planned = page.getByRole('listitem').filter({ hasText: 'Planned' });

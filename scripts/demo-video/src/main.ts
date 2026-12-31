@@ -14,7 +14,7 @@ import { startCapture } from './capture';
 import { Human, sleep } from './human';
 import { overlay } from './overlay';
 import { SCENES } from './scenes';
-import { readScript } from './script';
+import { readScript, type Scene } from './script';
 import { buildApp, startPreview } from './server';
 import { durationOf, findEdgeTts, speak } from './tools';
 
@@ -28,45 +28,55 @@ const TITLE_MS = 3600;
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const out = join(root, 'demo-output');
+const framesDir = join(out, 'frames');
 const args = new Set(process.argv.slice(2));
 const log = (msg: string) => console.log(`[demo] ${msg}`);
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (11)
-async function main() {
+/** The scenes of docs/demo-script.md. The robot's actions must match them. */
+function scenesToFilm(): Scene[] {
   const scenes = readScript(join(root, 'docs', 'demo-script.md'));
-  // The robot's actions must match the script's scenes; a changed script needs scenes.ts updated.
   const mismatch = scenes.find((s) => SCENES[s.n]?.name !== s.name);
   if (mismatch || scenes.length !== Object.keys(SCENES).length)
     throw new Error(
       `docs/demo-script.md and scenes.ts differ${mismatch ? ` at scene ${mismatch.n} "${mismatch.name}"` : ''}: update scenes.ts.`,
     );
+  return scenes;
+}
 
-  // 1. Voice-over.
+interface Clip {
+  file: string;
+  seconds: number;
+}
+
+/** The voice of one scene. A cached clip is reused only if it can be read; anything else is spoken again. */
+async function speakScene(s: Scene, python: string): Promise<Clip> {
+  const hash = createHash('sha1')
+    .update(`${VOICE}|${RATE}|${s.narration}`)
+    .digest('hex')
+    .slice(0, 10);
+  const file = join(out, 'audio', `scene-${String(s.n).padStart(2, '0')}-${hash}.mp3`);
+  let seconds = existsSync(file) ? await durationOf(file).catch(() => 0) : 0;
+  if (seconds <= 0) {
+    log(`voice-over, scene ${s.n}…`);
+    await speak(python, VOICE, RATE, s.narration, file);
+    seconds = await durationOf(file);
+  }
+  return { file, seconds };
+}
+
+async function voiceOver(scenes: Scene[]): Promise<Clip[]> {
   mkdirSync(join(out, 'audio'), { recursive: true });
   const python = await findEdgeTts();
-  const voice: { file: string; seconds: number }[] = [];
-  for (const s of scenes) {
-    const hash = createHash('sha1')
-      .update(`${VOICE}|${RATE}|${s.narration}`)
-      .digest('hex')
-      .slice(0, 10);
-    const file = join(out, 'audio', `scene-${String(s.n).padStart(2, '0')}-${hash}.mp3`);
-    // A cached clip is reused only if it can be read; anything else is spoken again.
-    let seconds = existsSync(file) ? await durationOf(file).catch(() => 0) : 0;
-    if (seconds <= 0) {
-      log(`voice-over, scene ${s.n}…`);
-      await speak(python, VOICE, RATE, s.narration, file);
-      seconds = await durationOf(file);
-    }
-    voice.push({ file, seconds });
-  }
+  const voice: Clip[] = [];
+  for (const s of scenes) voice.push(await speakScene(s, python));
   const spoken = voice.reduce((n, v) => n + v.seconds, 0);
   log(`voice ${VOICE} (${RATE}): ${scenes.length} clips, ${spoken.toFixed(1)} s of narration`);
+  return voice;
+}
 
-  // 2. Recording.
-  if (!args.has('--skip-build')) buildApp(root);
+/** The scenes played in the browser, with the time each one took. */
+async function record(scenes: Scene[], voice: Clip[]) {
   const server = await startPreview(root);
-  const framesDir = join(out, 'frames');
   rmSync(framesDir, { recursive: true, force: true });
   const browser = await chromium.launch();
   const timeline: { n: number; title: string; at: number; narration: number; length: number }[] =
@@ -124,6 +134,18 @@ async function main() {
     await browser.close();
     server.stop();
   }
+  return { frames, t0, t1, timeline };
+}
+
+async function main() {
+  const scenes = scenesToFilm();
+
+  // 1. Voice-over.
+  const voice = await voiceOver(scenes);
+
+  // 2. Recording.
+  if (!args.has('--skip-build')) buildApp(root);
+  const { frames, t0, t1, timeline } = await record(scenes, voice);
 
   // 3. Assembly.
   log(`assembling ${frames.length} frames, ${(t1 - t0).toFixed(1)} s…`);
