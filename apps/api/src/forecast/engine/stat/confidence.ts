@@ -18,7 +18,7 @@ import { toSeries, type Series } from './sales-series';
  * Where cv came from: pooled over the weekdays (corrected Eq. 8), the same weekday (the SDD's Eq. 8),
  * the similar stations, the last 28 days, or neither (`unknownCv`).
  */
-export type CvSource = 'pooled' | 'weekday' | 'similar' | 'recent' | 'unknown';
+type CvSource = 'pooled' | 'weekday' | 'similar' | 'recent' | 'unknown';
 
 export interface Variation {
   cv: number;
@@ -191,7 +191,7 @@ export function dayConfidence(x: DayConfidenceInput, params: ConfidenceParams): 
   return x.similar ? capSimilarStationsConfidence(confidence) : confidence;
 }
 
-export interface Band {
+interface Band {
   low: number;
   high: number;
 }
@@ -223,7 +223,7 @@ export function overallConfidence(daily: readonly number[]): {
   return { overallConfidence: overall, uncertain: isUncertain(overall) };
 }
 
-export interface NotesInput {
+interface NotesInput {
   /** Each day's confidence and missing inputs, day 1 first. */
   daily: readonly { confidence: number; missingInputs: readonly unknown[] }[];
   /** Each day's cv (Eq. 8), day 1 first. */

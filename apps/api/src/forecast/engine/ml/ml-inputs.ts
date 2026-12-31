@@ -30,7 +30,7 @@ export const ML_INPUTS = [
   'special_3',
   'special_4',
 ] as const;
-export type MlInputName = (typeof ML_INPUTS)[number];
+type MlInputName = (typeof ML_INPUTS)[number];
 /** One row for the trees. A missing temperature is NaN. */
 export type MlInputs = Record<MlInputName, number>;
 

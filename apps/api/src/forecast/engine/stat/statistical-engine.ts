@@ -13,6 +13,7 @@ import {
   dayConfidence,
   forecastBand,
   gapDays,
+  gapShare,
   overallConfidence,
   sameWeekdayVariation,
   similarVariation,
@@ -52,8 +53,8 @@ export function withConfidence(
   demand: DemandForecast,
   params: StatParams,
 ): StatisticalForecast {
-  const gaps = gapDays(toSeries(input.sales), input.referenceDate, params.confidence);
-  const g = gaps / params.confidence.gapWindowDays;
+  const own = toSeries(input.sales);
+  const g = gapShare(own, input.referenceDate, params.confidence);
   const similar = demand.baseline === 'similar_stations';
   const variations = dailyVariation(input, demand, params);
   const daily = demand.daily.map((d, i): ForecastDayResult => {
@@ -85,7 +86,7 @@ export function withConfidence(
         {
           daily,
           cvs: daily.map((_, i) => variations[i]?.cv ?? params.confidence.unknownCv),
-          gapDays: gaps,
+          gapDays: gapDays(own, input.referenceDate, params.confidence),
           similar,
         },
         params.confidence,

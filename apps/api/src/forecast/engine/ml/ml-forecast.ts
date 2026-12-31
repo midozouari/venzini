@@ -40,7 +40,7 @@ export function mlFacts(input: ForecastInput, country: CountrySettings): MlFacts
 }
 
 /** One target day, ready for the trees. */
-export interface MlDay {
+interface MlDay {
   date: string;
   inputs: MlInputs;
   /** Equation 4 for this day: 1 without event. */

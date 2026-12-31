@@ -1,6 +1,7 @@
 // The constants of the statistical forecast fc-stat-1.0.0 (ALG-01 and ALG-02, SDD 5.9.1 and 5.9.2). They are
-// part of the model:
-// changing any value means a new model version (AI-18); fc-stat.params.spec.ts pins them to the version.
+// part of the model: changing any value means a new model version (AI-18); fc-stat.params.spec.ts pins them to
+// the version. The values "measured only" are the SDD's variants, which the backtest compares: they stay here
+// because each is one branch in the middle of an equation.
 // The equation values come from the author's Word source of the final SDD, because the final SDD PDF
 // shows the equations as blank space (docs/sdd-deviations.md, P5-T2).
 

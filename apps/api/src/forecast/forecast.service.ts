@@ -36,7 +36,7 @@ import { type ForecastKey, ForecastRepository, type StoredForecast } from './for
 import { FORECAST_ENGINE } from './forecast.tokens';
 
 /** ref_date may go back 364 days from the latest sales date: one year of reference dates (P5-T4). */
-export const REF_DATE_MAX_DAYS_BACK = 364;
+const REF_DATE_MAX_DAYS_BACK = 364;
 
 /**
  * A tank's 7 forecast values in litres (day 1 first) with what a plan notes about them, or forecastL null

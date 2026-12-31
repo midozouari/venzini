@@ -10,7 +10,7 @@ import { statisticalForecast } from '../stat/statistical-engine';
 import { type Choice, choose, COMPARE_DAYS } from './choice';
 import { inputAt } from './past-input';
 
-export const AUTO_VERSION = 'fc-auto-1.0.0';
+const AUTO_VERSION = 'fc-auto-1.0.0';
 
 /** The forecast of one tank and how it was chosen. Throws NoUsableSalesError as the formula does. */
 export function autoForecast(

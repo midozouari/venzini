@@ -13,10 +13,10 @@ import { salesDaysInWindow, toSeries } from '../stat/sales-series';
 import { statisticalForecast } from '../stat/statistical-engine';
 import { inputAt } from './past-input';
 
-export const COMPARE_WEEKS = 8;
+const COMPARE_WEEKS = 8;
 export const COMPARE_DAYS = COMPARE_WEEKS * FORECAST_DAYS;
 /** The model must have at most 0.9 × the error of the formula: a tiny difference never changes the choice. */
-export const MODEL_MUST_REACH = 0.9;
+const MODEL_MUST_REACH = 0.9;
 /** The part of the past days that the range of the model must hold. */
 const INSIDE = 0.8;
 

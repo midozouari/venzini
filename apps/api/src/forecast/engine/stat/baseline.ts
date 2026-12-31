@@ -4,7 +4,7 @@ import { addDays } from '../../../data/dates';
 import { daysEndingOn, mean } from './days';
 import type { Series } from './sales-series';
 
-export interface Baseline {
+interface Baseline {
   litres: number;
   /** True when fewer than 2 same-weekday values existed and the 28-day mean was used. */
   degraded: boolean;
