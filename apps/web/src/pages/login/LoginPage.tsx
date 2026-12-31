@@ -114,7 +114,7 @@ export function LoginPage() {
             </Button>
           </form>
         </div>
-        {import.meta.env.VITE_USE_MOCKS === 'true' ? (
+        {__DEMO__ ? (
           <p className="mt-6 text-center text-caption text-on-navy">
             MVP prototype · fake sample data only
           </p>

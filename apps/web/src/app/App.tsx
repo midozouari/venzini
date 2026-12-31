@@ -78,10 +78,9 @@ function SessionLayout() {
 }
 
 // The hidden developer toolbar exists only in the demo build: the real one drops this import (SDD 7.1).
-const DevTools =
-  import.meta.env.VITE_USE_MOCKS === 'true'
-    ? lazy(() => import('@/features/dev/DevTools').then((m) => ({ default: m.DevTools })))
-    : null;
+const DevTools = __DEMO__
+  ? lazy(() => import('@/features/dev/DevTools').then((m) => ({ default: m.DevTools })))
+  : null;
 
 function Root() {
   return (

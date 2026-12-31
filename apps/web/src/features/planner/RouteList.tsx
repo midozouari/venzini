@@ -32,6 +32,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useFuelName } from '@/api/hooks';
 import { Button } from '@/components/ui/button';
 import { RiskBadge } from '@/components/ui/risk-badge';
 import { formatHours, formatLitres, formatTime, formatUsd, lowerFirst } from '@/lib/format';
@@ -46,7 +47,7 @@ import {
   routeTarget,
   type Highlight,
 } from './edit';
-import { DecisionChip, RouteSwatch, useFuelName } from './parts';
+import { DecisionChip, RouteSwatch } from './parts';
 import { StopKeyboardSensor } from './stop-keyboard-sensor';
 
 export interface RouteListActions {

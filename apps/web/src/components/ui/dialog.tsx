@@ -29,6 +29,19 @@ export function useReturnFocus(): Pick<
   };
 }
 
+/** What stands behind a dialog or a side panel. */
+export function DialogOverlay() {
+  return (
+    <DialogPrimitive.Overlay
+      className={cn(
+        'vz-blur fixed inset-0 z-50 bg-navy-900/25 backdrop-blur-[6px]',
+        'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200',
+        'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-150',
+      )}
+    />
+  );
+}
+
 export function DialogContent({
   className,
   children,
@@ -37,13 +50,7 @@ export function DialogContent({
   const returnFocus = useReturnFocus();
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay
-        className={cn(
-          'vz-blur fixed inset-0 z-50 bg-navy-900/25 backdrop-blur-[6px]',
-          'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200',
-          'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-150',
-        )}
-      />
+      <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
           'fixed left-1/2 top-1/2 z-50 w-[460px] max-w-[calc(100vw-48px)] -translate-x-1/2 -translate-y-1/2',

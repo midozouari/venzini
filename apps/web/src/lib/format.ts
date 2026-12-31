@@ -99,5 +99,4 @@ export const ROLE_LABEL = {
 } as const;
 
 /** Whether the first forecast day may be called "tomorrow"; the demo's clock stands on the day before it. */
-export const isTomorrow = (day: string, now?: Date) =>
-  import.meta.env.VITE_USE_MOCKS === 'true' || day === tomorrow(now);
+export const isTomorrow = (day: string, now?: Date) => __DEMO__ || day === tomorrow(now);

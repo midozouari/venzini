@@ -4,9 +4,9 @@ import type { Network } from '@venzini/contracts';
 import { ArrowLeft, ChartLine, ClipboardList } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
+import { useFuelName } from '@/api/hooks';
 import { Button } from '@/components/ui/button';
 import { RiskBadge } from '@/components/ui/risk-badge';
-import { useFuelName } from '@/features/planner/parts';
 import { formatHours, formatInstant, formatLitres } from '@/lib/format';
 import { DataGap } from './DataGap';
 

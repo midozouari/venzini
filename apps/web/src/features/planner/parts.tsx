@@ -1,7 +1,7 @@
 // Small pieces shared by the planner (UI-05) and approvals (UI-06).
 import { fillTemplate, type PlanView, type Route, type Stop } from '@venzini/contracts';
 import { CircleSlash } from 'lucide-react';
-import { useReference } from '@/api/hooks';
+import { useFuelName } from '@/api/hooks';
 import { RiskBadge } from '@/components/ui/risk-badge';
 import { formatDay, formatLitres } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -22,11 +22,6 @@ export function RouteSwatch({ route, className }: { route: Route; className?: st
       )}
     />
   );
-}
-
-export function useFuelName() {
-  const fuels = useReference().data?.fuel_types ?? [];
-  return (id: string) => fuels.find((f) => f.fuel_type_id === id)?.name ?? id;
 }
 
 /** "Petrol 95 6,000 L · Diesel 5,000 L" */

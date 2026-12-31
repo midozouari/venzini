@@ -8,8 +8,8 @@ import './index.css';
 
 /** False when the page is about to load again: nothing is shown then. */
 async function prepare(): Promise<boolean> {
-  // Written out here, so the real build drops the import with all the mock code (P8-T2).
-  if (import.meta.env.VITE_USE_MOCKS === 'true') {
+  // The real build drops this import with all the mock code (P8-T2).
+  if (__DEMO__) {
     const { startMocks, reconnectMocks } = await import('./mocks/browser');
     await startMocks();
     // If the browser restarted the mock worker, reconnect it and retry the request once.

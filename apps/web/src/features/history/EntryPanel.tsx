@@ -4,12 +4,12 @@
 import type { DecisionEntry, PlanLabel } from '@venzini/contracts';
 import { ChevronDown, Eye, FileQuestion } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
-import { useDecision } from '@/api/hooks';
+import { useDecision, useFuelName } from '@/api/hooks';
 import { Button } from '@/components/ui/button';
 import { RiskBadge } from '@/components/ui/risk-badge';
 import { SidePanel } from '@/components/ui/side-panel';
 import { EmptyState, Skeleton } from '@/components/ui/states';
-import { DecisionChip, useFuelName } from '@/features/planner/parts';
+import { DecisionChip } from '@/features/planner/parts';
 import {
   formatCostDiff,
   formatDay,
@@ -90,7 +90,7 @@ export function EntryPanel({
         </EmptyState>
       ) : !e ? (
         <EmptyState icon={FileQuestion} title="We couldn't find this decision.">
-          {import.meta.env.VITE_USE_MOCKS === 'true'
+          {__DEMO__
             ? 'It may belong to an earlier session of the demo.'
             : 'Check the address, or open the decision from the list.'}
         </EmptyState>

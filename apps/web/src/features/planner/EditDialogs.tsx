@@ -3,7 +3,7 @@
 import { formatMessage, type EditRequest, type PlanView, type Stop } from '@venzini/contracts';
 import { ArrowRightLeft, Info } from 'lucide-react';
 import { useId, useState } from 'react';
-import { useLimits } from '@/api/hooks';
+import { useFuelName, useLimits } from '@/api/hooks';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import {
@@ -17,7 +17,7 @@ import { Skeleton } from '@/components/ui/states';
 import { formatLitres, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { findStop, moveTargets } from './edit';
-import { RouteSwatch, useFuelName } from './parts';
+import { RouteSwatch } from './parts';
 
 const fieldClass =
   'mt-1.5 h-12 w-full rounded-control border border-line-strong bg-panel px-3 text-body tabular-nums text-ink focus:border-navy-900 focus:outline-none';

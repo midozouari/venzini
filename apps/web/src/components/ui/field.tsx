@@ -16,13 +16,39 @@ const fieldClass = (error?: string) =>
     error ? 'border-risk-high' : 'border-line-strong',
   );
 
-function FieldError({ id, error }: { id: string; error?: string }) {
-  return error ? (
-    <p id={id} className="mt-1.5 text-caption font-medium text-risk-high">
-      {error}
-    </p>
-  ) : null;
+/** The label above a field and the error under it. */
+function Field({
+  id,
+  label,
+  error,
+  className,
+  children,
+}: {
+  id?: string;
+  label: string;
+  error?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-1.5 block text-caption font-semibold text-ink">
+        {label}
+      </label>
+      <div className="relative">{children}</div>
+      {error ? (
+        <p id={`${id}-error`} className="mt-1.5 text-caption font-medium text-risk-high">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
 }
+
+const errorProps = (id: string | undefined, error?: string) => ({
+  'aria-invalid': error ? true : undefined,
+  'aria-describedby': error ? `${id}-error` : undefined,
+});
 
 /** A form select with its visible label and its error under it (forms in dialogs). */
 export function SelectField({
@@ -34,29 +60,21 @@ export function SelectField({
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; error?: string }) {
   const selectId = id ?? props.name;
-  const errorId = `${selectId}-error`;
   return (
-    <div className={className}>
-      <label htmlFor={selectId} className="mb-1.5 block text-caption font-semibold text-ink">
-        {label}
-      </label>
-      <div className="relative">
-        <select
-          id={selectId}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          className={cn(fieldClass(error), 'appearance-none pr-10')}
-          {...props}
-        >
-          {children}
-        </select>
-        <ChevronDown
-          aria-hidden
-          className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
-        />
-      </div>
-      <FieldError id={errorId} error={error} />
-    </div>
+    <Field id={selectId} label={label} error={error} className={className}>
+      <select
+        id={selectId}
+        {...errorProps(selectId, error)}
+        className={cn(fieldClass(error), 'appearance-none pr-10')}
+        {...props}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        aria-hidden
+        className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+      />
+    </Field>
   );
 }
 
@@ -70,26 +88,18 @@ export const TextField = forwardRef<
   }
 >(function TextField({ label, error, trailing, id, className, ...props }, ref) {
   const inputId = id ?? props.name;
-  const errorId = `${inputId}-error`;
   return (
-    <div className={className}>
-      <label htmlFor={inputId} className="mb-1.5 block text-caption font-semibold text-ink">
-        {label}
-      </label>
-      <div className="relative">
-        <input
-          ref={ref}
-          id={inputId}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          className={cn(fieldClass(error), trailing ? 'pr-12' : '')}
-          {...props}
-        />
-        {trailing ? (
-          <div className="absolute inset-y-0 right-1 flex items-center">{trailing}</div>
-        ) : null}
-      </div>
-      <FieldError id={errorId} error={error} />
-    </div>
+    <Field id={inputId} label={label} error={error} className={className}>
+      <input
+        ref={ref}
+        id={inputId}
+        {...errorProps(inputId, error)}
+        className={cn(fieldClass(error), trailing ? 'pr-12' : '')}
+        {...props}
+      />
+      {trailing ? (
+        <div className="absolute inset-y-0 right-1 flex items-center">{trailing}</div>
+      ) : null}
+    </Field>
   );
 });

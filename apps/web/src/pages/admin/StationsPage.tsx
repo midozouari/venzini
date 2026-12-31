@@ -4,7 +4,13 @@
 import type { CreateStationRequest, Station, UpdateStationRequest } from '@venzini/contracts';
 import { Building2, MapPinPlus, Pencil, Plus, RotateCcw, X } from 'lucide-react';
 import { useState } from 'react';
-import { useCreateStation, useReference, useStations, useUpdateStation } from '@/api/hooks';
+import {
+  useCreateStation,
+  useFuelName,
+  useReference,
+  useStations,
+  useUpdateStation,
+} from '@/api/hooks';
 import { loadState } from '@/api/load-state';
 import { ContentArea } from '@/app/Shell';
 import { Button } from '@/components/ui/button';
@@ -21,7 +27,6 @@ import {
   ResultNote,
   type Result,
 } from '@/features/admin/parts';
-import { useFuelName } from '@/features/planner/parts';
 import { cn } from '@/lib/utils';
 
 type Action =

@@ -22,8 +22,6 @@ const WARN_MS = (SESSION_IDLE_MIN - SESSION_WARNING_MIN) * 60_000;
 const KEEP_ALIVE_MS = 60_000;
 const LOGOUT_WAIT_MS = 3_000;
 const ACTIVITY = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
-// The mock's session never ends by itself.
-const serverCounts = import.meta.env.VITE_USE_MOCKS !== 'true';
 
 export function IdleWatcher() {
   const navigate = useNavigate();
@@ -60,7 +58,8 @@ export function IdleWatcher() {
       if (warningRef.current) return;
       last.current = Date.now();
       const quiet = Date.now() - Math.max(lastAnswerAt(), lastKeepAlive.current);
-      if (serverCounts && quiet >= KEEP_ALIVE_MS) {
+      // The mock's session never ends by itself.
+      if (!__DEMO__ && quiet >= KEEP_ALIVE_MS) {
         lastKeepAlive.current = Date.now();
         void keepSessionAlive();
       }
@@ -86,7 +85,7 @@ export function IdleWatcher() {
     warningRef.current = false;
     last.current = Date.now();
     setWarning(false);
-    if (serverCounts) void keepSessionAlive();
+    if (!__DEMO__) void keepSessionAlive();
   };
 
   return (
