@@ -9,7 +9,7 @@
 // (TimeEstimator.shifted) keeps every stockout status.
 import { nanoPerHundredthKm } from '../../cost/engine/cost-calculator';
 import type { Schedules, StopLoad, Trips } from './construction';
-import { fixedFuels, type Network, type Tanker, wantedL } from './network';
+import { fixedFuels, type Network, type Tanker } from './network';
 import type { RoutingStation } from './routing-types';
 
 export interface Objective {
@@ -59,12 +59,13 @@ export class PlanObjective {
 
   /** Has a high-risk requested fuel that gets 0 L (`stop` null: the station has no stop). */
   private misses(station: RoutingStation, stop: StopLoad | null): boolean {
-    return station.fuels.some(
-      (f) =>
-        wantedL(f) > 0 &&
-        f.riskLevel === 'high' &&
-        !stop?.quantities.some((q) => q.fuelTypeId === f.fuelTypeId && q.litres > 0),
-    );
+    return this.net
+      .wantedFuels(station.stationId)
+      .some(
+        (f) =>
+          f.riskLevel === 'high' &&
+          !stop?.quantities.some((q) => q.fuelTypeId === f.fuelTypeId && q.litres > 0),
+      );
   }
 
   /** The fixed fuels a station does not get (`stop` null: it has no stop). */
@@ -109,7 +110,7 @@ export class PlanObjective {
 
   /** The part of a station with no stop. A station that asks for nothing is not left unserved. */
   ofUnserved(station: RoutingStation): Objective {
-    if (!station.fuels.some((f) => wantedL(f) > 0)) return ZERO;
+    if (this.net.wantedFuels(station.stationId).length === 0) return ZERO;
     return {
       fixedLeft: this.fixedLeft(station, null),
       stockouts: this.misses(station, null) ? 1 : 0,

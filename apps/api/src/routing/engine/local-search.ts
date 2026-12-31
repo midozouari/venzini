@@ -17,14 +17,8 @@
 // gives shouldStop().
 import { hashString, Rng } from '@venzini/contracts';
 import { allocate } from './allocation';
-import {
-  type Construction,
-  inserted,
-  type StopLoad,
-  type TankerTrips,
-  type Trips,
-} from './construction';
-import { wantedL } from './network';
+import type { Construction, TankerTrips, Trips } from './construction';
+import { changesOf, type Move, type MoveKind, movesOf } from './moves';
 import { addObjective, compareObjective, type Objective, ZERO } from './objective';
 import {
   emptyFuels,
@@ -47,175 +41,6 @@ export const IDLE_EVALS = 5000;
 const SHAKE_MOVES = 3;
 /** Most stations taken out by a shake, when the warehouse has unserved stations. */
 const SHAKE_REMOVED = 3;
-
-type Trip = 0 | 1;
-
-/** One trip of one tanker, and the trip it sends something to. */
-interface Ends {
-  tanker: TankerTrips;
-  trip: Trip;
-  target: TankerTrips;
-  targetTrip: Trip;
-}
-
-export type MoveKind = Move['kind'];
-export type Move =
-  | { kind: 'two_opt'; tanker: TankerTrips; trip: Trip; from: number; to: number }
-  | ({ kind: 'relocate'; index: number; position: number } & Ends)
-  /** The two trips change places; one of them may be empty (the trip then moves to the other tanker). */
-  | ({ kind: 'whole_trip' } & Ends)
-  /** Station `index` of the trip and station `targetIndex` of the target trip change places. */
-  | ({ kind: 'exchange'; index: number; targetIndex: number } & Ends);
-
-interface Change {
-  tanker: TankerTrips;
-  trips: Trips;
-  changed: readonly [boolean, boolean];
-}
-
-const TRIPS: readonly Trip[] = [0, 1];
-
-/** Every reversal of a part of a trip. */
-function twoOpts(tanker: TankerTrips): Move[] {
-  const moves: Move[] = [];
-  for (const trip of TRIPS)
-    for (let from = 0; from < tanker.trips[trip].length - 1; from++)
-      for (let to = from + 1; to < tanker.trips[trip].length; to++)
-        moves.push({ kind: 'two_opt', tanker, trip, from, to });
-  return moves;
-}
-
-/** Can the station at tanker/trip go to this other trip? Its first trip must not be (or become) empty. */
-function opens(tanker: TankerTrips, trip: Trip, target: TankerTrips, targetTrip: Trip): boolean {
-  if (tanker === target && trip === targetTrip) return false;
-  if (targetTrip === 0 || target.trips[1].length > 0) return true;
-  return target.trips[0].length > (tanker === target ? 1 : 0);
-}
-
-/** Every position of every other trip, for one station. */
-function relocations(
-  tankers: readonly TankerTrips[],
-  tanker: TankerTrips,
-  trip: Trip,
-  index: number,
-): Move[] {
-  const moves: Move[] = [];
-  for (const target of tankers)
-    for (const targetTrip of TRIPS) {
-      if (!opens(tanker, trip, target, targetTrip)) continue;
-      for (let position = 0; position <= target.trips[targetTrip].length; position++)
-        moves.push({ kind: 'relocate', tanker, trip, index, target, targetTrip, position });
-    }
-  return moves;
-}
-
-/** Every trip of the tankers, the empty ones included. */
-const slotsOf = (tankers: readonly TankerTrips[]) =>
-  tankers.flatMap((tanker) => TRIPS.map((trip) => ({ tanker, trip })));
-
-/** Every pair of stations of two different trips, each pair once. */
-function exchanges(tankers: readonly TankerTrips[]): Move[] {
-  const slots = slotsOf(tankers);
-  return slots.flatMap((a, i) =>
-    slots.slice(i + 1).flatMap((b) =>
-      a.tanker.trips[a.trip].flatMap((_, index) =>
-        b.tanker.trips[b.trip].map((_stop, targetIndex): Move => ({
-          kind: 'exchange',
-          ...a,
-          index,
-          target: b.tanker,
-          targetTrip: b.trip,
-          targetIndex,
-        })),
-      ),
-    ),
-  );
-}
-
-/** Every pair of trips that may change places, each pair once; an empty trip only of another tanker. */
-function wholeTrips(tankers: readonly TankerTrips[]): Move[] {
-  const slots = slotsOf(tankers);
-  const filled = (s: { tanker: TankerTrips; trip: Trip }) => s.tanker.trips[s.trip].length > 0;
-  return slots.flatMap((a, i) =>
-    slots.slice(i + 1).flatMap((b): Move[] => {
-      const [from, to] = filled(a) ? [a, b] : [b, a];
-      if (!filled(from)) return [];
-      if (
-        !filled(to) &&
-        (from.tanker === to.tanker || (to.trip === 1 && !to.tanker.trips[0].length))
-      )
-        return [];
-      return [{ kind: 'whole_trip', ...from, target: to.tanker, targetTrip: to.trip }];
-    }),
-  );
-}
-
-/** Every move of a warehouse, in a fixed order (tankers in ID order). */
-export function movesOf(tankers: readonly TankerTrips[]): Move[] {
-  return [
-    ...tankers.flatMap((tanker) => [
-      ...twoOpts(tanker),
-      ...TRIPS.flatMap((trip) =>
-        tanker.trips[trip].flatMap((_, index) => relocations(tankers, tanker, trip, index)),
-      ),
-    ]),
-    ...wholeTrips(tankers),
-    ...exchanges(tankers),
-  ];
-}
-
-/** When the first trip becomes empty, the second becomes the first (it then leaves from 05:00). */
-const promoted = (c: Change): Change =>
-  c.trips[0].length === 0 ? { ...c, trips: [c.trips[1], []], changed: [true, false] } : c;
-
-const pair = <T>(trip: Trip, at: T, other: T): [T, T] => (trip === 0 ? [at, other] : [other, at]);
-const otherTrip = (t: TankerTrips, trip: Trip) => t.trips[trip === 0 ? 1 : 0];
-
-/** What the trip and the target trip hold after a move between two trips. */
-function afterMove(
-  m: Exclude<Move, { kind: 'two_opt' }>,
-): [readonly StopLoad[], readonly StopLoad[]] {
-  const stops = m.tanker.trips[m.trip];
-  const targets = m.target.trips[m.targetTrip];
-  if (m.kind === 'whole_trip') return [targets, stops];
-  const stop = stops[m.index]!;
-  if (m.kind === 'exchange')
-    return [stops.with(m.index, targets[m.targetIndex]!), targets.with(m.targetIndex, stop)];
-  return [stops.filter((_, i) => i !== m.index), inserted(targets, m.position, stop)];
-}
-
-/** The new trips of the tankers a move touches. The plan itself is not changed. */
-function changesOf(m: Move): Change[] {
-  const { tanker, trip } = m;
-  const stops = tanker.trips[trip];
-  if (m.kind === 'two_opt') {
-    const part = stops.slice(m.from, m.to + 1).reverse();
-    const reversed = [...stops.slice(0, m.from), ...part, ...stops.slice(m.to + 1)];
-    return [
-      {
-        tanker,
-        trips: pair(trip, reversed, otherTrip(tanker, trip)),
-        changed: pair(trip, true, false),
-      },
-    ];
-  }
-  const { target, targetTrip } = m;
-  const [mine, theirs] = afterMove(m);
-  if (target === tanker)
-    return [promoted({ tanker, trips: pair(trip, mine, theirs), changed: [true, true] })];
-  return [
-    promoted({
-      tanker,
-      trips: pair(trip, mine, otherTrip(tanker, trip)),
-      changed: pair(trip, true, false),
-    }),
-    {
-      tanker: target,
-      trips: pair(targetTrip, theirs, otherTrip(target, targetTrip)),
-      changed: pair(targetTrip, true, false),
-    },
-  ];
-}
 
 /** The stations with a stop on these tankers. */
 const servedIds = (tankers: readonly TankerTrips[]) =>
@@ -281,7 +106,7 @@ class Budget {
 }
 
 const canBeServed = ({ ctx }: PlanState, s: RoutingStation) =>
-  ctx.net.hasDistances(s.stationId) && s.fuels.some((f) => wantedL(f) > 0);
+  ctx.net.hasDistances(s.stationId) && ctx.net.wantedFuels(s.stationId).length > 0;
 
 /** The warehouse of an unserved station: the one Eq. 18 gives now, or the closest when none has its fuels. */
 const warehouseOf = (plan: PlanState, s: RoutingStation): string | null =>
@@ -311,8 +136,12 @@ class WarehouseSearch {
   private stations: RoutingStation[] = [];
   private moves: Move[] = [];
   private next = 0;
-  /** Random moves the shake still has to make; null outside a shake. */
-  private shakes: number | null = null;
+  /**
+   * `search`: only better moves; `shake`: `shakesLeft` random moves from the best plan; `rebuild`: the end of the
+   * shake, which takes stations out and inserts them again.
+   */
+  private phase: 'search' | 'shake' | 'rebuild' = 'search';
+  private shakesLeft = 0;
   /** Evaluations since the best plan last changed. */
   private idle = 0;
   private best!: Best;
@@ -338,7 +167,7 @@ class WarehouseSearch {
       served.has(s.stationId) ? mine.has(s.stationId) : warehouseOf(this.plan, s) === this.home,
     );
     this.keep(this.value());
-    this.shakes = null;
+    this.phase = 'search';
     this.pass();
   }
 
@@ -394,7 +223,7 @@ class WarehouseSearch {
     if (this.moves.length === 0) {
       this.toBest();
       this.moves = this.movesNow();
-      if (this.moves.length === 0) this.shakes = 0;
+      if (this.moves.length === 0) this.phase = 'rebuild';
     }
     this.next = 0;
   }
@@ -435,34 +264,40 @@ class WarehouseSearch {
 
   /** The most evaluations the next step can use. */
   private get cost(): number {
-    if (this.shakes !== 0) return 1;
+    if (this.phase !== 'rebuild') return 1;
     const again = this.waiting().length + SHAKE_REMOVED;
     return 1 + again * (this.plan.construction.positions + again);
   }
 
   /** The rebuild that ends a shake; a rebuild that breaks a rule or serves nobody is dropped. */
   private endShake(): void {
-    this.shakes = null;
+    this.phase = 'search';
     if (this.rebuild() && this.weight > 0) this.keepIfBetter();
     else this.toBest();
     this.pass();
   }
 
-  /** One move, of the search (`shakes` null) or of a shake. */
+  /** One move, of the search or of a shake. */
   private move(): void {
-    const { shakes } = this;
-    if (tryMove(this.plan, this.draw(), shakes !== null)) {
-      if (shakes !== null) this.shakes = shakes - 1;
+    const shaking = this.phase === 'shake';
+    if (tryMove(this.plan, this.draw(), shaking)) {
+      if (shaking && --this.shakesLeft === 0) this.phase = 'rebuild';
       this.keepIfBetter();
       this.pass();
     } else if (this.next === this.moves.length) {
       // No move is left: a shake makes no more of them, a finished search starts a shake from the best plan.
-      if (shakes === null) this.toBest();
-      this.shakes = shakes === null ? SHAKE_MOVES : 0;
+      if (shaking) this.phase = 'rebuild';
+      else this.startShake();
       this.pass();
     }
     // Without unserved stations there is nothing to rebuild for.
-    if (this.shakes === 0 && this.waiting().length === 0) this.shakes = null;
+    if (this.phase === 'rebuild' && this.waiting().length === 0) this.phase = 'search';
+  }
+
+  private startShake(): void {
+    this.toBest();
+    this.phase = 'shake';
+    this.shakesLeft = SHAKE_MOVES;
   }
 
   /** One turn: up to `evaluations`, then back to the best plan. */
@@ -472,13 +307,13 @@ class WarehouseSearch {
     while (construction.evaluations < end && !this.done && budget.allows(this.cost)) {
       const before = construction.evaluations;
       const best = this.best;
-      if (this.shakes === 0) this.endShake();
+      if (this.phase === 'rebuild') this.endShake();
       else this.move();
       if (this.best === best) this.idle += construction.evaluations - before;
     }
     this.toBest();
     if (this.done) return;
-    this.shakes = null;
+    this.phase = 'search';
     this.pass();
   }
 }

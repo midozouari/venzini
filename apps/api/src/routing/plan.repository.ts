@@ -10,6 +10,7 @@ import { PlanConstraints, PlanInputs } from './plan-inputs';
 import type { PlanSums, StoredPlan, StoredRoute, StoredStop } from './plan-view';
 import { storedRows } from './stored-result';
 import type { CurrentPlan } from './planning-problem';
+import { tripKey } from './engine/network';
 import type { RoutingProblem } from './engine/routing-types';
 
 const StoredCompartments = z.array(
@@ -45,7 +46,7 @@ export interface PlanBasis {
 }
 
 /** The unique key of a trip in its plan. */
-const tripKey = (r: Pick<NewRoute, 'tanker_id' | 'trip_no'>) => `${r.tanker_id}|${r.trip_no}`;
+const keyOf = (r: Pick<NewRoute, 'tanker_id' | 'trip_no'>) => tripKey(r.tanker_id, r.trip_no);
 
 /** IDs are a prefix and a number padded to a minimum width: the shorter one is the older one. */
 export const byId = (a: string, b: string) => a.length - b.length || a.localeCompare(b);
@@ -186,18 +187,18 @@ export class PlanRepository {
       },
     });
     const old = storedRows(stored);
-    const oldRoutes = new Map(old.routes.map((r) => [tripKey(r), r]));
-    const routeIds = new Map(stored.routes.map((r) => [tripKey(r), r.route_id]));
+    const oldRoutes = new Map(old.routes.map((r) => [keyOf(r), r]));
+    const routeIds = new Map(stored.routes.map((r) => [keyOf(r), r.route_id]));
     const oldStops = new Map(
       stored.routes.flatMap((r, i) =>
         r.stops.map((s, j) => [
           s.station_id,
-          { stop_id: s.stop_id, trip: tripKey(r), row: old.routes[i]!.stops[j]! },
+          { stop_id: s.stop_id, trip: keyOf(r), row: old.routes[i]!.stops[j]! },
         ]),
       ),
     );
     for (const { stops, ...route } of rows.routes) {
-      const trip = tripKey(route);
+      const trip = keyOf(route);
       const route_id = routeIds.get(trip)!;
       const { stops: _stops, ...oldRoute } = oldRoutes.get(trip)!;
       if (!isDeepStrictEqual(route, oldRoute))

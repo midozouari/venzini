@@ -156,26 +156,38 @@ export function stockReasonsHold(
 }
 
 /**
- * Eq. 18 with fixed litres (P7): a station that loads elsewhere because this warehouse was short of them may
- * not find them here after a move gave stock back. True when every such decision of the plan still holds.
+ * Would Eq. 18 now load this stop at `warehouseId` instead of `loadedAt`? Only a station with fixed litres can: they
+ * kept it away from a warehouse that was short of them. True when the warehouse has them all, and enough of a fuel
+ * more urgent than the one that decided; of the deciding fuel itself when it is also the closer warehouse.
+ */
+function wouldLoadHere(
+  { net, ledger }: AllocationContext,
+  warehouseId: string,
+  loadedAt: string,
+  { stationId, quantities }: StopLoad,
+): boolean {
+  const station = net.station(stationId);
+  if (fixedFuels(station).length === 0 || !holdsFixed(ledger, warehouseId, station)) return false;
+  const order = net.warehousesByDistance(stationId);
+  const isCloser = order.indexOf(warehouseId) < order.indexOf(loadedAt);
+  const got = new Set(quantities.filter((q) => q.litres > 0).map((q) => q.fuelTypeId));
+  const fuels = net.wantedFuels(stationId).toSorted(byUrgency);
+  const deciding = fuels.findIndex((f) => got.has(f.fuelTypeId));
+  return fuels
+    .slice(0, isCloser ? deciding + 1 : deciding)
+    .some((f) => ledger.remaining(warehouseId, f.fuelTypeId) >= enoughL(f));
+}
+
+/**
+ * A move that gave stock back to this warehouse may make the choice of a station with fixed litres untrue (Eq. 18,
+ * P7). True when every stop loaded elsewhere would still load there.
  */
 export function fixedStillAway({ ctx, construction }: PlanState, warehouseId: string): boolean {
-  const { net, ledger } = ctx;
   return construction.tankers
     .filter((t) => t.pair.tanker.homeWarehouseId !== warehouseId)
     .every((t) =>
-      t.trips.flat().every((stop) => {
-        const station = net.station(stop.stationId);
-        if (fixedFuels(station).length === 0 || !holdsFixed(ledger, warehouseId, station))
-          return true;
-        const order = net.warehousesByDistance(stop.stationId);
-        const isCloser = order.indexOf(warehouseId) < order.indexOf(t.pair.tanker.homeWarehouseId);
-        const got = new Set(stop.quantities.filter((q) => q.litres > 0).map((q) => q.fuelTypeId));
-        const fuels = station.fuels.filter((f) => wantedL(f) > 0).toSorted(byUrgency);
-        const deciding = fuels.findIndex((f) => got.has(f.fuelTypeId));
-        return !fuels
-          .slice(0, isCloser ? deciding + 1 : deciding)
-          .some((f) => ledger.remaining(warehouseId, f.fuelTypeId) >= enoughL(f));
-      }),
+      t.trips
+        .flat()
+        .every((stop) => !wouldLoadHere(ctx, warehouseId, t.pair.tanker.homeWarehouseId, stop)),
     );
 }

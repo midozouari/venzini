@@ -8,6 +8,7 @@ import { notDispatchedReason, unservedReason } from '../explanation/plan-reasons
 import { stopReason } from '../explanation/risk-reasons';
 import type { TankForecast } from '../forecast/forecast.service';
 import { shownHours, tankKey } from '../risk/network-view';
+import { tripKey } from './engine/network';
 import type {
   PlannedRoute,
   PlannedStop,
@@ -15,7 +16,7 @@ import type {
   UnservedFuel,
   UnservedReason,
 } from './engine/routing-types';
-import type { PlanConstraints } from './plan-inputs';
+import { NO_CONSTRAINTS, type PlanConstraints } from './plan-inputs';
 import type { PlanningInputs, PlanningProblem } from './planning-problem';
 
 type StoredCompartment = Omit<z.infer<typeof Compartment>, 'size_l'>;
@@ -186,7 +187,7 @@ export function planRows(
   planning: PlanningProblem,
   forecasts: readonly TankForecast[],
   result: RoutingResult,
-  constraints: PlanConstraints = { fixed: [], rejected: [] },
+  constraints = NO_CONSTRAINTS,
 ): NewPlan {
   const { day } = inputs;
   const describe = describer(inputs, planning, forecasts, constraints);
@@ -212,7 +213,7 @@ export function planRows(
  */
 export function editedRows(day: string, plan: NewPlan, edited: RoutingResult): NewPlan {
   const stops = new Map(plan.routes.flatMap((r) => r.stops.map((s) => [s.station_id, s])));
-  const routes = new Map(plan.routes.map((r) => [`${r.tanker_id}|${r.trip_no}`, r]));
+  const routes = new Map(plan.routes.map((r) => [tripKey(r.tanker_id, r.trip_no), r]));
   const { time_limited, unserved, notes } = plan;
   return {
     time_limited,
@@ -220,7 +221,7 @@ export function editedRows(day: string, plan: NewPlan, edited: RoutingResult): N
     notes,
     ...planFigures(edited),
     routes: edited.routes.map((r) => ({
-      ...routes.get(`${r.tankerId}|${r.tripNo}`)!,
+      ...routes.get(tripKey(r.tankerId, r.tripNo))!,
       ...routeFigures(day, r),
       stops: r.stops.map((s) => ({ ...stops.get(s.stationId)!, ...stopFigures(day, s) })),
     })),

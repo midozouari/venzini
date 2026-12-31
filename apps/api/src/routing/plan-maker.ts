@@ -54,7 +54,7 @@ export type PlanPurpose = 'new_plan' | 'quantity' | 'rejection';
 type CallerHeader = 'kind' | 'parent_plan_id' | 'status' | 'version' | 'created_by';
 
 /** A calculated and checked plan, not stored yet. */
-export interface MadePlan {
+interface MadePlan {
   header: Omit<PlanHeader, CallerHeader>;
   rows: NewPlan;
   line: Omit<PlanningLine, 'plan_id'>;

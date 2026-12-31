@@ -35,9 +35,9 @@ type Candidate = { ok: true; deltaKm: number } | { ok: false; stage: Stage | 're
  * The retries of the local search accept a feasible position only when it improves Equation 23; the
  * construction has no such rule (Eq. 24 alone).
  */
-export type Accept = (t: TankerTrips, trips: Trips, schedules: Schedules) => boolean;
+type Accept = (t: TankerTrips, trips: Trips, schedules: Schedules) => boolean;
 
-export type Insertion = { ok: true; tanker: TankerTrips } | { ok: false; reason: UnservedReason };
+type Insertion = { ok: true; tanker: TankerTrips } | { ok: false; reason: UnservedReason };
 
 interface Best {
   tanker: TankerTrips;
@@ -70,7 +70,7 @@ export const inserted = (stops: readonly StopLoad[], position: number, stop: Sto
 ];
 
 /** The tanker's trips with one of them replaced. */
-export const withTrip = (t: TankerTrips, tripNo: 1 | 2, stops: readonly StopLoad[]): Trips =>
+const withTrip = (t: TankerTrips, tripNo: 1 | 2, stops: readonly StopLoad[]): Trips =>
   tripNo === 1 ? [stops, t.trips[1]] : [t.trips[0], stops];
 
 export class Construction {

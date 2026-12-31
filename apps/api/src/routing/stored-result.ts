@@ -2,8 +2,9 @@
 // and checks it with the same code as a new plan. Pure. What the rows do not keep comes from the problem the
 // plan was calculated from (plan.inputs): the requested litres, the unloading times and the tanker as it was.
 import type { PlanNotes } from '@venzini/contracts';
-import { type Cost, costFromStored } from '../cost/engine/cost-calculator';
+import { costFromStored } from '../cost/engine/cost-calculator';
 import { tunisInstant } from '../data/dates';
+import { tankKey } from '../risk/network-view';
 import { unloadingMinutes } from './engine/network';
 import type {
   PlannedRoute,
@@ -13,7 +14,7 @@ import type {
   UnservedReason,
 } from './engine/routing-types';
 import type { NewPlan } from './plan-rows';
-import type { StoredPlan, StoredRoute, StoredStop } from './plan-view';
+import { shownTotal, type StoredPlan, type StoredRoute, type StoredStop } from './plan-view';
 
 type StoredCause = PlanNotes['unserved_causes'][number]['cause'];
 
@@ -37,7 +38,7 @@ export function storedResult(plan: StoredPlan, problem: RoutingProblem): Routing
   const minuteOf = (at: Date) => (at.getTime() - midnight) / 60_000;
   const requested = new Map(
     problem.stations.flatMap((s) =>
-      s.fuels.map((f) => [`${s.stationId}|${f.fuelTypeId}`, f.requestedL] as const),
+      s.fuels.map((f) => [tankKey(s.stationId, f.fuelTypeId), f.requestedL] as const),
     ),
   );
 
@@ -46,7 +47,7 @@ export function storedResult(plan: StoredPlan, problem: RoutingProblem): Routing
   const stopOf = (s: StoredStop): PlannedStop => {
     const quantities = s.quantities.map((q) => ({
       fuelTypeId: q.fuel_type_id,
-      requestedL: requested.get(`${s.station_id}|${q.fuel_type_id}`)!,
+      requestedL: requested.get(tankKey(s.station_id, q.fuel_type_id))!,
       litres: q.final_l,
     }));
     const litres = quantities.reduce((sum, q) => sum + q.litres, 0);
@@ -90,9 +91,8 @@ export function storedResult(plan: StoredPlan, problem: RoutingProblem): Routing
     };
   };
 
-  const routes = plan.routes.map(routeOf);
   return {
-    routes,
+    routes: plan.routes.map(routeOf),
     unserved: plan.notes.unserved_causes.map((u) => ({
       stationId: u.station_id,
       fuelTypeId: u.fuel_type_id,
@@ -110,18 +110,11 @@ export function storedResult(plan: StoredPlan, problem: RoutingProblem): Routing
       minutes: plan.total_minutes,
       litres: plan.total_litres,
     },
-    cost: totalCost(plan.total_cost_usd, routes),
+    cost: shownTotal(plan),
     costFlag: plan.notes.cost_missing.length > 0 ? 'ERR-DATA-03' : null,
     // Not stored: they describe the search, not the plan.
     stats: { evaluations: 0, timeLimited: plan.time_limited },
   };
-}
-
-/** The stored total, shown as the sum of the shown route costs (AC-16). */
-function totalCost(storedUsd: number | null, routes: readonly PlannedRoute[]): Cost | null {
-  if (storedUsd === null) return null;
-  const cents = routes.reduce((sum, r) => sum + (r.cost?.cents ?? 0), 0);
-  return { ...costFromStored(storedUsd), cents, shownUsd: cents / 100 };
 }
 
 /** A stored plan as rows to write again: without its IDs, and without what is read from other tables. */

@@ -22,7 +22,7 @@ import { comparePriority } from '../risk/engine/alg03-risk-scorer';
 import type { RiskScorer, StationPriority, TankRisk } from '../risk/engine/risk-scorer';
 import { tankKey } from '../risk/network-view';
 import { riskInputs } from '../risk/risk-inputs';
-import type { PlanConstraints } from './plan-inputs';
+import { NO_CONSTRAINTS, type PlanConstraints } from './plan-inputs';
 import type {
   RoutingMatrix,
   RoutingParams,
@@ -60,7 +60,7 @@ export interface PlanningInputs {
 }
 
 /** The risk shown for a station and the tank that explains it, as API-09 counts them. */
-export interface ShownRisk extends StationPriority {
+interface ShownRisk extends StationPriority {
   urgent: { fuelTypeId: string; levelL: number };
 }
 
@@ -296,7 +296,7 @@ export function planningProblem(
   version: ResourceVersionRecord,
   forecasts: readonly TankForecast[],
   scorer: RiskScorer,
-  constraints: PlanConstraints = { fixed: [], rejected: [] },
+  constraints = NO_CONSTRAINTS,
 ): PlanningProblem {
   const at = lookupsOf(inputs, forecasts);
   const risk = riskOf(inputs, at, scorer);

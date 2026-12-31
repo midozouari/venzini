@@ -70,7 +70,7 @@ const shownUsd = (stored: number | null) =>
   stored === null ? null : costFromStored(stored).shownUsd;
 
 /** The sum of the shown route costs; null when a route has none (ERR-DATA-03). */
-function shownTotal(plan: PlanSums): Cost | null {
+export function shownTotal(plan: PlanSums): Cost | null {
   const total = plan.total_cost_usd === null ? null : costFromStored(plan.total_cost_usd);
   // A plan kept only as a summary (the history of the sample data) has no routes to add up.
   if (plan.routes.length === 0) return total;

@@ -9,7 +9,7 @@ import { ReferenceDataRepository } from '../data/reference-data.repository';
 import type { Prisma } from '../generated/prisma/client';
 import { ResourceService } from '../resources/resource.service';
 import type { RoutingProblem } from './engine/routing-types';
-import type { PlanConstraints } from './plan-inputs';
+import { NO_CONSTRAINTS } from './plan-inputs';
 import { PlanLog } from './plan-log';
 import { PlanMaker } from './plan-maker';
 import { PlanQueue } from './plan-queue';
@@ -25,8 +25,6 @@ const NEW_PLAN = {
   status: 'draft',
   version: 1,
 } as const satisfies Partial<PlanHeader>;
-
-const NO_CONSTRAINTS: PlanConstraints = { fixed: [], rejected: [] };
 
 /** SM-01, BR-30: no new plan once a delivery of the day is decided; no approval is ever lost. */
 function refuseDecided(day: string, current: CurrentPlan | null, locked: boolean): void {

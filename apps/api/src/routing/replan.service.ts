@@ -17,7 +17,7 @@ type Tx = Prisma.TransactionClient;
  * A new optimal plan asked by a change of the current one. `Context` is what the change needs again when it is
  * stored, `Result` what the caller gets back.
  */
-export interface Replan<Context, Result> {
+interface Replan<Context, Result> {
   planId: string;
   expectedVersion: number;
   actor: SessionUser;
