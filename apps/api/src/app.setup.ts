@@ -6,7 +6,7 @@ import { notFoundFallback } from './core/errors/not-found.fallback';
 import { DOCS_PATH, setupSwagger } from './core/swagger/swagger';
 
 /** SDD 5.6.1: a JSON body over 256 KB (262,144 bytes) is refused with 413 ERR-VAL-02. */
-export const JSON_BODY_LIMIT = '256kb';
+const JSON_BODY_LIMIT = '256kb';
 
 /** The map tile server (SDD 5.6.6, 6.1.4 A05), the only outside source of images. */
 const TILE_SERVER = 'https://tile.openstreetmap.org';

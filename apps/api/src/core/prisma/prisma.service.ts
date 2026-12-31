@@ -6,7 +6,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../../generated/prisma/client';
+import { Prisma, PrismaClient } from '../../generated/prisma/client';
 import { APP_CONFIG } from '../config/config.module';
 import type { AppConfig } from '../config/config.schema';
 
@@ -61,6 +61,11 @@ export function isDatabaseTimeLimit(error: unknown): boolean {
   const { code, meta, cause } = (error ?? {}) as Record<'code' | 'meta' | 'cause', unknown>;
   if (code === 'P2024' || code === 'P2028') return true;
   return /\b57014\b/.test(JSON.stringify([code, meta, cause]) ?? '');
+}
+
+/** True when a unique index or a primary key refused the row (P2002): it exists already. */
+export function isDuplicate(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
 /**

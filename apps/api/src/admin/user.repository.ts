@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Role, User } from '@venzini/contracts';
 import { PrismaService } from '../core/prisma/prisma.service';
-import { Prisma } from '../generated/prisma/client';
+import type { Prisma } from '../generated/prisma/client';
 
 /** An account as API-04 shows it: never the password hash, which is not even read. */
 export interface UserRow {
@@ -13,7 +13,7 @@ export interface UserRow {
   created_at: Date;
 }
 
-export interface NewUserRow {
+interface NewUserRow {
   full_name: string;
   login: string;
   password_hash: string;
@@ -43,11 +43,6 @@ const PUBLIC_FIELDS = {
  */
 const USER_CHANGE_LOCK = 4_604_001;
 
-/** True when the error is the unique index on lower(login) (TBL-01): a duplicate login, any case. */
-export function isDuplicateLogin(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
-}
-
 /** TBL-01 app_user (owner ADMIN for writes, SDD 5.2). */
 @Injectable()
 export class UserRepository {
@@ -67,7 +62,7 @@ export class UserRepository {
     return { items, total };
   }
 
-  /** Throws a Prisma P2002 error for a duplicate login (see isDuplicateLogin). */
+  /** Throws an `isDuplicate` error for a login that exists, in any case: the unique index on lower(login), TBL-01. */
   async create(row: NewUserRow, tx: Prisma.TransactionClient = this.prisma): Promise<UserRow> {
     return tx.appUser.create({ data: row, select: PUBLIC_FIELDS });
   }

@@ -3,7 +3,7 @@ import type { CreateStationRequest, Station, TankInput } from '@venzini/contract
 import { PrismaService } from '../core/prisma/prisma.service';
 import { toDbTime } from '../data/dates';
 import { STATION_WITH_TANKS, toStation } from '../data/reference-data.repository';
-import { Prisma } from '../generated/prisma/client';
+import type { Prisma } from '../generated/prisma/client';
 
 /** The station fields API-05 can change (TBL-06); tanks are changed one by one (TBL-07). */
 export interface StationFieldChanges {
@@ -22,11 +22,6 @@ export interface StationFieldChanges {
  * stations it reads, so two changes at once would otherwise each rebuild from a view without the other.
  */
 const STATION_CHANGE_LOCK = 4_604_002;
-
-/** True when the error is the station primary key (TBL-06): a duplicate station ID. */
-export function isDuplicateStation(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
-}
 
 function fieldData(fields: StationFieldChanges): Prisma.StationUpdateInput {
   const { window_open, window_close, ...rest } = fields;
@@ -87,7 +82,7 @@ export class StationRepository {
     return new Set(rows.map((r) => r.fuel_type_id));
   }
 
-  /** A new active station with its tanks. Throws a Prisma P2002 error for a duplicate station ID. */
+  /** A new active station with its tanks. Throws an `isDuplicate` error for a station ID that exists (TBL-06). */
   async create(body: CreateStationRequest, now: Date, tx: Prisma.TransactionClient): Promise<void> {
     await tx.station.create({
       data: {

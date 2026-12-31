@@ -47,15 +47,7 @@ export const envSchema = z.object({
       .default('development'),
   ),
   // SDD 5.11.1: the API listens on container port 3000.
-  PORT: z.preprocess(
-    blankToUndefined,
-    z.coerce
-      .number({ error: 'must be a whole number between 1 and 65535' })
-      .int({ error: 'must be a whole number between 1 and 65535' })
-      .min(1, { error: 'must be a whole number between 1 and 65535' })
-      .max(65535, { error: 'must be a whole number between 1 and 65535' })
-      .default(3000),
-  ),
+  PORT: wholeNumber(1, 65_535, 3000),
   // P8-T3: how many proxies stand in front, so whose X-Forwarded-For is believed. 0 (default): the API is
   // reached directly and the header is ignored. 1: behind nginx (docker-compose.yml), which overwrites it.
   TRUSTED_PROXIES: wholeNumber(0, 1, 0),
@@ -103,15 +95,7 @@ export const envSchema = z.object({
       }),
   ),
   // SDD 5.11.2, NFR-22: minutes of inactivity after which a session ends.
-  SESSION_IDLE_MIN: z.preprocess(
-    blankToUndefined,
-    z.coerce
-      .number({ error: 'must be a whole number between 1 and 120' })
-      .int({ error: 'must be a whole number between 1 and 120' })
-      .min(1, { error: 'must be a whole number between 1 and 120' })
-      .max(120, { error: 'must be a whole number between 1 and 120' })
-      .default(30),
-  ),
+  SESSION_IDLE_MIN: wholeNumber(1, 120, 30),
   // P9-T5: auto = for each tank the formula or the trained model, whichever was better on its own past;
   // formula = the way back to the formula alone.
   FORECAST_ENGINE: z.preprocess(
@@ -125,7 +109,7 @@ export const envSchema = z.object({
   ROUTING_TIME_LIMIT_MS: wholeNumber(100, 25_000, 8_000),
 });
 
-export type Env = z.infer<typeof envSchema>;
+type Env = z.infer<typeof envSchema>;
 
 /** The typed settings other modules inject (token `APP_CONFIG`). */
 export interface AppConfig {

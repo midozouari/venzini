@@ -6,12 +6,12 @@ import type { AppConfig } from '../core/config/config.schema';
 import { VenziniError } from '../core/errors/venzini-error';
 import { FixedClock } from '../testing/fixed-clock';
 import { RecordingSecurityLog } from '../testing/recording-security-log';
-import { AuthService, type VerifiedUser } from './auth.service';
+import { AuthService } from './auth.service';
 import { LoginAlerts } from './login-alerts';
 import type { LoginAttemptRepository } from './login-attempt.repository';
 import type { PasswordHasher } from './password-hasher';
 import type { NewSessionRow, SessionRepository, StoredSession } from './session.repository';
-import { SessionRefused, SessionService } from './session.service';
+import { SessionRefused, SessionService, type VerifiedUser } from './session.service';
 
 const SECRET = 'unit-test-jwt-secret-of-32-chars';
 const NOW = '2026-11-02T07:00:00Z';

@@ -8,8 +8,15 @@ import { APP_CONFIG } from '../core/config/config.module';
 import type { AppConfig } from '../core/config/config.schema';
 import { VenziniError } from '../core/errors/venzini-error';
 import type { SessionUser } from '../core/security/session-user';
-import type { VerifiedUser } from './auth.service';
+import type { UserRole } from '../generated/prisma/enums';
 import { SessionRepository } from './session.repository';
+
+/** The checked account: its ID, name and role only, never the hash. */
+export interface VerifiedUser {
+  id: string;
+  fullName: string;
+  role: UserRole;
+}
 
 /** Where a login came from, kept on the session row for the security log (TBL-02). */
 export interface ClientInfo {
@@ -18,7 +25,7 @@ export interface ClientInfo {
 }
 
 /** A started session: the signed token for the cookie and how long it lives. */
-export interface StartedSession {
+interface StartedSession {
   sessionId: string;
   token: string;
   maxAgeMs: number;
@@ -36,7 +43,7 @@ const ALGORITHM = 'HS256';
 const TokenClaims = z.object({ sub: z.guid(), sid: z.guid(), role: Role });
 
 /** Why a session was refused: only for the security log (OBS-L3), never sent to the client. */
-export type SessionRefusalReason =
+type SessionRefusalReason =
   | 'missing'
   | 'invalid'
   | 'unknown'

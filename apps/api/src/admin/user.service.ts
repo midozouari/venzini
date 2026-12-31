@@ -11,16 +11,12 @@ import { PasswordHasher } from '../auth/password-hasher';
 import { SessionRepository } from '../auth/session.repository';
 import { Clock } from '../core/clock/clock';
 import { VenziniError } from '../core/errors/venzini-error';
+import { isDuplicate } from '../core/prisma/prisma.service';
 import { type SecurityEvent, SecurityLog } from '../core/security/security-log';
 import type { SessionUser } from '../core/security/session-user';
 import type { Prisma } from '../generated/prisma/client';
 import { AdminChangeLog, type UserValues } from './admin-change-log';
-import {
-  isDuplicateLogin,
-  type UserChanges,
-  UserRepository,
-  type UserRow,
-} from './user.repository';
+import { type UserChanges, UserRepository, type UserRow } from './user.repository';
 
 /** An ID that cannot be a user is "not found", never a database error (TBL-01 IDs are UUIDs). */
 const UserId = z.guid();
@@ -112,7 +108,7 @@ export class UserService {
         role: body.role,
       });
     } catch (error) {
-      if (isDuplicateLogin(error))
+      if (isDuplicate(error))
         throw new VenziniError('ERR-VAL-03', { item: 'login' }, { field: 'login' });
       throw error;
     }
