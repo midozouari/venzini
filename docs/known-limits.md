@@ -38,4 +38,4 @@ What version 1 does not do, or does only up to a point. Everything here is known
 | --- | --- |
 | Never tried on macOS: no machine. Windows and Linux are tested | TC-PORT-01 |
 | The unit tests of the web app (90.7% of its lines) have no layout: the drawing of the maps and the real drags are tested in the browser only | [Quality report](quality-report.md) |
-| The test with 5 non-technical people is not done yet | TC-USE-01, [guide](usability/tc-use-01-guide.md) |
+| The test with 5 non-technical people is not done: decided on 31 December 2026. The guide and the sheets are ready | TC-USE-01, [guide](usability/tc-use-01-guide.md) |

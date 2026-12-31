@@ -9,7 +9,8 @@ Two long sentences were found and shortened in P8-T7: the blocked approval (34 w
 
 Words to look at first: *feasible*, *stockout*, *uncertain*, *compartments*, *serving warehouse*, *optimal*, *Drag*.
 
-- Catalogue: tpl-1.7.0, 29 December 2026. `{…}` is a value filled by Venzini.
+- Catalogue: tpl-1.8.0, 31 December 2026. `{…}` is a value filled by Venzini.
+- The 8 sentences of the trained model are marked **new** (lines 179 to 186, at the end of the Forecast table).
 - Read by: ____________ Date: ____________ Lines to change: ____________
 
 ## 1. Explanations (templates)
@@ -48,6 +49,14 @@ Words to look at first: *feasible*, *stockout*, *uncertain*, *compartments*, *se
 | 28 | TPL-FC-28 | 9 | {event} on {date} is not expected to change demand. |
 | 29 | TPL-FC-29 | 11 | {holiday} on {date}: past holidays show no clear change in demand. |
 | 30 | TPL-FC-30 | 10 | This tank is empty: no fuel is left at {station}. |
+| 179 | TPL-FC-31 (new) | 17 | The time of the year {raises_lowers} the forecast by {pct}, compared with the average of the year. |
+| 180 | TPL-FC-32 (new) | 12 | The time of the year does not change the forecast this week. |
+| 181 | TPL-FC-33 (new) | 12 | A temperature of {temp} °C on {date} {raises_lowers} the forecast by {pct}. |
+| 182 | TPL-FC-34 (new) | 20 | A temperature of {temp} °C on {date} {raises_lowers} the forecast by {pct}; weather is missing for {days} of 7 days. |
+| 183 | TPL-FC-35 (new) | 9 | The temperature does not change the forecast this week. |
+| 184 | TPL-FC-36 (new) | 15 | The temperature is not used: weather is missing for some of the last 28 days. |
+| 185 | TPL-FC-37 (new) | 8 | {holiday} on {date} does not change the forecast. |
+| 186 | TPL-FC-38 (new) | 15 | No public holidays this week; a holiday close to it {raises_lowers} the forecast by {pct}. |
 
 **Risk**
 

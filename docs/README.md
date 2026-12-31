@@ -13,6 +13,7 @@ Every document of the Venzini project, in reading order, and where to find each 
 | [installation-guide.md](installation-guide.md) | How to install Venzini, step by step, and what to do when something goes wrong. |
 | [known-limits.md](known-limits.md) | What version 1 does not do. |
 | [quality-report.md](quality-report.md) | Coverage, complexity, duplication, defects, and the ISO/IEC 25010 mapping. |
+| [ponytail-report.md](ponytail-report.md) | The size, complexity and speed of the code, before and after the Ponytail pass. |
 | [performance-report.md](performance-report.md) | The speed tests: load, stress, spike, soak and the targets of the SRS. |
 | [security-report.md](security-report.md) | The 27 security items, the review and the ZAP scans. |
 | [usability/](usability/) | Sheets for the tests with people (TC-USE-01), the sentences to read (TC-USE-02), what to sign (AC-21). |

@@ -1,0 +1,151 @@
+# The Ponytail pass: before and after
+
+P8-T9 makes the code of Venzini smaller without changing what it does. This page holds the same measures, taken by the same commands, before and after.
+
+**Measured before:** commit `13c6e10` of `main`, tag `before-ponytail`, on 31 December 2026. **After:** not done yet, so the column is empty.
+
+## The numbers
+
+| What | Command | Before | After |
+| --- | --- | --- | --- |
+| Product code: files / lines / lines of code | `node scripts/measure-code.mjs` | 343 / 43,163 / 35,826 | |
+| Test code: files / lines / lines of code | `node scripts/measure-code.mjs` | 331 / 50,042 / 43,998 | |
+| Scripts: files / lines / lines of code | `node scripts/measure-code.mjs` | 22 / 2,009 / 1,684 | |
+| All the code: files / lines / lines of code | `node scripts/measure-code.mjs` | 696 / 95,214 / 81,508 | |
+| Product code: characters / tokens (estimate) | `node scripts/measure-code.mjs` | 1,642,288 / 410,572 | |
+| Test code: characters / tokens (estimate) | `node scripts/measure-code.mjs` | 2,057,215 / 514,304 | |
+| Scripts: characters / tokens (estimate) | `node scripts/measure-code.mjs` | 79,893 / 19,973 | |
+| All the code: characters / tokens (estimate) | `node scripts/measure-code.mjs` | 3,779,396 / 944,849 | |
+| Direct dependencies, product / dev, all the package.json added | `node scripts/measure-code.mjs` | 47 / 72 | |
+| Functions above complexity 10, TypeScript and JavaScript | `pnpm exec eslint . --no-inline-config -f json`, rule `complexity` only | 34, highest 43 | |
+| Functions above complexity 10, `ml/src` | `ruff check ml/src --select C901 --config 'lint.mccabe.max-complexity=10' --ignore-noqa --isolated` (ruff 0.17.1) | 0 | |
+| Duplication | `pnpm dup` | 98 clones, 890 lines of 92,279 (0.96%) | |
+| Largest page, JS and CSS compressed (limit 250 kB) | `pnpm build`, then `pnpm size` | 242.2 kB (planner) | |
+| Docker image `venzini-web` | `docker compose build`, then `docker images` | 32.7 MB | |
+| Docker image `venzini-api` | `docker compose build`, then `docker images` | 394 MB | |
+| Docker image `venzini-api-migrate` | `docker compose build`, then `docker images` | 976 MB | |
+| Docker image `venzini-cert` | `docker compose build`, then `docker images` | 22.8 MB | |
+| Tests of `packages/contracts` | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 240 | |
+| Tests of `packages/sample-data` | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 119 | |
+| Tests of `packages/config` | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 2 | |
+| Tests of the web app | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 623 | |
+| Tests of the API: unit / with the database / together | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 1,412 / 1,729 / 3,141 | |
+| Tests of the agent guard | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 82 | |
+| Browser tests on the real API: Chrome / Firefox / Edge | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 81 / 81 / 81 | |
+| Accessibility test (Lighthouse), Chrome | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 1 | |
+| Browser tests of the demo, Chrome | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 88 | |
+| Tests of the containers | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 22 | |
+| Python tests | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 37 passed, 1 skipped | |
+| Coverage of `packages/contracts`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 92.64 / 86.13 / 93.29 | |
+| Coverage of `packages/sample-data`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 97.28 / 85.63 / 97.88 | |
+| Coverage of `apps/web`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 89.18 / 85.28 / 90.72 | |
+| Coverage of `apps/api`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 98.39 / 95.88 / 98.62 | |
+| A plan of the sample day through the API (SC-01), median | `pnpm --filter @venzini/api perf:plans`, 3 times | 646, 657, 513 ms: **646 ms** | |
+| The same, 95th percentile | `pnpm --filter @venzini/api perf:plans`, 3 times | 903, 802, 603 ms: **802 ms** | |
+| A plan of 100 stations, median | `pnpm --filter @venzini/api perf:plans`, 3 times | 849, 810, 715 ms: **810 ms** | |
+| The same, 95th percentile | `pnpm --filter @venzini/api perf:plans`, 3 times | 1,037, 1,038, 839 ms: **1,037 ms** | |
+| Reading a plan through the API, median | `pnpm --filter @venzini/api perf:plans`, 3 times | 42, 36, 25 ms: **36 ms** | |
+| Same plans and forecasts as the fingerprints | `pnpm check:same` | all 4 groups identical: 154 plans, 40 forecasts, 40 engine forecasts, 104 engine plans | |
+| Graphify: files / nodes / links / communities | `graphify update .` | 891 / 7,813 / 21,469 / 293 | |
+| Graphify: import cycles | the same, in `GRAPH_REPORT.md` | 1, in the tests: `plan-calls.ts` and `route-cases.ts` of `apps/api/test/support` | |
+
+- **Tokens are an estimate:** characters / 4. "Lines of code" leaves out the empty lines and the comments.
+- **The speed** was measured on a Dell Vostro 15 3530, Intel Core i7-1355U (10 cores), 16 GB, Windows 11, "Balanced" power mode, plugged in. The three results of each line are the three runs, in order; the one in bold is the middle one. Nothing of the project ran beside it.
+- **The speed varies a lot on this laptop.** OneDrive used about one core in the background all the time. A first series of 3 runs, set aside because small file checks ran beside it, was faster: 529, 517 and 404 ms for the plan of the sample day, 762, 797 and 533 ms for 100 stations. So over the 6 runs the same code took 404 to 657 ms, and 533 to 849 ms. A difference inside these limits proves nothing. For a fair comparison, measure the tag `before-ponytail` again on the same day as the new code, with OneDrive paused.
+
+## The code by module
+
+`node scripts/measure-code.mjs`. The top of the script lists what is left out.
+
+| Module | Kind | Files | Lines | Lines of code | Characters | Tokens (estimate) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| API tests | test | 218 | 36,914 | 32,399 | 1,495,993 | 373,998 |
+| apps/api/src (files at its root) | product | 3 | 177 | 134 | 7,050 | 1,763 |
+| apps/api/src/admin | product | 9 | 1,192 | 970 | 44,263 | 11,066 |
+| apps/api/src/auth | product | 12 | 1,019 | 776 | 39,491 | 9,873 |
+| apps/api/src/core | product | 31 | 1,597 | 1,159 | 62,380 | 15,595 |
+| apps/api/src/cost | product | 3 | 143 | 78 | 6,462 | 1,616 |
+| apps/api/src/data | product | 13 | 981 | 751 | 37,014 | 9,254 |
+| apps/api/src/decision | product | 9 | 1,031 | 885 | 40,622 | 10,156 |
+| apps/api/src/edit | product | 8 | 981 | 837 | 39,072 | 9,768 |
+| apps/api/src/explanation | product | 4 | 776 | 616 | 28,499 | 7,125 |
+| apps/api/src/forecast | product | 27 | 2,997 | 2,267 | 119,514 | 29,879 |
+| apps/api/src/resources | product | 9 | 1,080 | 835 | 43,880 | 10,970 |
+| apps/api/src/risk | product | 9 | 675 | 481 | 27,997 | 6,999 |
+| apps/api/src/routing | product | 44 | 5,980 | 4,716 | 241,759 | 60,440 |
+| apps/api/src/types | product | 1 | 21 | 16 | 744 | 186 |
+| apps/web/src (without the mock) | product | 78 | 10,940 | 9,908 | 395,534 | 98,884 |
+| e2e | test | 53 | 5,925 | 5,174 | 263,002 | 65,751 |
+| ml/src | product | 22 | 2,462 | 1,818 | 115,871 | 28,968 |
+| ml/tests | test | 5 | 432 | 317 | 20,852 | 5,213 |
+| packages/contracts | product | 20 | 2,208 | 1,719 | 82,743 | 20,686 |
+| packages/contracts tests | test | 7 | 840 | 750 | 28,978 | 7,245 |
+| packages/sample-data | product | 26 | 6,764 | 6,013 | 229,971 | 57,493 |
+| packages/sample-data tests | test | 11 | 1,097 | 988 | 47,458 | 11,865 |
+| perf | test | 3 | 686 | 599 | 27,071 | 6,768 |
+| scripts | tools | 22 | 2,009 | 1,684 | 79,893 | 19,973 |
+| the mock (apps/web/src/mocks) | product | 15 | 2,139 | 1,847 | 79,422 | 19,856 |
+| web tests | test | 34 | 4,148 | 3,771 | 173,861 | 43,465 |
+
+"API tests" also holds the test helpers of `apps/api/src/testing`. "scripts" holds every script of the project and the seed of the database.
+
+## Direct dependencies
+
+The packages of Venzini itself (`@venzini/…`) are counted too.
+
+| File | Product | Dev |
+| --- | ---: | ---: |
+| `apps/api/package.json` | 18 | 15 |
+| `apps/web/package.json` | 26 | 18 |
+| `e2e/package.json` | 0 | 7 |
+| `package.json` | 0 | 14 |
+| `packages/config/package.json` | 0 | 0 |
+| `packages/contracts/package.json` | 1 | 6 |
+| `packages/sample-data/package.json` | 2 | 6 |
+| `scripts/demo-video/package.json` | 0 | 6 |
+
+## The 34 functions above complexity 10
+
+| Complexity | Function | Where |
+| ---: | --- | --- |
+| 43 | Async arrow function, no name | `apps/web/src/mocks/handlers/plans.ts:431` |
+| 29 | `LineBandChart` | `apps/web/src/features/charts/LineBandChart.tsx:40` |
+| 29 | `Approvals` | `apps/web/src/pages/approvals/ApprovalsPage.tsx:90` |
+| 28 | `StationDialog` | `apps/web/src/pages/admin/StationsPage.tsx:231` |
+| 26 | `Planner` | `apps/web/src/pages/planner/PlannerPage.tsx:108` |
+| 25 | `QuantityDialog` | `apps/web/src/features/planner/EditDialogs.tsx:132` |
+| 25 | `ForecastPage` | `apps/web/src/pages/forecast/ForecastPage.tsx:34` |
+| 21 | Arrow function, no name | `packages/sample-data/src/fixtures.ts:575` |
+| 20 | `RouteCard` | `apps/web/src/features/planner/RouteList.tsx:203` |
+| 19 | `TotalsView` | `apps/web/src/features/forecast/TotalsView.tsx:78` |
+| 18 | `logDecision` | `apps/web/src/mocks/handlers/plans.ts:245` |
+| 18 | `NetworkPage` | `apps/web/src/pages/network/NetworkPage.tsx:42` |
+| 17 | `UserDialog` | `apps/web/src/pages/admin/UsersPage.tsx:213` |
+| 16 | `Shell` | `apps/web/src/app/Shell.tsx:23` |
+| 16 | Async arrow function, no name | `apps/web/src/mocks/handlers/plans.ts:351` |
+| 16 | `toForecast` | `packages/sample-data/src/forecast.ts:163` |
+| 15 | Async arrow function, no name | `apps/web/src/mocks/handlers/admin.ts:130` |
+| 15 | `LoginPage` | `apps/web/src/pages/login/LoginPage.tsx:31` |
+| 14 | Async arrow function, no name | `apps/web/src/mocks/handlers/plans.ts:774` |
+| 14 | `ActionRow` | `apps/web/src/pages/approvals/ApprovalsPage.tsx:430` |
+| 14 | `HistoryPage` | `apps/web/src/pages/history/HistoryPage.tsx:32` |
+| 14 | `generateExternal` | `packages/sample-data/src/history.ts:60` |
+| 13 | `EntryPanel` | `apps/web/src/features/history/EntryPanel.tsx:41` |
+| 13 | `ImpactBar` | `apps/web/src/features/planner/ImpactBar.tsx:29` |
+| 13 | Arrow function, no name | `apps/web/src/features/planner/PlanMap.tsx:253` |
+| 13 | Async arrow function, no name | `apps/web/src/mocks/handlers/plans.ts:642` |
+| 13 | `ResourcesForm` | `apps/web/src/pages/resources/ResourcesPage.tsx:89` |
+| 13 | `generateSales` | `packages/sample-data/src/history.ts:122` |
+| 13 | `validatePlan` | `packages/sample-data/src/planning.ts:348` |
+| 13 | `quantityLimits` | `packages/sample-data/src/planning.ts:760` |
+| 13 | `buildRoads` | `packages/sample-data/src/roads.ts:16` |
+| 12 | `computeTanks` | `packages/sample-data/src/planning.ts:84` |
+| 11 | `TripsPage` | `apps/web/src/pages/resources/TripsPage.tsx:31` |
+| 11 | `main` | `scripts/demo-video/src/main.ts:35` |
+
+## Not measured
+
+- **The coverage of the Python code** (`ml/src`): the CI runs its tests without measuring it.
+- **The 4 shell scripts of Docker** and the settings files are not in the lines of code. The script names the shell scripts in `codeOutsideTheParts`.
+- **Graphify** does not read the 12 SQL files, because a part of it is not installed. Its files also include documents, which change for other reasons than the code.
+- **The duplication** counts product and test code together. `scripts/measure-code.mjs` was added after these measures: it leaves itself out, but `pnpm dup` and Graphify will count it after.
