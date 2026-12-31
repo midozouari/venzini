@@ -16,7 +16,7 @@ Every document of the Venzini project, in reading order, and where to find each 
 | [ponytail-report.md](ponytail-report.md) | The size, complexity and speed of the code, before and after the Ponytail pass. |
 | [performance-report.md](performance-report.md) | The speed tests: load, stress, spike, soak and the targets of the SRS. |
 | [security-report.md](security-report.md) | The 27 security items, the review and the ZAP scans. |
-| [usability/](usability/) | The sentences to read (TC-USE-02), what to sign (AC-21). |
+| [usability/](usability/) | The sentences that were read (TC-USE-02). |
 | [stqa-plan.md](stqa-plan.md) | How Venzini is tested: techniques, gates, defects. |
 | [security-checklist.md](security-checklist.md) | The 27 security checks of Phase 3 and their tests. |
 | [ai-evaluation.md](ai-evaluation.md), [forecast-backtest.md](forecast-backtest.md) | How good the forecast is, and how it was measured. |
@@ -28,7 +28,7 @@ Every document of the Venzini project, in reading order, and where to find each 
 | [ai-usage-log.md](ai-usage-log.md) | How AI tools were used in the project, and the rules followed. |
 | [prompt_log.md](prompt_log.md) | Every prompt sent to Claude Code while building the project, what came back, what was decided and how it was checked. |
 | [demo-script.md](demo-script.md) | The MVP demo video script: 13 scenes, each with its on-screen title, actions and narration. `pnpm demo:video` makes the video from it. |
-| [../e2e/AC-21.md](../e2e/AC-21.md) | MVP acceptance checklist (AC-21): every use case and screen per role, with its tests. |
+| [../e2e/AC-21.md](../e2e/AC-21.md) | MVP acceptance checklist (AC-21): every use case and screen per role, with its tests; signed. |
 
 Where the SRS and the SDD differ, the project follows the SDD.
 
