@@ -5479,5 +5479,34 @@ Entry 152 – P8-T9 part 3: the Ponytail pass on the web app, and the numbers af
   ```
 
 * What Claude Code gave back (1–2 lines): the web app, the mock, the browser tests and the scripts made simpler in 8 commits; no function is above complexity 10 any more (26 before); the column "After" of the Ponytail report.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted; asked for the speed to be measured with OneDrive closed, and for the ZAP check to run again with the next push.
 * How I verified it (tests, manual trace, diff): 80 pictures of the screens and their HTML compared with those of the tag `before-ponytail`, all identical after each part and at the end; 4,850 random requests answered the same by the old and the new mock; lint, format, types, imports, all the unit tests, `check:same` and the browser tests of the demo in Chrome on the laptop.
+
+
+Entry 153 – P8-T9 part 3: the speed before and after, with OneDrive closed
+
+* Prompt (exact):
+
+  ```text
+  OneDrive is closed now. Do not run the ZAP job again by hand: your next push starts it again.
+
+  1. Check that OneDrive is really stopped and that nothing of Venzini runs except the database. If not, tell me.
+  2. Measure the speed as planned in step 4: tag, new, tag, new, tag, new, with pnpm --filter @venzini/api perf:plans, the tag from a temporary clone outside C:\Venzini. Nothing else runs meanwhile.
+  3. In docs/ponytail-report.md, replace the old "before" speeds with these new ones, fill "after", give all the runs and the middle one, and correct the notes that say the speed is not measured. If the difference is smaller than between two runs of the same code, write "no measurable difference".
+  4. Delete the temporary clone. gitleaks, one commit, no AI attribution, push to optimize-ponytail. Do not merge.
+  5. Tell me as soon as it is pushed. Then watch all the checks, ZAP included. If "ZAP API scan (public)" fails again because the port is in use, run only that job once more, and find in its log what uses the port. Tell me the result, and fix nothing without asking me.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+
+  (then)
+
+  OneDrive is closed now, go on
+
+  (then)
+
+  Yes, close OneDrive with OneDrive.exe /shutdown. If one of its processes is still running after one minute, you may end the OneDrive processes only, nothing else. Then check that they are gone, and measure.
+  ```
+
+* What Claude Code gave back (1–2 lines): the tag and the new code measured in turn, three runs each: no measurable difference; the Ponytail report completed.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): the six runs one after the other with OneDrive closed (I allowed Claude Code to close it, because it was still running after my first tries); the checks of GitHub on PR 44.
