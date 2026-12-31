@@ -1,6 +1,6 @@
 # AGENTS.md: working rules for Venzini
 
-Venzini is a fuel demand forecasting and delivery planning web platform. The MVP is built; the **v1 is built phase by phase, each on its own branch (Phases 1 to 8 ✅ merged; then B7, Phase 9 and the release)**.
+Venzini is a fuel demand forecasting and delivery planning web platform. The MVP is built; the **v1 is built phase by phase, each on its own branch (Phases 1 to 9 and the Ponytail pass ✅ merged; next, the release 1.0.0)**.
 
 ## Source documents (read before each step)
 
@@ -14,13 +14,14 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 
 - One frontend, two builds (P8-T2): `pnpm dev` / `pnpm build` = **the real API** (`VITE_USE_MOCKS=false`, the default, nothing of the mock inside); `pnpm dev:demo` / `pnpm build:demo` = **the demo**, answered by **Mock Service Worker** with fake fixtures, where nothing is saved and a reload resets the state. `pnpm e2e` tests the demo, `pnpm e2e:real` the real API (each test has its own database and API; the three browsers in CI, where the demo runs in Chrome only), `pnpm lighthouse` four pages with Lighthouse, `pnpm e2e:stack` the Docker containers (its own temporary stack).
 - `pnpm stack:up` starts everything in Docker: http://localhost:8080 and https://localhost:8443. nginx applies a strict page policy (`docker/web/nginx.conf`): no inline script, no `eval`, no `style="…"` in an HTML string (set `element.style` instead).
-- **v1 backend** in `apps/api`, built phase by phase (Phases 1 to 8 ✅ merged).
+- **v1 backend** in `apps/api`, built phase by phase (Phases 1 to 9 ✅ merged).
 - The mock handlers do no real calculations: they return scripted outcomes (SDD 7.1, 7.2).
 - Never implement (SRS §20): price setting or equipment control; driver accounts or screens; automatic approval or dispatch; LLMs, chatbots, agents or free-text generation; editing or deleting decision-log entries; manager editing of tankers, drivers or stock; loading at another warehouse; split deliveries; mobile, live tracking or real integrations; FR-10; plan handover to drivers.
 
 ## Data
 
 - **Fake sample data only. Never real data.** Fixtures come from `packages/sample-data` (deterministic, seed 42).
+  - **One exception, for Phase 9:** public real data is allowed only in `ml/` and `private-data/`. The app, its fixtures and its database keep the sample data. `private-data/` never goes to git, and no row of Favorita (Ecuador) ever leaves it.
 
 ## Logo and favicon (strict)
 
@@ -66,14 +67,17 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 
 - A pnpm monorepo (pnpm 12, Node ≥ 26, TypeScript 6.0, ESLint 9):
   - `apps/web`: React 19, Vite, Tailwind v4, shadcn/ui, TanStack Query (server data), Zustand (view state), React Router, MSW. Handlers live in `src/mocks/handlers/`.
+  - `apps/api`: the v1 server: NestJS, Prisma, PostgreSQL. Its tests are in `test/` and next to the code.
   - `packages/contracts`: Zod schemas for every endpoint. Handlers parse requests and return responses with these schemas.
   - `packages/sample-data`: the generator.
   - `packages/config`: ESLint, Prettier, tsconfig.
   - `e2e`: Playwright, with Chrome, Firefox and Edge at 1366×768.
+  - `ml`: the trained forecast model (Python 3.12): public data, training, results. Not in the product.
+  - `docker` (nginx, database start), `perf` (k6 speed tests), `scripts` (checks, demo video).
   - `docs`.
 - The browser never computes a business value. `dangerouslySetInnerHTML` is banned (lint rule).
 - Always give `.sort()` a compare function (for text: `.sort((a, b) => a.localeCompare(b))`); SonarCloud refuses a bare `.sort()` (rule S2871).
-- Demo accounts (fake, mock only): `sara.m` (manager), `karim.b` (dispatcher), `nadia.a` (admin). Password: `venzini-demo`.
+- Demo accounts (fake): `sara.m` (manager), `karim.b` (dispatcher), `nadia.a` (admin). Password in the demo: `venzini-demo`. The seeded database has the same accounts, with the `DEMO_PASSWORD` of `.env`.
 
 ## Way of working
 
@@ -115,7 +119,7 @@ Venzini is a fuel demand forecasting and delivery planning web platform. The MVP
 
 - Stations are ST001–ST020. The SDD's ST032 is **ST012 "Westside Terminal"**. Any SDD example with ST021 must map to an existing station; tell the user which.
 - Risk mix on 03 Nov 2026: 3 high, 5 medium, 11 low, plus 1 station with data unavailable (ST017).
-- Distances follow ALG-09 (Floyd–Warshall, 50 km/h ≤ 12 km, 70 km/h above), as SDD 5.11.3 states. Forecast model version: `fc-sim-1.1.0`.
+- Distances follow ALG-09 (Floyd–Warshall, 50 km/h ≤ 12 km, 70 km/h above), as SDD 5.11.3 states. Forecast version of the demo fixtures: `fc-sim-1.1.0`. The API uses `fc-auto-1.0.0`, which chooses `fc-stat-1.0.0` (the formula) or `fc-ml-1.0.0` (the trained model).
 - Demo clock: 02 Nov 2026 08:00 Tunis time (it runs on from there); delivery day 03 Nov 2026; 01 Nov is a decided past day.
 - Fixtures are generated (`pnpm --filter @venzini/sample-data generate`) and committed; a test fails when they are out of date. Never edit them by hand.
 

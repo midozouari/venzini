@@ -2,6 +2,8 @@
 
 29 December 2026, branch `phase-8-connect`. Every number comes from the files of the GitHub runs named below; nothing was measured on the laptop, except the memory table where it says so.
 
+**Before Phase 9:** the forecasts were made by the formula `fc-stat-1.0.0` alone. Since then the engine chooses between the formula and the trained model: the first network overview of a new day went from 315 to 423 ms on the laptop, a repeated one from 89 to 99 ms ([ai-evaluation.md](ai-evaluation.md)). The load tests were not run again.
+
 ## Summary
 
 - **Every target of the SRS that was measured is met**, with one user: edits, pages, new plans, 100 stations. The soak test too: 4 hours with 20 users, no error, no interruption, no restart.

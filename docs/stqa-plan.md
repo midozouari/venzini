@@ -1,6 +1,6 @@
 # STQA plan (software testing and quality assurance)
 
-The test and quality plan of the Venzini v1 backend, used by the review agent **nitpick**
+The test and quality plan of Venzini v1 (API, web app and trained forecast model), used by the review agent **nitpick**
 (`.claude/agents/nitpick.md`) and by the phase reviews in `docs/reviews/`. Quality model: **ISO/IEC 25010**.
 
 ## Tools
@@ -12,11 +12,12 @@ The test and quality plan of the Venzini v1 backend, used by the review agent **
 | Istanbul                | Coverage                                | now (P2-T8)       |
 | ESLint `complexity`     | Cyclomatic complexity ≤ 10 per function | now (P2-T8)       |
 | jscpd                   | Duplication % (`pnpm dup`)              | now (P2-T9)       |
-| SonarQube               | Static analysis                         | Phase 3           |
-| Snyk                    | SAST and dependencies                   | Phase 3           |
-| OWASP ZAP               | DAST: baseline scan / full scan         | Phase 3 / Phase 8 |
-| k6                      | Load, stress, spike and soak tests      | Phase 8           |
+| SonarQube               | Static analysis                         | now (P3)          |
+| Snyk                    | SAST and dependencies                   | now (P3)          |
+| OWASP ZAP               | DAST: baseline scan / full scan         | now (P3, P8)      |
+| k6                      | Load, stress, spike and soak tests      | now (P8)          |
 | Lighthouse CI           | Front-end quality                       | now               |
+| pytest                  | Tests of `ml/` (data, trained model)    | now (P9)          |
 
 ## Techniques
 
@@ -61,3 +62,5 @@ The test and quality plan of the Venzini v1 backend, used by the review agent **
 | P4–P6   | Decision tables, state transitions, BVA on the engines, MAPE                          |
 | P7      | Decision table of the decisions, state transitions of plans and deliveries, races, TC-AI-04 |
 | P8      | Performance tests, full ZAP scan, final metrics and the ISO/IEC 25010 mapping         |
+| P9      | The trained model: Python tests, a final test on days never seen, 200 reference cases and 20 cases with missing or extreme values compared in TypeScript |
+| Release | The 28-day simulation (TC-AI-05), the sentences read (TC-USE-02), AC-21 signed, the last review (`docs/reviews/release/`) |

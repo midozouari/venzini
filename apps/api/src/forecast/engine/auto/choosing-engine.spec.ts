@@ -69,7 +69,7 @@ describe('the rule of the choice', () => {
     expect(worse).toMatchObject({ use: 'formula', why: 'not_better' });
   });
 
-  it('the same error, and a little better, keep the formula', () => {
+  it('the same error keeps the formula', () => {
     // Constant sales: the formula has no error, and neither has the model.
     const flat = dailySales(FIRST, REF, () => 1000);
     expect(choiceWith(constantModel(1), { sales: flat })).toEqual({
@@ -78,6 +78,15 @@ describe('the rule of the choice', () => {
       formulaMape: 0,
       modelMape: 0,
     });
+  });
+
+  it('a little better keeps the formula', () => {
+    // The two unusual days cost the formula 90% + 90% on 2 of 56 days: 3.21%. The model is 3% wrong every day.
+    const choice = choiceWith(constantModel(1.03));
+    if (!('modelMape' in choice)) throw new Error('both must be compared here');
+    expect(choice.formulaMape).toBeCloseTo(180 / 56, 9);
+    expect(choice.modelMape).toBeCloseTo(3, 9);
+    expect(choice).toMatchObject({ use: 'formula', why: 'not_better' });
   });
 
   it('always the formula with a short history, a day without sales in the last 28, or not 56 days to compare', () => {

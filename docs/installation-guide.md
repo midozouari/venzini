@@ -28,6 +28,8 @@ Open `.env` in a text editor and replace **every** `change-me` value:
 | `DEMO_PASSWORD` | The password of all demo accounts, at least 10 characters |
 | `JWT_SECRET` | At least 32 random characters. Without Node.js, this prints some: `docker run --rm node:26-alpine node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
 
+Nothing else must be changed. `FORECAST_ENGINE=auto` lets Venzini choose, for each station and fuel, between its formula and the trained model; `formula` uses the formula alone.
+
 Then start it. The first time takes a few minutes:
 
 ```bash
@@ -102,6 +104,7 @@ Open **http://localhost:5173** and log in as `sara.m` with the password `venzini
 | `port is already allocated` | Another program uses 8080 or 8443 | Write other numbers in `WEB_PORT` and `WEB_HTTPS_PORT` in `.env` |
 | `required variable ... is missing a value` | `.env` is missing, or a line was deleted | Make it again from `.env.example` |
 | The API does not start and speaks of `JWT_SECRET` | It is still the example, or too short | See the table above |
+| The API does not start and speaks of `The forecast model file` | The file of the trained model is missing or was changed | Get the file again: `git checkout -- apps/api/src/forecast/model`, then build again. Or write `FORECAST_ENGINE=formula` in `.env`: Venzini then works without the model |
 | `password authentication failed` | The passwords changed after the first start: the database keeps the first ones | Put the old ones back, or delete everything (above) and start again |
 | The login of `sara.m` is refused | Another `DEMO_PASSWORD` was used at the first start | The same |
 | `No administrator was created` | The line says why: an administrator exists already, or a rule of the login or the password | Log in with that administrator, or start the command again |

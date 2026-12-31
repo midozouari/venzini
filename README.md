@@ -211,7 +211,7 @@ It takes about 10 minutes. The video is saved as `demo-output/venzini-demo.mp4`;
 | `pnpm lint`                                                                  | Checks the code for mistakes and banned patterns.                                                                                                                                                                                                                                                                                      |
 | `pnpm format:check`                                                          | Checks that every file is formatted the same way (Prettier). `pnpm format` fixes it.                                                                                                                                                                                                                                                   |
 | `pnpm typecheck`                                                             | Checks that the TypeScript types are consistent.                                                                                                                                                                                                                                                                                       |
-| `pnpm test`                                                                  | Runs the unit tests (Vitest): API contracts, sample data, the mock API, formats and screen logic.                                                                                                                                                                                                                                      |
+| `pnpm test`                                                                  | Runs the unit tests: API contracts, sample data, the web app, the API without its database, the lint rules and the guard of the review agents.                                                                                                                                                                                         |
 | `pnpm build`                                                                 | Builds the real web app into `apps/web/dist/`. `pnpm build:demo` builds the demo into `apps/web/dist-demo/`.                                                                                                                                                                                                                           |
 | `pnpm size`                                                                  | After a build: checks that no page loads more than 250 kB of gzipped code (NFR-02). See below.                                                                                                                                                                                                                                         |
 | `pnpm --filter @venzini/e2e exec playwright install chromium firefox msedge` | One-time setup: downloads the browsers for the end-to-end tests.                                                                                                                                                                                                                                                                       |
@@ -224,11 +224,11 @@ The end-to-end suite clicks through every screen and use case for each role (AC-
 
 **Page size (NFR-02).** Each page loads only when you open it (route-based code splitting).
 
-- `pnpm size` lists, for each page, the gzipped JavaScript and CSS the page needs before it appears. Every page is below 250 kB; the largest is the delivery planner, at about 242 kB.
+- `pnpm size` lists, for each page, the gzipped JavaScript and CSS the page needs before it appears. Every page is below 250 kB; the largest is the delivery planner, at about 243 kB.
 - **How the budget is read:** the map library Leaflet (about 46 kB gzipped) loads _after_ the page appears, on the network overview and the delivery planner, so it is **not counted** in the 250 kB. `pnpm size` lists it separately. With Leaflet, the planner page totals about **290 kB**.
 - The **mock API** (Mock Service Worker plus all the sample data, about 196 kB gzipped) is only in the demo build.
 
-The same checks run automatically on GitHub on every pull request into `main` and every push to `main` ([.github/workflows/ci.yml](.github/workflows/ci.yml)), in several jobs: **Web** (the checks above), **API** (the backend's checks and tests, section 7), **E2E** (the browser tests on the real API, one job per browser, and Lighthouse), **Demo** (the demo in Chrome), **Docker** (the containers) and **Security**. Before a release, run the demo in the three browsers by hand: on GitHub, Actions → CI → Run workflow.
+The same checks run automatically on GitHub on every pull request into `main` and every push to `main` ([.github/workflows/ci.yml](.github/workflows/ci.yml)), in several jobs: **Web** (the checks above), **API** (the backend's checks and tests, section 7), **E2E** (the browser tests on the real API, one job per browser, and Lighthouse), **Demo** (the demo in Chrome), **Docker** (the containers), **Python** (the tests of the trained model in `ml/`) and **Security**. Before a release, run the demo in the three browsers by hand: on GitHub, Actions → CI → Run workflow.
 
 ## 7. Backend (v1 API)
 
@@ -275,26 +275,28 @@ Changing it later logs everyone out. `SESSION_IDLE_MIN` (default 30) is how many
 
 ### Commands
 
-| Command                               | What it does                                                                                                       |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `pnpm db:up` / `pnpm db:down`         | Starts / stops the database alone in Docker, on `localhost:5433`. The data is kept.                                |
-| `pnpm db:migrate`                     | Applies new database migrations to the dev database.                                                               |
-| `pnpm seed`                           | Fills an **empty** database with the sample data (3 years of history, the demo day). Refuses a filled database.    |
-| `pnpm db:reset`                       | Deletes the local dev database, rebuilds it from the migrations and seeds it. Refuses any other database.          |
-| `pnpm dev:api`                        | Runs the API on your computer with automatic reload, on port 3000. Needs `pnpm db:up` first.                       |
-| `pnpm dev:api:pretty`                 | The same, with easy-to-read logs.                                                                                  |
-| `pnpm stack:up:dev`                   | Builds and starts everything in Docker in development mode (also ports 3000 and 5433, on this computer only).      |
-| `pnpm stack:up`                       | The same in production mode: only ports 8080 and 8443 (the pages), and Swagger is off.                             |
-| `pnpm stack:health`                   | Asks the running API container for its health check (useful in production mode).                                   |
-| `pnpm stack:logs` / `pnpm stack:down` | Follows the logs of the pages and the API (`Ctrl + C` to stop following) / stops everything. The data is kept.     |
-| `pnpm test`                           | Unit tests of every package, including the API. No Docker needed.                                                  |
-| `pnpm test:api`                       | API tests against a real database. Needs `pnpm db:up`; uses the separate `venzini_test` database, never your data. |
-| `pnpm e2e:stack`                      | Builds the Docker images and tests a separate, temporary Venzini through nginx (ports 18080 and 18443).            |
-| `pnpm test:cov`                       | The tests of every package with their coverage; for the API open `apps/api/coverage/index.html` in a browser.      |
-| `pnpm check:same`                     | Proves that the same data still gives exactly the same plans and forecasts.                                        |
-| `pnpm knip` / `pnpm dup`              | Look for code that nobody uses / for copied code.                                                                  |
+| Command                               | What it does                                                                                                                                                          |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm db:up` / `pnpm db:down`         | Starts / stops the database alone in Docker, on `localhost:5433`. The data is kept.                                                                                   |
+| `pnpm db:migrate`                     | Applies new database migrations to the dev database.                                                                                                                  |
+| `pnpm seed`                           | Fills an **empty** database with the sample data (3 years of history, the demo day). Refuses a filled database.                                                       |
+| `pnpm db:reset`                       | Deletes the local dev database, rebuilds it from the migrations and seeds it. Refuses any other database.                                                             |
+| `pnpm create-admin`                   | Creates the first administrator in a database without the demo data ([installation guide](docs/installation-guide.md#without-the-demo-data-the-first-administrator)). |
+| `pnpm dev:api`                        | Runs the API on your computer with automatic reload, on port 3000. Needs `pnpm db:up` first.                                                                          |
+| `pnpm dev:api:pretty`                 | The same, with easy-to-read logs.                                                                                                                                     |
+| `pnpm stack:up:dev`                   | Builds and starts everything in Docker in development mode (also ports 3000 and 5433, on this computer only).                                                         |
+| `pnpm stack:up`                       | The same in production mode: only ports 8080 and 8443 (the pages), and Swagger is off.                                                                                |
+| `pnpm stack:health`                   | Asks the running API container for its health check (useful in production mode).                                                                                      |
+| `pnpm stack:logs` / `pnpm stack:down` | Follows the logs of the pages and the API (`Ctrl + C` to stop following) / stops everything. The data is kept.                                                        |
+| `pnpm test`                           | Unit tests of every package, including the API. No Docker needed.                                                                                                     |
+| `pnpm test:api`                       | API tests against a real database. Needs `pnpm db:up`; uses the separate `venzini_test` database, never your data.                                                    |
+| `pnpm e2e:stack`                      | Builds the Docker images and tests a separate, temporary Venzini through nginx (ports 18080 and 18443).                                                               |
+| `pnpm test:cov`                       | The tests of every package with their coverage; for the API open `apps/api/coverage/index.html` in a browser.                                                         |
+| `pnpm check:same`                     | Proves that the same data still gives exactly the same plans and forecasts.                                                                                           |
+| `pnpm knip` / `pnpm dup`              | Look for code that nobody uses / for copied code.                                                                                                                     |
+| `pnpm check:imports`                  | Refuses circular imports, and an API module that uses the inside of another one.                                                                                      |
 
-**Quality gates (P2-T8).** `pnpm test:cov` fails below 80% of statements or 70% of branches in the API, or below 80% of lines in its `engine` folders (SDD 8.1, NFR-28), and below 70% of lines in the web app ([quality report](docs/quality-report.md)). `pnpm lint` refuses any function with a cyclomatic complexity above 10; the older MVP functions above it carry a one-line `MVP baseline P2-T8` exception. In CI, the API job also applies all migrations to an empty database, checks that `schema.prisma` matches them (`pnpm --filter @venzini/api db:drift`), seeds it, checks the row counts (`db:check-seed`) and proves that a second seed changes nothing.
+**Quality gates (P2-T8).** `pnpm test:cov` fails below 80% of statements or 70% of branches in the API, or below 80% of lines in its `engine` folders (SDD 8.1, NFR-28), and below 70% of lines in the web app ([quality report](docs/quality-report.md)). `pnpm lint` refuses any function with a cyclomatic complexity above 10, without exception. In CI, the API job also applies all migrations to an empty database, checks that `schema.prisma` matches them (`pnpm --filter @venzini/api db:drift`), seeds it, checks the row counts (`db:check-seed`) and proves that a second seed changes nothing.
 
 `pnpm dev:api` and `pnpm stack:up:dev` both use port 3000: run only one at a time.
 
@@ -334,7 +336,9 @@ venzini/
 ├─ e2e/                    # browser tests (Playwright): tests/ of the demo, real/ on the real API, stack/ on the Docker containers, the AC-21 checklist
 ├─ perf/                   # speed tests (k6); docker-compose.perf.yml holds their containers to fixed limits
 ├─ .zap/                   # the ZAP security scans
+├─ ml/                     # the trained forecast model (Python): public data, training, results, model card
 ├─ scripts/demo-video/     # the automated demo video pipeline (pnpm demo:video)
+├─ scripts/                # check-imports.mjs (pnpm check:imports) and measure-code.mjs (size of the code)
 ├─ docs/                   # project documents, backlog, AI usage log, prompt log
 ├─ .github/workflows/      # continuous integration (GitHub Actions)
 ├─ CLAUDE.md, AGENTS.md    # working rules for the AI coding assistants

@@ -5574,5 +5574,142 @@ Entry 154 – Before the release: TC-AI-05, seven sentences and the signature of
   ```
 
 * What Claude Code gave back (1–2 lines): the 28-day simulation (`eval:business`) with its method written before the first run: no stockout for any of the three, far less excess stock with Venzini, but many more km than the simple rule; seven sentences in plainer words (tpl-1.9.0); AC-21 signed.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted as it is after a review.
 * How I verified it (tests, manual trace, diff): the simulation run twice with the same output, and a baseline worked out by hand on 2 stations; the 54 generated files and the 14 data sets are equal to the old ones once the old texts are put back; `check:same` gives the same plans and forecasts; lint, format, types, imports, the unit tests and the demo tests in Chrome of the changed pages.
+
+
+Entry 155 – P8-T10 step 1: the last review by the agents before the release
+
+* Prompt (exact):
+
+  ```text
+  Venzini, P8-T10 step 1: the last review by the agents before the release. Follow rule 6 of CLAUDE.md. Do not use the Ponytail skill. This build only REVIEWS. It fixes nothing. Then it STOPS.
+
+  0. START
+  - PR 46 must be merged. main must be clean and up to date in C:\Venzini. If its checks still run, go on and look again at the end.
+  - New branch: release-review. pnpm db:up if the database is off. Never delete a volume, never reset my database, never open .env.
+
+  1. WHAT IS REVIEWED
+  Everything after Phase 8: Phase 9 (the trained model), which no agent has ever reviewed, the Ponytail pass, and the 28-day simulation.
+  - Base SHA: 251fd0c. Head SHA: main now. The phases are already merged, so do not use merge-base.
+  - In .claude/commands/phase-review.md add a short way to give the base by hand, for a review of commits already on main, and the name of the folder: docs/reviews/release/. The rest of the command stays as it is.
+  - IDs of the findings: SEC-R-01, QA-R-01, CQ-R-01, and so on.
+  - The generated files are not read line by line: fixtures, ml/models, ml/results, ml/data, the copy of the model in the API, lockfile. Check where they come from and what checks them.
+
+  2. FAN-OUT
+  Follow the command: firewall, nitpick and tidy in ONE message, in parallel, with the same inputs. Give each its own points too:
+
+  FIREWALL
+  - The model file: read at start, checked by its fingerprint, what happens if it is changed, missing or too large; can a request reach it.
+  - Migration 20261230090000: rights, search_path, who can run the purge, what it can now keep or delete.
+  - FORECAST_ENGINE: only the two values, no other way to change the engine.
+  - The Ponytail changes in auth, core, admin and decision: same checks, same order, same log.
+  - No row of Favorita (Kaggle) and nothing private in Git: files, notebook outputs, results, history since the base. The licence and the source of each data set that is in the repository.
+  - LightGBM 4.7.0, CVE-2026-92786 (High, no fixed version on 30 Dec): look if there is a fixed version now. Is it really never in the product or its images? Which model files does ml/ load, and can one come from outside?
+  - pnpm audit of the product, the overrides, gitleaks on the commits since the base.
+
+  NITPICK
+  - The rule that chooses the engine: 8 weeks, at most 0.9 x the error of the formula, 84 days in a row, missing days, a new station, no sales. Limits just before and just after.
+  - Nothing after the reference date can enter a forecast, in the product and in the simulation.
+  - The TypeScript trees against Python: are the 200 cases enough, with missing values and extreme values?
+  - Was a test made easier, skipped or deleted since the base? Look also at the longer time limits of purge.e2e-spec.ts.
+  - docs/ai-evaluation.md: can each number be made again, and does the text say what the numbers say, TC-AI-05 included?
+  - Take the tests and the coverage from the last green CI run of main, with its link. Do not run the full suites on the laptop.
+
+  TIDY
+  - apps/api/src/forecast, ml/src, apps/api/test/ai/business-*.ts, and the parts of the web app that Ponytail split: names, dead code, copies, comments that are no longer true, a split that made the code harder to read.
+  - Documents no longer true after Phase 9 and Ponytail: README, installation guide, docs/README.md, known-limits, quality-report, security-report, performance-report, sdd-deviations, stqa-plan, backlog, CLAUDE.md and AGENTS.md. A list with file and line, the wrong words and the right ones. The next build corrects the numbers.
+
+  A finding needs a file, a line, and a proof: a command, a test or a scenario. No guess. A real problem that already existed before the base is reported too, marked "older".
+
+  3. FAN-IN, NOTES, METRICS
+  - captain-drop: one verdict in docs/reviews/release/phase-review.md. "Blocker" only for: wrong plans or forecasts, a security hole that can be used, lost data, something private in Git, or a repository that cannot be started.
+  - You check each Blocker and each "Should fix" yourself in the code before you report it. If one is wrong, say so in the review, do not delete it.
+  - scribble: its section for docs/report-notes.md: Phase 9, Ponytail and TC-AI-05, with their real numbers.
+  - docs/reviews/metrics.md: one row per agent, phase "Release".
+
+  4. SAVE AND STOP
+  - docs/prompt_log.md, append only: the "accepted" line of the last entry is "accepted as it is after a review", then the next entry with this prompt, exact.
+  - gitleaks, one commit, no AI attribution, push the branch. No pull request yet: the fixes come on the same branch.
+  - Then STOP and wait for my answer. Fix nothing.
+
+  The report, short: the verdict; the table of the metrics; ALL the findings in one table (ID, what is wrong in one simple sentence, file and line, level, how long the fix takes, does it change what the user sees); the findings that were wrong; what no agent could check.
+
+  Notify me on my phone when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the review of everything after Phase 8 (`docs/reviews/release/`): ready to merge, 0 blockers, 24 findings (6 should fix, 18 nice to have), most of them in documents and tests. Nothing was fixed.
+* What I accepted / rejected / changed: "Good review." 20 findings to fix on this branch; CQ-R-04, CQ-R-05, CQ-R-06 and SEC-R-02 go to the backlog, after the release.
+* How I verified it (tests, manual trace, diff): each "Should fix" checked in the code or measured in a copy outside the repository (range on the 340 chosen days, litres +10%, 2,222 rows with missing and extreme values against Python, the 28-day simulation again); gitleaks on the 63 commits and `pnpm audit`: nothing; CI of main green, 9 of 9 jobs.
+
+
+Entry 156 – Release review: 20 findings fixed
+
+* Prompt (exact):
+
+  ```text
+  Good review. Fix 20 findings on this branch: all except CQ-R-04, CQ-R-05, CQ-R-06 and SEC-R-02. These four go to docs/backlog.md as "after the release", each with its reason in one line. For SEC-R-02: a new update rule would open pull requests during the release; the alerts of GitHub already read ml/requirements.txt.
+
+  RULES
+  - Nothing changes for the user: no product code except the comment of CQ-R-01, no template, no rule, no model file, no notebook. pnpm check:same stays identical.
+  - The results of TC-AI-05 stay as they are. Only the explanation becomes more complete.
+  - History is not rewritten: prompt log, plans, old reviews.
+
+  1. THE THREE DRAFTERS, in ONE message, in parallel, while you go on
+  doodle, jingle and blocky each write one appendix of the report, only from the code and the documents of the repository. They return text, you save it unchanged except for errors, in docs/report-drafts/. Simple English, tables, no invented fact, nothing about how the work was done.
+  - doodle: appendix-error-codes.md. Every error and warning code: its message, when it appears, what the user can do.
+  - jingle: appendix-api-functions.md. Every API function: its number, method and address, what it does, which role may use it, the main errors.
+  - blocky: appendix-glossary.md. The technical words and abbreviations of the project, each explained in one or two simple sentences, in alphabetical order.
+  You check them against the code: the number of codes in errors.ts, the number of routes and their roles in the role table of the tests. No code or route may be missing.
+
+  2. TESTS AND EVALUATION
+  - QA-R-02: make the three breaks again with the engine of the release, in a temporary copy. Write the real numbers, also if a gate no longer catches one, and say what still catches it. The old numbers stay, marked as measured with fc-stat-1.0.0.
+  - QA-R-01: the real number, 59.4% to 79.4%, and what it was measured on.
+  - QA-R-03, QA-R-04 with the two lines you propose, and say that the average stock is the more neutral measure.
+  - QA-R-05: print the missing counts in eval:business and save the outputs of eval:business and eval:engines as files, so the document can be checked.
+  - QA-R-06, QA-R-07 (about 20 cases made by Python with missing and extreme values, and the two sentences of the model card), QA-R-08.
+    If the cases go in a new file, reference-cases.json does not change.
+
+  3. DOCUMENTS
+  - All the rows of the table in code-quality.md. Check each right word yourself before you write it. The numbers of tests: from your own last run after the new tests. Coverage: from the last green CI run, with its link. The next build checks these numbers one last time.
+  - SEC-R-01: the LightGBM alert in security-report, security-checklist, known-limits, backlog, and the warning in ml/README.md. SEC-R-03. SEC-R-04 with pnpm install --frozen-lockfile.
+  - docs/known-limits.md also says, in simple words, what TC-AI-05 showed: many more km than a simple rule, and why.
+  - docs/reviews/release/phase-review.md: add at the end which findings are fixed, with the commit, and which are left.
+
+  4. THE END
+  - Once, on the laptop: pnpm lint, format:check, check:imports, typecheck, pnpm test, check:same, and the Python tests. GitHub does the rest.
+  - docs/prompt_log.md: add this message, exact, to the entry of this build, and what came of it.
+  - gitleaks before EACH commit, no AI attribution, push, pull request into main, do not merge.
+  - Give me the report as soon as it is pushed. Then watch all the checks and tell me when they are green, or show me the error and stop.
+
+  If you are stuck for 30 minutes on one point, tell me on my phone and go on with the rest.
+
+  The report, short: each finding, fixed or left; the new numbers of QA-R-02; the three appendices with their number of rows; what you corrected in them; what is not finished; whether I can turn off the computer.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the 20 findings fixed, the 4 others in the backlog with their reason; three appendices for the report in `docs/report-drafts/` (36 error codes, 30 routes, 167 terms), with two corrections in the glossary; the three breaks measured again with the engine of the release (litres +10%: 2 of 3 gates fail; half band: 1; holidays: none, but 4 tests fail).
+* What I accepted / rejected / changed: "Very good." Then two messages (exact):
+
+  ```text
+  Very good. When all the checks of PR 47 are green, merge it into main with a regular merge commit. If one is red, do not merge and show me the error. Then in C:\Venzini: make sure no dev server runs, switch to main and pull. Tell me as soon as it is merged. Then watch the checks of main and tell me the result. Notify me on my phone both times.
+  ```
+
+  Result: not merged. The API check was red: one web test ("The route map > has a numbered marker…") did not find the route map after 5 seconds. Claude Code proposed to run the job again; refused, because the cause was known:
+
+  ```text
+  Do not run it again as it is: the cause is known, and it is in the test. @dnd-kit/core keeps a click listener on the document for 50 ms after a drop (core: setTimeout(this.documentListeners.removeAll, 50)) and stops every click meanwhile. The test before "The route map > has a numbered marker" ends just after a drop, so the first click of the next test, on "Generate plan", can be lost. Proof made on another machine: with 500 ms in place of 50, it fails 5 of 5; with the drag helper waiting until that listener is gone, it passes 5 of 5.
+
+  1. In apps/web/src/pages/planner/PlannerPage.test.tsx, at the end of the helper drag(), after the pointerUp: wait 100 ms inside act(), with a comment of one line that says why. The timer of the library is set first and is shorter, so it always runs first, also on a slow machine. Check that the two drag tests still check the same things. No product code, no other wait, no longer time limit.
+  2. Look for the same case in the other web tests that drop something: same correction, only if it exists.
+  3. Run this file 5 times, then lint and format for it.
+  4. Add this message and the result to the entry of this build in docs/prompt_log.md. gitleaks, one commit "test: the drag helper waits until the library lets clicks through again", no AI attribution, push to release-review.
+  5. Watch all the checks. If all are green, merge PR 47 into main with a regular merge commit. If one is red, do not merge and show me the error.
+  6. Then in C:\Venzini: switch to main and pull, tell me as soon as it is merged, then watch the checks of main and tell me the result.
+
+  Notify me on my phone when it is pushed, when it is merged, and when main is green.
+  ```
+
+  Result: the helper `drag()` waits 100 ms after the drop. The cause was confirmed in the code of the library. The two drag tests check the same things. The only other web test that drops something (`stop-keyboard-sensor.test.tsx`) uses the keyboard, which blocks no click: no change there.
+* How I verified it (tests, manual trace, diff): lint, format, imports and types clean; 2,429 unit tests and 39 Python tests passed; `check:same` identical (154 plans, 40 forecasts, 40 engine forecasts, 104 engine plans); `pnpm install --frozen-lockfile`; `eval:business` gives the same TC-AI-05 numbers; the codes and the routes compared with `errors.ts` and `ENDPOINT_ACCESS`; gitleaks before each commit. The drag helper: its file 5 times, 25 of 25 tests each time; lint, format and types clean.

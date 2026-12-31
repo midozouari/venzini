@@ -40,3 +40,8 @@ Written by `/phase-review`: one row per agent per run.
 | 8 | tidy | 29 Dec 2026 | 474f7ac | Highest complexity: 10 without an exception; 43 under an exception (the mock's API-13 handler); Duplication %: 0.94% (819 of 86,871 lines, 89 clones); Findings: 10 (1 Medium, 9 Low) |
 | 8 | captain-drop | 29 Dec 2026 | 474f7ac | Blockers: 0; Total findings: 18 (18 reported, no duplicates); Verdict: Ready to merge |
 | 8 | scribble | 29 Dec 2026 | 474f7ac | notes: Phase 8 section appended; feeds: system integration, deployment and DevOps, testing and quality, performance, security, usability and acceptance, SDD deviations and known limits, review process |
+| Release | firewall | 31 Dec 2026 | 371c8e5 | Findings by severity: High 0 / Medium 1 / Low 3; Secrets found: 0 |
+| Release | nitpick | 31 Dec 2026 | 371c8e5 | Statements %: 98.43 (5,163 of 5,245, API with the database); Branches %: 96.26 (2,523 of 2,621, API with the database); Defects found: 8 (0 High, 3 Medium, 5 Low) |
+| Release | tidy | 31 Dec 2026 | 371c8e5 | Highest complexity: 10, at the limit of 10, in 25 or more functions; `MVP baseline P2-T8` exceptions left: 0; Duplication %: 0.72% (674 of 93,874 lines, 76 clones); Findings: 13 (0 High, 2 Medium, 11 Low) |
+| Release | captain-drop | 31 Dec 2026 | 371c8e5 | Blockers: 0; Total findings: 24 (after duplicates removed; 25 reported: 6 should fix, 18 nice to have); Verdict: Ready to merge |
+| Release | scribble | 31 Dec 2026 | 371c8e5 | notes: Release section appended; feeds: artificial intelligence, evaluation of the business effect, code quality and refactoring, testing and quality, security of dependencies, usability and acceptance, SDD deviations and known limits, review process |

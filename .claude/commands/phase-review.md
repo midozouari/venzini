@@ -1,10 +1,21 @@
 ---
 description: Run the review team on one phase (firewall, nitpick and tidy in parallel, then captain-drop, then scribble) and record the metrics. Usage - /phase-review <N>
-argument-hint: <phase number>
+argument-hint: <phase number> | <name> <base SHA>
 ---
 
 Run the Venzini review team on **Phase $ARGUMENTS**. The agents are in `.claude/agents/`, their rules and
 file format in `docs/reviews/README.md`. Do not fix any finding: this command only reviews.
+
+## Base given by hand (commits already on `main`)
+
+`/phase-review <name> <base SHA>`, for example `/phase-review release 251fd0c`, reviews commits that are
+already merged. Only these points change, in every step below:
+
+- Base SHA: the one given (check it with `git merge-base --is-ancestor <base> origin/main`), never
+  `git merge-base`. Head SHA: `git rev-parse origin/main`. Branch: `main`.
+- Folder: `docs/reviews/<name>/` (`docs/reviews/release/`) instead of `docs/reviews/phase-N/`.
+- Finding IDs: the letter R instead of PN (`SEC-R-01`, `QA-R-01`, `CQ-R-01`). Phase in the metrics: the
+  name, "Release".
 
 ## 1. Resolve the phase
 

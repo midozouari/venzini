@@ -33,7 +33,7 @@ against SDD Appendix B and the module names of SDD 5.2–5.3 (`docs/Venzini 3 - 
 5. **Consistency** with CLAUDE.md and the SDD: folder layout, tokens-only rule, banned APIs, conventions.
 6. **Complexity hot spots:** run `npx eslint <paths> --rule '{"complexity":["warn",0]}'` on the phase's
    source to see every function's value; report the highest and any function near the limit of 10 that
-   is hard to read. The `MVP baseline P2-T8 (N)` exceptions are known; mention them only as a count.
+   is hard to read. No exception is allowed.
 
 Generated files (Prisma client, fixtures, `graphify-out/`, lockfiles, `road-network.json`) are not
 reviewed for style.

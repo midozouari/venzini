@@ -80,7 +80,7 @@ Each worst series has only 26–28 days, so one series can sit above the network
 
 ### The formula, the trained model and the engine that chooses (P9-T5)
 
-Both engines and the chooser forecast the same days, from the production `buildInput`. The model needs 28 days in a row with sales, so it can forecast only a part of the days. Run it again: `pnpm --filter @venzini/api eval:engines 52`.
+Both engines and the chooser forecast the same days, from the production `buildInput`. The model needs 28 days in a row with sales, so it can forecast only a part of the days. Run it again: `pnpm --filter @venzini/api eval:engines 52`; its output is saved in [engines-52-weeks.md](evaluation-results/engines-52-weeks.md).
 
 **One year, 52 weekly forecasts of the 40 tanks:**
 
@@ -102,8 +102,8 @@ Both engines and the chooser forecast the same days, from the production `buildI
 
 - **How many tanks use the model:** 49 of the 2,080 weekly choices of the year. On 02 Nov 2026, **1 tank of 40: ST014 Petrol 95** (last 56 days: formula 13.0%, model 10.0%).
 - **Why the formula stays**, over the year: fewer than 84 days in a row with sales (737), the model not at least 10% better (621), a day without sales in the last 28 (621), a short history (52).
-- **Where the model was chosen** (340 days): the formula has 8.92% and the model 8.87%, so on this data the choice wins almost nothing. The range made wider for each tank holds 79.4% of the sales there, against 62.3% for the saved range.
-- **Speed:** the first network overview of a new day went from 315 to 423 ms (it makes and stores the 40 forecasts), a repeated one from 89 to 99 ms. If all 40 tanks had a full history, the first one would take about 0.5 s more.
+- **Where the model was chosen** (340 days): the formula has 8.92% and the model 8.87%, so on this data the choice wins almost nothing. On these same 340 days the range made wider for each tank holds 79.4% of the sales, against 59.4% for the saved range of the model.
+- **Speed:** the first network overview of a new day went from 315 to 423 ms (it makes and stores the 40 forecasts), a repeated one from 89 to 99 ms (`pnpm --filter @venzini/api perf:network`, before and after P9-T5). If all 40 tanks had a full history, the first one would take about 0.5 s more: an estimate, no script measures it.
 - **Why the model does not win here:** the sample data is generated with a weekly pattern and factors that look like the formula, and its days are noisier than the sum of many stations that the model learned from.
 
 **Proof with real data: the finished TypeScript engine on the UK sales of 2026** (352 series, one reference day a week, 93,632 days; `ml/results/engine-steps.json`, `ml/results/charts/35_engine_that_chooses.png`). Run once, after the engine was saved in git; nothing was changed afterwards.
@@ -128,7 +128,20 @@ The chooser used the model for 94% of the forecasts. It is 0.12 points behind th
 
 ### Do the gates catch a broken engine?
 
-Each break was made in the engine code for one run of the unit tests (637 tests), then removed. `git diff` of `src/forecast/engine` was clean afterwards.
+Three breaks, one at a time, each with all the unit tests of the API.
+
+**With the engine of the release, `fc-auto-1.0.0`** (31 December 2026, in copies of the code outside the repository; 1,420 tests, none fails without a break):
+
+| Break | TC-AI-01 result | Tests that failed |
+| --- | --- | --- |
+| Litres of the formula +10% (`demand.ts`) | MAPE 13.6%, bias +10.0%, coverage 66.0%: **2 of 3 gates fail; the MAPE gate passes** | 23: the 2 gates, TC-AI-02 (SC-07, 2 tests), TC-AI-03, TC-AI-06 (SC-08, 2 tests), 10 ALG-01 unit tests, 4 engine tests, 1 of the choice, 1 of the validator |
+| Band of the formula half as wide (`confidence.ts`) | coverage 55.0%: **the coverage gate fails** (MAPE and bias unchanged) | 7: the coverage gate, 3 band unit tests, 3 engine tests |
+| Holidays back in the baseline (`demand.ts`) | MAPE 8.8%, bias +2.7%, coverage 83.6%: **no gate fails** | 4: the ALG-01 unit test "leaves a past holiday out of the weekday baseline", TC-AI-02 (SC-07, 2 tests), 1 of the validator |
+
+- **Why the MAPE gate no longer sees the +10%:** when the formula becomes worse, the engine takes the trained model for more tanks. That is good for the user, but it hides a part of the fault. The bias and coverage gates and 21 other tests still catch it.
+- **The holiday break is caught by no gate, as before:** the unit test and the pinned levels of SC-07 catch it.
+
+**With the engine before Phase 9, `fc-stat-1.0.0`** (23 December 2026, 637 tests). `git diff` of `src/forecast/engine` was clean afterwards.
 
 | Break | TC-AI-01 result | Tests that failed |
 | --- | --- | --- |
@@ -143,7 +156,7 @@ Each break was made in the engine code for one run of the unit tests (637 tests)
 - **Generated data.** The generator's weekly pattern, events and calendar have the model's own shape (see "What flatters these numbers" in `docs/forecast-backtest.md`).
 - **Weather is known exactly.** The recorded weather is used as if it had been forecast. The no-weather row shows the other extreme.
 - **One held-back period of 4 weeks** (1,079 days). The weekly bias ranges from −0.5% to +5.4%, so a different 4 weeks could give a different overall bias.
-- **The gates cannot see a holiday break.** Putting holidays back in the weekday baseline passes all three gates (MAPE 8.8%, bias +2.7%, coverage 84.0%), because the 4 held-back weeks have too few holidays. The rule is covered by its ALG-01 unit test and the SC-07 tests, not by TC-AI-01. The gates stay as they are.
+- **The gates cannot see a holiday break.** Putting holidays back in the weekday baseline passes all three gates (MAPE 8.8%, bias +2.7%, coverage 83.6%; 84.0% with `fc-stat-1.0.0`), because the 4 held-back weeks have too few holidays. The rule is covered by its ALG-01 unit test and the SC-07 tests, not by TC-AI-01. The gates stay as they are.
 - **Holiday eves stay too low.** They are not modelled (a known limitation from P5-T2).
 - **TC-AI-04c covers all of FR-27 since P6-T5.** API-09 gives a reason only for high-risk tanks; every station in the plan, medium and low included, has its own in `stop.reason`.
 - **TC-AI-01b no events:** confidence does not drop, by design (above).
@@ -421,14 +434,24 @@ Two runs gave exactly the same output. No bug was found after the first run, and
 | Stock at the start (L) | 370,315 | 370,315 | 370,315 | 159,315 | 159,315 | 159,315 |
 | Stock at the end (L) | 280,779 | 403,879 | 385,679 | 280,679 | 504,979 | 433,579 |
 
-The demand is 708,836 L for each of the six runs. Venzini left no station unserved, and no search was stopped by its limit.
+The demand is 708,836 L for each of the six runs. These counts explain the results (`eval:business` prints them too):
+
+| Count | Start 1: Venzini | Baseline A | Baseline B | Start 2: Venzini | Baseline A | Baseline B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stations that needed a delivery and got none that day | 0 | 0 | 0 | 0 | 4 | 0 |
+| Searches stopped by their limit | 0 | 0 | 0 | 0 | 0 | 0 |
+| Litres per stop, average | 1,168 | 26,514 | 21,300 | 1,485 | 26,363 | 20,063 |
+| Litres per stop, median (half of the stops are under it) | 1,100 | 28,950 | 24,600 | 1,200 | 27,850 | 20,800 |
+| Stops at a station of another warehouse | 0 | 0 | 8 | 0 | 2 | 8 |
+
+The whole output of `pnpm --filter @venzini/api eval:business` is in [business-28-days.md](evaluation-results/business-28-days.md).
 
 ### What it shows
 
 - **BG-01, stockouts: no difference.** None of the three ever empties a tank, from either start. The safety stock of this network is about 4 to 5 days of sales, so even a rule that waits for it arrives in time. The simulation gives no proof that Venzini reduces stockouts.
-- **BG-02, excess stock: Venzini wins clearly.** It keeps 86% fewer litres above the target than baseline A from start 1, and almost none from start 2. Its average stock is 28% and 36% lower.
+- **BG-02, excess stock: Venzini wins clearly.** It keeps 86% fewer litres above the target than baseline A from start 1, and almost none from start 2. Its average stock is 28% and 36% lower. **The average stock is the more neutral measure:** the target is close to the level that Venzini fills to (see the limits below).
 - **BG-03, km and cost: Venzini loses clearly.** It drives 11 and 6 times the km of baseline A, and each 1,000 L costs 11 and 7 times as much in route fuel.
-  - The reason is the quantity rule, not the routes. FR-25 plans a station when it would fall under its safety stock within 7 days, and Equation 17 fills it only for those 7 days. The day after a delivery the tank is under that line again, so nearly every station gets a small delivery every day: 19 to 20 stops a day, half of them under about 1,200 L. Baseline A brings about 28,000 L per stop, every few weeks.
+  - The reason is the quantity rule, not the routes. FR-25 plans a station when it would fall under its safety stock within 7 days, and Equation 17 fills it only for those 7 days. The day after a delivery the tank is under that line again, so nearly every station gets a small delivery every day: 19 to 20 stops a day, half of them under about 1,200 L. Baseline A brings about 26,400 L per stop, every few weeks.
   - The stock left at the end does not explain it: from start 1, baseline A ends with 123,100 L more, which is worth about $47 at its own cost per litre, against a difference of $2,357.
 - **Baseline B, meant to be kinder, drives more than A.** Its tankers go on to the nearest due station even when that station belongs to another warehouse (8 stops from each start), and a station that gets only the space left is due again sooner.
 - The conclusion is the same from both starts.
@@ -436,6 +459,8 @@ The demand is 708,836 L for each of the six runs. Venzini left no station unserv
 ### What it does not show
 
 - It is a simulation on generated sales, one network, 28 days and two starts; not a result on real stations.
+- **The target of BG-02 favours Venzini by its definition.** The target is the safety stock + 7 average days of sales; Venzini fills up to the safety stock + 7 days of forecast (Equation 17), and the baselines fill the whole tank, as the SRS asks. So Venzini stays near the target by its own rule.
+- **Venzini knows the real weather of the next 7 days,** because the sample data has no old weather forecasts. In TC-AI-01, no weather at all costs 0.5 points of MAPE.
 - Every plan is approved as it is and every trip arrives on time: no manager, no late tanker, no closed road.
 - The demand is regular. With sudden peaks, longer driving or a smaller safety stock, waiting for the safety stock could empty tanks; this was not tested.
 - The cost is the route fuel only (Equation 26): neither the drivers' hours, which would make many small deliveries dearer still, nor the money tied up in stock, which would favour Venzini.

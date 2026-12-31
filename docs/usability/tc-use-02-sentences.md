@@ -209,7 +209,7 @@ Words looked at first: *feasible*, *stockout*, *uncertain*, *compartments*, *ser
 | 119 | client | 10 | This is too large to send, so nothing was saved. Shorten it and try again. |
 | 120 | client | 10 | Venzini answered in a way this page does not understand. Reload the page and try again. |
 | 121 | IdleWatcher | 16 | For your security, you will be signed out in {…} minutes if there is no activity. |
-| 122 | Placeholder | 9 | This screen arrives in Step {…} of the MVP. |
+| 122 | Placeholder | 9 | This screen arrives in Step {…} of the MVP. (No longer in the app: the page was removed in P8-T9.) |
 | 123 | LineBandChart | 11 | {…}. Use the left and right arrow keys to read each day. |
 | 124 | EntryPanel | 10 | It may belong to an earlier session of the demo. |
 | 125 | EntryPanel | 10 | Check the address, or open the decision from the list. |

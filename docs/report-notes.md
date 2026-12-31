@@ -286,3 +286,48 @@ The six choices of the decision history (Build 4b) are approved. The list and th
 - AC-21: the signature is missing.
 
 **Feeds:** system integration (from the mock to the real API), deployment and DevOps (Docker, nginx, CI), testing and quality (browser tests, coverage and its gap, defect density, ISO/IEC 25010), performance (load, stress, spike, soak, limits), security (27 items, ZAP, whole-application review), usability and acceptance (TC-USE-01, TC-USE-02, AC-21), SDD deviations and known limits, and the review process.
+
+## Release – After Phase 8: trained model, Ponytail pass, business simulation, last review (31 Dec 2026, 371c8e5)
+
+**Built:**
+
+- P9-T2 to P9-T4, the trained model `fc-ml-1.0.0`: three LightGBM models (low, middle, high) with 22 inputs, trained in Python in `ml/` on public road fuel sales of 176 UK areas (DESNZ), 24 Feb 2020 to 31 Dec 2025. The shops of Ecuador (Favorita) were used only to test another place, and no row of them is in Git.
+- P9-T4, the final test on 1 Jan to 27 Sep 2026, days the model had never seen, opened once: MAPE 4.79%, against 7.45% for Venzini's formula and 7.94% for "same weekday last week". The range holds 78.9% of the real sales. On regions never seen in the training the MAPE is 4.88%. On the shops of Ecuador it is 17.0%, no better than "same weekday last week" (16.7%).
+- P9-T5, the engine that chooses, `fc-auto-1.0.0`: for each station and fuel it uses the formula `fc-stat-1.0.0` or the model (ALG-01, ALG-02). The API reads the trees with its own TypeScript, with no Python in the product; the 200 reference cases give the same numbers (difference under 0.000000001). Eight explanation texts were added (ALG-08).
+  - On the UK sales of 2026: MAPE 4.89% for the chooser, 7.47% for the formula, 4.77% for the model alone; range coverage 83.1%.
+  - On the sample data it changes almost nothing: 8.46% over one year for both the chooser and the formula. On 02 Nov 2026, 1 tank of 40 uses the model (ST014 Petrol 95). On the 340 days where the model was chosen, the range widened for each tank holds 79.4% of the sales, against 59.4% for the saved range.
+  - The gates of TC-AI-01 pass with the chooser: MAPE 8.82%, bias +2.76%, coverage 83.7%. They still catch a broken engine: with litres +10%, 2 of the 3 gates fail (bias +10.0%, coverage 66.0%), while MAPE (13.6%) passes.
+- P8-T9, the Ponytail pass, which simplifies the code without changing what it does (`docs/ponytail-report.md`):
+  - functions above complexity 10: from 34 (highest 43) to 0 (highest 10); duplication: from 0.96% to 0.72%; import cycles: from 1 to 0 in the graph, and CI now checks the imports;
+  - lines did not go down: 95,214 before, 95,771 after, because the large web components became small named parts;
+  - same behaviour: 154 plans and 40 forecasts identical, 80 screen states identical in picture and HTML, 4,850 random requests answered the same by the old and the new mock, no measurable difference in speed.
+- TC-AI-05, the 28-day simulation (SRS 3 and 16.3, 06 Oct to 02 Nov 2026) of Venzini and two simple baselines, from two starting levels (`pnpm --filter @venzini/api eval:business`). Against baseline A, the rule of the SRS:
+  - **BG-01, stockouts: no difference.** No tank ever reaches 0, with any of the three. This gives no proof that Venzini reduces stockouts.
+  - **BG-02, stock above the target: Venzini wins.** 19,036 L on average against 140,226 L (start 1), and 183 L against 155,540 L (start 2). The target (safety stock + 7 average days) is close to Venzini's own refill level (safety stock + 7 forecast days), which helps Venzini here.
+  - **BG-03, km and route fuel cost: Venzini loses clearly.** 7.064 km per 1,000 L delivered against 0.541 (start 1), and 5.322 against 0.655 (start 2). The route fuel cost per 1,000 L is $4.26 against $0.38, and $3.21 against $0.44.
+  - The reason is the quantity rule (FR-25, Equation 17), not the routes: Venzini makes 19 to 20 small deliveries a day, half of them under about 1,200 L, while baseline A brings about 26,400 L per stop.
+  - Limits: generated sales, one network, two starts, every plan approved as it is, and the real weather of each day instead of a weather forecast.
+- P8-T10, first steps: seven sentences in plainer words (catalogue tpl-1.9.0, TC-USE-02), AC-21 signed, and the review described below.
+
+**Decisions (final):**
+
+- The model is used only where its MAPE on the last 56 days is at most 0.9 x that of the formula, so that a tiny difference never changes the engine. This needs 84 days in a row with sales; otherwise the formula stays.
+- `FORECAST_ENGINE=formula` is the way back. The formula itself did not change by one number.
+- Stock, deliveries, rain and wind are not inputs of the model: Venzini's database has no rain, wind or past stock, and the UK stock figures are averages of many stations, not one real tank.
+- The model's range is widened for each tank from its own recent errors and is never narrower than the saved one, because one widening for all was too narrow for the difficult tanks.
+- The forecast is multiplied by the event factor of the formula, because the model knows no local events. Neither engine knows Ramadan.
+- The daily purge keeps the forecasts of plans made by the engine that chooses (migration `20261230090000`); without this change it would have deleted forecasts still in use.
+- TC-AI-05 has no pass mark. Its method was committed before the first run, and nothing was changed afterwards. Larger, less frequent deliveries would lower BG-03, but neither the SRS nor the SDD has such a rule, so none was added.
+- The test with 5 people (TC-USE-01) is canceled and stays a known limit.
+
+**Key numbers:**
+
+- Final test 2026: MAPE **4.79%** for the trained model, 7.45% for the formula (`ml/models/MODEL-CARD.md`).
+- TC-AI-05, start 1, Venzini against baseline A: **86% fewer litres above the target, but about 11 times the km** (`docs/ai-evaluation.md`).
+- Tests: 2,402 unit tests (contracts 240, sample data 119, web 623, API 1,420) and 1,729 API tests on the database; API coverage 98.43% of statements and 96.26% of branches (CI run 52979214470, on 371c8e5; `docs/reviews/release/phase-review.md`).
+
+**The review of this work:** three agents reviewed everything between 251fd0c and 371c8e5, for security, tests and code quality (`docs/reviews/release/security.md`, `stqa.md`, `code-quality.md`). The verdict of captain-drop is "Ready to merge": 0 blockers, 24 findings (6 should fix, 18 nice to have). The six "should fix" are all about documents that are incomplete, old or not proven. One of them is the open High alert on LightGBM (CVE-2026-92786), which has no fixed version and concerns only `ml/`, not the product.
+
+**Still open at this commit:** the 24 findings are not fixed yet, and the tag v1.0.0 is not set.
+
+**Feeds:** artificial intelligence (data, training, final test, choice between two engines, limits), evaluation of the business effect (BG-01 to BG-03, also where Venzini loses), code quality and refactoring (before and after), testing and quality, security of dependencies, usability and acceptance (TC-USE-02, AC-21), SDD deviations and known limits, and the review process.

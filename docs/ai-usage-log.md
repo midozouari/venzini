@@ -8,7 +8,7 @@
 | Tool | Where | Used for |
 |---|---|---|
 | **Claude** (Anthropic) | claude.ai, inside a dedicated "Venzini" Project holding all the project documents | Drafting and reviewing the documents (proposal, requirements elicitation, SRS, SDD), producing diagrams and figures, the algorithm mathematics, document formatting, and guidance for the coding setup |
-| **Claude Code** (Anthropic) | VS Code extension, working in the `venzini` repository | Building the MVP (see Phase 2) |
+| **Claude Code** (Anthropic) | VS Code extension, working in the `venzini` repository | Building the MVP, version 1 and the trained forecast model (see Phase 2) |
 | **Stitch** (Google) | Web app | Generating the preliminary UI/UX screen designs |
 | **ChatGPT** (OpenAI) | Web app | Generating the Venzini logo |
 | **Microsoft Edge TTS** (en-US-AndrewNeural) | Through the `edge-tts` tool, called by the demo video pipeline | AI voice-over for the demo video |
@@ -53,7 +53,7 @@ While reviewing the AI's output, I found and corrected these problems:
 - **Inconsistencies in the SDD found during coding.** While building the MVP, Claude Code reported inconsistencies in the SDD: a non-existent station (ST032), station counts adding up to 21 instead of 20, two different distance models, and two forecast version names. I decided how each one should be resolved (ST012, 3/5/11 + 1 unavailable, ALG-09, `fc-sim-1.1.0`). They are scheduled for correction in the next document update.
 - **Complexity estimate.** An early complexity estimate placed ALG-07 at O(1). Checked against the algorithm's steps, the warehouse limit sums over all stops, so it is O(n); the analysis and Figure 37 were corrected.
 
-## 5. Phase 2 – MVP (Claude Code)
+## 5. Phase 2 – MVP and version 1 (Claude Code)
 
 The coding phase is documented prompt by prompt in [prompt_log.md](prompt_log.md): each prompt, what Claude Code gave back, what I decided and how it was verified.
 

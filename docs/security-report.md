@@ -10,7 +10,16 @@
 | --- | --- | --- | --- |
 | 7 | 16 | 4 | 0 |
 
-**No High and no Medium finding is known.** The review of the whole application found 4 Low, all fixed. The full ZAP scan found one High, which is a false alarm, and otherwise only information, one of which led to a repair. One error 500 at the login was also found, and repaired. The 21 parts of the second scan are complete, with only information, so item 26 is closed (Entry 144).
+**No High and no Medium finding is known in the product.** One High alert is open in the Python tools of `ml/`, which are not in the product: see "Since this report". The review of the whole application found 4 Low, all fixed. The full ZAP scan found one High, which is a false alarm, and otherwise only information, one of which led to a repair. One error 500 at the login was also found, and repaired. The 21 parts of the second scan are complete, with only information, so item 26 is closed (Entry 144).
+
+## Since this report (31 December 2026)
+
+- **LightGBM 4.7.0, CVE-2026-92786 (High), open, accepted.** A model file made on purpose can write outside its memory when the effect of each input is calculated (`pred_contrib`, SHAP). No corrected version exists.
+  - It is only in `ml/requirements.txt`, the tools that trained the model. The product and its images contain no Python and no LightGBM.
+  - Our code loads only the three model files of the repository and never uses `pred_contrib`. The rule is in [ml/README.md](../ml/README.md): never load a model file from somewhere else.
+  - Dependabot alert 11 stays open on GitHub until a corrected version exists ([backlog](backlog.md)).
+- **The model file of the API** (`fc-ml-1.0.0.json`): its fingerprint (SHA-256) is checked when the API starts. A changed or missing file stops the start, with the way back in the message. No request can choose the file or the engine.
+- **The last review** (Phase 9, the Ponytail pass, the 28-day simulation): 0 High, 1 Medium, 3 Low, no secret. The Medium was that this alert was written nowhere ([reviews/release/security.md](reviews/release/security.md)).
 
 ## The 27 items
 
@@ -38,7 +47,7 @@ The API tests are in `apps/api/test/api`, the container tests in `e2e/stack`. Bo
 | 18 | Upload limits | Does not apply | No uploads |
 | 19 | Price checks | Does not apply | Venzini sets no price (SRS §20) |
 | 20 | No debug information | Verified | `swagger`, `errors` and `security-attacks.e2e-spec.ts` |
-| 21 | Dependencies watched | Verified | CI job Security: `pnpm audit` and Snyk (8 projects), 0 High or Critical, 29 Dec 2026; Dependabot |
+| 21 | Dependencies watched | Verified | CI job Security: `pnpm audit` and Snyk (8 projects), 0 High or Critical, 31 Dec 2026; Dependabot. For the pnpm packages; the Python tools of `ml/` have one open High alert, see above |
 | 22 | Unused packages | Verified | `pnpm knip` in the same job |
 | 23 | Hidden files not served | **Fixed** (P8-T3) | `outside.spec.ts`, "hidden files, source maps, Swagger and versions are not there" |
 | 24 | Git history scanned | Verified | gitleaks 8.30.1 on the whole history, 29 Dec 2026: 231 commits, no leak |

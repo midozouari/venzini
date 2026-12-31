@@ -5,6 +5,8 @@ import {
   DAYS,
   type Evening,
   forecastsOf,
+  measures,
+  median,
   POLICIES,
   simTanks,
   type Simulation,
@@ -119,6 +121,91 @@ describe('the baselines, by hand on 2 stations', () => {
   });
 });
 
+describe('the baselines, by hand on 2 warehouses', () => {
+  // NEAR is 10 km from the station, FAR 30 km. The station needs 8,000 L of G, the most urgent, and 7,500 L of F.
+  const stations: EveningStation[] = [
+    {
+      stationId: 'S',
+      windowOpenMin: 300,
+      windowCloseMin: 1200,
+      tanks: [
+        { fuelTypeId: 'F', levelL: 1500, capacityL: 9000, safetyStockL: 2000 },
+        { fuelTypeId: 'G', levelL: 1000, capacityL: 9000, safetyStockL: 2000 },
+      ],
+    },
+  ];
+  const tanker = (tankerId: string, homeWarehouseId: string, compartmentL: number) => ({
+    tankerId,
+    homeWarehouseId,
+    compartments: [
+      { position: 1, sizeL: compartmentL },
+      { position: 2, sizeL: compartmentL },
+    ],
+    consumptionLPerKm: 0.5,
+  });
+  const FAR = tanker('T9', 'FAR', 10_000);
+  /** The trips of baseline A: warehouse, tanker, then the litres in the order of loading. */
+  const tripsWith = (
+    tankers: ReturnType<typeof tanker>[],
+    nearStock = { F: 50_000, G: 50_000 },
+  ) => {
+    const stock = (litres: Record<string, number>) =>
+      Object.entries(litres).map(([fuelTypeId, stockL]) => ({ fuelTypeId, stockL }));
+    const { result } = baselinePlan('A', stations, {
+      warehouses: [
+        { warehouseId: 'FAR', stock: stock({ F: 50_000, G: 50_000 }) },
+        { warehouseId: 'NEAR', stock: stock(nearStock) },
+      ],
+      tankers,
+      drivers: tankers.map((t) => ({
+        driverId: `D-${t.tankerId}`,
+        homeWarehouseId: t.homeWarehouseId,
+      })),
+      matrix: {
+        points: ['FAR', 'NEAR', 'S'],
+        kmHundredths: [
+          [0, 4000, 3000],
+          [4000, 0, 1000],
+          [3000, 1000, 0],
+        ],
+        minutes: [
+          [0, 48, 36],
+          [48, 0, 12],
+          [36, 12, 0],
+        ],
+      },
+      params: { unloadingBaseMin: 15, unloadingMinPer1000L: 3, fuelPriceUsdPerL: 2 },
+    });
+    return result.routes.map((r) => {
+      const litres = r.stops[0]!.quantities.map((q) => `${q.fuelTypeId} ${q.litres}`);
+      return `${r.warehouseId} ${r.tankerId}: ${litres.join(', ')}`;
+    });
+  };
+
+  it('two fuels: the most urgent first, from the closest warehouse', () => {
+    expect(tripsWith([FAR, tanker('T1', 'NEAR', 10_000)])).toEqual(['NEAR T1: G 8000, F 7500']);
+    // One compartment holds 5,000 L, so G takes both and nothing is left for F.
+    expect(tripsWith([FAR, tanker('T1', 'NEAR', 5000)])).toEqual(['NEAR T1: G 8000']);
+  });
+
+  it('two tankers of the closest warehouse: the one that carries the most', () => {
+    const [small, large] = [tanker('T1', 'NEAR', 5000), tanker('T2', 'NEAR', 10_000)];
+    expect(tripsWith([small, large])).toEqual(['NEAR T2: G 8000, F 7500']);
+  });
+
+  it('no tanker, or no stock of the most urgent fuel: the next warehouse', () => {
+    expect(tripsWith([FAR])).toEqual(['FAR T9: G 8000, F 7500']);
+    const near = tanker('T1', 'NEAR', 10_000);
+    expect(tripsWith([FAR, near], { F: 50_000, G: 0 })).toEqual(['FAR T9: G 8000, F 7500']);
+    // Only the other fuel is missing: the closest warehouse brings what it has.
+    expect(tripsWith([FAR, near], { F: 0, G: 50_000 })).toEqual(['NEAR T1: G 8000']);
+  });
+
+  it('no tanker at all: no trip', () => {
+    expect(tripsWith([])).toEqual([]);
+  });
+});
+
 describe('the simulation on the sample data', () => {
   it('litres in = litres out + stock, and the same demand for the three', async () => {
     const runs: Simulation[] = [];
@@ -133,6 +220,17 @@ describe('the simulation on the sample data', () => {
     expect(runs[1]!.tanks).toEqual(runs[0]!.tanks);
     expect(runs[2]!.tanks).toEqual(runs[0]!.tanks);
   }, 120_000);
+
+  it('counts what explains the results', async () => {
+    expect([median([5, 1, 9]), median([4, 1, 9, 2])]).toEqual([5, 3]);
+    const one = await simulate('Baseline A', simTanks('low'), FEW_DAYS);
+    const stops = one.plans.flatMap((p) => p.routes.flatMap((r) => r.stops));
+    const m = measures(one);
+    expect(m.stops).toBe(stops.length);
+    expect(m.litresPerStop * m.stops).toBeCloseTo(m.deliveredL, 6);
+    // From the low levels, more stations are due than the tankers of baseline A can serve in the first days.
+    expect(m.notServed).toBeGreaterThan(0);
+  }, 60_000);
 
   it('no sale after the reference date reaches a forecast', async () => {
     const tanks = simTanks('spread');
