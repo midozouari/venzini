@@ -57,7 +57,7 @@ describe('editRiskReason: one sentence per risk (FR-64)', () => {
     ],
     [
       { type: 'RISK-04', stationId: 'ST014', lateMin: 105 },
-      'This change makes ST014 arrive 105 min later than planned.',
+      'The tanker would reach ST014 105 min later than planned.',
     ],
     [rise('RISK-05', 2860, 4.7), 'This change adds 28.6 km (+4.7%) of distance to the plan.'],
     [rise('RISK-05', 4, 0), 'This change adds 0.04 km (less than 0.1%) of distance to the plan.'],

@@ -1,6 +1,6 @@
 // Fixed explanation sentences with typed blanks (ALG-08, D-11). No text is generated.
 
-export const TEMPLATE_CATALOG_VERSION = 'tpl-1.8.0';
+export const TEMPLATE_CATALOG_VERSION = 'tpl-1.9.0';
 
 export const TEMPLATES = {
   'TPL-FC-01': 'Recent {fuel} sales average {litres} per day on {weekday}s.',
@@ -15,12 +15,12 @@ export const TEMPLATES = {
     'Little sales history for {station} {fuel}: forecast based on similar stations, confidence {pct}.',
   // tpl-1.2.0 (P5-T4): the uncertain reasons, and a true sentence for each factor in every case.
   'TPL-FC-10': 'Confidence is {pct}: sales data is missing for {days} of the last 28 days.',
-  'TPL-FC-11': 'Confidence is {pct}: sales here usually move about {spread} around their average.',
+  'TPL-FC-11': 'Confidence is {pct}: sales here usually go up or down by about {spread}.',
   'TPL-FC-12':
-    '{fuel} sales at similar stations average {litres} per day on {weekday}s, scaled to this tank.',
+    '{fuel} sales at similar stations average {litres} per day on {weekday}s, adjusted to the size of this tank.',
   'TPL-FC-13': 'Recent {fuel} sales average {litres} per day over the last 4 weeks.',
   'TPL-FC-14':
-    '{fuel} sales at similar stations average {litres} per day over the last 4 weeks, scaled to this tank.',
+    '{fuel} sales at similar stations average {litres} per day over the last 4 weeks, adjusted to the size of this tank.',
   'TPL-FC-15':
     '{month} demand is usually {pct} {higher_lower} than average; no extra change is applied this week.',
   'TPL-FC-16': '{month} demand is usually {pct} {higher_lower} than in {ref_month}.',
@@ -52,7 +52,7 @@ export const TEMPLATES = {
   'TPL-FC-36': 'The temperature is not used: weather is missing for some of the last 28 days.',
   'TPL-FC-37': '{holiday} on {date} does not change the forecast.',
   'TPL-FC-38':
-    'No public holidays this week; a holiday close to it {raises_lowers} the forecast by {pct}.',
+    'No public holidays this week; a holiday just before or after it {raises_lowers} the forecast by {pct}.',
   'TPL-RISK-H':
     '{station} is high risk: current {fuel} stock covers {hours} hours of forecast demand.',
   // tpl-1.3.0 (P5-T6): TPL-RISK-H stays true for every time to stockout. {hours} is whole hours rounded
@@ -106,7 +106,7 @@ export const TEMPLATES = {
     'Tanker {tanker} is overloaded: its load does not fit its compartments. Remove {excess} before approving.',
   'TPL-EDIT-02': '{station} may run out of {fuel} {minutes} min before the tanker arrives.',
   'TPL-EDIT-03': '{station} would be reached at {time}, outside its {open}–{close} window.',
-  'TPL-EDIT-04': 'This change makes {station} arrive {minutes} min later than planned.',
+  'TPL-EDIT-04': 'The tanker would reach {station} {minutes} min later than planned.',
   'TPL-EDIT-05': 'This change adds {amount} ({pct}) of distance to the plan.',
   'TPL-EDIT-06': 'This change adds {amount} ({pct}) of time to the plan.',
   'TPL-EDIT-07': 'This change adds {amount} ({pct}) of cost to the plan.',

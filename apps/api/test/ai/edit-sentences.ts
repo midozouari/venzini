@@ -15,8 +15,7 @@ const PATTERNS: Record<string, RegExp> = {
     /^(?<station>\S+) may run out of fuel (?<fuel>\S+) (?<minutes>[\d,]+) min before the tanker arrives\.$/,
   'RISK-03':
     /^(?<station>\S+) would be reached at (?<time>\d\d:\d\d(?: the next day)?), outside its (?<open>\d\d:\d\d)–(?<close>\d\d:\d\d) window\.$/,
-  'RISK-04':
-    /^This change makes (?<station>\S+) arrive (?<minutes>[\d,]+) min later than planned\.$/,
+  'RISK-04': /^The tanker would reach (?<station>\S+) (?<minutes>[\d,]+) min later than planned\.$/,
   'RISK-05': /^This change adds (?<amount>[\d.]+) km \((?<pct>.+)\) of distance to the plan\.$/,
   'RISK-06': /^This change adds (?<amount>[\d,]+) min \((?<pct>.+)\) of time to the plan\.$/,
   'RISK-07': /^This change adds \$(?<amount>[\d.]+) \((?<pct>.+)\) of cost to the plan\.$/,

@@ -729,7 +729,7 @@ function DecideAllDialog({
         </DialogTitle>
         <DialogDescription>
           {approve
-            ? `The plan for ${formatDay(day)} is then decided: its resources lock and the trips can be recorded.${warnings > 0 ? ` The ${warnings} risk warnings are recorded with your approval.` : ''}`
+            ? `The plan for ${formatDay(day)} is then decided: its resources can no longer be changed, and its trips can be recorded.${warnings > 0 ? ` The ${warnings} risk warnings are recorded with your approval.` : ''}`
             : `None of these deliveries will be dispatched on ${formatDay(day)}. This cannot be undone.`}
         </DialogDescription>
         <DialogActions>

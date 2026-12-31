@@ -1,6 +1,6 @@
 # AI evaluation: forecast, risk and routing
 
-The SRS 16.3 AI tests for the Phase 5 components, AIC-01 forecasting and AIC-02 risk (P5-T7), and for AIC-03, the route planner (P6-T4, last section).
+The SRS 16.3 AI tests for the Phase 5 components, AIC-01 forecasting and AIC-02 risk (P5-T7), for AIC-03, the route planner (P6-T4), and for the whole system over 28 days (TC-AI-05, last section).
 
 > **The data is generated** (`packages/sample-data`, seed 42). These results prove that the evaluation pipeline works and that the engine keeps its rules. They do not measure real-world accuracy, which only real sales can show (Phase 9).
 
@@ -361,3 +361,82 @@ A search reads the names inside every entry, so its time grows with the log: abo
 - **One station fewer on TC-AI-03.** With seed 42 the 100 plans serve 1,281 stations with the exchange move and 1,282 without it. The search optimises Equation 23, not the number of stations served, and 43 of 400 plans are worse on Equation 23 with the move.
 - **Which station to leave out is not compared with the optimum by the gate.** In all 10 instances of TC-AI-03b the best plan serves every station. Three checks cover the choice in part: known instance 10, where the best plan leaves out priority 2 and the search does the same (a regression test since the Phase 6 review, not a gate on new cases); SC-02, where the plan leaves 1 station of 19 without a stop; and TC-AI-03, where 619 station visits are left out over the 100 plans. For SC-02 and TC-AI-03 the validator proves that the plan breaks no rule and that each "no stock" reason is true, not that the best station was left out.
 - **0 violations** means 0 of the rules the validator checks.
+
+## TC-AI-05 business effect: Venzini against a simple rule, 28 days
+
+SRS 3 and 16.3: 28 days simulated with Venzini's plans and with a baseline that "refills every station to capacity when it falls under safety stock, using the nearest free tanker, without forecasting". It feeds BG-01 (stockouts), BG-02 (litres above the target stock) and BG-03 (km and route fuel cost per delivered litre). **There is no pass mark**: the difference is reported, also where Venzini loses.
+
+Command: `pnpm --filter @venzini/api eval:business`. Code: `apps/api/test/ai/business-*.ts`.
+
+### Method, written and committed before the first run
+
+**The same for all three**
+
+- **Days:** 06 Oct to 02 Nov 2026, the 28 held-back days of TC-AI-01; all 20 stations, 40 tanks.
+- **Demand:** the recorded sales of the sample data. A missing record is a lost record, not a day without sales: its demand is the mean of the nearest recorded day before and after (only the one before at the end of the data). ST020 Petrol 95 starts to sell on 24 Oct: its demand is 0 before.
+- **A day:** the plan is made at the end of the day before, from the levels and the sales known then. The sales are spread evenly over the 1,440 minutes. A delivery enters the tank at its planned arrival. A tank never goes under 0 (what could not be sold is lost, not sold later) and never over its capacity. All sums are whole numbers, so nothing is lost by rounding.
+- **Resources:** the seed's resource version of the day: 6 tankers, 6 drivers and the stock of each warehouse, new each day as in the seed. The days without a version (06 to 12 Oct, 02 Nov) use the version of 13 Oct. Distances, windows, compartments, unloading times and the fuel price are the seed's.
+- **Start levels, evening of 05 Oct:** the seed has none, so there are two starts and no more:
+  - **Start 1, spread:** each tank gets a level drawn evenly between its safety stock and its capacity (seed 42), as in a network where stations were refilled on different days.
+  - **Start 2, low:** the levels that the seed gives for 02 Nov, many of them under the safety stock. ST017, whose levels are unknown there, starts at its safety stock.
+
+**Venzini:** the production code, called directly: `buildInput`, the engine bound to `FORECAST_ENGINE` (`fc-auto-1.0.0`), `planningProblem` with ALG-03, the ALG-04 planner (seed 42, 200,000 evaluations, no time limit), the PlanValidator and ALG-05. Each evening it plans the next day, and every plan is approved as it is.
+
+- The sales it knows are the litres really sold in its own simulation, so a stockout also lowers the sales it learns from. A lost record stays missing. The deliveries it knows are its own.
+- A station left unserved the day before is carried over, as in the application.
+
+**The baselines:** a station is due when one of its tanks is under its safety stock at the end of the day. All its tanks are then refilled to capacity (free space in whole 100 L). The most urgent station goes first: the lowest level divided by safety stock.
+
+- **Baseline A (SRS):** one station per trip. The nearest free tanker is a tanker with a driver and a trip left, of the closest warehouse that has one and has the most urgent fuel. Between tankers of that warehouse: the one that can carry the most, then the earliest arrival, then the ID. When the station needs more than the tanker holds, the most urgent fuel is loaded first.
+- **Baseline B (kinder):** the same, but a tanker with space left goes on to the nearest other due station, again and again. It goes only when it can bring the most urgent tank there back to its safety stock at least.
+- **Hard rules of both:** the production's own code for compartments, times and pairs: one fuel per compartment, delivery windows, two trips per tanker, 30 minutes to reload, second trip back by 22:00, the day's stock, one visit per station and day. They leave as early as possible. The PlanValidator checks these rules on every baseline plan too.
+
+**Measures, over the 28 days and the 40 tanks**
+
+- Stockouts: times a tank reaches 0, hours at 0, litres lost.
+- Average litres above the target, minute by minute, all tanks together. Target of a tank = safety stock + 7 × its average daily sales from 08 Sep to 05 Oct. ST020 Petrol 95 has no sales there: the average of the other Petrol 95 tanks of the same capacity.
+- Average stock; km; trips; route fuel cost; litres delivered; km and cost per 1,000 L delivered.
+- Stock left at the end: litres delivered and not sold yet are not a gain, but the next days need fewer trips.
+
+After a run nothing is changed to make a result better. Only a real bug may be corrected, and then this section says so.
+
+### Results (31 December 2026)
+
+Two runs gave exactly the same output. No bug was found after the first run, and nothing was changed.
+
+| Measure | Start 1: Venzini | Baseline A | Baseline B | Start 2: Venzini | Baseline A | Baseline B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **BG-01** Times a tank reaches 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Hours at 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Litres lost | 0 | 0 | 0 | 0 | 0 | 0 |
+| **BG-02** Average litres above the target | **19,036** | 140,226 | 135,830 | **183** | 155,540 | 140,523 |
+| Average stock (L) | 310,029 | 427,978 | 420,630 | 286,158 | 446,992 | 426,857 |
+| **BG-03** km | 4,374.92 | **401.60** | 629.29 | 4,418.11 | **691.18** | 938.96 |
+| Trips | 84 | 28 | 24 | 89 | 40 | 32 |
+| Stops | 530 | 28 | 34 | 559 | 40 | 49 |
+| Route fuel cost | $2,637.19 | **$280.42** | $435.01 | $2,666.82 | **$465.50** | $659.29 |
+| Litres delivered | 619,300 | 742,400 | 724,200 | 830,200 | 1,054,500 | 983,100 |
+| km per 1,000 L delivered | 7.064 | **0.541** | 0.869 | 5.322 | **0.655** | 0.955 |
+| Route fuel cost per 1,000 L delivered | $4.26 | **$0.38** | $0.60 | $3.21 | **$0.44** | $0.67 |
+| Stock at the start (L) | 370,315 | 370,315 | 370,315 | 159,315 | 159,315 | 159,315 |
+| Stock at the end (L) | 280,779 | 403,879 | 385,679 | 280,679 | 504,979 | 433,579 |
+
+The demand is 708,836 L for each of the six runs. Venzini left no station unserved, and no search was stopped by its limit.
+
+### What it shows
+
+- **BG-01, stockouts: no difference.** None of the three ever empties a tank, from either start. The safety stock of this network is about 4 to 5 days of sales, so even a rule that waits for it arrives in time. The simulation gives no proof that Venzini reduces stockouts.
+- **BG-02, excess stock: Venzini wins clearly.** It keeps 86% fewer litres above the target than baseline A from start 1, and almost none from start 2. Its average stock is 28% and 36% lower.
+- **BG-03, km and cost: Venzini loses clearly.** It drives 11 and 6 times the km of baseline A, and each 1,000 L costs 11 and 7 times as much in route fuel.
+  - The reason is the quantity rule, not the routes. FR-25 plans a station when it would fall under its safety stock within 7 days, and Equation 17 fills it only for those 7 days. The day after a delivery the tank is under that line again, so nearly every station gets a small delivery every day: 19 to 20 stops a day, half of them under about 1,200 L. Baseline A brings about 28,000 L per stop, every few weeks.
+  - The stock left at the end does not explain it: from start 1, baseline A ends with 123,100 L more, which is worth about $47 at its own cost per litre, against a difference of $2,357.
+- **Baseline B, meant to be kinder, drives more than A.** Its tankers go on to the nearest due station even when that station belongs to another warehouse (8 stops from each start), and a station that gets only the space left is due again sooner.
+- The conclusion is the same from both starts.
+
+### What it does not show
+
+- It is a simulation on generated sales, one network, 28 days and two starts; not a result on real stations.
+- Every plan is approved as it is and every trip arrives on time: no manager, no late tanker, no closed road.
+- The demand is regular. With sudden peaks, longer driving or a smaller safety stock, waiting for the safety stock could empty tanks; this was not tested.
+- The cost is the route fuel only (Equation 26): neither the drivers' hours, which would make many small deliveries dearer still, nor the money tied up in stock, which would favour Venzini.
+- Larger, less frequent deliveries (a minimum delivery, or a longer refill horizon) are the obvious way to lower BG-03. Neither the SRS nor the SDD has such a rule, so nothing was changed.

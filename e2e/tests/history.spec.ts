@@ -79,7 +79,7 @@ test('opens an entry with the keyboard and returns to the same row', async ({ pa
   await expect(compare.getByRole('row', { name: /Tanker/ })).toContainText('T-05');
   await expect(compare.getByRole('row', { name: /Tanker/ })).toContainText('T-06Changed');
   await expect(panel).toContainText('Moved ST015 to tanker T-06.');
-  await expect(panel).toContainText('This change makes ST015 arrive 101 min later than planned.');
+  await expect(panel).toContainText('The tanker would reach ST015 101 min later than planned.');
   await expect(panel).toContainText('+$8.60');
   await expect(panel.getByRole('button', { name: /edit|delete/i })).toHaveCount(0);
 

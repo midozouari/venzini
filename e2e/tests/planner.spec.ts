@@ -99,7 +99,7 @@ test('demo 2: moving ST003 to stop 3 on T-03 gives a medium RISK-04 (FR-55, FR-6
   const stops = card(page, 'T-03', 'R-03').getByRole('list', { name: 'Stops of T-03' });
   await expect(stops.getByRole('listitem').last()).toContainText('ST003');
   await expect(impact(page)).toContainText(
-    'This change makes ST003 arrive 90 min later than planned.',
+    'The tanker would reach ST003 90 min later than planned.',
   );
   await expect(impact(page)).toContainText('Medium');
 });

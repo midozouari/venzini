@@ -5510,5 +5510,69 @@ Entry 153 – P8-T9 part 3: the speed before and after, with OneDrive closed
   ```
 
 * What Claude Code gave back (1–2 lines): the tag and the new code measured in turn, three runs each: no measurable difference; the Ponytail report completed.
-* What I accepted / rejected / changed: accepted; I checked the pages myself on the real Venzini, and asked for the two purge tests to be corrected before the merge.
+* What I accepted / rejected / changed: accepted; I checked the pages myself on the real Venzini, and asked for the two purge tests to be corrected before the merge; then accepted as it is after a review.
 * How I verified it (tests, manual trace, diff): the six runs one after the other with OneDrive closed (I allowed Claude Code to close it, because it was still running after my first tries); the checks of GitHub on PR 44.
+
+
+Entry 154 – Before the release: TC-AI-05, seven sentences and the signature of AC-21
+
+* Prompt (exact):
+
+  ```text
+  Venzini, before the release: the last missing test (TC-AI-05), seven sentences, and the signature of AC-21. Direct build, no plan to approve. Follow rule 6 of CLAUDE.md. Do not use the Ponytail skill. Do not start other agents.
+
+  0. START
+  - PR 44 must be merged. main must be clean and up to date in C:\Venzini. If its checks still run, go on and look again before you push. If one failed, stop and show me.
+  - New branch: before-release. Never delete a volume, never reset my database, never open .env.
+
+  READ ONLY
+  - docs/ai-evaluation.md: "Method" and "The four scenarios".
+  - apps/api/test/ai: production-input.ts, routing-instances.ts, run-ai-evaluation.ts; apps/api/src/risk/engine/alg03-risk-scorer.ts; apps/api/src/routing/planning-problem.ts.
+  - packages/contracts/src/templates.ts, only the templates named below, and docs/usability/.
+
+  PART 1. TC-AI-05: VENZINI AGAINST A SIMPLE RULE, 28 DAYS
+  SRS 3 and 16.3: simulate 28 days with Venzini's plans and with a baseline: "refills every station to capacity when it falls under safety stock, using the nearest free tanker, without forecasting". Goals: BG-01 stockouts, BG-02 litres above the target stock, BG-03 km and route fuel cost per delivered litre. There is NO pass mark: we report the difference, also where Venzini loses.
+
+  Fair and written first. Write the method in docs/ai-evaluation.md and commit it BEFORE the first run. After a run, change nothing to make a result better; only a real bug may be corrected, and then the report says so.
+  - Days: 06 Oct to 02 Nov 2026, the 28 held-back days. The real sales of the sample data are the demand of both.
+  - Both have the same start levels, stations, tankers, drivers, compartments, windows, loading times, distances, prices and warehouse stock per day. Say how you chose the start levels and the daily stock. If the seed has no levels for 05 Oct, choose one simple rule, the same for both.
+  - Each day: the decision uses only what is known at the end of the day before. Deliveries arrive at their planned time. The sales of a day are spread evenly over 24 hours. A tank never goes under 0: the litres that could not be sold are counted as lost, and never over its capacity.
+  - Venzini: the production code, not a copy: buildInput, the engine bound today (fc-auto-1.0.0), the risk scorer, the planner with a fixed number of tries, the cost. Every plan is approved as it is. No sale after the reference date may reach a forecast.
+  - Baseline A, as in the SRS: one station per trip, the nearest free tanker, refilled to capacity.
+  - Baseline B, kinder: the same rule, but a tanker with litres left goes on to the nearest other station under its safety stock.
+  - Both baselines obey the same hard rules: compartments, windows, two trips per tanker, stock, drivers. The most urgent station goes first (lowest level against its safety stock).
+  - Measure for each of the three: stockouts (times a tank reaches 0, hours at 0, litres lost); average litres above the target, with target = safety stock + the average weekly sales of the 28 days before the period, the same for all; average stock; km, trips, route fuel cost; litres delivered; km and cost per 1,000 litres delivered; stock left at the end, because a full tank at the end is not free.
+  - Then once more with another start level, to see if the conclusion holds. Two starts, no more.
+
+  Where: apps/api/test/ai, command pnpm --filter @venzini/api eval:business. Same result at each run (run it twice, compare). A few small tests in the normal suite: litres in = litres out + stock, the same demand for the three, no future sale in a forecast, a baseline worked out by hand on 2 stations. No gate on the results, no product code changed.
+  Results in docs/ai-evaluation.md, section "TC-AI-05": one table, then what it shows and what it does not: simulated, sample data, every plan approved, one network. If a baseline wins on a goal, say why.
+
+  PART 2. SEVEN SENTENCES, in their own commit
+  - TPL-EDIT-04: "The tanker would reach {station} {minutes} min later than planned."
+  - TPL-FC-11: "Confidence is {pct}: sales here usually go up or down by about {spread}."
+  - TPL-FC-12 and TPL-FC-14: only the end changes, "adjusted to the size of this tank."
+  - TPL-FC-38: "a holiday just before or after it" replaces "a holiday close to it".
+  - StationsPage: "No warehouse delivers to it yet, because its road distances are not known." replaces the sentence with "no serving warehouse".
+  - ApprovalsPage: "its resources can no longer be changed, and its trips can be recorded" replaces "its resources lock and the trips can be recorded".
+  Everything else stays, also "No feasible plan with these quantities". The catalogue becomes tpl-1.9.0. Update the tests that quote these words, the mock and the generated fixtures. In the fixtures, the pinned hash and the fingerprints, ONLY these texts and the version may change: prove it by comparing old and new with the texts put back. One litre or one number that changes stops the work. Decisions already stored keep their old text: do not touch them. One row in docs/sdd-deviations.md.
+  In tc-use-02-sentences.md: update the lines, remove the marks "new", and write what really happened: "Claude read all the sentences and showed the unclear ones to Mohamed Zouari, who decided on each, 31 December 2026".
+
+  PART 3. AC-21, I sign, I said yes
+  At the end of e2e/AC-21.md: test run = the last green CI run of main with its date and link; demo recording = https://youtu.be/lIsLhDI3NMA; signed = Mohamed Zouari, 31 December 2026. Delete docs/usability/ac-21-to-sign.md and its links. Correct the current documents that say that AC-21 or the reading of the sentences is still to do, and the line of docs/quality-report.md that still names 34 complex functions as a weak point: there are 0 now. Leave the history alone: prompt log, plans, reviews, report notes.
+
+  THE END
+  - Once, on the laptop: pnpm lint, format:check, check:imports, typecheck, pnpm test, check:same, and the demo browser tests in Chrome of the pages whose words changed. GitHub does the rest.
+  - docs/prompt_log.md, append only: the "accepted" line of the last entry is "accepted as it is after a review", then the next entry with this prompt, exact.
+  - gitleaks before EACH commit, no AI attribution, push, pull request into main, do not merge.
+  - Give me the report as soon as it is pushed. Then watch the checks and tell me when all are green, or show me the error and stop without fixing it.
+
+  If you are stuck for 30 minutes on one point, tell me on my phone and go on with the rest.
+
+  The report, short: the table of TC-AI-05 for both starts, what it shows in 5 lines, any bug corrected after a first run, the proof that only words changed, what is not finished, and whether I can turn off the computer.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the 28-day simulation (`eval:business`) with its method written before the first run: no stockout for any of the three, far less excess stock with Venzini, but many more km than the simple rule; seven sentences in plainer words (tpl-1.9.0); AC-21 signed.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): the simulation run twice with the same output, and a baseline worked out by hand on 2 stations; the 54 generated files and the 14 data sets are equal to the old ones once the old texts are put back; `check:same` gives the same plans and forecasts; lint, format, types, imports, the unit tests and the demo tests in Chrome of the changed pages.

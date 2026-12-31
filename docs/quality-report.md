@@ -10,12 +10,12 @@
 | API, branches | ≥ 70% | 95.9% | Yes |
 | API engines, lines | ≥ 80% | 98.6% to 100%, by engine folder | Yes |
 | Web app, lines (SDD 8.1) | ≥ 70% | 90.7% | Yes |
-| Complexity of a function | ≤ 10 | 10 in the API; **34 older functions above** (web, mock, sample data) | API yes, the rest no |
+| Complexity of a function | ≤ 10 | 10; no function above, no exception | Yes |
 | Duplication | < 3% | 0.72% | Yes |
 | Known vulnerabilities, High or Critical | 0 | 0 | Yes |
 | Forecast error (MAPE) | ≤ 15% | 8.9% | Yes |
 
-**Weak points:** 34 complex functions from the MVP, and the two tests that need people (TC-USE-02, AC-21).
+**Weak points:** in the 28-day simulation Venzini drives many more km than a simple rule ([TC-AI-05](ai-evaluation.md)), and macOS was not tried. The two tests that need people are done: the sentences were read (TC-USE-02) and AC-21 is signed, 31 December 2026.
 
 ## Tests
 
@@ -130,7 +130,7 @@ Public measures of the project, 29 December 2026. **The gate passes on the pull 
 | | Largest page | 242 kB of 250 kB | `pnpm size` |
 | Compatibility | Chrome, Firefox, Edge | 80 of 80 tests in each | CI, jobs E2E |
 | Interaction capability (usability) | Accessibility (Lighthouse, 4 pages) | 100 of 100 | CI, job E2E (Chrome) |
-| | Sentences under 25 words (TC-USE-02) | Checked by tests, except one refusal that can reach 33 words (ERR-PLAN-03, [backlog](backlog.md)); **the words still have to be read** | [list](usability/tc-use-02-sentences.md) |
+| | Sentences under 25 words (TC-USE-02) | Checked by tests, except one refusal that can reach 33 words (ERR-PLAN-03, [backlog](backlog.md)); the words were read on 31 December 2026 | [list](usability/tc-use-02-sentences.md) |
 | Reliability | 4 hours without interruption | 0 restarts, 0 errors | [performance-report.md](performance-report.md) |
 | | Same data, same plan | 154 plans and 40 forecasts identical | `pnpm check:same` |
 | Security | 27 items | 7 fixed, 16 verified, 4 don't apply, 0 open | [security-report.md](security-report.md) |

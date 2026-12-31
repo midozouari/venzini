@@ -15,7 +15,7 @@ import { HISTORY_END, HISTORY_RULES, HISTORY_START, HOLDOUT_DAYS, HOLDOUT_START 
 import type { Dataset } from './types';
 
 /** SHA-256 of the whole data set. Change it only on purpose, after reviewing the difference. */
-const PINNED_HASH = '19160bb002390ff1bc99710f2d1e6021443893e6ad3bfba08d6352238b2c972c';
+const PINNED_HASH = '1f706b7045827251bfaaf43076d08fce758eb91b4fdf130c0d8e38c90fee06cd';
 
 let result: DatasetResult;
 let d: Dataset;

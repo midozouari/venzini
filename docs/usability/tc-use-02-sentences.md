@@ -1,17 +1,18 @@
-# TC-USE-02: the sentences to read
+# TC-USE-02: the sentences, read
 
 For the author of Venzini. NFR-09 asks for two things: every sentence at most 25 words (SRS; the SDD says under 25), and no technical word that is not explained.
 
 **The length is checked by a test on every change** and passes: `packages/contracts/src/sentence-length.test.ts` (the sentences below, blanks filled with long values), `apps/web/src/sentences.test.ts` (the texts of the pages) and `plan-reasons.spec.ts` (sentences made of two parts).
-**The words need a person.** Read the lists and ask for each line: would a station manager who has never seen Venzini understand it? Write the number of each line to change.
+**The words need a person.** The question for each line: would a station manager who has never seen Venzini understand it?
+
+**Done:** Claude read all the sentences and showed the unclear ones to Mohamed Zouari, who decided on each, 31 December 2026. Lines changed: 11, 12, 14, 65, 142, 159 and 186 (catalogue tpl-1.9.0). The others stay.
 
 Two long sentences were found and shortened in P8-T7: the blocked approval (34 words) and a plan whose day is over (30 and 36 words). One case can still be longer; it is in the [backlog](../backlog.md): the refusal of a quantity (ERR-PLAN-03) can reach 33 words with one station, and more with several. The test does not check that one.
 
-Words to look at first: *feasible*, *stockout*, *uncertain*, *compartments*, *serving warehouse*, *optimal*, *Drag*.
+Words looked at first: *feasible*, *stockout*, *uncertain*, *compartments*, *serving warehouse*, *optimal*, *Drag*.
 
-- Catalogue: tpl-1.8.0, 31 December 2026. `{…}` is a value filled by Venzini.
-- The 8 sentences of the trained model are marked **new** (lines 179 to 186, at the end of the Forecast table).
-- Read by: ____________ Date: ____________ Lines to change: ____________
+- Catalogue: tpl-1.9.0, 31 December 2026. `{…}` is a value filled by Venzini.
+- The 8 sentences of the trained model are lines 179 to 186, at the end of the Forecast table.
 
 ## 1. Explanations (templates)
 
@@ -29,10 +30,10 @@ Words to look at first: *feasible*, *stockout*, *uncertain*, *compartments*, *se
 | 8 | TPL-FC-08 | 11 | Confidence is {pct}: {missing_input} is missing for {days} of 7 days. |
 | 9 | TPL-FC-09 | 13 | Little sales history for {station} {fuel}: forecast based on similar stations, confidence {pct}. |
 | 10 | TPL-FC-10 | 14 | Confidence is {pct}: sales data is missing for {days} of the last 28 days. |
-| 11 | TPL-FC-11 | 12 | Confidence is {pct}: sales here usually move about {spread} around their average. |
-| 12 | TPL-FC-12 | 15 | {fuel} sales at similar stations average {litres} per day on {weekday}s, scaled to this tank. |
+| 11 | TPL-FC-11 | 13 | Confidence is {pct}: sales here usually go up or down by about {spread}. |
+| 12 | TPL-FC-12 | 18 | {fuel} sales at similar stations average {litres} per day on {weekday}s, adjusted to the size of this tank. |
 | 13 | TPL-FC-13 | 12 | Recent {fuel} sales average {litres} per day over the last 4 weeks. |
-| 14 | TPL-FC-14 | 18 | {fuel} sales at similar stations average {litres} per day over the last 4 weeks, scaled to this tank. |
+| 14 | TPL-FC-14 | 21 | {fuel} sales at similar stations average {litres} per day over the last 4 weeks, adjusted to the size of this tank. |
 | 15 | TPL-FC-15 | 15 | {month} demand is usually {pct} {higher_lower} than average; no extra change is applied this week. |
 | 16 | TPL-FC-16 | 9 | {month} demand is usually {pct} {higher_lower} than in {ref_month}. |
 | 17 | TPL-FC-17 | 9 | {month} demand is usually close to the yearly average. |
@@ -49,14 +50,14 @@ Words to look at first: *feasible*, *stockout*, *uncertain*, *compartments*, *se
 | 28 | TPL-FC-28 | 9 | {event} on {date} is not expected to change demand. |
 | 29 | TPL-FC-29 | 11 | {holiday} on {date}: past holidays show no clear change in demand. |
 | 30 | TPL-FC-30 | 10 | This tank is empty: no fuel is left at {station}. |
-| 179 | TPL-FC-31 (new) | 17 | The time of the year {raises_lowers} the forecast by {pct}, compared with the average of the year. |
-| 180 | TPL-FC-32 (new) | 12 | The time of the year does not change the forecast this week. |
-| 181 | TPL-FC-33 (new) | 12 | A temperature of {temp} °C on {date} {raises_lowers} the forecast by {pct}. |
-| 182 | TPL-FC-34 (new) | 20 | A temperature of {temp} °C on {date} {raises_lowers} the forecast by {pct}; weather is missing for {days} of 7 days. |
-| 183 | TPL-FC-35 (new) | 9 | The temperature does not change the forecast this week. |
-| 184 | TPL-FC-36 (new) | 15 | The temperature is not used: weather is missing for some of the last 28 days. |
-| 185 | TPL-FC-37 (new) | 8 | {holiday} on {date} does not change the forecast. |
-| 186 | TPL-FC-38 (new) | 15 | No public holidays this week; a holiday close to it {raises_lowers} the forecast by {pct}. |
+| 179 | TPL-FC-31 | 17 | The time of the year {raises_lowers} the forecast by {pct}, compared with the average of the year. |
+| 180 | TPL-FC-32 | 12 | The time of the year does not change the forecast this week. |
+| 181 | TPL-FC-33 | 12 | A temperature of {temp} °C on {date} {raises_lowers} the forecast by {pct}. |
+| 182 | TPL-FC-34 | 20 | A temperature of {temp} °C on {date} {raises_lowers} the forecast by {pct}; weather is missing for {days} of 7 days. |
+| 183 | TPL-FC-35 | 9 | The temperature does not change the forecast this week. |
+| 184 | TPL-FC-36 | 15 | The temperature is not used: weather is missing for some of the last 28 days. |
+| 185 | TPL-FC-37 | 8 | {holiday} on {date} does not change the forecast. |
+| 186 | TPL-FC-38 | 17 | No public holidays this week; a holiday just before or after it {raises_lowers} the forecast by {pct}. |
 
 **Risk**
 
@@ -126,7 +127,7 @@ Words to look at first: *feasible*, *stockout*, *uncertain*, *compartments*, *se
 | 62 | TPL-EDIT-01C | 11 | Tanker {tanker} is overloaded: its load does not fit its compartments. Remove {excess} before approving. |
 | 63 | TPL-EDIT-02 | 12 | {station} may run out of {fuel} {minutes} min before the tanker arrives. |
 | 64 | TPL-EDIT-03 | 10 | {station} would be reached at {time}, outside its {open}–{close} window. |
-| 65 | TPL-EDIT-04 | 10 | This change makes {station} arrive {minutes} min later than planned. |
+| 65 | TPL-EDIT-04 | 10 | The tanker would reach {station} {minutes} min later than planned. |
 | 66 | TPL-EDIT-05 | 10 | This change adds {amount} ({pct}) of distance to the plan. |
 | 67 | TPL-EDIT-06 | 10 | This change adds {amount} ({pct}) of time to the plan. |
 | 68 | TPL-EDIT-07 | 10 | This change adds {amount} ({pct}) of cost to the plan. |
@@ -228,7 +229,7 @@ Words to look at first: *feasible*, *stockout*, *uncertain*, *compartments*, *se
 | 139 | RouteList | 10 | No stops. Drag a station here to give this tanker a stop. |
 | 140 | RouteList | 8 | Waits {…} min for the station to open |
 | 141 | StationsPage | 9 | Tanks, safety stock and delivery windows of every station. |
-| 142 | StationsPage | 14 | It has no serving warehouse yet, because no road distances are known for it. |
+| 142 | StationsPage | 13 | No warehouse delivers to it yet, because its road distances are not known. |
 | 143 | StationsPage | 13 | The station no longer appears on the network map. Its record and past decisions are kept, and you can reactivate it later. |
 | 144 | UsersPage | 8 | {…} is active again and can log in. |
 | 145 | UsersPage | 12 | Accounts are never deleted, only deactivated, so past decisions keep their author. |
@@ -245,7 +246,7 @@ Words to look at first: *feasible*, *stockout*, *uncertain*, *compartments*, *se
 | 156 | ApprovalsPage | 8 | Priority {…} · stockout in {…} {…} {…} |
 | 157 | ApprovalsPage | 16 | {…} is {…} risk: rejecting it leaves it unserved on {…}. Venzini then makes a new optimal plan without it; approvals that stay the same are kept. {…} |
 | 158 | ApprovalsPage | 11 | The route changes of this plan (reorders and moves) are replaced. |
-| 159 | ApprovalsPage | 16 | The plan for {…} is then decided: its resources lock and the trips can be recorded.{…} |
+| 159 | ApprovalsPage | 20 | The plan for {…} is then decided: its resources can no longer be changed, and its trips can be recorded.{…} |
 | 160 | ApprovalsPage | 9 | The {…} risk warnings are recorded with your approval. |
 | 161 | ApprovalsPage | 9 | None of these deliveries will be dispatched on {…}. This cannot be undone. |
 | 162 | ForecastPage | 8 | Forecasts appear here once a station is active. |
