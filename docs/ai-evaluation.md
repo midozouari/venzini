@@ -1,6 +1,6 @@
 # AI evaluation: forecast, risk and routing
 
-The SRS 16.3 AI tests for the Phase 5 components, AIC-01 forecasting and AIC-02 risk (P5-T7), and for AIC-03, the route planner (P6-T4, last section).
+The SRS 16.3 AI tests for the Phase 5 components, AIC-01 forecasting and AIC-02 risk (P5-T7), for AIC-03, the route planner (P6-T4), and for the whole system over 28 days (TC-AI-05, last section).
 
 > **The data is generated** (`packages/sample-data`, seed 42). These results prove that the evaluation pipeline works and that the engine keeps its rules. They do not measure real-world accuracy, which only real sales can show (Phase 9).
 
@@ -399,3 +399,44 @@ Command: `pnpm --filter @venzini/api eval:business`. Code: `apps/api/test/ai/bus
 - Stock left at the end: litres delivered and not sold yet are not a gain, but the next days need fewer trips.
 
 After a run nothing is changed to make a result better. Only a real bug may be corrected, and then this section says so.
+
+### Results (31 December 2026)
+
+Two runs gave exactly the same output. No bug was found after the first run, and nothing was changed.
+
+| Measure | Start 1: Venzini | Baseline A | Baseline B | Start 2: Venzini | Baseline A | Baseline B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **BG-01** Times a tank reaches 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Hours at 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Litres lost | 0 | 0 | 0 | 0 | 0 | 0 |
+| **BG-02** Average litres above the target | **19,036** | 140,226 | 135,830 | **183** | 155,540 | 140,523 |
+| Average stock (L) | 310,029 | 427,978 | 420,630 | 286,158 | 446,992 | 426,857 |
+| **BG-03** km | 4,374.92 | **401.60** | 629.29 | 4,418.11 | **691.18** | 938.96 |
+| Trips | 84 | 28 | 24 | 89 | 40 | 32 |
+| Stops | 530 | 28 | 34 | 559 | 40 | 49 |
+| Route fuel cost | $2,637.19 | **$280.42** | $435.01 | $2,666.82 | **$465.50** | $659.29 |
+| Litres delivered | 619,300 | 742,400 | 724,200 | 830,200 | 1,054,500 | 983,100 |
+| km per 1,000 L delivered | 7.064 | **0.541** | 0.869 | 5.322 | **0.655** | 0.955 |
+| Route fuel cost per 1,000 L delivered | $4.26 | **$0.38** | $0.60 | $3.21 | **$0.44** | $0.67 |
+| Stock at the start (L) | 370,315 | 370,315 | 370,315 | 159,315 | 159,315 | 159,315 |
+| Stock at the end (L) | 280,779 | 403,879 | 385,679 | 280,679 | 504,979 | 433,579 |
+
+The demand is 708,836 L for each of the six runs. Venzini left no station unserved, and no search was stopped by its limit.
+
+### What it shows
+
+- **BG-01, stockouts: no difference.** None of the three ever empties a tank, from either start. The safety stock of this network is about 4 to 5 days of sales, so even a rule that waits for it arrives in time. The simulation gives no proof that Venzini reduces stockouts.
+- **BG-02, excess stock: Venzini wins clearly.** It keeps 86% fewer litres above the target than baseline A from start 1, and almost none from start 2. Its average stock is 28% and 36% lower.
+- **BG-03, km and cost: Venzini loses clearly.** It drives 11 and 6 times the km of baseline A, and each 1,000 L costs 11 and 7 times as much in route fuel.
+  - The reason is the quantity rule, not the routes. FR-25 plans a station when it would fall under its safety stock within 7 days, and Equation 17 fills it only for those 7 days. The day after a delivery the tank is under that line again, so nearly every station gets a small delivery every day: 19 to 20 stops a day, half of them under about 1,200 L. Baseline A brings about 28,000 L per stop, every few weeks.
+  - The stock left at the end does not explain it: from start 1, baseline A ends with 123,100 L more, which is worth about $47 at its own cost per litre, against a difference of $2,357.
+- **Baseline B, meant to be kinder, drives more than A.** Its tankers go on to the nearest due station even when that station belongs to another warehouse (8 stops from each start), and a station that gets only the space left is due again sooner.
+- The conclusion is the same from both starts.
+
+### What it does not show
+
+- It is a simulation on generated sales, one network, 28 days and two starts; not a result on real stations.
+- Every plan is approved as it is and every trip arrives on time: no manager, no late tanker, no closed road.
+- The demand is regular. With sudden peaks, longer driving or a smaller safety stock, waiting for the safety stock could empty tanks; this was not tested.
+- The cost is the route fuel only (Equation 26): neither the drivers' hours, which would make many small deliveries dearer still, nor the money tied up in stock, which would favour Venzini.
+- Larger, less frequent deliveries (a minimum delivery, or a longer refill horizon) are the obvious way to lower BG-03. Neither the SRS nor the SDD has such a rule, so nothing was changed.
