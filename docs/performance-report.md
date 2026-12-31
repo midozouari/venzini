@@ -10,7 +10,7 @@
 - **Up to 20 users at the same time** Venzini is quick and gives no error. On the slower of the two machines, the four budgets of SDD 5.10.1 are missed.
 - **Between 20 and 40 users** it reaches its limit, about 30 requests a second. The processor of the API is full first. It stays alive with 100 users, only slower: no error 500 and no restart.
 - **With 40 users and more, a new plan can take more than 10 s**, and a few are refused with 429 because the queue of plans is full.
-- **After a spike of 100 users** the normal speed is back in 10 s, without a restart.
+- **After a spike of 100 users** the normal speed came back in 10 s in three runs and in 30 s in one, always without a restart. The cause of the 30 s is not proven.
 
 ## Again for version 1.0.0
 
@@ -26,6 +26,40 @@
 | A very slow computer: 10 plans of 10 | 15.2 to 39.3 s | 16.9 to 43.1 s | **Yes** |
 
 GitHub gave a slower processor this time, so the two causes can't be told apart: the machine, and the engine of Phase 9, which compares the formula and the model for each tank. The other pages are only 10% to 13% slower, so the machine alone probably does not explain the network overview. Our own limits refuse the same requests as before.
+
+### Load, stress and spike again
+
+31 December 2026, the same commit, run [52993751121](https://github.com/midozouari/venzini/actions/runs/52993751121), twice each. No answer 5xx and no restart in the six runs.
+
+| Scenario | Users | Run | Requests | Per second | Median ms | p95 ms | Max ms | Errors |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Load | 20 | 1 | 14,399 | 20 | 37 | 253 | 1,638 | 0 |
+| Load | 20 | 2 | 14,404 | 20 | 37 | 242 | 2,249 | 0 |
+| Stress | 20 | 1 | 3,626 | 20 | 39 | 252 | 2,232 | 0 |
+| Stress | 20 | 2 | 3,601 | 19.8 | 37 | 267 | 1,549 | 0 |
+| Stress | 40 | 1 | 6,812 | 36 | 258 | 960 | 9,365 | 0 |
+| Stress | 40 | 2 | 6,846 | 36.2 | 243 | 887 | 8,929 | 0 |
+| Stress | 60 | 1 | 8,012 | 40.9 | 991 | 1,891 | 18,045 | 5, all 429 |
+| Stress | 60 | 2 | 7,969 | 41.3 | 1,012 | 1,929 | 16,218 | 3, all 429 |
+| Stress | 80 | 1 | 8,051 | 41.1 | 1,618 | 2,740 | 21,285 | 5, all 429 |
+| Stress | 80 | 2 | 7,934 | 39.3 | 1,662 | 2,835 | 22,803 | 11, all 429 |
+| Stress | 100 | 1 | 7,998 | 43.5 | 2,229 | 3,541 | 26,192 | 7, all 429 |
+| Stress | 100 | 2 | 8,089 | 44.2 | 2,226 | 3,516 | 26,325 | 6, all 429 |
+| Spike: before | 10 | 1 | 1,206 | 9.9 | 39 | 280 | 1,765 | 0 |
+| Spike: before | 10 | 2 | 1,207 | 10 | 37 | 259 | 1,373 | 0 |
+| Spike: 10 to 100 users in 10 s | 100 | 1 | 2,089 | 25.5 | 2,675 | 5,693 | 38,664 | 1, a 429 |
+| Spike: 10 to 100 users in 10 s | 100 | 2 | 2,683 | 33.1 | 2,070 | 4,159 | 28,340 | 3, all 429 |
+| Spike: after | 10 | 1 | 1,800 | 10.6 | 53 | 1,960 | 9,360 | 0 |
+| Spike: after | 10 | 2 | 1,886 | 11.1 | 42 | 1,773 | 3,352 | 0 |
+
+- **These numbers do not say that Venzini is faster.** The processors were not the same as on 29 December: Intel Xeon 6975P-C for load 1, load 2 and stress 1, Intel Xeon 6973P-C for stress 2, AMD EPYC 7763 for spike 1 and Intel Xeon Platinum 8573C for spike 2.
+- **The limit** was about 40 requests a second here, and about 30 on 29 December. The number we promise stays **about 30**.
+- **After the spike**, the normal speed came back after **30 s in run 1 and 10 s in run 2**. The cause of the difference is not proven.
+
+| Run | Normal | p95 of each 5 s after the spike (ms) | Back after |
+| --- | --- | --- | --- |
+| 1 | 336 ms or less | 4,980, 2,203, 373, 164, 323, 598, 126, 250 | **30 s** |
+| 2 | 311 ms or less | 3,172, 1,581, 115, 281, 206, 297, 485, 120 | **10 s** |
 
 The rest of this report is the measurement of 29 December.
 
@@ -111,7 +145,7 @@ All 10 connections are open during every run; the table counts the ones that wor
 
 ### After the spike
 
-The normal speed is the p95 before the spike, plus 20% or 50 ms. It is back **10 s after the users begin to leave, in both runs**, without a restart. These 10 s include the time the 90 users take to leave.
+The normal speed is the p95 before the spike, plus 20% or 50 ms. In these two runs of 29 December it is back **10 s after the users begin to leave**, without a restart. This is not a general result: one of the two runs of 31 December took 30 s ([above](#load-stress-and-spike-again)). These 10 s include the time the 90 users take to leave.
 
 | Run | Normal | p95 of each 5 s after the spike (ms) |
 | --- | --- | --- |

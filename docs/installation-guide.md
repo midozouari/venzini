@@ -101,7 +101,7 @@ Open **http://localhost:5173** and log in as `sara.m` with the password `venzini
 
 ## D. Venzini from the published images
 
-The images of version 1.0.0 are ready on GitHub (`ghcr.io/midozouari`), so nothing is built: no Node.js, no pnpm. They are the same images that passed the tests of the containers. They are made for Intel and AMD processors; on a computer with another one (an Apple M1 or later, for example), use part A.
+The images of version 1.0.0 are ready on GitHub (`ghcr.io/midozouari`), so nothing is built: no Node.js, no pnpm. Everyone can download them, without an account: [`venzini-web`](https://github.com/midozouari/venzini/pkgs/container/venzini-web), [`venzini-api`](https://github.com/midozouari/venzini/pkgs/container/venzini-api), [`venzini-api-migrate`](https://github.com/midozouari/venzini/pkgs/container/venzini-api-migrate), [`venzini-cert`](https://github.com/midozouari/venzini/pkgs/container/venzini-cert). They are the same images that passed the tests of the containers. They are made for Intel and AMD processors; on a computer with another one (an Apple M1 or later, for example), use part A.
 
 **1. Get the files.** With Git:
 

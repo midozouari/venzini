@@ -5772,5 +5772,73 @@ Entry 157 – P8-T10 step 2: the last checks and everything the release needs
   ```
 
 * What Claude Code gave back (1–2 lines): version 1.0.0 in every package; `release.yml` (one build of the 4 images, a look inside, the Docker suite, then the same images published on a tag) with `docker-compose.release.yml`; release notes, 4 pictures, the final numbers, a backlog with only what is open. As a stranger: `cp` does not exist in Command Prompt, PowerShell can refuse `pnpm`, the demo part had no `git clone`, the port 5433 was not explained; all corrected.
-* What I accepted / rejected / changed: (filled in with the next prompt)
+* What I accepted / rejected / changed: accepted as it is after a review. Two messages came before the next prompt (exact):
+
+  ```text
+  Problem: the full ZAP scan (run 52990940040) runs on main, and zap.yml cancels a run of the same branch at each push (group zap-${{ github.ref }}, cancel-in-progress). So merging pull request 48 would kill it.
+
+  1. Tell me whether its "full" parts have really started, and how many are finished.
+  2. Unless more than half of the 21 parts are finished: start the scan on its own branch, on the same commit: git push origin db9a7b4:refs/heads/zap/full. Check that its parts really start, then cancel run 52990940040. If more than half are finished, change nothing and tell me when it will end.
+  3. Change no file and do not touch pull request 48. Delete the branch zap/full only when the scan is finished and its results are read.
+  4. Then tell me clearly: "you can merge 48 without stopping the scan", or not yet.
+  5. Go on watching the checks of pull request 48, the short speed run and the scan.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+  ```text
+  I merged pull request 48 (8d90864). Watch the CI on main and notify me on my phone when it is green, or if something is red. Keep watching the ZAP scan. Do not start the release yet: I will send you the prompt.
+  ```
+
 * How I verified it (tests, manual trace, diff): on GitHub, CI by hand on `main` with the three browsers for both suites, the speed checks, ZAP (links in the pull request); the release images tested with the Docker suite on the laptop (22 of 22) and three images with a planted secret, key or folder refused; a fresh clone in another folder: the demo, Docker, the published-image command and the development mode, each page opened with each role and a plan made; lint, format, imports, types, 2,429 unit tests and 84 others, `check:same` identical; gitleaks on the whole history (339 commits) and before each commit.
+
+
+Entry 158 – Build 7: the release of Venzini 1.0.0
+
+* Prompt (exact):
+
+  ```text
+  Build 7, the last one: release Venzini 1.0.0. Pull request 48 is merged (8d90864) and main is green.
+
+  CHECK FIRST
+  - git checkout main, git pull: clean, up to date, on 8d90864. If not, stop and tell me.
+  - Read CLAUDE.md, .github/workflows/release.yml, scripts/release/push.sh, docker-compose.release.yml, docs/release-notes-1.0.0.md, docs/installation-guide.md (part D), docs/security-report.md, docs/performance-report.md.
+  - Follow rule 6 of CLAUDE.md. Do not touch the scan on zap/full.
+
+  PART A: THE RELEASE, NOW
+  1. gitleaks on the whole history. Then the annotated tag v1.0.0 on 8d90864, message "Venzini 1.0.0", and push only this tag.
+  2. Watch the Release workflow to the end. If it fails, never move or delete the tag without my yes: give me the cause and your proposal.
+  3. Without any login (an empty temporary DOCKER_CONFIG folder, never my own Docker login), try to download the 4 images, with 1.0.0 and latest. If they are private, notify me at once with the exact link of the settings page of each package. I make them public myself. Then try again.
+  4. When they are public, do as a stranger would: in a new folder outside C:\Venzini, follow only part D of the installation guide from the tag v1.0.0, with a new .env and invented values, another compose project name and other ports. If my database is in the way, stop its container, never delete its volume, and start it again after. Log in with each role, make a plan, approve one delivery. Check that the images are the ones the workflow tested. Then delete only that folder, its containers and its volumes.
+  5. The GitHub release "Venzini 1.0.0" on the tag, marked as latest, with the text of docs/release-notes-1.0.0.md. Its links must work from the release page: make them full links to the tag. No other file attached.
+  6. Send me the report of part A. Do not wait for the scan.
+
+  PART B: WHEN THE FULL ZAP SCAN IS FINISHED
+  7. Read the results of the 21 parts. A High or a Medium finding, or an answer 5xx: tell me at once, change no code without my yes.
+  8. New branch release-results, documents only: the result of the scan in docs/security-report.md, the short speed run in docs/performance-report.md, the published images and their links where useful. Write only what the files of the runs say. If a part is not complete, write it.
+  9. The short speed run (52993751121), written as it is:
+     - the processors were different, so do not say that Venzini is faster;
+     - the return to normal speed after the spike took 30 s in one run and 10 s in the other, cause not proven. Correct "back in 10 s" everywhere it is said as a general result (search with grep);
+     - the limit was about 30 requests a second on 29 December and about 40 now: keep "about 30" as the number we promise.
+  10. docs/prompt_log.md, append only: the "accepted" line of the last entry is "accepted as it is after a review", then the next entry with this prompt, exact.
+  11. gitleaks before EACH commit, no AI attribution, push, pull request into main, do not merge. The tag stays where it is.
+  12. Delete the branch zap/full after its results are read.
+  If the scan is not finished at 21:00, do steps 8 to 11 without it, write that it is still running, and tell me.
+
+  THE FINAL CHECK, IN THE LAST REPORT
+  - Open pull requests: only this one and those of Dependabot.
+  - Without a login: the repository, the release and the 4 images can be opened or downloaded by everyone.
+  - Nothing left on the laptop: containers, volumes, temporary folders. My own database is as before.
+
+  Never: docker compose down --volumes on my data, open my .env, merge or close a Dependabot pull request, run two heavy things on the laptop at the same time.
+
+  If you are stuck for 30 minutes on one point, tell me on my phone and go on with the rest.
+
+  The reports are short: what is done with its links, what I must do by hand, what is not finished, and whether I can turn off the computer.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the tag `v1.0.0` on 8d90864, the 4 public images and the GitHub release; then the results of the full ZAP scan and of the short speed run in the reports, with the links of the images.
+* What I accepted / rejected / changed: (filled in with the next prompt)
+* How I verified it (tests, manual trace, diff): the Release workflow green (run 53001666083); the images downloaded without a login and part D of the guide followed from the tag, with the three roles, a plan and an approved delivery; the files of the 21 parts of the ZAP scan read (run 52996852337: complete, only "Information", no 5xx); gitleaks on the whole history and before each commit.

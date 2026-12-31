@@ -115,7 +115,7 @@ docker compose up -d --build --wait web
 
 ### Start Venzini from the published images
 
-The fastest way: nothing is built, and Node.js and pnpm are not needed. You need Docker, the files of the project (the two compose files, `.env.example` and the folder `docker/db/init`) and your own `.env`:
+The fastest way: nothing is built, and Node.js and pnpm are not needed. The [release 1.0.0](https://github.com/midozouari/venzini/releases/tag/v1.0.0) has four public images: [`venzini-web`](https://github.com/midozouari/venzini/pkgs/container/venzini-web), [`venzini-api`](https://github.com/midozouari/venzini/pkgs/container/venzini-api), [`venzini-api-migrate`](https://github.com/midozouari/venzini/pkgs/container/venzini-api-migrate), [`venzini-cert`](https://github.com/midozouari/venzini/pkgs/container/venzini-cert). You need Docker, the files of the project (the two compose files, `.env.example` and the folder `docker/db/init`) and your own `.env`:
 
 ```bash
 git clone --branch v1.0.0 --depth 1 https://github.com/midozouari/venzini.git
