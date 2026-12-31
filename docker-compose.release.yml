@@ -1,0 +1,20 @@
+# Venzini from the published images: nothing is built, and Node.js is not needed (docs/installation-guide.md, part D).
+#   docker compose -f docker-compose.yml -f docker-compose.release.yml up -d --wait web
+# Everything else (settings, limits, volumes, ports) is in docker-compose.yml. The images are made, tested and
+# published by .github/workflows/release.yml. Another version: write VENZINI_VERSION=... in .env.
+services:
+  migrate:
+    build: !reset null
+    image: ghcr.io/midozouari/venzini-api-migrate:${VENZINI_VERSION:-1.0.0}
+
+  api:
+    build: !reset null
+    image: ghcr.io/midozouari/venzini-api:${VENZINI_VERSION:-1.0.0}
+
+  cert:
+    build: !reset null
+    image: ghcr.io/midozouari/venzini-cert:${VENZINI_VERSION:-1.0.0}
+
+  web:
+    build: !reset null
+    image: ghcr.io/midozouari/venzini-web:${VENZINI_VERSION:-1.0.0}

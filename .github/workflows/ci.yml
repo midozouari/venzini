@@ -3,7 +3,7 @@
 #   product (VITE_USE_MOCKS=false). One unit test builds both versions and proves the mock is only in the demo.
 # - e2e (P8-T4): the browser tests on the real API, one parallel job per browser (Chrome, Firefox, Edge;
 #   NFR-16), each with its own PostgreSQL; the Chrome job then runs Lighthouse on four pages.
-# - demo: the suite of the demo (VITE_USE_MOCKS=true), in Chrome on each change. Before the release it runs in
+# - demo: the suite of the demo (VITE_USE_MOCKS=true), in Chrome on each change. Before a release it runs in
 #   the three browsers by hand: Actions → CI → Run workflow.
 # - docker (P8-T8): builds the images, starts the whole stack from nothing and tests it through nginx.
 # - api: the v1 backend (P1-T8, P2-T8): lint, type-check, unit tests, database checks (migrations on a

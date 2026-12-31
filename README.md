@@ -26,6 +26,18 @@ Venzini has three roles:
 | **Dispatcher**         | Enters each day's available tankers, drivers and warehouse stock, and records actual trip times.     |
 | **System admin**       | Manages user accounts and station records.                                                           |
 
+## What it looks like
+
+The real Venzini on its sample data, as the operations manager:
+
+| Network overview                                                                                                                   | Station forecast                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| ![Network overview: a map of the stations with their risk, and the list of the most urgent ones](docs/images/network-overview.jpg) | ![Station forecast: the expected sales of 7 days with their range, the confidence and the reasons](docs/images/station-forecast.png) |
+| **Delivery planner**                                                                                                               | **Approvals**                                                                                                                        |
+| ![Delivery planner: the routes of the tankers on a map, with their stops, loads, times and cost](docs/images/delivery-planner.jpg) | ![Approvals: each delivery with its risk, and the buttons to approve, reject or adjust it](docs/images/approvals.png)                |
+
+Map: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+
 ## 2. Two ways to run it
 
 The same web app runs in two ways:
@@ -53,7 +65,13 @@ Both use the same fake sample data, all 8 screens (UI-01 to UI-08) and all 11 us
 
    To check, type `pnpm --version`.
 
-On Windows, "a terminal" means **PowerShell** or **Command Prompt** (search for it in the Start menu).
+On Windows, "a terminal" means **PowerShell** (search for it in the Start menu). The commands of this page also work in the terminals of macOS and Linux.
+
+If PowerShell answers "running scripts is disabled on this system" to `npm` or `pnpm`, run this once, then try again. It lets your own account run scripts that are on this computer:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
 
 ### Download and install
 
@@ -73,7 +91,7 @@ Then open **http://localhost:5173** in Chrome, Firefox or Edge, in a window at l
 
 ### Start the real Venzini with one command (Docker)
 
-You need Git and Docker Desktop only. The first time, make your settings file:
+You need Git and Docker Desktop only, and Docker Desktop must be running. The first time, get the project (not again if you already have it) and make your settings file:
 
 ```bash
 git clone https://github.com/midozouari/venzini.git
@@ -95,11 +113,30 @@ docker compose up -d --build --wait web
 - **Without the demo data** the database starts empty: make the first administrator with one command ([installation guide](docs/installation-guide.md#without-the-demo-data-the-first-administrator)). What version 1 does not do: [docs/known-limits.md](docs/known-limits.md).
 - It uses the same database as `pnpm db:up`, so what you do here is there too.
 
+### Start Venzini from the published images
+
+The fastest way: nothing is built, and Node.js and pnpm are not needed. You need Docker, the files of the project (the two compose files, `.env.example` and the folder `docker/db/init`) and your own `.env`:
+
+```bash
+git clone --branch v1.0.0 --depth 1 https://github.com/midozouari/venzini.git
+cd venzini
+cp .env.example .env
+```
+
+Replace every `change-me` value in `.env`, as above, then:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.release.yml up -d --wait web
+```
+
+The rest is the same: the addresses, the accounts, and `docker compose down` to stop. Without Git, and for a computer with an Apple processor: [installation guide, part D](docs/installation-guide.md#d-venzini-from-the-published-images).
+
 ### Start the real Venzini for development
 
 The first time only: install Docker Desktop and make your settings file (section 7, "First-time setup"), then run:
 
 ```bash
+pnpm install    # downloads the libraries, if not done yet
 pnpm db:up      # starts the database
 pnpm db:reset   # makes the tables and fills them with the sample data (deletes what was in the dev database)
 ```
@@ -228,11 +265,23 @@ The end-to-end suite clicks through every screen and use case for each role (AC-
 - **How the budget is read:** the map library Leaflet (about 46 kB gzipped) loads _after_ the page appears, on the network overview and the delivery planner, so it is **not counted** in the 250 kB. `pnpm size` lists it separately. With Leaflet, the planner page totals about **290 kB**.
 - The **mock API** (Mock Service Worker plus all the sample data, about 196 kB gzipped) is only in the demo build.
 
-The same checks run automatically on GitHub on every pull request into `main` and every push to `main` ([.github/workflows/ci.yml](.github/workflows/ci.yml)), in several jobs: **Web** (the checks above), **API** (the backend's checks and tests, section 7), **E2E** (the browser tests on the real API, one job per browser, and Lighthouse), **Demo** (the demo in Chrome), **Docker** (the containers), **Python** (the tests of the trained model in `ml/`) and **Security**. Before a release, run the demo in the three browsers by hand: on GitHub, Actions → CI → Run workflow.
+The same checks run automatically on GitHub on every pull request into `main` and every push to `main` ([.github/workflows/ci.yml](.github/workflows/ci.yml)), in several jobs: **Web** (the checks above), **API** (the backend's checks and tests, section 7), **E2E** (the browser tests on the real API, one job per browser, and Lighthouse), **Demo** (the demo in Chrome), **Docker** (the containers), **Python** (the tests of the trained model in `ml/`) and **Security**. Before a release, run the demo in the three browsers by hand: on GitHub, Actions → CI → Run workflow. On a tag `v*`, [release.yml](.github/workflows/release.yml) builds the 4 Docker images, tests them and publishes them.
+
+**The numbers of version 1.0.0** ([CI run 52990937911](https://github.com/midozouari/venzini/actions/runs/52990937911); details in the [quality report](docs/quality-report.md)):
+
+| What                                       | Result                                                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Unit tests                                 | 2,429 (contracts 240, sample data 119, web app 623, API 1,447), and 84 for the lint rules and the agent guard |
+| API tests on a real database               | 1,729                                                                                                         |
+| Browser tests, in Chrome, Firefox and Edge | 81 on the real API, 88 on the demo                                                                            |
+| Tests of the containers                    | 22                                                                                                            |
+| Python tests of the model                  | 39                                                                                                            |
+| Coverage                                   | API 98.4% of statements, web app 91.4% of lines                                                               |
+| Accuracy of the forecast (MAPE)            | 8.8% on the sample data, for a limit of 15%                                                                   |
 
 ## 7. Backend (v1 API)
 
-`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phases 1 to 8 are built: the foundation, the database, login and security, the data endpoints, the forecasts and risks, the delivery plans with their routes and costs, the editing and approval of plans with the decision history, and the connection of the web app with its containers and tests. Phase 9 added a trained forecast model ([ml/README.md](ml/README.md)). Next comes the release 1.0.0.
+`apps/api` is the version 1 server: a NestJS API with a PostgreSQL 17 database (through Prisma), built phase by phase. Phases 1 to 8 made the foundation, the database, login and security, the data endpoints, the forecasts and risks, the delivery plans with their routes and costs, the editing and approval of plans with the decision history, and the connection of the web app with its containers and tests. Phase 9 added a trained forecast model ([ml/README.md](ml/README.md)), and all of it together is version 1.0.0 ([release notes](docs/release-notes-1.0.0.md)).
 
 ### What you need first
 
@@ -338,11 +387,13 @@ venzini/
 ├─ .zap/                   # the ZAP security scans
 ├─ ml/                     # the trained forecast model (Python): public data, training, results, model card
 ├─ scripts/demo-video/     # the automated demo video pipeline (pnpm demo:video)
+├─ scripts/release/        # builds, checks and publishes the Docker images of a release (release.yml)
 ├─ scripts/                # check-imports.mjs (pnpm check:imports) and measure-code.mjs (size of the code)
 ├─ docs/                   # project documents, backlog, AI usage log, prompt log
 ├─ .github/workflows/      # continuous integration (GitHub Actions)
 ├─ CLAUDE.md, AGENTS.md    # working rules for the AI coding assistants
-├─ docker-compose.yml      # the whole Venzini in Docker (docker-compose.dev.yml adds the dev profile)
+├─ docker-compose.yml      # the whole Venzini in Docker (docker-compose.dev.yml adds the dev profile,
+│                          #   docker-compose.release.yml takes the published images instead of building them)
 ├─ .env.example            # the settings to copy into your own .env
 ├─ .gitignore              # keeps out of Git: node_modules, builds, test reports, .env, private-data/, *.dump, demo-output/
 ├─ package.json            # root commands (pnpm dev, lint, test, build, e2e, demo:video…)
@@ -360,10 +411,11 @@ The project documents are in [docs/](docs/). [docs/README.md](docs/README.md) is
 - `Venzini 1 - Requirement Elicitation FV.pdf`: stakeholders, user needs, user stories and use cases.
 - `Venzini 2 - SRS FV.pdf`: the Software Requirements Specification (what the system must do).
 - `Venzini 3 - SDD FV.pdf`: the Software Design Document (how it is built). Chapter 7 describes this MVP.
+- [release-notes-1.0.0.md](docs/release-notes-1.0.0.md): what version 1.0.0 is, in one page.
 - [installation-guide.md](docs/installation-guide.md), [known-limits.md](docs/known-limits.md) and [sdd-deviations.md](docs/sdd-deviations.md): how to install it, what version 1 does not do, and where it differs from the design.
 - [quality-report.md](docs/quality-report.md), [performance-report.md](docs/performance-report.md) and [security-report.md](docs/security-report.md): the measured results.
 - [usability/](docs/usability/): the sentences that were read (TC-USE-02).
-- [backlog.md](docs/backlog.md): the product backlog (user stories and requirements, MVP or version 1).
+- [backlog.md](docs/backlog.md): the product backlog (user stories and requirements) and what is still open after version 1.0.0.
 - [ai-usage-log.md](docs/ai-usage-log.md) and [prompt_log.md](docs/prompt_log.md): how AI was used, and every prompt of the build.
 
 Where the SRS and the SDD differ, this project follows the SDD.

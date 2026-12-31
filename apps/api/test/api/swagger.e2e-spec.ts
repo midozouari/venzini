@@ -41,7 +41,7 @@ describe('Swagger docs', () => {
       const response = await request(development.getHttpServer()).get('/api/docs-json');
       expect(response.status).toBe(200);
       const document = response.body;
-      expect(document.info).toMatchObject({ title: 'Venzini API', version: '0.0.0' });
+      expect(document.info).toMatchObject({ title: 'Venzini API', version: '1.0.0' });
 
       const health = document.paths['/api/v1/health'].get;
       expect(health.responses['200'].content['application/json'].schema).toMatchObject({

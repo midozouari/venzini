@@ -2,7 +2,7 @@
 
 29 December 2026, branch `phase-8-connect`. Every number comes from the files of the GitHub runs named below; nothing was measured on the laptop, except the memory table where it says so.
 
-**Before Phase 9:** the forecasts were made by the formula `fc-stat-1.0.0` alone. Since then the engine chooses between the formula and the trained model: the first network overview of a new day went from 315 to 423 ms on the laptop, a repeated one from 89 to 99 ms ([ai-evaluation.md](ai-evaluation.md)). The load tests were not run again.
+**Before Phase 9:** the forecasts were made by the formula `fc-stat-1.0.0` alone. Since then the engine chooses between the formula and the trained model: the first network overview of a new day went from 315 to 423 ms on the laptop, a repeated one from 89 to 99 ms ([ai-evaluation.md](ai-evaluation.md)). The tests were run again for version 1.0.0: see [the next section](#again-for-version-100).
 
 ## Summary
 
@@ -11,6 +11,23 @@
 - **Between 20 and 40 users** it reaches its limit, about 30 requests a second. The processor of the API is full first. It stays alive with 100 users, only slower: no error 500 and no restart.
 - **With 40 users and more, a new plan can take more than 10 s**, and a few are refused with 429 because the queue of plans is full.
 - **After a spike of 100 users** the normal speed is back in 10 s, without a restart.
+
+## Again for version 1.0.0
+
+31 December 2026, `main`, commit db9a7b4, run [52990939100](https://github.com/midozouari/venzini/actions/runs/52990939100). **Every target is still met.** Two results are clearly slower than on 29 December: the network overview and a new plan.
+
+| Target | 29 December (Intel Xeon 6975P-C) | Version 1.0.0 (AMD EPYC 7763) | Met |
+| --- | --- | --- | --- |
+| 100 edits in the browser: 95% within 1 s, all within 2 s | p95 91, max 100 ms | p95 122, max 191 ms | **Yes** |
+| Forecast, plan and history pages: 95% within 3 s | p95 929, 954, 939 ms | p95 1,044, 1,079, 1,031 ms | **Yes** |
+| **Network overview: 95% within 3 s** | p95 939 ms | **p95 1,534 ms** | **Yes** |
+| **20 new plans, each within 10 s** | median 406, max 773 ms | **median 686, max 1,722 ms** | **Yes** |
+| 100 stations: a plan within 30 s; an edit within 2 s | max 582; max 124 ms | max 471; max 105 ms (AMD EPYC 9V45) | **Yes** |
+| A very slow computer: 10 plans of 10 | 15.2 to 39.3 s | 16.9 to 43.1 s | **Yes** |
+
+GitHub gave a slower processor this time, so the two causes can't be told apart: the machine, and the engine of Phase 9, which compares the formula and the model for each tank. The other pages are only 10% to 13% slower, so the machine alone probably does not explain the network overview. Our own limits refuse the same requests as before.
+
+The rest of this report is the measurement of 29 December.
 
 ## How it was measured
 

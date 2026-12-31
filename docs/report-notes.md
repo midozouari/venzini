@@ -330,4 +330,6 @@ The six choices of the decision history (Build 4b) are approved. The list and th
 
 **Still open at this commit:** the 24 findings are not fixed yet, and the tag v1.0.0 is not set.
 
+**Since (version 1.0.0):** 20 findings fixed, 4 in the backlog. The final numbers are 2,429 unit tests (API 1,447), 1,729 API tests and 49 defects, 1.5 for 1,000 lines ([quality report](quality-report.md)). For the report, use these.
+
 **Feeds:** artificial intelligence (data, training, final test, choice between two engines, limits), evaluation of the business effect (BG-01 to BG-03, also where Venzini loses), code quality and refactoring (before and after), testing and quality, security of dependencies, usability and acceptance (TC-USE-02, AC-21), SDD deviations and known limits, and the review process.

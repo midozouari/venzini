@@ -5690,7 +5690,7 @@ Entry 156 – Release review: 20 findings fixed
   ```
 
 * What Claude Code gave back (1–2 lines): the 20 findings fixed, the 4 others in the backlog with their reason; three appendices for the report in `docs/report-drafts/` (36 error codes, 30 routes, 167 terms), with two corrections in the glossary; the three breaks measured again with the engine of the release (litres +10%: 2 of 3 gates fail; half band: 1; holidays: none, but 4 tests fail).
-* What I accepted / rejected / changed: "Very good." Then two messages (exact):
+* What I accepted / rejected / changed: accepted as it is after a review. "Very good." Then two messages (exact):
 
   ```text
   Very good. When all the checks of PR 47 are green, merge it into main with a regular merge commit. If one is red, do not merge and show me the error. Then in C:\Venzini: make sure no dev server runs, switch to main and pull. Tell me as soon as it is merged. Then watch the checks of main and tell me the result. Notify me on my phone both times.
@@ -5713,3 +5713,64 @@ Entry 156 – Release review: 20 findings fixed
 
   Result: the helper `drag()` waits 100 ms after the drop. The cause was confirmed in the code of the library. The two drag tests check the same things. The only other web test that drops something (`stop-keyboard-sensor.test.tsx`) uses the keyboard, which blocks no click: no change there.
 * How I verified it (tests, manual trace, diff): lint, format, imports and types clean; 2,429 unit tests and 39 Python tests passed; `check:same` identical (154 plans, 40 forecasts, 40 engine forecasts, 104 engine plans); `pnpm install --frozen-lockfile`; `eval:business` gives the same TC-AI-05 numbers; the codes and the routes compared with `errors.ts` and `ENDPOINT_ACCESS`; gitleaks before each commit. The drag helper: its file 5 times, 25 of 25 tests each time; lint, format and types clean.
+
+
+Entry 157 – P8-T10 step 2: the last checks and everything the release needs
+
+* Prompt (exact):
+
+  ```text
+  Venzini, P8-T10 step 2: the last checks and everything the release needs. The tag itself comes in the next build: do NOT create it. Direct build, no plan to approve. Follow rule 6 of CLAUDE.md. No Ponytail, no other agents.
+
+  0. START
+  - PR 47 is merged (db9a7b4). main must be clean and up to date in C:\Venzini. New branch: release-1.0.0. Never delete a volume, never reset my database, never open .env.
+
+  1. START THE LONG RUNS NOW, ON GITHUB, on main, and go on working meanwhile
+  - CI by hand (gh workflow run ci.yml --ref main), 3 times, ONE AFTER THE OTHER, because a new one cancels the one before. Each one runs the real suite and the demo in the three browsers, and the Docker tests.
+  - Speed by hand: checks, then short.
+  - ZAP by hand, the full scan.
+  Nothing is run again to hide a failure: every red run is written down with its cause. If a red run is a real problem, tell me on my phone at once. Do not wait for the full ZAP scan to push; its result comes later.
+
+  2. THE PUBLISHED IMAGES: .github/workflows/release.yml
+  - On a tag v*: build the 4 images (web, api, api-migrate, cert), test exactly these images with the Docker suite (e2e:stack), and only if it passes push the SAME images to ghcr.io/midozouari/ as venzini-web, venzini-api, venzini-api-migrate, venzini-cert, with the tags 1.0.0 and latest. No second build between the test and the push: compare the image IDs.
+  - On a pull request that changes this file or a Dockerfile, and by hand: the same, without the push. So this pull request proves that it works.
+  - Rights: contents read, and packages write only in the job that pushes and only on a tag. Actions fixed by commit, like the others. Labels: source, version, licence as in the repository.
+  - Before the push: look inside the 4 images for .env, keys, certificates, private-data and ml. One found stops the job.
+  - docker-compose.release.yml: starts Venzini from the published images, without building and without Node. It must not repeat the whole compose file if an override is enough.
+  - README and installation guide: "Start Venzini from the published images", with the exact commands, and what the reader needs: Docker, the compose files, a .env copied from .env.example.
+
+  3. THE VERSION
+  1.0.0 in every package.json that has a version, and where the API shows it. A short docs/release-notes-1.0.0.md: what Venzini does, how to start it, the main numbers, the known limits. Simple English, honest: the simulation shows less fuel in the tanks but many more km than a simple rule; the sample data is generated; the trained model learned from UK areas. No mention of AI attribution beyond docs/ai-usage-log.md.
+
+  4. PICTURES IN THE README
+  A section "What it looks like", just after section 1, with 4 screenshots of the real Venzini on the sample data: the network overview, a station forecast, the delivery planner with a plan, and the approvals. Take them with Playwright in Chrome, 1440 wide, from your own temporary stack, never from my database. The map must be fully loaded, with no dev toolbar, no password and no personal data. Save them in docs/images/, each under 400 KB, with a short alt text, two per row. Look at each picture yourself before you commit it.
+
+  5. AS A STRANGER
+  In a new folder outside C:\Venzini, a fresh clone of the pushed branch, follow ONLY the README and the installation guide, word by word: the demo; the real Venzini in development; the whole stack with Docker. A new .env made from .env.example, with invented values. Use another compose project name and other ports than mine; if my database is in the way, stop its container (never delete its volume) and start it again after. Log in with each role, make a plan, open each page once. Every step that is unclear, wrong or missing is corrected in the document. Then delete the folder and only its own containers and volumes. If C:\vz-fresh-b6 still exists, tell me; do not delete it.
+
+  6. THE FINAL NUMBERS
+  From the last green CI run of this branch or main, with its link: tests per package, API, browsers, demo, containers, Python; coverage; sizes of the pages and of the images; defects; accuracy of the forecast. In README, quality-report, security-report, performance-report, known-limits, release notes. The same number must be the same everywhere: search the old ones with grep. Speed: only if the new run differs clearly.
+
+  7. THE STATE OF THE REPOSITORY
+  - gitleaks on the whole history. No private-data, no Favorita row, no .env, no file above 10 MB that is not needed.
+  - LightGBM: look once more for a fixed version. If none, the text stays.
+  - docs/backlog.md: only what is really still open. All links between the documents work.
+  - The Dependabot pull requests stay open: do not merge and do not close them. One line in the backlog says why.
+  - Every sentence in the repository that says that something is still to come before the release is corrected, except in the history.
+
+  THE END
+  - Once, on the laptop: lint, format:check, check:imports, typecheck, test, check:same. GitHub does the rest.
+  - docs/prompt_log.md, append only: the "accepted" line of the last entry is "accepted as it is after a review", then the next entry with this prompt, exact.
+  - gitleaks before EACH commit, no AI attribution, push, pull request into main, do not merge.
+  - Give me the report as soon as it is pushed. Then watch the checks and the long runs, and tell me each result.
+
+  If you are stuck for 30 minutes on one point, tell me on my phone and go on with the rest.
+
+  The report, short: the result of each long run with its link; what a stranger could not follow and what you corrected; the final numbers in one table; how release.yml was tested; what I must do by hand on GitHub so that everybody can download the images; what is not finished; whether I can turn off the computer.
+
+  Notify me on my phone when it is pushed, when the long runs are finished, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): version 1.0.0 in every package; `release.yml` (one build of the 4 images, a look inside, the Docker suite, then the same images published on a tag) with `docker-compose.release.yml`; release notes, 4 pictures, the final numbers, a backlog with only what is open. As a stranger: `cp` does not exist in Command Prompt, PowerShell can refuse `pnpm`, the demo part had no `git clone`, the port 5433 was not explained; all corrected.
+* What I accepted / rejected / changed: (filled in with the next prompt)
+* How I verified it (tests, manual trace, diff): on GitHub, CI by hand on `main` with the three browsers for both suites, the speed checks, ZAP (links in the pull request); the release images tested with the Docker suite on the laptop (22 of 22) and three images with a planted secret, key or folder refused; a fresh clone in another folder: the demo, Docker, the published-image command and the development mode, each page opened with each role and a plan made; lint, format, imports, types, 2,429 unit tests and 84 others, `check:same` identical; gitleaks on the whole history (339 commits) and before each commit.

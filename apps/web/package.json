@@ -1,6 +1,6 @@
 {
   "name": "@venzini/web",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Venzini web app (CMP-UI): React 19 SPA on the real API; the demo build runs on MSW mocks",
   "type": "module",

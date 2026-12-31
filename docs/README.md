@@ -11,6 +11,7 @@ Every document of the Venzini project, in reading order, and where to find each 
 | [Venzini 2 - SRS FV.pdf](Venzini%202%20-%20SRS%20FV.pdf) | Software Requirements Specification: what the system must do. Functional requirements FR-01 to FR-85 (§6), business rules, data, screens UI-01 to UI-08 (§13), tests (§16) and acceptance criteria (§17). |
 | [Venzini 3 - SDD FV.pdf](Venzini%203%20-%20SDD%20FV.pdf) | Software Design Document: how it is built. Architecture and views (§5), security (§6), the MVP (§7), testing (§8), design rationale (§9) and the repository structure (Appendix B). |
 | [installation-guide.md](installation-guide.md) | How to install Venzini, step by step, and what to do when something goes wrong. |
+| [release-notes-1.0.0.md](release-notes-1.0.0.md) | What version 1.0.0 is: what it does, how to start it, the main numbers and the known limits. |
 | [known-limits.md](known-limits.md) | What version 1 does not do. |
 | [quality-report.md](quality-report.md) | Coverage, complexity, duplication, defects, and the ISO/IEC 25010 mapping. |
 | [ponytail-report.md](ponytail-report.md) | The size, complexity and speed of the code, before and after the Ponytail pass. |
@@ -27,7 +28,7 @@ Every document of the Venzini project, in reading order, and where to find each 
 | [phase-6-api-plan.md](phase-6-api-plan.md), [phase-7-plan.md](phase-7-plan.md), [phase-8-plan.md](phase-8-plan.md) | The approved plans of Phases 6 to 8. |
 | [reviews/](reviews/), [report-notes.md](report-notes.md) | The review of each phase, and notes for the final report. |
 | [sdd-deviations.md](sdd-deviations.md) | The approved deviations from the SDD and the SRS: what differs, why, and in which task. |
-| [backlog.md](backlog.md) | Product backlog: every user story and requirement, with its priority and its status (done in the MVP, v1, not planned). |
+| [backlog.md](backlog.md) | Product backlog: every user story and requirement, with its priority and its status, and what is still open after version 1.0.0. The closed points are in [backlog-closed.md](backlog-closed.md). |
 | [ai-usage-log.md](ai-usage-log.md) | How AI tools were used in the project, and the rules followed. |
 | [prompt_log.md](prompt_log.md) | Every prompt sent to Claude Code while building the project, what came back, what was decided and how it was checked. |
 | [demo-script.md](demo-script.md) | The MVP demo video script: 13 scenes, each with its on-screen title, actions and narration. `pnpm demo:video` makes the video from it. |

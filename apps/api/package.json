@@ -1,6 +1,6 @@
 {
   "name": "@venzini/api",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Venzini API (v1): NestJS modular monolith",
   "type": "commonjs",

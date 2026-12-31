@@ -50,7 +50,7 @@ The API tests are in `apps/api/test/api`, the container tests in `e2e/stack`. Bo
 | 21 | Dependencies watched | Verified | CI job Security: `pnpm audit` and Snyk (8 projects), 0 High or Critical, 31 Dec 2026; Dependabot. For the pnpm packages; the Python tools of `ml/` have one open High alert, see above |
 | 22 | Unused packages | Verified | `pnpm knip` in the same job |
 | 23 | Hidden files not served | **Fixed** (P8-T3) | `outside.spec.ts`, "hidden files, source maps, Swagger and versions are not there" |
-| 24 | Git history scanned | Verified | gitleaks 8.30.1 on the whole history, 29 Dec 2026: 231 commits, no leak |
+| 24 | Git history scanned | Verified | gitleaks 8.30.1 on the whole history, 31 Dec 2026: 339 commits, no leak |
 | 25 | Leaked keys revoked | Does not apply | Item 24 found none |
 | 26 | Full review and full ZAP scan | Verified (Entry 144): the review is done, the 21 parts of the scan are complete | [reviews/phase-8/security.md](reviews/phase-8/security.md) and the scan below |
 | 27 | Test and report | Verified | This report |

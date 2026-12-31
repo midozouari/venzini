@@ -1,0 +1,162 @@
+# The published images of Venzini (P8-T10). One build, tested, then pushed: never a second build in between.
+# - tag v*: builds the 4 images (web, api, api-migrate, cert), looks inside them, tests exactly these images with the
+#   Docker suite (e2e:stack), and only then pushes them to ghcr.io/midozouari with the tags <version> and latest;
+# - a pull request that changes this file, a Dockerfile or one of its scripts, and by hand (Actions → Release → Run
+#   workflow): the same without the publication. The push itself is tried on an empty registry on the same machine.
+# How to start Venzini from these images: docs/installation-guide.md, part D.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/release.yml
+      - '**/Dockerfile*'
+      - docker-compose.release.yml
+      - scripts/release/**
+  workflow_dispatch:
+
+# A release that has started is never cancelled halfway.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Release images (build and test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      ids: ${{ steps.build.outputs.ids }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read the version (a tag must say the same)
+        id: version
+        run: |
+          version=$(jq -r .version apps/api/package.json)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME and package.json says $version."
+            exit 1
+          fi
+          grep -q "VENZINI_VERSION:-$version}" docker-compose.release.yml || {
+            echo "::error::docker-compose.release.yml does not start version $version."
+            exit 1
+          }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Build the 4 images, once
+        id: build
+        run: |
+          scripts/release/build.sh "$VERSION"
+          echo "ids=$(scripts/release/ids.sh "$VERSION")" >> "$GITHUB_OUTPUT"
+
+      - name: Look inside the images (settings files, keys, certificates, private-data, ml)
+        run: |
+          scripts/release/look-inside.sh \
+            "ghcr.io/midozouari/venzini-web:$VERSION" "ghcr.io/midozouari/venzini-api:$VERSION" \
+            "ghcr.io/midozouari/venzini-api-migrate:$VERSION" "ghcr.io/midozouari/venzini-cert:$VERSION"
+
+      - name: Set up pnpm (version from package.json)
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js (version from .nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          # No cache here: a release must not depend on what another run left behind.
+          package-manager-cache: false
+
+      - name: Install the browser tests and Chrome
+        run: |
+          pnpm install --frozen-lockfile --filter "@venzini/e2e..."
+          pnpm --filter @venzini/e2e exec playwright install --with-deps chromium
+
+      - name: Test these images (the Docker suite, without a build)
+        env:
+          E2E_STACK_IMAGES: release
+          VENZINI_VERSION: ${{ steps.version.outputs.version }}
+        run: pnpm e2e:stack --project=chromium
+
+      # Saved, deleted and loaded again, as the job that publishes will do on another machine.
+      - name: Keep the tested images, and check that they did not change
+        env:
+          IDS: ${{ steps.build.outputs.ids }}
+        run: |
+          test "$(scripts/release/ids.sh "$VERSION")" = "$IDS"
+          mapfile -t images < <(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep "^ghcr.io/midozouari/venzini-.*:$VERSION$")
+          test "${#images[@]}" = 4
+          docker save --output images.tar "${images[@]}"
+          docker image rm --force "${images[@]}" >/dev/null
+          docker load --input images.tar
+          test "$(scripts/release/ids.sh "$VERSION")" = "$IDS"
+          { echo "### The tested images ($VERSION)"; echo; tr ' ' '\n' <<<"$IDS" | sed 's/^/- /'; echo; docker image ls --filter "reference=ghcr.io/midozouari/venzini-*" --format '- {{.Repository}}: {{.Size}}'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Try the push on an empty registry on this machine
+        run: |
+          docker run -d --name registry -p 127.0.0.1:5000:5000 registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
+          for _ in $(seq 30); do curl -sf http://localhost:5000/v2/ && break; sleep 1; done
+          scripts/release/push.sh "$VERSION" localhost:5000
+          docker rm --force --volumes registry
+
+      - name: Give the tested images to the job that publishes
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: images.tar
+          compression-level: 0
+          retention-days: 7
+
+      - name: Upload the logs of the stack and the traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-stack
+          path: e2e/test-results/
+          retention-days: 7
+
+  # The only job that may write to the registry, on a tag alone. It builds nothing and installs nothing.
+  publish:
+    name: Release images (publish)
+    needs: test
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.test.outputs.version }}
+      IDS: ${{ needs.test.outputs.ids }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get the tested images
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+
+      - name: Load them, and check that they are the tested ones
+        run: |
+          docker load --input images.tar
+          test "$(scripts/release/ids.sh "$VERSION")" = "$IDS"
+
+      - name: Push them and read them back
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+          scripts/release/push.sh "$VERSION" ghcr.io/midozouari
+          docker logout ghcr.io

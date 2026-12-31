@@ -1,6 +1,6 @@
 {
   "name": "@venzini/e2e",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Playwright end-to-end tests: the MVP suite for AC-21 (SDD 8.1, 8.4)",
   "type": "module",
