@@ -306,7 +306,7 @@ const createdText = (s: Station) =>
   `Station ${s.station_id} ${s.name} created.${
     s.serving_warehouse_id
       ? ''
-      : ' It has no serving warehouse yet, because no road distances are known for it.'
+      : ' No warehouse delivers to it yet, because its road distances are not known.'
   }`;
 
 function StationDialog({

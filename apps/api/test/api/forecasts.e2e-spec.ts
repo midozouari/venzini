@@ -130,7 +130,7 @@ describe('API-10 success', () => {
       overall_confidence: 60,
     });
     expect(f.factors.find((x) => x.factor === 'recent_sales')?.explanation).toBe(
-      'Petrol 95 sales at similar stations average 395 L per day on Tuesdays, scaled to this tank.',
+      'Petrol 95 sales at similar stations average 395 L per day on Tuesdays, adjusted to the size of this tank.',
     );
   });
 

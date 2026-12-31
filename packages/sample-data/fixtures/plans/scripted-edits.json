@@ -946,7 +946,7 @@
                   "R-02#1"
                 ]
               },
-              "reason": "This change makes ST008 arrive 232 min later than planned."
+              "reason": "The tanker would reach ST008 232 min later than planned."
             },
             {
               "risk_id": "RK-03",
@@ -964,7 +964,7 @@
                   "R-02#2"
                 ]
               },
-              "reason": "This change makes ST013 arrive 232 min later than planned."
+              "reason": "The tanker would reach ST013 232 min later than planned."
             },
             {
               "risk_id": "RK-04",
@@ -982,7 +982,7 @@
                   "R-02#3"
                 ]
               },
-              "reason": "This change makes ST011 arrive 232 min later than planned."
+              "reason": "The tanker would reach ST011 232 min later than planned."
             },
             {
               "risk_id": "RK-05",
@@ -2481,7 +2481,7 @@
                   "R-02#2"
                 ]
               },
-              "reason": "This change makes ST013 arrive 200 min later than planned."
+              "reason": "The tanker would reach ST013 200 min later than planned."
             },
             {
               "risk_id": "RK-03",
@@ -2499,7 +2499,7 @@
                   "R-02#3"
                 ]
               },
-              "reason": "This change makes ST011 arrive 200 min later than planned."
+              "reason": "The tanker would reach ST011 200 min later than planned."
             },
             {
               "risk_id": "RK-04",
@@ -3983,7 +3983,7 @@
                   "R-02#3"
                 ]
               },
-              "reason": "This change makes ST011 arrive 163 min later than planned."
+              "reason": "The tanker would reach ST011 163 min later than planned."
             },
             {
               "risk_id": "RK-03",
@@ -9748,7 +9748,7 @@
                   "R-03#1"
                 ]
               },
-              "reason": "This change makes ST003 arrive 37 min later than planned."
+              "reason": "The tanker would reach ST003 37 min later than planned."
             },
             {
               "risk_id": "RK-02",
@@ -9766,7 +9766,7 @@
                   "R-03#2"
                 ]
               },
-              "reason": "This change makes ST005 arrive 3 min later than planned."
+              "reason": "The tanker would reach ST005 3 min later than planned."
             },
             {
               "risk_id": "RK-03",
@@ -11243,7 +11243,7 @@
                   "R-03#2"
                 ]
               },
-              "reason": "This change makes ST003 arrive 90 min later than planned."
+              "reason": "The tanker would reach ST003 90 min later than planned."
             }
           ],
           "approval_blocked": false
@@ -12678,7 +12678,7 @@
                   "R-03#1"
                 ]
               },
-              "reason": "This change makes ST003 arrive 37 min later than planned."
+              "reason": "The tanker would reach ST003 37 min later than planned."
             },
             {
               "risk_id": "RK-02",
@@ -12696,7 +12696,7 @@
                   "R-03#2"
                 ]
               },
-              "reason": "This change makes ST005 arrive 3 min later than planned."
+              "reason": "The tanker would reach ST005 3 min later than planned."
             },
             {
               "risk_id": "RK-03",
@@ -14173,7 +14173,7 @@
                   "R-03#2"
                 ]
               },
-              "reason": "This change makes ST001 arrive 53 min later than planned."
+              "reason": "The tanker would reach ST001 53 min later than planned."
             }
           ],
           "approval_blocked": false
@@ -15608,7 +15608,7 @@
                   "R-03#1"
                 ]
               },
-              "reason": "This change makes ST003 arrive 56 min later than planned."
+              "reason": "The tanker would reach ST003 56 min later than planned."
             },
             {
               "risk_id": "RK-02",
@@ -15626,7 +15626,7 @@
                   "R-03#2"
                 ]
               },
-              "reason": "This change makes ST001 arrive 56 min later than planned."
+              "reason": "The tanker would reach ST001 56 min later than planned."
             },
             {
               "risk_id": "RK-03",
@@ -17103,7 +17103,7 @@
                   "R-03#2"
                 ]
               },
-              "reason": "This change makes ST001 arrive 53 min later than planned."
+              "reason": "The tanker would reach ST001 53 min later than planned."
             }
           ],
           "approval_blocked": false

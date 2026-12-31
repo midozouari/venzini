@@ -51,12 +51,12 @@ describe('recent sales (TPL-FC-01, 12, 13, 14)', () => {
     [
       'similar_stations',
       false,
-      'Petrol 95 sales at similar stations average 1,234 L per day on Tuesdays, scaled to this tank.',
+      'Petrol 95 sales at similar stations average 1,234 L per day on Tuesdays, adjusted to the size of this tank.',
     ],
     [
       'similar_stations',
       true,
-      'Petrol 95 sales at similar stations average 1,234 L per day over the last 4 weeks, scaled to this tank.',
+      'Petrol 95 sales at similar stations average 1,234 L per day over the last 4 weeks, adjusted to the size of this tank.',
     ],
   ] as const)('%s baseline, degraded %s', (baseline, degraded, sentence) => {
     expect(say(f(degraded), { baseline })).toBe(sentence);
@@ -215,7 +215,7 @@ describe('uncertain reason and baseline note (TPL-FC-08 to 11)', () => {
       'Confidence is 58%: sales data is missing for 3 of the last 28 days.',
     );
     expect(explain(uncertain(['variation'])).uncertainReason).toBe(
-      'Confidence is 58%: sales here usually move about 23% around their average.',
+      'Confidence is 58%: sales here usually go up or down by about 23%.',
     );
   });
 
@@ -353,7 +353,7 @@ describe('the trained model says only what it knows (TPL-FC-05, 20, 23, 31 to 38
     expect(holiday(0)).toBe('Test Day on 04 Nov 2026 does not change the forecast.');
     expect(holiday(null)).toBe('No public holidays this week.');
     expect(holiday(null, 0.8)).toBe(
-      'No public holidays this week; a holiday close to it raises the forecast by 0.8%.',
+      'No public holidays this week; a holiday just before or after it raises the forecast by 0.8%.',
     );
   });
 });

@@ -103,7 +103,7 @@ describe('One entry (FR-72)', () => {
       'T-05T-06Changed',
     );
     expect(panel).toHaveTextContent('Moved ST015 to tanker T-06.');
-    expect(panel).toHaveTextContent('This change makes ST015 arrive 101 min later than planned.');
+    expect(panel).toHaveTextContent('The tanker would reach ST015 101 min later than planned.');
     expect(panel).toHaveTextContent('$360.90');
     expect(panel).toHaveTextContent('+$8.60');
     expect(panel).toHaveTextContent('No note.');
