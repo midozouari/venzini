@@ -4,7 +4,7 @@ import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { NotFound, Placeholder } from '@/pages/Placeholder';
+import { NotFound } from '@/pages/NotFound';
 import { PageLoading } from '@/components/ui/states';
 import { ErrorBoundary } from './ErrorBoundary';
 import { HomeRedirect, RequireRole, RequireSession } from './guards';
@@ -54,7 +54,7 @@ const WarehouseForecastPage = lazy(() =>
   })),
 );
 
-const BUILT: Record<string, React.ReactNode> = {
+const PAGES: Record<string, React.ReactNode> = {
   '/network': <NetworkPage />,
   '/forecast': <ForecastPage />,
   '/forecast/totals': <TotalsPage />,
@@ -119,7 +119,7 @@ const appRoutes: RouteObject[] = [
             element: (
               <ErrorBoundary key={s.path}>
                 <RequireRole roles={s.roles}>
-                  <Suspense fallback={<PageLoading />}>{BUILT[s.path] ?? <Placeholder />}</Suspense>
+                  <Suspense fallback={<PageLoading />}>{PAGES[s.path]}</Suspense>
                 </RequireRole>
               </ErrorBoundary>
             ),

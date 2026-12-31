@@ -20,8 +20,6 @@ export interface ScreenDef {
   roles: readonly Role[];
   /** Shows the delivery-day picker in the top bar. */
   day?: boolean;
-  /** Step of the MVP that builds the screen (placeholder until then). */
-  step?: string;
   /** Router path when it differs from `path`, so a list and its detail share one page. */
   routePath?: string;
   /** Served by the route of another screen (its `routePath`). */
