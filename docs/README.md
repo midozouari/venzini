@@ -11,7 +11,7 @@ Every document of the Venzini project, in reading order, and where to find each 
 | [Venzini 2 - SRS FV.pdf](Venzini%202%20-%20SRS%20FV.pdf) | Software Requirements Specification: what the system must do. Functional requirements FR-01 to FR-85 (§6), business rules, data, screens UI-01 to UI-08 (§13), tests (§16) and acceptance criteria (§17). |
 | [Venzini 3 - SDD FV.pdf](Venzini%203%20-%20SDD%20FV.pdf) | Software Design Document: how it is built. Architecture and views (§5), security (§6), the MVP (§7), testing (§8), design rationale (§9) and the repository structure (Appendix B). |
 | [installation-guide.md](installation-guide.md) | How to install Venzini, step by step, and what to do when something goes wrong. |
-| [release-notes-1.0.0.md](release-notes-1.0.0.md) | What version 1.0.0 is: what it does, how to start it, the main numbers and the known limits. |
+| [release-notes-1.0.0.md](release-notes-1.0.0.md) | What version 1.0.0 is: what it does, how to start it, the main numbers and the known limits. Published as the [GitHub release 1.0.0](https://github.com/midozouari/venzini/releases/tag/v1.0.0). |
 | [known-limits.md](known-limits.md) | What version 1 does not do. |
 | [quality-report.md](quality-report.md) | Coverage, complexity, duplication, defects, and the ISO/IEC 25010 mapping. |
 | [ponytail-report.md](ponytail-report.md) | The size, complexity and speed of the code, before and after the Ponytail pass. |

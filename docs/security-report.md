@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 7 | 16 | 4 | 0 |
 
-**No High and no Medium finding is known in the product.** One High alert is open in the Python tools of `ml/`, which are not in the product: see "Since this report". The review of the whole application found 4 Low, all fixed. The full ZAP scan found one High, which is a false alarm, and otherwise only information, one of which led to a repair. One error 500 at the login was also found, and repaired. The 21 parts of the second scan are complete, with only information, so item 26 is closed (Entry 144).
+**No High and no Medium finding is known in the product.** One High alert is open in the Python tools of `ml/`, which are not in the product: see "Since this report". The review of the whole application found 4 Low, all fixed. The full ZAP scan found one High, which is a false alarm, and otherwise only information, one of which led to a repair. One error 500 at the login was also found, and repaired. The 21 parts of the second scan are complete, with only information, so item 26 is closed (Entry 144). [The scan of version 1.0.0](#third-scan-version-100) is complete too, with the same result.
 
 ## Since this report (31 December 2026)
 
@@ -144,3 +144,23 @@ Run [52531343620](https://github.com/midozouari/venzini/actions/runs/52531343620
 | 10024 Sensitive Information in URL | `GET /decisions?user=…` | 4 | The word "user" is the name of a filter of the history, never a password |
 | 10027 Suspicious Comments | The JavaScript file of the pages | 4 | **False alarm:** the letters "dB" are a variable name in the shortened code, not a comment |
 | 10109 Modern Web Application | The pages | 4 | Says that the pages need JavaScript |
+
+### Third scan, version 1.0.0
+
+Run [52996852337](https://github.com/midozouari/venzini/actions/runs/52996852337), 31 December 2026, commit db9a7b4: the same 21 parts, with a limit of 330 minutes of attacks for each. Between this commit and the tag `v1.0.0`, the code of the product did not change: only the version numbers, one test and the files of the release.
+
+**The 21 parts are complete.** In each one ZAP finished its whole plan, under the limit.
+
+| Part (minutes of attacks) | Without login | Manager | Dispatcher | Admin |
+| --- | --- | --- | --- | --- |
+| Pages | 5 | 127 | 32 | 97 |
+| Users, stations, reference, health, me | 79 | 79 | 79 | 79 |
+| Network, forecasts, history, resources, trips | 62 | 62 | 61 | 62 |
+| A plan and its edits, decisions, limits | 27 | 26 | 27 | 27 |
+| New plan | 65 | 62 | 66 | 66 |
+| Login, alone and slowly | 60 | | | |
+
+- **No answer 5xx** in the 106,343 answers of nginx.
+- The health check answered 200 at the end of every part, and the session was still valid at the end of the 15 parts with a login.
+
+**Every finding is of the level "Information". No High, no Medium, no Low.** They are the same six rules as in the second scan, and the explanations above still hold: 10104 (21 parts), 10015 (11, every address with `no-store`), 10111 (6, the login included), 10024 (4), 10027 (4, the same letters "dB") and 10109 (4). Nothing to repair.
