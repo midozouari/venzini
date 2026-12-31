@@ -5574,5 +5574,70 @@ Entry 154 – Before the release: TC-AI-05, seven sentences and the signature of
   ```
 
 * What Claude Code gave back (1–2 lines): the 28-day simulation (`eval:business`) with its method written before the first run: no stockout for any of the three, far less excess stock with Venzini, but many more km than the simple rule; seven sentences in plainer words (tpl-1.9.0); AC-21 signed.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted as it is after a review.
 * How I verified it (tests, manual trace, diff): the simulation run twice with the same output, and a baseline worked out by hand on 2 stations; the 54 generated files and the 14 data sets are equal to the old ones once the old texts are put back; `check:same` gives the same plans and forecasts; lint, format, types, imports, the unit tests and the demo tests in Chrome of the changed pages.
+
+
+Entry 155 – P8-T10 step 1: the last review by the agents before the release
+
+* Prompt (exact):
+
+  ```text
+  Venzini, P8-T10 step 1: the last review by the agents before the release. Follow rule 6 of CLAUDE.md. Do not use the Ponytail skill. This build only REVIEWS. It fixes nothing. Then it STOPS.
+
+  0. START
+  - PR 46 must be merged. main must be clean and up to date in C:\Venzini. If its checks still run, go on and look again at the end.
+  - New branch: release-review. pnpm db:up if the database is off. Never delete a volume, never reset my database, never open .env.
+
+  1. WHAT IS REVIEWED
+  Everything after Phase 8: Phase 9 (the trained model), which no agent has ever reviewed, the Ponytail pass, and the 28-day simulation.
+  - Base SHA: 251fd0c. Head SHA: main now. The phases are already merged, so do not use merge-base.
+  - In .claude/commands/phase-review.md add a short way to give the base by hand, for a review of commits already on main, and the name of the folder: docs/reviews/release/. The rest of the command stays as it is.
+  - IDs of the findings: SEC-R-01, QA-R-01, CQ-R-01, and so on.
+  - The generated files are not read line by line: fixtures, ml/models, ml/results, ml/data, the copy of the model in the API, lockfile. Check where they come from and what checks them.
+
+  2. FAN-OUT
+  Follow the command: firewall, nitpick and tidy in ONE message, in parallel, with the same inputs. Give each its own points too:
+
+  FIREWALL
+  - The model file: read at start, checked by its fingerprint, what happens if it is changed, missing or too large; can a request reach it.
+  - Migration 20261230090000: rights, search_path, who can run the purge, what it can now keep or delete.
+  - FORECAST_ENGINE: only the two values, no other way to change the engine.
+  - The Ponytail changes in auth, core, admin and decision: same checks, same order, same log.
+  - No row of Favorita (Kaggle) and nothing private in Git: files, notebook outputs, results, history since the base. The licence and the source of each data set that is in the repository.
+  - LightGBM 4.7.0, CVE-2026-92786 (High, no fixed version on 30 Dec): look if there is a fixed version now. Is it really never in the product or its images? Which model files does ml/ load, and can one come from outside?
+  - pnpm audit of the product, the overrides, gitleaks on the commits since the base.
+
+  NITPICK
+  - The rule that chooses the engine: 8 weeks, at most 0.9 x the error of the formula, 84 days in a row, missing days, a new station, no sales. Limits just before and just after.
+  - Nothing after the reference date can enter a forecast, in the product and in the simulation.
+  - The TypeScript trees against Python: are the 200 cases enough, with missing values and extreme values?
+  - Was a test made easier, skipped or deleted since the base? Look also at the longer time limits of purge.e2e-spec.ts.
+  - docs/ai-evaluation.md: can each number be made again, and does the text say what the numbers say, TC-AI-05 included?
+  - Take the tests and the coverage from the last green CI run of main, with its link. Do not run the full suites on the laptop.
+
+  TIDY
+  - apps/api/src/forecast, ml/src, apps/api/test/ai/business-*.ts, and the parts of the web app that Ponytail split: names, dead code, copies, comments that are no longer true, a split that made the code harder to read.
+  - Documents no longer true after Phase 9 and Ponytail: README, installation guide, docs/README.md, known-limits, quality-report, security-report, performance-report, sdd-deviations, stqa-plan, backlog, CLAUDE.md and AGENTS.md. A list with file and line, the wrong words and the right ones. The next build corrects the numbers.
+
+  A finding needs a file, a line, and a proof: a command, a test or a scenario. No guess. A real problem that already existed before the base is reported too, marked "older".
+
+  3. FAN-IN, NOTES, METRICS
+  - captain-drop: one verdict in docs/reviews/release/phase-review.md. "Blocker" only for: wrong plans or forecasts, a security hole that can be used, lost data, something private in Git, or a repository that cannot be started.
+  - You check each Blocker and each "Should fix" yourself in the code before you report it. If one is wrong, say so in the review, do not delete it.
+  - scribble: its section for docs/report-notes.md: Phase 9, Ponytail and TC-AI-05, with their real numbers.
+  - docs/reviews/metrics.md: one row per agent, phase "Release".
+
+  4. SAVE AND STOP
+  - docs/prompt_log.md, append only: the "accepted" line of the last entry is "accepted as it is after a review", then the next entry with this prompt, exact.
+  - gitleaks, one commit, no AI attribution, push the branch. No pull request yet: the fixes come on the same branch.
+  - Then STOP and wait for my answer. Fix nothing.
+
+  The report, short: the verdict; the table of the metrics; ALL the findings in one table (ID, what is wrong in one simple sentence, file and line, level, how long the fix takes, does it change what the user sees); the findings that were wrong; what no agent could check.
+
+  Notify me on my phone when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the review of everything after Phase 8 (`docs/reviews/release/`): ready to merge, 0 blockers, 24 findings (6 should fix, 18 nice to have), most of them in documents and tests. Nothing was fixed.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): each "Should fix" checked in the code or measured in a copy outside the repository (range on the 340 chosen days, litres +10%, 2,222 rows with missing and extreme values against Python, the 28-day simulation again); gitleaks on the 63 commits and `pnpm audit`: nothing; CI of main green, 9 of 9 jobs.
