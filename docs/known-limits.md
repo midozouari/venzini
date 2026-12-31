@@ -14,6 +14,15 @@ What version 1 does not do, or does only up to a point. Everything here is known
 | A partly served fuel does not say why | Stock or tanker size: the plan does not tell which | Backlog, P6-T5 |
 | Driver hours and rules for dangerous goods are not checked | Only tank, tanker, stock and time rules are | SRS NFR-18 |
 
+## The trained forecast model and the simulation
+
+| Limit | What it means | Source |
+| --- | --- | --- |
+| The trained model learned from areas of the United Kingdom | Real stations need a new training with their own sales. Until then a tank uses the model only where it was clearly better; on the sample data that is 1 tank of 40 | [Model card](../ml/models/MODEL-CARD.md) |
+| It needs 84 days in a row with sales | One missing day keeps the formula for 12 weeks | [Deviations](sdd-deviations.md), P9-T5 |
+| It does not know Ramadan | The formula does not know it either: both can be wrong in that month | same |
+| **Venzini drives many more km than a simple rule** | In the simulation of 28 days it drove 6 to 11 times the km of a rule that waits until a tank is under its safety stock and then fills it. Venzini fills a tank for 7 days only, so the next day it is under the line again, and nearly every station gets a small delivery (about 1,200 L) every day. In return it keeps 28% to 36% less fuel in the tanks. Nobody ran out of fuel with either. Fewer, larger deliveries would need a new rule, which neither the SRS nor the SDD has | [TC-AI-05](ai-evaluation.md) |
+
 ## Speed
 
 | Limit | Measured | Source |
@@ -31,10 +40,11 @@ What version 1 does not do, or does only up to a point. Everything here is known
 | The total of a warehouse that served a single station would show the forecast of that station. In the sample data every warehouse serves at least 6 | SEC-P5-02 |
 | An edit that calculates a new plan counts in the limit of 120 requests a minute, not in the 6 new plans a minute | SEC-P7-01 |
 | Someone who has the database password of `venzini_app` could make the daily purge delete an undecided plan and its edits too early. No request to the API can do it, and the decision log is safe | SEC-KL-01 |
+| The tools that trained the model (`ml/`) use LightGBM 4.7.0, which has a known weakness without a corrected version (CVE-2026-92786, High). It is not in the product. Never load a model file that comes from somewhere else | [Security report](security-report.md) |
 
 ## Tests
 
 | Limit | Source |
 | --- | --- |
 | Never tried on macOS: no machine. Windows and Linux are tested | TC-PORT-01 |
-| The unit tests of the web app (90.7% of its lines) have no layout: the drawing of the maps and the real drags are tested in the browser only | [Quality report](quality-report.md) |
+| The unit tests of the web app (91.4% of its lines) have no layout: the drawing of the maps and the real drags are tested in the browser only | [Quality report](quality-report.md) |

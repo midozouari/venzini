@@ -33,7 +33,7 @@ Last updated: Entry 144 (30 Dec 2026): item 26; before that P8-T6 (29 Dec 2026):
 | 18  | Upload limits                                                                                          | N/A     | –                        | Venzini has no uploads                                                                               |
 | 19  | Verify prices                                                                                          | N/A     | –                        | Venzini sets no prices (SRS §20)                                                                     |
 | 20  | Debug off: no stack traces in errors, Swagger only in development                                     | done    | Phase 1, P3-T9           | Swagger: `/api/docs` and `/api/docs-json` answer 404 in production (`swagger.e2e-spec.ts`). Errors: an unexpected crash returns the generic ERR-SYS-01 body without stack trace or message (`errors.e2e-spec.ts`); P3-T9 adds the production-mode app: the same crash, and a real database failure on `GET /stations` (table renamed mid-test), return only the generic body, with no SQL, Prisma or file text (`security-attacks.e2e-spec.ts`). Method tampering: unsupported methods, `TRACE` and `X-HTTP-Method-Override` → 404 ERR-API-01 |
-| 21  | Update dependencies: pnpm audit, Snyk, Dependabot                                                      | done    | P3-T1                    | CI `Security` job: `pnpm audit --audit-level high` (0 high / critical); Snyk dependency and code scans (high); `.github/dependabot.yml` (weekly, grouped) |
+| 21  | Update dependencies: pnpm audit, Snyk, Dependabot                                                      | done    | P3-T1                    | CI `Security` job: `pnpm audit --audit-level high` (0 high / critical); Snyk dependency and code scans (high); `.github/dependabot.yml` (weekly, grouped). Python tools of `ml/` (not in the product): Dependabot reads `ml/requirements.txt`; one High alert is open and accepted, LightGBM CVE-2026-92786, no corrected version on 31 Dec 2026 (`docs/security-report.md`) |
 | 22  | Remove unused packages                                                                                 | done    | P3-T1                    | CI `Security` job: `pnpm knip` fails on unused, unlisted or unresolved dependencies                  |
 | 23  | Exposed files (`/.env`, `/.git/config`, source maps) blocked | done | P8-T3 | 13 addresses answer 404 on 8080 and 8443; the image holds no such file (`e2e/stack/outside.spec.ts`). |
 | 24  | Git history scan                                                                                       | done    | P3-T1                    | gitleaks v8.30.1 full-history scan on 03 Dec 2026: 44 commits, **0 leaks**; again on 29 Dec 2026 (P8-T6): 231 commits, **0 leaks**; CI scans every pull request's commits and the full history on pushes to `main` |
@@ -46,9 +46,10 @@ Last updated: Entry 144 (30 Dec 2026): item 26; before that P8-T6 (29 Dec 2026):
 `pnpm audit` found 1 critical, 1 high and 2 moderate vulnerabilities on 03 Dec 2026, all in transitive
 dependencies. The first Snyk dependency scan (CI on pull request #5) found one more critical issue that
 `pnpm audit` does not report, in `mysql2`. Prisma 7.10.1 (the latest stable release) still pins all three
-vulnerable versions, so three `overrides` in `pnpm-workspace.yaml` force the patched ones (a fourth, for
-`minimatch`, was added after Phase 4). **Remove each
-override once Prisma ships the fixed version**: Dependabot, `pnpm audit` or Snyk show it when the override is
+vulnerable versions, so three `overrides` in `pnpm-workspace.yaml` force the patched ones. Three more packages
+were added later, for the lint and build tools: `minimatch` (after Phase 4), `semver` (P8-T3) and `js-yaml` (P8-T9).
+Together: six packages, seven overrides. **Remove each
+override once its parent package asks for the fixed version**: Dependabot, `pnpm audit` or Snyk show it when the override is
 no longer needed.
 
 | Package       | Vulnerability                                     | Severity | Path                                                  | Override                    | Why                                                         |

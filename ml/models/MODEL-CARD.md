@@ -77,6 +77,11 @@
 
 Data: road fuel sales of 176 UK areas (DESNZ), one reference day in three. Left out: every row that touches a lockdown or the fuel panic of 2021, also inside the 28 days before.
 
+**Sources and licences**, for the model files and for the rows in `reference-cases.json`, `input-cases.json` and `edge-cases.json`:
+
+- Road fuel sales (Department for Energy Security and Net Zero) and bank holidays (GOV.UK): contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). The weekdays of 2020 come from the Python library `holidays` (MIT licence).
+- Temperature: [Weather data by Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: one point per region, rounded, then the difference with the 28 days before.
+
 ## Settings
 
 400 trees, 63 leaves, learning rate 0.06, at least 200 rows per leaf, 50% of the inputs and 80% of the rows per tree, seed 42. Middle: absolute error. Low and high: quantile 10% and 90%.
@@ -99,7 +104,7 @@ Data: road fuel sales of 176 UK areas (DESNZ), one reference day in three. Left 
 - **By region:** 4.0% to 5.5%, but 8.1% in Northern Ireland.
 - **Range:** 78.9% on average, but not in each area: only 55% of the 352 series are believable for 80% (binomial check, a guide and not a proof).
 - **Busy days** (more than 10% above the average of the same weekday in the 4 weeks before): it finds 42% of them, and 82% of its alarms are true. With the high value: 79% and 37%.
-- **Temperature unknown:** 4.86%.
+- **Temperature unknown:** 4.86%, with the average of the last 7 days in its place. Venzini does something else: when a day of the weather is missing, the trees read the difference with the last 28 days as 0. That rule was not measured on real sales; Python and TypeScript give the same answers with it (`edge-cases.json`).
 - **Regions never seen** in the training: 4.88%. **Shops in Ecuador:** 17.0%, no better than "same weekday last week" (16.7%); trained again there with the same settings: 10.6% (`ml/notebooks/06_other_places.ipynb`).
 
 ### Before the final training: 2025
@@ -125,7 +130,7 @@ For comparison, "same weekday last week" has a MAPE of 7.6% on the choice period
 - A UK area is an average of many stations. **One real station is harder to forecast**, and its range must be wider.
 - The choice period was used to choose the settings, so its error may look a little too good.
 - The range was adjusted before the final training. On 2026 it holds 78.9% on average, but it is too narrow in the difficult areas (Northern Ireland 66%, London 74%) and too wide in the easy ones.
-- The weather was the real one, not a forecast. Without any temperature the error is only 0.06 points higher.
+- The weather was the real one, not a forecast. With the average of the last 7 days in the place of the temperature, the error is only 0.06 points higher.
 - **It does not know Ramadan** and learned no Tunisian sales. Real stations need a new training with their own sales.
 - It does not see the stock: if a tank runs dry, the sales stop, and the model does not know it.
 - Christmas Day is hard (error near 54% in 2025), and so is a storm that nobody knows in advance.

@@ -1,19 +1,19 @@
 # Quality report of Venzini v1 (P8-T7)
 
-29 December 2026, branch `phase-8-connect`; the web app's coverage was measured again on branch `web-coverage`. The method is in [stqa-plan.md](stqa-plan.md). Each number names the command or the file it comes from. The forecast model changes in Phase 9, so its numbers will be measured again.
+First written on 29 December 2026 (P8-T7); **measured again on 31 December 2026**, after Phase 9 and the Ponytail pass. The method is in [stqa-plan.md](stqa-plan.md). Each number names the command or the file it comes from. "The CI run" is [52979214470](https://github.com/midozouari/venzini/actions/runs/52979214470), the last green run of `main`; a table with another date says so.
 
 ## Summary
 
 | Gate | Threshold | Measured | Met |
 | --- | --- | --- | --- |
-| API, statements | ≥ 80% | 98.5% | Yes |
-| API, branches | ≥ 70% | 95.9% | Yes |
+| API, statements | ≥ 80% | 98.4% | Yes |
+| API, branches | ≥ 70% | 96.3% | Yes |
 | API engines, lines | ≥ 80% | 98.6% to 100%, by engine folder | Yes |
-| Web app, lines (SDD 8.1) | ≥ 70% | 90.7% | Yes |
+| Web app, lines (SDD 8.1) | ≥ 70% | 91.4% | Yes |
 | Complexity of a function | ≤ 10 | 10; no function above, no exception | Yes |
 | Duplication | < 3% | 0.72% | Yes |
-| Known vulnerabilities, High or Critical | 0 | 0 | Yes |
-| Forecast error (MAPE) | ≤ 15% | 8.9% | Yes |
+| Known vulnerabilities, High or Critical | 0 | 0 in the product. 1 High in the Python tools of `ml/` (LightGBM), without a corrected version: [security report](security-report.md) | Yes, for the product |
+| Forecast error (MAPE) | ≤ 15% | 8.8% | Yes |
 
 **Weak points:** in the 28-day simulation Venzini drives many more km than a simple rule ([TC-AI-05](ai-evaluation.md)), and macOS was not tried. The two tests that need people are done: the sentences were read (TC-USE-02) and AC-21 is signed, 31 December 2026.
 
@@ -21,27 +21,28 @@
 
 | Command | What | Tests |
 | --- | --- | --- |
-| `pnpm test` | Contracts, sample data, web app, API units | 2,308 (232 + 119 + 623 + 1,334) |
+| `pnpm test` | Contracts, sample data, web app, API units | 2,429 (240 + 119 + 623 + 1,447), and 84 for the lint rules and the agent guard |
 | | Lint rules and the guard of the review agents | 84 |
-| `pnpm test:api` | API through HTTP on PostgreSQL | 1,695 |
-| `pnpm e2e:real` | Browser, real API; each test in Chrome, Firefox and Edge | 80 |
+| `pnpm test:api` | API through HTTP on PostgreSQL | 1,729 |
+| `pnpm e2e:real` | Browser, real API; each test in Chrome, Firefox and Edge | 81 |
 | `pnpm e2e` | Browser, demo | 88 |
-| `pnpm e2e:stack` | The Docker containers | 20 |
+| `pnpm e2e:stack` | The Docker containers | 22 |
+| `python -m pytest ml` | The trained model and its data ([ml/README.md](../ml/README.md)) | 39 (in CI 38: one needs the private data and is skipped) |
 
-Browser counts: CI run [52535148029](https://github.com/midozouari/venzini/actions/runs/52535148029), all passed.
+The unit and Python tests were counted on 31 December 2026 with the tests added by the last review; the others come from the CI run. All passed.
 
 ## Coverage
 
-Istanbul, `pnpm test:cov`. The files are `coverage/coverage-summary.json` in each package.
+Istanbul, `pnpm test:cov`, the CI run. The files are `coverage/coverage-summary.json` in each package.
 
 | Package | Statements | Branches | Functions | Lines |
 | --- | --- | --- | --- | --- |
-| API (`apps/api/src`) | 98.54% | 95.91% | 99.00% | 98.78% |
-| Contracts | 92.64% | 86.13% | 81.01% | 93.29% |
-| Sample data | 97.28% | 85.63% | 98.75% | 97.88% |
-| Web app, without the mock | 89.18% | 85.28% | 89.67% | 90.72% |
+| API (`apps/api/src`) | 98.43% | 96.26% | 99.05% | 98.66% |
+| Contracts | 91.74% | 85.81% | 79.26% | 92.79% |
+| Sample data | 97.48% | 86.50% | 98.91% | 98.09% |
+| Web app, without the mock | 89.74% | 85.30% | 90.95% | 91.37% |
 
-**The web app is at 90.7% of lines (1,663 of 1,833); it was at 28.1% at the end of Phase 8.** The mock is not in the product, so it is left out. By folder (lines, before and after):
+**The web app is at 91.4% of lines (1,737 of 1,901); it was at 28.1% at the end of Phase 8.** The mock is not in the product, so it is left out. The tests written for it, by folder (lines before and after them, 29 December 2026):
 
 | Folder | Before | After | Folder | Before | After |
 | --- | --- | --- | --- | --- | --- |
@@ -62,24 +63,18 @@ Istanbul, `pnpm test:cov`. The files are `coverage/coverage-summary.json` in eac
 
 ESLint rule `complexity`, limit 10 for each function (`pnpm lint`).
 
-- **API:** the highest is 10 (`apps/api/scripts/coverage-summary.mjs`, in the summary of the CI run). No exception.
-- **No function of the project is above 10, and no exception is left** (P8-T9). Before the Ponytail pass there were 34, the highest 43: see the [Ponytail report](ponytail-report.md).
+- **No function of the project is above 10, and no exception is left** (P8-T9). Several are at 10. Before the Ponytail pass there were 34, the highest 43: see the [Ponytail report](ponytail-report.md).
 
 ## Duplication
 
-`pnpm dup` (jscpd): **674 of 93,005 lines, 0.72%**, in 76 places, tests included. SonarCloud counts 0.2% on the product code of `main`.
+`pnpm dup` (jscpd): **674 of 94,069 lines, 0.72%**, in 76 places, tests included. SonarCloud counts 0.1% on the product code of `main`.
 
 ## SonarCloud
 
-Public measures of the project, 29 December 2026. **The gate passes on the pull request of Phase 8:** 0 new bugs, 0 new vulnerabilities, 32 new remarks, 97.4% of new code covered (the web app is not counted there).
+Public measures of `main`, 31 December 2026: **0 bugs, 1 vulnerability, 251 remarks. The grades are A (reliability), C (security) and A (maintainability).**
 
-**On `main` it shows 10 bugs and 1 vulnerability, so its grades are D (reliability) and C (security).** I read all 11:
-
-| What | Where | What it is |
-| --- | --- | --- |
-| 8 × S2871, `.sort()` without a compare function | Sample data (4), API (2), contracts (1), chart (1) | They sort IDs and dates, which the default order sorts correctly. In the backlog (CQ-P6-17) |
-| 2 × S9383, a promise nobody waits for | Login page, mock | Said in the code with `void` (P8-T9) |
-| 1 × S2068, a password in the code | `packages/sample-data/src/master.ts` | The public password of the demo, on purpose |
+- **The vulnerability** (S2068, a password in the code) is the public password of the demo in `packages/sample-data/src/master.ts`, on purpose.
+- **Repaired in P8-T9:** the 10 bugs of 29 December, 8 `.sort()` without a compare function (S2871) and 2 promises that nobody waits for (S9383).
 
 ## Defects and their density
 
@@ -124,17 +119,17 @@ Public measures of the project, 29 December 2026. **The gate passes on the pull 
 | Characteristic | Measure | Result | Source |
 | --- | --- | --- | --- |
 | Functional suitability | UC-01 to UC-11 in the browser on the real API | All pass, 3 browsers | CI, jobs E2E |
-| | Forecast on 1,079 held-back days | MAPE 8.9%, bias +2.9%, band 84.1% | [ai-evaluation.md](ai-evaluation.md) |
+| | Forecast on 1,079 held-back days | MAPE 8.8%, bias +2.8%, band 83.7% | [ai-evaluation.md](ai-evaluation.md) |
 | Performance efficiency | 20 users, 4 hours | 20 requests/s, p95 183 ms, 0 errors | [performance-report.md](performance-report.md) |
 | | Limit | About 30 requests/s, between 20 and 40 users | same |
-| | Largest page | 242 kB of 250 kB | `pnpm size` |
-| Compatibility | Chrome, Firefox, Edge | 80 of 80 tests in each | CI, jobs E2E |
+| | Largest page | 243 kB of 250 kB | `pnpm size` |
+| Compatibility | Chrome, Firefox, Edge | 81 of 81 tests in each | CI, jobs E2E |
 | Interaction capability (usability) | Accessibility (Lighthouse, 4 pages) | 100 of 100 | CI, job E2E (Chrome) |
 | | Sentences under 25 words (TC-USE-02) | Checked by tests, except one refusal that can reach 33 words (ERR-PLAN-03, [backlog](backlog.md)); the words were read on 31 December 2026 | [list](usability/tc-use-02-sentences.md) |
 | Reliability | 4 hours without interruption | 0 restarts, 0 errors | [performance-report.md](performance-report.md) |
-| | Same data, same plan | 154 plans and 40 forecasts identical | `pnpm check:same` |
+| | Same data, same plan | 154 plans, 40 forecasts, 40 engine forecasts and 104 engine plans identical | `pnpm check:same` |
 | Security | 27 items | 7 fixed, 16 verified, 4 don't apply, 0 open | [security-report.md](security-report.md) |
-| | Findings of High or Medium level | 0 open | same |
+| | Findings of High or Medium level | 0 open in the product; the LightGBM alert in `ml/` is open | same |
 | Maintainability | Coverage, complexity, duplication, defects | Above | This report |
 | Flexibility (portability) | One command starts it | Windows and Linux; **macOS not tried** | CI, job Docker |
 | | 100 stations instead of 20 | A plan in 0.5 s (p95) | [performance-report.md](performance-report.md) |

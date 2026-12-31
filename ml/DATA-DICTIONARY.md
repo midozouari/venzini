@@ -52,7 +52,7 @@ The sales of the areas are published once per quarter. In Venzini the station's 
 
 ## Types of areas
 
-`ml/data/area_groups.csv`, made by notebook 3 from the UK table, 2022 to 2024: `place_id` and `group` (1 = Big city, 2 = Working week, 3 = Summer holidays, 4 = Quiet Sunday).
+`ml/data/area_groups.csv`, made by notebook 3 from the UK table, 2022 to 2024: `place_id` and `group` (1 = Big city, 2 = Working week, 3 = Summer holidays, 4 = Quiet Sunday). It comes from the road fuel sales of the Department for Energy Security and Net Zero: Open Government Licence v3.0.
 
 ## Ecuador table
 

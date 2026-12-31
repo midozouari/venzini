@@ -2,25 +2,26 @@
 
 This folder loads, cleans and explores **real, public data**, then trains and compares forecast models, in Python. Since P9-T5 the app uses the final model through its own TypeScript copy, but no Python and no real data: its fixtures and its database keep the sample data.
 
-| What                                                                        | Where                                                     |
-| --------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Load and clean, step by step                                                | `notebooks/01_load_and_clean.ipynb`                       |
-| Explore, normalize, reference error, format of Venzini                      | `notebooks/02_explore_and_map.ipynb`                      |
-| Four types of areas                                                         | `notebooks/03_area_types.ipynb`                           |
-| Train four kinds of models, compare them, choose one                        | `notebooks/04_train_and_compare.ipynb`                    |
-| The final test on 2026                                                      | `notebooks/05_final_test.ipynb`                           |
-| Regions never seen, and the shops of Ecuador                                | `notebooks/06_other_places.ipynb`                         |
-| The forecasts of Venzini's formula for 2026, made by the TypeScript engine  | `results/formula-forecasts.parquet`                       |
-| The numbers of the final test, and of its rehearsal on 2025                 | `results/test-steps.json`, `results/rehearsal-steps.json` |
-| The proof of the finished engine of Venzini on 2026 (`src/engine_proof.py`) | `results/engine-steps.json`                               |
-| What each column means, its unit, source and licence                        | `DATA-DICTIONARY.md`                                      |
-| The clean UK table                                                          | `data/uk_daily.parquet`                                   |
-| The final models, their card, and 200 examples to check a copy              | `models/`                                                 |
-| The type of each area                                                       | `data/area_groups.csv`                                    |
-| The charts                                                                  | `results/charts/`                                         |
-| The numbers of every step: the data, then the models                        | `results/data-steps.json`, `results/model-steps.json`     |
-| The raw files: source, licence and SHA-256 (a fingerprint of each file)     | `raw-files.json`                                          |
-| The functions, and their tests                                              | `src/`, `tests/`                                          |
+| What                                                                              | Where                                                     |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Load and clean, step by step                                                      | `notebooks/01_load_and_clean.ipynb`                       |
+| Explore, normalize, reference error, format of Venzini                            | `notebooks/02_explore_and_map.ipynb`                      |
+| Four types of areas                                                               | `notebooks/03_area_types.ipynb`                           |
+| Train four kinds of models, compare them, choose one                              | `notebooks/04_train_and_compare.ipynb`                    |
+| The final test on 2026                                                            | `notebooks/05_final_test.ipynb`                           |
+| Regions never seen, and the shops of Ecuador                                      | `notebooks/06_other_places.ipynb`                         |
+| The forecasts of Venzini's formula for 2026, made by the TypeScript engine        | `results/formula-forecasts.parquet`                       |
+| The numbers of the final test, and of its rehearsal on 2025                       | `results/test-steps.json`, `results/rehearsal-steps.json` |
+| The proof of the finished engine of Venzini on 2026 (`src/engine_proof.py`)       | `results/engine-steps.json`                               |
+| What each column means, its unit, source and licence                              | `DATA-DICTIONARY.md`                                      |
+| The clean UK table                                                                | `data/uk_daily.parquet`                                   |
+| The final models, their card, and 200 examples to check a copy                    | `models/`                                                 |
+| 20 rows with missing and extreme values, for the same check (`src/edge_cases.py`) | `models/edge-cases.json`                                  |
+| The type of each area                                                             | `data/area_groups.csv`                                    |
+| The charts                                                                        | `results/charts/`                                         |
+| The numbers of every step: the data, then the models                              | `results/data-steps.json`, `results/model-steps.json`     |
+| The raw files: source, licence and SHA-256 (a fingerprint of each file)           | `raw-files.json`                                          |
+| The functions, and their tests                                                    | `src/`, `tests/`                                          |
 
 ## How to run it
 
@@ -66,6 +67,14 @@ LightGBM with 22 inputs that Venzini has: past sales, calendar, temperature, fue
 - Seven West Midlands areas are in the UK files in two versions with slightly different numbers. We keep the one whose code agrees with its parent (notebook 1, step 2).
 - Unusual days are marked, never deleted.
 - Next to each day there are only prices and traffic that were already published on that day. The weather is the real one of the day: for a forecast, use a weather forecast.
+
+## Security: LightGBM
+
+**Never load a LightGBM model file that comes from somewhere else.** LightGBM 4.7.0 has a known weakness (CVE-2026-92786, High): a file made on purpose can write outside its memory when the effect of each input is calculated (`pred_contrib`, SHAP). On 31 December 2026 no corrected version exists.
+
+- Our code loads only the three files of `models/`, and never uses `pred_contrib`.
+- The app does not contain LightGBM or Python: it reads its own copy of the trees in TypeScript.
+- When a corrected version exists, change `requirements.txt`, then run the tests.
 
 ## Credits
 

@@ -67,8 +67,7 @@ export default tseslint.config(
   },
   {
     rules: {
-      // Static analysis (P2-T8): cyclomatic complexity at most 10 per function. MVP functions above it
-      // carry a one-line exception "MVP baseline P2-T8 (N)"; new code never does.
+      // Static analysis (P2-T8): cyclomatic complexity at most 10 per function, with no exception (P8-T9).
       complexity: ['error', 10],
       '@typescript-eslint/no-unused-vars': [
         'error',

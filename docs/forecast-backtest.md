@@ -166,7 +166,7 @@ So the generated tanks are **not all equally noisy**, and cv picks the noisier o
 - **The band is well calibrated:** with S1, 81–88% of sales fall inside it in every confidence group, in both years.
 - **The confidence percentage barely separates the real error on this data:** MAPE is 7.9–8.7% in every confidence group.
 - **The SDD penalties stay** (2 points per horizon day, 12 per missing input, 10 for missing sales days). With real weather forecasts, later days and missing weather should affect the error. In this backtest they cannot: the recorded weather is used as if it had been forecast, and all 7 days share one baseline.
-- **To be checked again in Phase 9 on real data.**
+- **Checked on real data in P9-T4:** on UK fuel sales of 2026 the band holds 75.4% of the sales instead of 80%, and only 64% where the confidence is 90 or more.
 
 ### New-station experiment
 

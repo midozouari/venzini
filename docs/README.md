@@ -20,6 +20,9 @@ Every document of the Venzini project, in reading order, and where to find each 
 | [stqa-plan.md](stqa-plan.md) | How Venzini is tested: techniques, gates, defects. |
 | [security-checklist.md](security-checklist.md) | The 27 security checks of Phase 3 and their tests. |
 | [ai-evaluation.md](ai-evaluation.md), [forecast-backtest.md](forecast-backtest.md) | How good the forecast is, and how it was measured. |
+| [evaluation-results/](evaluation-results/) | The saved outputs of `eval:business` and `eval:engines`, to check the numbers of the evaluation. |
+| [../ml/README.md](../ml/README.md), [../ml/models/MODEL-CARD.md](../ml/models/MODEL-CARD.md), [../ml/DATA-DICTIONARY.md](../ml/DATA-DICTIONARY.md) | The trained forecast model: the real public data, the training, the results, the limits and the licences. |
+| [report-drafts/](report-drafts/) | Drafts of the final report: the error codes, the functions of the API, the glossary. |
 | [sample-data-rules.md](sample-data-rules.md) | The rules behind the invented data. |
 | [phase-6-api-plan.md](phase-6-api-plan.md), [phase-7-plan.md](phase-7-plan.md), [phase-8-plan.md](phase-8-plan.md) | The approved plans of Phases 6 to 8. |
 | [reviews/](reviews/), [report-notes.md](report-notes.md) | The review of each phase, and notes for the final report. |

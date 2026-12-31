@@ -158,7 +158,7 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Closed in P5-T4 (P5-T2).** `manual_planning` and ERR-AI-01 are removed (not in the final SRS): the `Forecast` contract's `status` is always `ok`; no usable sales is 422 ERR-DATA-01 "Data unavailable for {station}.", which the forecast screen shows instead.
 
-**Open for P8-T6 (P5-T4).** The ZAP scan runs without a session on pull requests (every forecast request is 401) and as the admin on schedule (403). Add a scan signed in as the manager (`sara.m`), so API-10 and API-19 are scanned past the login. It writes forecast rows into the CI database.
+**Closed in P8-T6: the full ZAP scan runs without a login and as each of the three roles (`.github/workflows/zap.yml`).** (P5-T4) The ZAP scan runs without a session on pull requests (every forecast request is 401) and as the admin on schedule (403). Add a scan signed in as the manager (`sara.m`), so API-10 and API-19 are scanned past the login. It writes forecast rows into the CI database.
 
 **Closed (Entry 143, SEC-P5-01): the purge runs in CoreModule every day through the function `purge_old_rows()` (migration `20261229090000_daily_purge`).** The daily purge of forecasts that no plan uses is not built. The runtime role `venzini_app` can no longer delete `forecast` rows (migration `20261223090000_forecast_api`), so the purge needs its own way to delete: a job running as the owner role, or a narrow `SECURITY DEFINER` function, decided when the purge is built. Phase 5 review (SEC-P5-01, Low): until the purge exists, the table only grows. API-09, API-10 and API-19 are GET requests, yet each stores a new forecast row when no stored row matches its inputs (`apps/api/src/forecast/forecast.service.ts`, `ForecastService.make`), for example for each new `ref_date`. The growth is bounded (`ref_date` at most 364 days back, few tanks, manager only for station forecasts, 120 requests a minute per user), but the purge must cover these rows too.
 
@@ -166,7 +166,7 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Closed in P9-T5: rechecked, no change. The formula keeps its season factor (see the next paragraph), and a tank that uses the trained model does not have the problem.** **Open for Phase 9 (P5-T2, P5-T4).** The season factor misses the change of month: fc-stat-1.0.0 divides by the reference month's index (Eq. 3), while the weekday baseline comes from the last 4 weeks. On 02 Nov 2026 the baseline is almost all October sales but the week is forecast with no seasonal change, so a −11% November is not applied. Version D of the backtest (denominator from the months of the baseline days, `docs/forecast-backtest.md`) measured this: MAPE 8.4% against 8.5%, yearly bias −1.5% against −0.7%. Not shipped; recheck with the trained model.
 
-**Measured on real data (P9-T4, Entry 147): no change to the formula.** On UK fuel sales, 1 Jan to 27 Sep 2026, version D has a MAPE of 7.30% against 7.45% and a bias of −2.6% against −3.1%; on the same months of 2025, 6.77% against 6.74%. The gain is small and not stable. The trained model `fc-ml-1.0.0` has 4.79% and a bias of −0.2%, so the season question goes away when it is switched on.
+**Measured on real data (P9-T4, Entry 147): no change to the formula.** On UK fuel sales, 1 Jan to 27 Sep 2026, version D has a MAPE of 7.30% against 7.45% and a bias of −2.6% against −3.1%; on the same months of 2025, 6.77% against 6.74%. The gain is small and not stable. The trained model `fc-ml-1.0.0` has 4.79% and a bias of −0.2%, so the season question does not exist for the tanks that use it (switched on in P9-T5, only where it was clearly better).
 
 **Measured on real data (P9-T4, Entry 147): the confidence and the band of fc-stat-1.0.0.** The confidence is honest between series (error 10.5% under 70, 5.0% at 90 or more; rank correlation −0.77), but it says little about single days (−0.12). The band holds 75.4% of the real sales instead of 80%, and only 64% where the confidence is 90 or more: too narrow when the formula is very sure. Measured only.
 
@@ -176,7 +176,7 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Open, measured only (P9-T5).** The model needs 84 days in a row with sales before it can be chosen. One missing day keeps the formula for 12 weeks. If real sales files have holes, decide how to fill or skip them (this also needs a new check of the errors).
 
-**Open for P8-T9, Ponytail pass (P5-T2, P5-T3).** The forecast parameters (`StatParams` in `apps/api/src/forecast/engine/stat/fc-stat.params.ts`) have switches that only the backtest uses:
+**Closed in P8-T9: the switches stay, the backtest needs them ([Ponytail report](ponytail-report.md)).** (P5-T2, P5-T3) The forecast parameters (`StatParams` in `apps/api/src/forecast/engine/stat/fc-stat.params.ts`) have switches that only the backtest uses:
 
 - `holiday.mode: 'fixed'` with `holiday.excludeFromBaseline: false`: version B, the plain SDD formula.
 - `season.denominator: 'baseline_days'`: version D, measured only.
@@ -208,11 +208,20 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Open, small (P8-T7), a sentence that can pass 25 words.** When a quantity can't be delivered, ERR-PLAN-03 lists every station and fuel with its reason, in one sentence (`fixedRefusalText`). With one station it can reach 33 words, with several more (QA-P8-03). The SRS fixes the beginning of the sentence; a list under it would be clearer.
 
+**Open, after the release (`docs/reviews/release/`), not blocking.** The other 20 findings of the last review were fixed before the release.
+
+- **SEC-R-02, the Python libraries have no update rule, no audit in CI and no lock file:** a new update rule would open pull requests during the release, and the alerts of GitHub already read `ml/requirements.txt`.
+- **CQ-R-04, three names with two meanings in `ml/src`:** it only makes working code easier to read, and the notebooks use the same names, so all must change together.
+- **CQ-R-05, `make_rows` is 85 lines long:** the training depends on it; dividing it changes no result and can wait.
+- **CQ-R-06, the Stations and Users pages repeat the same frame:** a small copy; a shared part is worth it when a third page of this kind comes.
+
+**Open, waiting for others (SEC-R-01).** LightGBM 4.7.0 in `ml/` has CVE-2026-92786 (High, Dependabot alert 11) and no corrected version. When one exists: change `ml/requirements.txt`, run the Python tests, and take the limit out of the security report and the known limits. The product does not contain LightGBM.
+
 **Open, from the review of Phase 8 (`docs/reviews/phase-8/`), not blocking.** The other findings were fixed in P8-T7.
 
 - **QA-P8-01, the unit tests of the web app:** closed, the item above.
 - **Closed in P8-T9, CQ-P8-01:** no function of the project is above 10, and no exception is left.
-- **QA-P8-06, scripts without a test:** `perf/report.mjs`, `.zap/full-report.mjs` and `.zap/full.sh` calculate reported numbers. They are not in the product, and to test them they must first be divided into functions. Before the last runs of Phase 9.
+- **QA-P8-06, scripts without a test:** `perf/report.mjs`, `.zap/full-report.mjs` and `.zap/full.sh` calculate reported numbers. They are not in the product, and to test them they must first be divided into functions. After the release.
 - **SEC-P8-05, the rest:** the 90 newest log files are kept, 50 MB each at most. A flood for a long time could still push out older security events. They would need their own file; Venzini runs on one computer, so it can wait.
 - **Closed in P8-T9, CQ-P8-08:** one `__DEMO__`, set in `apps/web/vite.config.ts`; the mock stays out of the real build.
 - **Closed in P8-T9, CQ-P8-09:** `reloadIfOutdated` only loads again; `afterPlanError` chooses the message.
@@ -240,29 +249,29 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Closed in the Phase 6 review (CQ-P6-13, Entry 124).** SonarCloud listed 11 style remarks on PR #24. 8 are fixed, and S5906 is gone with the code it was about. Two stay, both in `packages/contracts/src/random.ts`: `codePointAt` (S7758) would change the pinned sample data, and `Number.parseInt` (S7773) brings nothing in a file that must not change. To do by hand: mark these two as accepted in SonarCloud.
 
-**Open for Phase 9 (P6-T1, Entry 110).** When an order is larger than any tanker of its warehouse, the size cap fills the deciding fuel first, so the second fuel can get 0 L (listed unserved, reason `capacity`); look at this again with real data.
+**Open, after the release (P6-T1, Entry 110).** When an order is larger than any tanker of its warehouse, the size cap fills the deciding fuel first, so the second fuel can get 0 L (listed unserved, reason `capacity`); look at this again with real data.
 
 **Closed in P8-T2 (P6-T5, Entry 119).** The screens do not show the new plan fields yet: the wait at each stop, tankers without a driver, missing cost, data unavailable, another warehouse, partly served. The unserved list also needs a second sentence for a station that receives only one of its fuels: TPL-UNS-01 says "is not served today", which is not true for it.
 
 **Closed in P8-T3 (P6-T3, Entry 107): one decimal is right (Entry 135).** The planner already shows one decimal. Distance totals are stored in hundredths of a km; the screens show them with 1 decimal ("123.4 km").
 
-**Open for Phase 8 (P6-T3, Entry 107).** There are 8 route color tokens; with more than 8 tankers in a plan the colors repeat. Decide how a 9th route is told apart (label or pattern).
+**Known limit, accepted (`docs/known-limits.md`; P6-T3, Entry 107).** There are 8 route color tokens; with more than 8 tankers in a plan the colors repeat. Decide how a 9th route is told apart (label or pattern).
 
 **Closed in P6-T0 (P5 review, CQ-P5-02).** Move the ALG-08 sentence filling into an `explanation/` module (MOD-EXPL, SDD Appendix B): the forecast sentences of `apps/api/src/forecast/forecast-explanations.ts` and `highRiskReason` of `apps/api/src/risk/network-view.ts`. Phase 6 needs the TPL-RISK-H family for every plan stop (FR-27), so do it before the plan uses them (`docs/sdd-deviations.md`, P5-T8). **Done:** `apps/api/src/explanation/` holds `forecast-explanations.ts` and `risk-reasons.ts` (`highRiskReason`) with their tests; Forecast and Risk import it, never the opposite. A move only: no sentence, template version or result changed, and TC-AI-04b and TC-AI-04c pass unchanged (`docs/sdd-deviations.md`, P5-T8, P6-T0).
 
-**Open for Phase 8 (P5 review, SEC-P5-02).** API-19 has no minimum group size: if a warehouse ever served a single station with a tank of a fuel, its total would reveal that station's forecast to a dispatcher (D-17). Add a minimum group size, or a warning when a warehouse has only one station for a fuel (master data, API-P2). The seed has at least 6 stations per warehouse, so it cannot happen today (`docs/sdd-deviations.md`, P5-T8).
+**Known limit, accepted (`docs/known-limits.md`; P5 review, SEC-P5-02).** API-19 has no minimum group size: if a warehouse ever served a single station with a tank of a fuel, its total would reveal that station's forecast to a dispatcher (D-17). Add a minimum group size, or a warning when a warehouse has only one station for a fuel (master data, API-P2). The seed has at least 6 stations per warehouse, so it cannot happen today (`docs/sdd-deviations.md`, P5-T8).
 
-**Closed in P8-T9, CQ-P5-03).:** one `addDays`, `localDate` and `firstForecastDay` in `apps/api/src/data/dates.ts`.
+**Closed in P8-T9 (CQ-P5-03):** one `addDays`, `localDate` and `firstForecastDay` in `apps/api/src/data/dates.ts`.
 
-**Closed in P8-T9, CQ-P5-05).:** the engine uses `gapShare`.
+**Closed in P8-T9 (CQ-P5-05):** the engine uses `gapShare`.
 
 **Watch (P5 review, CQ-P5-08).** `evaluate` in `apps/api/test/ai/forecast-evaluation.ts` is at complexity 10, the lint limit, with four nested loops. Split it (for example one function per held-back week) if it ever needs another condition. Not changed in Phase 5: it is test code and lint passes.
 
-**Closed in P8-T9, CQ-P4-02).:** the comments of the resources module are up to date.
+**Closed in P8-T9 (CQ-P4-02):** the comments of the resources module are up to date.
 
-**Closed in P8-T9, CQ-P4-03).:** one `DayParam` in the contracts.
+**Closed in P8-T9 (CQ-P4-03):** one `DayParam` in the contracts.
 
-**Closed in P8-T9, CQ-P4-04).:** one `tripRecord` in `apps/api/src/testing/`.
+**Closed in P8-T9 (CQ-P4-04):** one `tripRecord` in `apps/api/src/testing/`.
 
 **Closed in P8-T9, CQ-P4-05.** `util.ts` of the mock is deleted.
 
@@ -270,9 +279,9 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Closed in P8-T1 (P4 review, QA-P4-01).** The browser mock has none of the seed's decision-history trips (R-13 to R-39, the routes of the decided plans of 13 Oct to 01 Nov): for a past day, API-P3 lists that day's current decided plan's trips on the API but nothing on the mock, and API-08 on those routes answers 409 on the API but 404 on the mock. So the mock/API parity table has no case for QA-P4-01 (API-08 refuses a trip of a decided plan that is no longer the day's current plan): the table runs from seed data with no set-up step, and neither side holds a planned trip on such a plan (the seed's ones are all returned or cancelled, and the decided-plan trigger keeps a decided plan current). The API test covers the rule (`trips-update.e2e-spec.ts`). Add the history trips to the mock when the web app is connected to the API, then add the parity case. **Done:** the new fixture `history.json` gives the mock the past trips and resources of the seed; the case is in the parity table (`phase-8.ts`, R-34).
 
-**Open for Phase 8 (P4 review).** Review agents can't read the SDD PDF (no PDF tool); give them a text copy or a PDF tool.
+**Open, after the release (P4 review).** Review agents can't read the SDD PDF (no PDF tool); give them a text copy or a PDF tool.
 
-**Open for Phase 8.** SonarCloud: nested template literals in apps/api/src/core/prisma/day-lock.ts:13 (readability).
+**Open, after the release.** SonarCloud: nested template literals in apps/api/src/core/prisma/day-lock.ts:13 (readability).
 
 **Closed in P8-T1 (P5-T6).** API-09: the mock (`apps/web/src/mocks/handlers/network.ts`, fixture `packages/sample-data/fixtures/network.json`) and the real API agree on the shape and the meaning: same stations, tanks, levels, %, safety stocks, station and tank risk levels, alert pairs and order, `data_unavailable`, warehouses, tankers and stock (`network.e2e-spec.ts` checks this). Differences to align when the web app is connected to the API:
 
@@ -293,9 +302,9 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Closed in P8-T9 (P5-T6).** The differences with the table of SDD 5.4 are in docs/sdd-deviations.md, P8-T9.
 
-**Dependency updates after Phase 4** (repo check, Dec 2026):
+**Closed: dependency updates after Phase 4** (repo check, Dec 2026). Done: the overrides, `@hookform/resolvers` 7, `jsdom` 31 and `jest-dom` 8. Dependabot closed #13 without a merge; its newer groups take its place.
 
-- Merge #13 (npm minor/patch group, 22 updates).
+- #13 (npm minor/patch group, 22 updates).
 - Dependabot alert #5 (minimatch, low, build tools only): add the pnpm override `minimatch@>=11.0.6 <11.0.10` → `^11.0.10`, in its own `chore(deps)` commit.
 - #11 `@hookform/resolvers` 6 → 7 (major, runs in the web forms): read the v7 release notes, rebase, then a manual pass through the forms.
 - #10 `jsdom` 30 → 31 and #9 `@testing-library/jest-dom` 7 → 8 (major, test only): read the release notes, rebase, rerun CI.
