@@ -1,0 +1,43 @@
+@startuml sequence-generate-plan
+' Venzini 1.0 - SEQ-02 Generate plan (SDD, Figure 17)
+autonumber
+actor Manager
+participant "Web app" as W
+participant PlanService as P
+participant ResourceService as R
+participant ForecastService as F
+participant RiskService as K
+participant "RoutePlanner engine" as E
+participant CostCalculator as C
+participant PlanValidator as V
+database Database as DB
+Manager -> W : Generate plan for the day
+W -> P : POST /plans {delivery_day}
+P -> DB : Advisory lock on the delivery day
+P -> R : Latest resource version
+R --> P : Tankers, drivers, stock
+alt No resources
+  P --> W : 422 ERR-PLAN-02
+else No tanker, driver or any stock
+  P --> W : 422 ERR-PLAN-01 (names the resource)
+end
+P -> F : Forecasts for all active station and fuel pairs
+F --> P : Forecasts (manual-planning pairs flagged)
+P -> K : Risk, time to stockout, priority ranking
+K --> P : Ranked stations with risk levels
+P -> P : Closest warehouse, recommended litres, stock allocation
+P -> E : solve(problem, seed, 8 s limit)
+E --> P : Routes, stop order, compartments, unserved list
+P -> C : Cost per route and plan
+C --> P : Costs
+P -> V : check(plan)
+alt Violation found
+  V --> P : Violations
+  P --> W : 500 ERR-SYS-02 (alert logged, plan not stored)
+else Plan valid
+  P -> DB : Save plan, routes, stops, quantities (one transaction)
+  P -> DB : Old current plan set is_current = false
+  P --> W : 201 PlanView
+  W --> Manager : Routes on the map, totals, unserved list
+end
+@enduml

@@ -10,6 +10,11 @@ Every document of the Venzini project, in reading order, and where to find each 
 | [Venzini 1 - Requirement Elicitation FV.pdf](Venzini%201%20-%20Requirement%20Elicitation%20FV.pdf) | Stakeholders, user needs (UN), user stories (US-01 to US-21, §9) and use cases (UC-01 to UC-11, §10). |
 | [Venzini 2 - SRS FV.pdf](Venzini%202%20-%20SRS%20FV.pdf) | Software Requirements Specification: what the system must do. Functional requirements FR-01 to FR-85 (§6), business rules, data, screens UI-01 to UI-08 (§13), tests (§16) and acceptance criteria (§17). |
 | [Venzini 3 - SDD FV.pdf](Venzini%203%20-%20SDD%20FV.pdf) | Software Design Document: how it is built. Architecture and views (§5), security (§6), the MVP (§7), testing (§8), design rationale (§9) and the repository structure (Appendix B). |
+| [Venzini 4 - Backend Report FV.pdf](Venzini%204%20-%20Backend%20Report%20FV.pdf) | The final report: architecture, database, forecast, routes, approvals, security, tests, CI/CD and how AI was used. |
+| [Venzini 5 - User Guide Methodology and AI Ethics FV.pdf](Venzini%205%20-%20User%20Guide%20Methodology%20and%20AI%20Ethics%20FV.pdf) | The way of working (Kanban), the guide for each role, and the reflection on AI and ethics. |
+| [Venzini - Final Presentation.pptx](Venzini%20-%20Final%20Presentation.pptx) | The slides of the final presentation, with their videos and the speaker notes. Download it to open it in PowerPoint. |
+| [Venzini - Academic Honesty Statement.pdf](Venzini%20-%20Academic%20Honesty%20Statement.pdf) | The signed statement about the work and the use of AI. |
+| [uml/](uml/) | Six UML diagrams: the PlantUML sources (`.puml`) and their pictures (`.png`). |
 | [installation-guide.md](installation-guide.md) | How to install Venzini, step by step, and what to do when something goes wrong. |
 | [release-notes-1.0.0.md](release-notes-1.0.0.md) | What version 1.0.0 is: what it does, how to start it, the main numbers and the known limits. Published as the [GitHub release 1.0.0](https://github.com/midozouari/venzini/releases/tag/v1.0.0). |
 | [known-limits.md](known-limits.md) | What version 1 does not do. |
@@ -37,6 +42,8 @@ Every document of the Venzini project, in reading order, and where to find each 
 Where the SRS and the SDD differ, the project follows the SDD.
 
 ## Diagram finder
+
+The PlantUML sources of six UML diagrams (use cases, planning modules, domain model, generate a plan, approve or reject, components and deployment) are in [uml/](uml/), each with its picture.
 
 ### Requirements Elicitation
 
