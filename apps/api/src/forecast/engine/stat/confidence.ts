@@ -9,7 +9,8 @@ import {
   type UncertainReason,
 } from '../forecast-engine';
 import { weekdayBaseline } from './baseline';
-import { addDays, clamp, daysEndingOn, mean } from './days';
+import { addDays } from '../../../data/dates';
+import { clamp, daysEndingOn, mean } from './days';
 import type { StatParams } from './fc-stat.params';
 import { toSeries, type Series } from './sales-series';
 

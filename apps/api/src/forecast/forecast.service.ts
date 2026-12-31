@@ -15,7 +15,7 @@ import { EVENTS_PROVIDER, WEATHER_PROVIDER } from '../data/data.module';
 import type { SalesDay, Station } from '../data/data.types';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
 import type { ForecastEngine, ForecastResult } from './engine/forecast-engine';
-import { addDays } from './engine/stat/days';
+import { addDays } from '../data/dates';
 import { NoUsableSalesError } from './engine/stat/sales-series';
 import {
   explainForecast,

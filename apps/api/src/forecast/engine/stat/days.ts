@@ -1,9 +1,5 @@
-// Local days "YYYY-MM-DD" as plain calendar arithmetic (UTC, so no time zone or clock is involved).
-const DAY_MS = 86_400_000;
-
-export function addDays(day: string, n: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
-}
+// Small helpers of the forecast engines.
+import { addDays } from '../../../data/dates';
 
 /** 1 … 12 */
 export function monthOf(day: string): number {

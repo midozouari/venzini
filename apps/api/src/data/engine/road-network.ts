@@ -1,7 +1,14 @@
 // The simulated road network behind IF-DIST (SDD 5.6.6, 5.9.9): the generated base network
 // (simulated/road-network.json) adapted to the stations and warehouses as they are now. Pure: no NestJS
 // or Prisma import (NFR-12).
-import { haversineKm, type Road, type RoadPoint, roadMinutes } from '@venzini/contracts';
+import {
+  compareText,
+  haversineKm,
+  type Road,
+  type RoadPoint,
+  roadMinutes,
+  round2,
+} from '@venzini/contracts';
 
 export interface RoadNetwork {
   points: RoadPoint[];
@@ -14,9 +21,8 @@ export interface RoadNetwork {
  */
 export const NEW_ROAD_WINDING = 1.275;
 /** A new or moved station is linked to its 3 nearest points, like every point of the generator. */
-export const NEW_ROAD_NEIGHBOURS = 3;
+const NEW_ROAD_NEIGHBOURS = 3;
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 /** Coordinates are stored as numeric(9,6), so they are compared at 6 decimals. */
 const samePlace = (a: RoadPoint, b: RoadPoint) =>
   Math.round(a.lat * 1e6) === Math.round(b.lat * 1e6) &&
@@ -31,7 +37,7 @@ const samePlace = (a: RoadPoint, b: RoadPoint) =>
  */
 export function roadsFor(base: RoadNetwork, current: RoadPoint[]): Road[] {
   const baseById = new Map(base.points.map((p) => [p.id, p]));
-  const points = [...current].sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+  const points = [...current].sort((p, q) => compareText(p.id, q.id));
   const kept = new Set(
     points
       .filter((p) => {
@@ -48,7 +54,7 @@ export function roadsFor(base: RoadNetwork, current: RoadPoint[]): Road[] {
     const nearest = points
       .filter((q) => q.id !== p.id)
       .map((q) => ({ q, d: haversineKm(p, q) }))
-      .sort((x, y) => x.d - y.d || (x.q.id < y.q.id ? -1 : 1))
+      .sort((x, y) => x.d - y.d || compareText(x.q.id, y.q.id))
       .slice(0, NEW_ROAD_NEIGHBOURS);
     for (const { q, d } of nearest) {
       const [a, b] = p.id < q.id ? [p.id, q.id] : [q.id, p.id];

@@ -4,8 +4,8 @@
 import type { RecordStatus } from '@venzini/contracts';
 import type { z } from 'zod';
 
-export type { Reference, Station, WarehousePoint } from '@venzini/contracts';
-export type { ParameterResult, ParameterUnavailable, ParameterValue } from './engine/parameter-at';
+export type { Reference, Station } from '@venzini/contracts';
+export type { ParameterResult } from './engine/parameter-at';
 
 type Status = z.infer<typeof RecordStatus>;
 
@@ -17,13 +17,6 @@ export interface TankRecord {
   safety_stock_l: number;
   current_level_l: number | null;
   level_updated_at: string | null;
-}
-
-/** A station that cannot be shown or planned with its data: the API-09 `data_unavailable` item. */
-export interface DataUnavailable {
-  station_id: string;
-  code: 'ERR-DATA-01';
-  reason: string;
 }
 
 export interface WarehouseRecord {

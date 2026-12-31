@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { DISPLAY_TIME_ZONE, type Network } from '@venzini/contracts';
+import type { Network } from '@venzini/contracts';
 import { Clock } from '../core/clock/clock';
+import { firstForecastDay } from '../data/dates';
 import { ReferenceDataRepository } from '../data/reference-data.repository';
 import { ForecastService } from '../forecast/forecast.service';
 import { ResourceService } from '../resources/resource.service';
@@ -9,13 +10,6 @@ import { buildNetwork, tankKey } from './network-view';
 import { riskInputs } from './risk-inputs';
 import { PlanStatusRepository } from './plan-status.repository';
 import { RISK_SCORER } from './risk.tokens';
-
-const DAY_MS = 86_400_000;
-const nextDay = (day: string) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
-/** The local date in Tunis (SDD 5.3.2), as YYYY-MM-DD. */
-const localDate = (at: Date) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: DISPLAY_TIME_ZONE }).format(at);
 
 /**
  * RiskService (MOD-RISK, SDD 5.9.3, 5.6.4): API-09 the network overview. Levels, risks and alerts describe
@@ -44,7 +38,7 @@ export class RiskService {
       this.reference.tankers({ status: 'active' }),
       this.reference.latestSalesDate(),
     ]);
-    const day = asked ?? nextDay(latest ?? localDate(now));
+    const day = asked ?? firstForecastDay(latest, now);
     const levelOf = new Map(
       tanks.map((t) => [tankKey(t.station_id, t.fuel_type_id), t.current_level_l]),
     );

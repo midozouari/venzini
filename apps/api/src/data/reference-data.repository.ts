@@ -4,7 +4,6 @@ import { PrismaService } from '../core/prisma/prisma.service';
 import type { Prisma } from '../generated/prisma/client';
 import type {
   CalendarEntry,
-  DataUnavailable,
   DriverRecord,
   ParameterResult,
   Reference,
@@ -21,9 +20,6 @@ import { parameterAt } from './engine/parameter-at';
 
 /** The calendar value stored in external_factor (kind = calendar, SDD 5.5.3). */
 const CalendarValue = z.object({ holiday: z.boolean(), name: z.string().min(1) });
-
-/** Reason of the ERR-DATA-01 item for a tank without level, as in the API-09 example (SDD 5.6.4). */
-export const NO_TANK_LEVEL = 'No tank level';
 
 /** The station read with its tanks (shared with StationRepository, MOD-ADMIN). */
 export const STATION_WITH_TANKS = { tanks: { include: { fuel_type: true } } } as const;
@@ -56,7 +52,7 @@ export function toStation(s: StationRow): Station {
  * ReferenceDataRepository (SDD 5.3.1, MOD-DATA): the read side of the tables DataModule owns (SDD 5.2.2),
  * for the other modules. Read-only, except the distance matrix (DistanceMatrixService).
  * Phase 3: stations (API-05, StationService) and reference(); Phase 4: warehouses, tankers, drivers
- * (API-06); Phase 5: tanks, dataUnavailable (ALG-03, API-09), sales history and calendar (ALG-01);
+ * (API-06); Phase 5: tanks (ALG-03, API-09), sales history and calendar (ALG-01);
  * Phase 6: tankers and parameters (ALG-04, ALG-05). A plan reads them in one transaction, given as `db`.
  */
 @Injectable()
@@ -100,22 +96,6 @@ export class ReferenceDataRepository {
       safety_stock_l: t.safety_stock_l,
       current_level_l: t.current_level_l,
       level_updated_at: t.level_updated_at?.toISOString() ?? null,
-    }));
-  }
-
-  /**
-   * Active stations whose data cannot be used: a tank without level (SRS FR-46 exception, ERR-DATA-01).
-   * One item per station, as API-09's `data_unavailable` list.
-   */
-  async dataUnavailable(): Promise<DataUnavailable[]> {
-    const tanks = await this.tanks({ status: 'active' });
-    const stations = [
-      ...new Set(tanks.filter((t) => t.current_level_l === null).map((t) => t.station_id)),
-    ];
-    return stations.map((station_id) => ({
-      station_id,
-      code: 'ERR-DATA-01',
-      reason: NO_TANK_LEVEL,
     }));
   }
 

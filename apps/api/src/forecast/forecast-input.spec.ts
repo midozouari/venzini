@@ -1,7 +1,7 @@
 // P5-T4 the engine input of one tank, its input_version and its forecast_id (TBL-17, FR-83, NFR-13).
 import { describe, expect, it } from 'vitest';
 import { dailySales, plainWeek } from '../testing/forecast-input';
-import { addDays } from './engine/stat/days';
+import { addDays } from '../data/dates';
 import {
   buildInput,
   forecastId,

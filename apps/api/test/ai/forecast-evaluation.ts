@@ -8,7 +8,7 @@ import 'reflect-metadata';
 import { HISTORY_END, HOLDOUT_DAYS, HOLDOUT_START } from '@venzini/sample-data/dataset';
 import type { SalesDay } from '../../src/data/data.types';
 import type { ForecastEngine, ForecastInput } from '../../src/forecast/engine/forecast-engine';
-import { addDays } from '../../src/forecast/engine/stat/days';
+import { addDays } from '../../src/data/dates';
 import { ForecastModule } from '../../src/forecast/forecast.module';
 import { FORECAST_ENGINE } from '../../src/forecast/forecast.tokens';
 import { envSchema } from '../../src/core/config/config.schema';

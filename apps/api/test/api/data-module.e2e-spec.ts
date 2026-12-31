@@ -95,9 +95,6 @@ describe('ReferenceDataRepository: network', () => {
     expect(tanks.every((t) => t.current_level_l === null && t.level_updated_at === null)).toBe(
       true,
     );
-    expect(await repo.dataUnavailable()).toEqual([
-      { station_id: 'ST017', code: 'ERR-DATA-01', reason: 'No tank level' },
-    ]);
   });
 
   it('reads warehouses, tankers with their compartments, and drivers', async () => {

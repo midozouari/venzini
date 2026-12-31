@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dailySales, forecastInput } from '../../../testing/forecast-input';
 import type { SimilarStationSales } from '../forecast-engine';
-import { addDays } from './days';
+import { addDays } from '../../../data/dates';
 import { forecastSeries, NoUsableSalesError, salesDaysInWindow, toSeries } from './sales-series';
 
 const REF = '2026-11-02';

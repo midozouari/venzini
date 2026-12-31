@@ -3,7 +3,8 @@
 // equal, field by field, to what ForecastService loads from PostgreSQL.
 import type { WeatherDay } from '@venzini/contracts';
 import type { ForecastEngine, ForecastInput } from '../../src/forecast/engine/forecast-engine';
-import { addDays, daysEndingOn } from '../../src/forecast/engine/stat/days';
+import { addDays } from '../../src/data/dates';
+import { daysEndingOn } from '../../src/forecast/engine/stat/days';
 import {
   buildInput,
   type FuelData,

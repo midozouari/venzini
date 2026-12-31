@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { WeatherDay } from '@venzini/contracts';
 import type { ForecastInput } from '../../src/forecast/engine/forecast-engine';
-import { addDays } from '../../src/forecast/engine/stat/days';
+import { addDays } from '../../src/data/dates';
 import { FC_STAT_1_0_0, type StatParams } from '../../src/forecast/engine/stat/fc-stat.params';
 import { statisticalForecast } from '../../src/forecast/engine/stat/statistical-engine';
 

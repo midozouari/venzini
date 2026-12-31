@@ -6,7 +6,7 @@
 import { displayDay, formatLitres, stockout, TEMPLATES, type TemplateId } from '@venzini/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ForecastInput, ForecastResult } from '../../src/forecast/engine/forecast-engine';
-import { addDays } from '../../src/forecast/engine/stat/days';
+import { addDays } from '../../src/data/dates';
 import { statisticalForecast } from '../../src/forecast/engine/stat/statistical-engine';
 import { explainForecast, tankLevelFactor } from '../../src/explanation/forecast-explanations';
 import { ChoosingForecastEngine } from '../../src/forecast/engine/auto/choosing-engine';

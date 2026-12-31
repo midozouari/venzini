@@ -14,9 +14,8 @@ import {
   riskLevelFromHours,
 } from '@venzini/contracts';
 import type { DriverRecord, Station, TankerRecord, WarehouseRecord } from '../data/data.types';
-import { minutesOf } from '../data/dates';
+import { addDays, minutesOf } from '../data/dates';
 import { selectMatrix } from '../data/engine/select-matrix';
-import { addDays } from '../forecast/engine/stat/days';
 import type { TankForecast } from '../forecast/forecast.service';
 import type { ResourceVersionRecord } from '../resources/resource.repository';
 import { comparePriority } from '../risk/engine/alg03-risk-scorer';

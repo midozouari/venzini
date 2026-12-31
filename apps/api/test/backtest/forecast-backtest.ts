@@ -11,7 +11,7 @@ import type {
   SimilarStationSales,
   UncertainReason as EngineReason,
 } from '../../src/forecast/engine/forecast-engine';
-import { addDays } from '../../src/forecast/engine/stat/days';
+import { addDays } from '../../src/data/dates';
 import { forecastDemand } from '../../src/forecast/engine/stat/demand';
 import type { DemandForecast } from '../../src/forecast/engine/stat/demand.types';
 import { FC_STAT_1_0_0, type StatParams } from '../../src/forecast/engine/stat/fc-stat.params';

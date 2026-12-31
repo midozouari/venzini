@@ -9,7 +9,7 @@ import type {
   ForecastInput,
   ForecastResult,
 } from '../forecast-engine';
-import { addDays } from '../stat/days';
+import { addDays } from '../../../data/dates';
 import { eventFactor, holidayDays, impactPct } from '../stat/factors';
 import { toSeries } from '../stat/sales-series';
 import {

@@ -8,7 +8,7 @@ import {
   salesDaysInWindow as countSalesDays,
   SIMILAR_STATIONS_CONFIDENCE_CAP_PCT,
 } from '@venzini/contracts';
-import { dayRange, fromDbDate, toDbDate } from '../data/dates';
+import { addDays, dayRange } from '../data/dates';
 import {
   UNCERTAIN_REASON_ORDER,
   type ForecastEngine,
@@ -19,8 +19,6 @@ import {
 /** TBL-17: model_version is varchar(20). */
 const MODEL_VERSION_MAX = 20;
 
-const addDays = (day: string, n: number) =>
-  fromDbDate(new Date(toDbDate(day).getTime() + n * 86_400_000));
 const isWhole = (n: number) => Number.isInteger(n);
 
 /** Days with a sales record in the 28 days up to the reference date (FR-83). */

@@ -3,6 +3,7 @@ import { PrismaService } from '../core/prisma/prisma.service';
 import type { Prisma } from '../generated/prisma/client';
 import {
   buildDistanceMatrix,
+  compareText,
   type DistanceEntryRow,
   type RoadPoint,
   toDistanceEntries,
@@ -11,7 +12,7 @@ import { type RoadNetwork, roadsFor } from './engine/road-network';
 import { servingWarehouses } from './engine/serving-warehouse';
 import baseNetwork from './simulated/road-network.json';
 
-export interface ServingChange {
+interface ServingChange {
   station_id: string;
   before: string | null;
   after: string | null;
@@ -149,7 +150,7 @@ export class DistanceMatrixService {
         after: closest.get(s.station_id) ?? null,
       }))
       .filter((c) => c.before !== c.after)
-      .sort((a, b) => (a.station_id < b.station_id ? -1 : 1));
+      .sort((a, b) => compareText(a.station_id, b.station_id));
     // In order on purpose: one transaction (one connection) runs its statements one at a time anyway.
     for (const c of changes) {
       await tx.station.update({
