@@ -211,14 +211,14 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 **Open, from the review of Phase 8 (`docs/reviews/phase-8/`), not blocking.** The other findings were fixed in P8-T7.
 
 - **QA-P8-01, the unit tests of the web app:** closed, the item above.
-- **CQ-P8-01, complex functions, for B7:** 19 functions of the web app are above 10, and 14 of them have grown since the MVP (`Planner` from 18 to 26). The numbers are now true. They are split after they have unit tests, so that nothing breaks unseen.
+- **Closed in P8-T9, CQ-P8-01:** no function of the project is above 10, and no exception is left.
 - **QA-P8-06, scripts without a test:** `perf/report.mjs`, `.zap/full-report.mjs` and `.zap/full.sh` calculate reported numbers. They are not in the product, and to test them they must first be divided into functions. Before the last runs of Phase 9.
 - **SEC-P8-05, the rest:** the 90 newest log files are kept, 50 MB each at most. A flood for a long time could still push out older security events. They would need their own file; Venzini runs on one computer, so it can wait.
-- **CQ-P8-08, for B7:** the test "is this the demo?" is written in 9 places. A shared constant must not bring the mock into the real build, so it is changed alone and checked with the page size.
-- **CQ-P8-09, for B7:** `reloadIfOutdated` also changes the error message; its name does not say so. The behaviour is right.
-- **CQ-P8-10, for B7:** small copies between the browser tests, to move into a helper.
+- **Closed in P8-T9, CQ-P8-08:** one `__DEMO__`, set in `apps/web/vite.config.ts`; the mock stays out of the real build.
+- **Closed in P8-T9, CQ-P8-09:** `reloadIfOutdated` only loads again; `afterPlanError` chooses the message.
+- **Closed in P8-T9, CQ-P8-10:** the shared steps are in `e2e/steps.ts`; `words.ts` stays apart.
 
-**Open, small (P8-T7), SonarCloud S9383:** two promises that nobody waits for, in `LoginPage.tsx` and `mocks/browser.ts`. No effect was seen.
+**Closed in P8-T9, SonarCloud S9383:** `LoginPage.tsx` and `mocks/browser.ts` say with `void` that nobody waits for the promise.
 
 **Open, small (P8-T4).** The switches made of buttons ("Fuel type", "Network / By warehouse", the tanker filter) are read as radio buttons, but the arrow keys don't move between them; Tab and Enter do. Every action has a keyboard path, so AC-18 passes.
 
@@ -264,7 +264,7 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Closed in P8-T9, CQ-P4-04).:** one `tripRecord` in `apps/api/src/testing/`.
 
-**Open for Phase 8 (P4 review, CQ-P4-05).** `apps/web/src/mocks/handlers/util.ts` now only re-exports `displayDay` from `@venzini/contracts`. Import it from the contracts in its importers and delete `util.ts`.
+**Closed in P8-T9, CQ-P4-05.** `util.ts` of the mock is deleted.
 
 **Closed in P8-T1 (P4 review, QA-P4-03).** One side of the new `UpdateTripRequest` error mapping (`packages/contracts/src/resources.ts:144-145`) is never tested. Add a case in `packages/contracts/src/validation.test.ts` with a non-object body that checks the message is not "must be true to cancel the trip". **Done:** `validation.test.ts`, with a text, a number and a list as the body.
 
@@ -341,8 +341,8 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 - **Closed in P8-T2, the history page (Phase 7, Build 4b):** the full entry of the API has more than the mock's (window, driver, trip, warehouse, fuel names, every trip of a whole plan). Decide what `EntryPanel` shows, and check its reading of both shapes (`compareSnapshots` in `apps/web/src/features/history/history.ts`).
 - **Later, the search of the history (Phase 7, Build 4b):** its time grows with the log (80 ms at 10,000 entries, limit 200 ms). Measure again above 20,000 entries.
 - **Closed in P8-T9, CQ-P6-04 with CQ-P5-03:** one `firstForecastDay` in `apps/api/src/data/dates.ts`.
-- **Phase 8, CQ-P6-11 (rest):** move the refusals of the mock's API-11 handler into one function, so its complexity exception shrinks.
-- **Phase 8, CQ-P6-17 (rest):** a compare function for the `.sort()` calls of the web app, its mock and the browser tests. The API and the packages are done (P8-T9).
+- **Closed in P8-T9, CQ-P6-11:** the refusals are in `resourcesForPlan` of the mock.
+- **Closed in P8-T9, CQ-P6-17:** every `.sort()` of texts has a compare function; `perf/report.mjs` sorts a `Float64Array`, which needs none.
 - **Closed in P8-T9, CQ-P6-03:** the moves are in `moves.ts`, and the phases of a shake have names.
 - **Closed in P8-T9, CQ-P6-10:** filtered once, in `Network`.
 - **With the file splits, CQ-P6-12:** clearer names for `Trip`, `pair()`, `View`, `Network` and the three test kits.
@@ -350,7 +350,7 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 
 **Open after the Phase 7 review (Entry 131).** Findings left for later; details in `docs/reviews/phase-7/code-quality.md`.
 
-- **Phase 8, CQ-P7-02:** split the mock's API-13 handler and the `ImpactBar` component, and correct the numbers in their complexity comments.
+- **Closed in P8-T9, CQ-P7-02:** the mock's API-13 handler is four named cases, and `ImpactBar` is a cost and a list of risks.
 - **Closed in P8-T9, CQ-P7-04:** `apps/api/src/decision/log-entries.ts`.
 - **Closed in P8-T9, CQ-P7-05:** one `fuelNamer` in `apps/api/src/data/fuel-names.ts`.
 - **Closed in P8-T9, CQ-P7-06:** one `shownTotal`; the validator keeps its own copy.

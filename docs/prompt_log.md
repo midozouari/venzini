@@ -5391,5 +5391,93 @@ Entry 151 – P8-T9 part 2: the Ponytail pass on the server side
   ```
 
 * What Claude Code gave back (1–2 lines): the 12 modules made simpler, one commit each (129 lines fewer, 3 circular imports removed, the copies merged), a check of the imports in CI, the test with 5 people removed from the documents, the backlog updated, and a draft pull request. The security fix of the other chat (js-yaml 4.3.2 to 4.3.3) came in with a merge of `ponytail-before` before the final tests.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted as it is after a review.
 * How I verified it (tests, manual trace, diff): after each module, its types, lint and tests, and `pnpm check:same` with the 4 groups identical; at the end lint, format, types, all the unit tests, `check:same` and `eval:routing` on the laptop; the import check failed on a cycle made on purpose, then passed without it.
+
+
+Entry 152 – P8-T9 part 3: the Ponytail pass on the web app, and the numbers after
+
+* Prompt (exact):
+
+  ```text
+  Venzini, P8-T9 part 3: the Ponytail pass on the web app, then the "after" numbers. Direct build, no plan to approve. Follow rule 6 of CLAUDE.md. Use the Ponytail skill, level full. Do not start other agents.
+
+  GOAL
+  Same as part 2, now for the web app, the mock, the browser tests and the scripts: go through EVERY part, find what can be deleted, merged or made simpler. Nobody may see or feel a difference: same screens, texts, keyboard, focus, animations, speed. Fewer lines is the result, not the aim: never delete useful comments, never squeeze lines, never add an abstraction that is harder to read than what it replaces. If a part is already lean, say so and go on.
+
+  0. START
+  - git status must be clean, on optimize-ponytail, equal to origin (PR 44). Look at its checks: if one failed, stop and show me. If they still run, go on and look again later.
+  - Never touch main or the tag before-ponytail. Never delete a volume, never reset my database, never open .env.
+  - Look at what OneDrive does: if it runs, tell me on my phone and go on. It must be closed for step 4.
+
+  READ ONLY
+  - docs/ponytail-report.md: the table and the 26 functions still above complexity 10 (npx eslint . --no-inline-config, rule complexity).
+  - docs/backlog.md, by grep: CQ-P8-01, CQ-P8-08, CQ-P8-09, CQ-P8-10, S9383, CQ-P4-05, CQ-P6-11, CQ-P7-02.
+  - The code of the part you are working on. Use graphify query to find who uses something.
+
+  NEVER CHANGE
+  - What the user sees or hears from a screen reader: texts, roles, labels, order of the elements, classes that change the look, focus, keyboard, animations, colours.
+  - The contracts, the API, the fixtures, the answers of the mock (status, code, fields, texts).
+  - The security: session, access by role, the CSRF header, the page policy, no style="" in HTML strings.
+  - The mock must never enter the real build. The pages stay loaded one by one, and each stays under 250 kB.
+  - The order of the React hooks' effects, and the fixes that look strange but have a reason: flushSync in ForecastPage, stop-keyboard-sensor.ts, setApiRecovery in main.tsx, the wait for the login jump.
+  If you see a bug, write it in "seen, not changed". Do not fix it here.
+
+  1. PICTURES BEFORE
+  In a temporary folder outside the repository, a clone of the tag before-ponytail, and a small Playwright script (not committed) that opens the demo build in Chrome at 1366x768, with a fixed clock, animations off and the map tiles replaced. It takes a picture of: login; network and a station's panel; forecast as chart and as table; totals; resources; trips; planner before and after a plan, with a tanker selected, with an edit that causes a risk, and the quantity dialog; approvals with the reject dialog and the overload message; history with an entry open; stations and users with their dialogs; no access; page not found. Take them twice first: the two series must be the same, otherwise make the script stable.
+
+  2. THE PARTS, IN THIS ORDER, ONE COMMIT EACH
+  a. app, stores, lib, api client, components/ui. The question "is this the demo?" in one place (CQ-P8-08), reloadIfOutdated (CQ-P8-09), Shell.
+  b. features/charts, features/forecast and the forecast page.
+  c. network, resources and trips pages.
+  d. features/planner and the planner page: Planner, RouteCard, QuantityDialog, PlanMap, ImpactBar (CQ-P7-02).
+  e. approvals page.
+  f. features/history, the history page, admin pages, login (S9383), Placeholder: "This screen arrives in Step…" goes away only if no address can reach it; NotFound stays.
+  g. the mock (CQ-P6-11, CQ-P7-02, CQ-P4-05, S9383): the edit handler has complexity 43.
+  h. e2e helpers (CQ-P8-10), web test helpers, scripts, perf and demo-video. No browser test changes what it checks. perf/report.mjs sorts a Float64Array: that .sort() is right, leave it.
+  The bare .sort() that remain in these parts: compareText of the contracts, or the same order as today.
+
+  COMPLEXITY
+  The 26 functions go to 10 or less, and their eslint exceptions go away. Split by meaning, into parts that have a name a reader understands: a hook for the data, a component for a piece of the screen. Do not split only to please the number. If one is really clearer above 10, leave it, correct its comment and tell me why.
+
+  AFTER EACH PART, BEFORE ITS COMMIT
+  - Types, lint, the unit tests of this part.
+  - The browser tests of the demo for these pages, in Chrome only.
+  - The pictures of these pages against the pictures before: not one pixel different. If one differs, look at it, and correct the code, not the script.
+  - For part a and g: pnpm build and pnpm size, and the test that searches the build for mock code.
+  - One difference or one red test: undo the change that caused it. Never change an expected value. No test is deleted, skipped or made easier.
+  - gitleaks, then commit "refactor: P8-T9 <part>: <what>". No AI attribution.
+  - One line for this part in docs/ponytail-report.md.
+
+  3. THE END OF THE CLEANING
+  - All the pictures once more, all identical.
+  - Once, on the laptop: pnpm lint, pnpm format:check, pnpm check:imports, pnpm typecheck, pnpm test, pnpm check:same, and pnpm e2e in Chrome. GitHub does the real API, the three browsers and Docker.
+
+  4. THE NUMBERS AFTER
+  Same commands as in docs/ponytail-report.md, to fill the column "After":
+  - measure-code, complexity, pnpm dup, pnpm build and pnpm size, docker compose build and the sizes of the 4 images (build only, start nothing).
+  - Speed: measure the tag and the new code TODAY, one after the other, with nothing else running: tag, new, tag, new, tag, new, each time pnpm --filter @venzini/api perf:plans, the tag from its temporary clone. Replace the old "before" speeds by these new ones and say so. Give all the runs and the middle one. If the difference is smaller than the difference between two runs of the same code, write "no measurable difference".
+  - graphify update . : files, points, links, communities, import cycles. Do not commit graphify-out.
+  - Tests and coverage: from the CI run of this pull request, once it is green.
+  Explain in one line each number that got worse. Then delete the temporary clone.
+
+  5. DOCUMENTS
+  - docs/ponytail-report.md: the "After" column, the table by module, "seen, not changed", and one real piece of code of the web app, before and after.
+  - docs/quality-report.md: only the lines about complexity and duplication that are no longer true.
+  - docs/backlog.md: close the items that are really finished.
+  - docs/prompt_log.md, append only: the "accepted" line of Entry 151 is "accepted as it is after a review", then Entry 152 with this prompt, exact.
+
+  6. PUSH
+  - Push to optimize-ponytail, take PR 44 out of draft, do not merge.
+  - Give me the report as soon as it is pushed. Then watch the checks (gh pr checks --watch) and tell me when all are green, or show me the error and stop without fixing it.
+
+  If you are stuck for 30 minutes on one point, tell me on my phone, leave that point as it was, and go on with the rest.
+
+  The report, short: the before/after table, the functions still above 10 and why, the result of the pictures, the tests changed and why, "seen, not changed", what is not finished, how I start the demo to look at it myself, and whether I can turn off the computer.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the web app, the mock, the browser tests and the scripts made simpler in 8 commits; no function is above complexity 10 any more (26 before); the column "After" of the Ponytail report.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): 80 pictures of the screens and their HTML compared with those of the tag `before-ponytail`, all identical after each part and at the end; 4,850 random requests answered the same by the old and the new mock; lint, format, types, imports, all the unit tests, `check:same` and the browser tests of the demo in Chrome on the laptop.

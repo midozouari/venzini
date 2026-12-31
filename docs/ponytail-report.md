@@ -2,29 +2,29 @@
 
 P8-T9 makes the code of Venzini smaller without changing what it does. This page holds the same measures, taken by the same commands, before and after.
 
-**Measured before:** commit `13c6e10` of `main`, tag `before-ponytail`, on 31 December 2026. **After:** not done yet, so the column is empty.
+**Measured before:** commit `13c6e10` of `main`, tag `before-ponytail`, on 31 December 2026. **After:** branch `optimize-ponytail`, the commit `24da700`, on the same day.
 
 ## The numbers
 
 | What | Command | Before | After |
 | --- | --- | --- | --- |
-| Product code: files / lines / lines of code | `node scripts/measure-code.mjs` | 343 / 43,163 / 35,826 | |
-| Test code: files / lines / lines of code | `node scripts/measure-code.mjs` | 331 / 50,042 / 43,998 | |
-| Scripts: files / lines / lines of code | `node scripts/measure-code.mjs` | 22 / 2,009 / 1,684 | |
-| All the code: files / lines / lines of code | `node scripts/measure-code.mjs` | 696 / 95,214 / 81,508 | |
-| Product code: characters / tokens (estimate) | `node scripts/measure-code.mjs` | 1,642,288 / 410,572 | |
-| Test code: characters / tokens (estimate) | `node scripts/measure-code.mjs` | 2,057,215 / 514,304 | |
-| Scripts: characters / tokens (estimate) | `node scripts/measure-code.mjs` | 79,893 / 19,973 | |
-| All the code: characters / tokens (estimate) | `node scripts/measure-code.mjs` | 3,779,396 / 944,849 | |
-| Direct dependencies, product / dev, all the package.json added | `node scripts/measure-code.mjs` | 47 / 72 | |
-| Functions above complexity 10, TypeScript and JavaScript | `pnpm exec eslint . --no-inline-config -f json`, rule `complexity` only | 34, highest 43 | |
-| Functions above complexity 10, `ml/src` | `ruff check ml/src --select C901 --config 'lint.mccabe.max-complexity=10' --ignore-noqa --isolated` (ruff 0.17.1) | 0 | |
-| Duplication | `pnpm dup` | 98 clones, 890 lines of 92,279 (0.96%) | |
-| Largest page, JS and CSS compressed (limit 250 kB) | `pnpm build`, then `pnpm size` | 242.2 kB (planner) | |
-| Docker image `venzini-web` | `docker compose build`, then `docker images` | 32.7 MB | |
-| Docker image `venzini-api` | `docker compose build`, then `docker images` | 394 MB | |
-| Docker image `venzini-api-migrate` | `docker compose build`, then `docker images` | 976 MB | |
-| Docker image `venzini-cert` | `docker compose build`, then `docker images` | 22.8 MB | |
+| Product code: files / lines / lines of code | `node scripts/measure-code.mjs` | 343 / 43,163 / 35,826 | 349 / 43,702 / 36,171 |
+| Test code: files / lines / lines of code | `node scripts/measure-code.mjs` | 331 / 50,042 / 43,998 | 337 / 49,961 / 43,900 |
+| Scripts: files / lines / lines of code | `node scripts/measure-code.mjs` | 22 / 2,009 / 1,684 | 23 / 2,108 / 1,765 |
+| All the code: files / lines / lines of code | `node scripts/measure-code.mjs` | 696 / 95,214 / 81,508 | 709 / 95,771 / 81,836 |
+| Product code: characters / tokens (estimate) | `node scripts/measure-code.mjs` | 1,642,288 / 410,572 | 1,637,143 / 409,286 |
+| Test code: characters / tokens (estimate) | `node scripts/measure-code.mjs` | 2,057,215 / 514,304 | 2,052,831 / 513,208 |
+| Scripts: characters / tokens (estimate) | `node scripts/measure-code.mjs` | 79,893 / 19,973 | 83,707 / 20,927 |
+| All the code: characters / tokens (estimate) | `node scripts/measure-code.mjs` | 3,779,396 / 944,849 | 3,773,681 / 943,420 |
+| Direct dependencies, product / dev, all the package.json added | `node scripts/measure-code.mjs` | 47 / 72 | 47 / 72 |
+| Functions above complexity 10, TypeScript and JavaScript | `pnpm exec eslint . --no-inline-config -f json`, rule `complexity` only | 34, highest 43 | **0**, highest 10 |
+| Functions above complexity 10, `ml/src` | `ruff check ml/src --select C901 --config 'lint.mccabe.max-complexity=10' --ignore-noqa --isolated` (ruff 0.17.1) | 0 | 0 |
+| Duplication | `pnpm dup` | 98 clones, 890 lines of 92,279 (0.96%) | 76 clones, 674 lines of 93,005 (0.72%) |
+| Largest page, JS and CSS compressed (limit 250 kB) | `pnpm build`, then `pnpm size` | 242.2 kB (planner) | 243.1 kB (planner) |
+| Docker image `venzini-web` | `docker compose build`, then `docker images` | 32.7 MB | 32.7 MB |
+| Docker image `venzini-api` | `docker compose build`, then `docker images` | 394 MB | 394 MB |
+| Docker image `venzini-api-migrate` | `docker compose build`, then `docker images` | 976 MB | 976 MB |
+| Docker image `venzini-cert` | `docker compose build`, then `docker images` | 22.8 MB | 22.8 MB |
 | Tests of `packages/contracts` | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 240 | |
 | Tests of `packages/sample-data` | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 119 | |
 | Tests of `packages/config` | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 2 | |
@@ -45,9 +45,15 @@ P8-T9 makes the code of Venzini smaller without changing what it does. This page
 | A plan of 100 stations, median | `pnpm --filter @venzini/api perf:plans`, 3 times | 849, 810, 715 ms: **810 ms** | |
 | The same, 95th percentile | `pnpm --filter @venzini/api perf:plans`, 3 times | 1,037, 1,038, 839 ms: **1,037 ms** | |
 | Reading a plan through the API, median | `pnpm --filter @venzini/api perf:plans`, 3 times | 42, 36, 25 ms: **36 ms** | |
-| Same plans and forecasts as the fingerprints | `pnpm check:same` | all 4 groups identical: 154 plans, 40 forecasts, 40 engine forecasts, 104 engine plans | |
-| Graphify: files / nodes / links / communities | `graphify update .` | 891 / 7,813 / 21,469 / 293 | |
-| Graphify: import cycles | the same, in `GRAPH_REPORT.md` | 1, in the tests: `plan-calls.ts` and `route-cases.ts` of `apps/api/test/support` | |
+| Same plans and forecasts as the fingerprints | `pnpm check:same` | all 4 groups identical: 154 plans, 40 forecasts, 40 engine forecasts, 104 engine plans | the same 4 groups, identical |
+| Graphify: files / nodes / links / communities | `graphify update .` | 891 / 7,813 / 21,469 / 293 | 904 / 8,052 / 22,265 / 288 |
+| Graphify: import cycles | the same, in `GRAPH_REPORT.md` | 1, in the tests: `plan-calls.ts` and `route-cases.ts` of `apps/api/test/support` | none |
+
+What went up, and why:
+
+- **Lines of the product code (+539) and links in the graph:** the big components of the web app are now small ones, and each needs its own list of properties. The characters went down.
+- **Scripts (+99 lines):** the new check of the imports (77 lines), and the video script in named steps.
+- **Largest page (+0.9 kB, 6.9 kB under the limit):** the names and the properties of the new small parts of the planner.
 
 - **Tokens are an estimate:** characters / 4. "Lines of code" leaves out the empty lines and the comments.
 - **The speed** was measured on a Dell Vostro 15 3530, Intel Core i7-1355U (10 cores), 16 GB, Windows 11, "Balanced" power mode, plugged in. The three results of each line are the three runs, in order; the one in bold is the middle one. Nothing of the project ran beside it.
@@ -105,6 +111,8 @@ The packages of Venzini itself (`@venzini/…`) are counted too.
 | `scripts/demo-video/package.json` | 0 | 6 |
 
 ## The 34 functions above complexity 10
+
+This was the list before. **After the pass it is empty:** each one was split by meaning, and no lint exception is left.
 
 | Complexity | Function | Where |
 | ---: | --- | --- |
@@ -177,9 +185,11 @@ Lines of all the files of the module, counted by `node scripts/measure-code.mjs`
 | the mock (`apps/web/src/mocks`) | 3,261 | 3,219 | the handler of the plan edits (complexity 43) is a list of cases: `resetPlan`, `reorderStop`, `moveStop`, `setLitres`; the two route edits share `commitRouteEdit`, a quantity edit and a rejection share `commitOptimal`; the refusals of "Generate plan" in one function (CQ-P6-11), those of the litres in another (CQ-P7-02); the decision log (18) says what it is about and what came out of it; 9 copies of a refused field are `invalid`, 3 of a page of a list are `page`; `util.ts` (CQ-P4-05); 5 lint exceptions; 4,850 random requests get the same answers from the old and the new mock |
 | browser tests, `scripts`, `perf` | 7,496 | 7,516 | the steps that the demo, the real API and Docker tests repeat, now in `e2e/steps.ts` (CQ-P8-10): the login form, the saved resources, two days back, a new station; 2 steps of the demo tests in `helpers.ts`; `main` of the demo video (11) is the script, the voice and the recording; 3 bare `.sort()`; `perf` was already lean |
 
-In all: 95,214 lines before, 95,085 after the 12 modules (129 fewer), then 77 more for the new check of the imports (`scripts/check-imports.mjs`). The code was already lean. The gain is in copies, circular imports and unused exports more than in lines. `routing`, `decision`, `resources` and `contracts` have a few lines more: a part moved to a file of its own, or a shared function came to them from another module.
+In all: 95,214 lines before, 95,771 after. The 12 modules of the server side lost 129 lines, the check of the imports added 77, and the 8 parts of the web app, its mock and its tests added the rest. The code was already lean. The gain is in copies, circular imports, unused exports and functions too long to read, not in lines.
 
-## Two pieces of code, before and after
+**How the web app was checked.** 80 states of the screens were opened in Chrome, in the demo of the tag `before-ponytail` and in the new one: pages, dialogs, errors, no access, page not found. The picture and the HTML of each (160 files), with the focus and the typed values, are identical, byte for byte, after each part and at the end. The old and the new mock also gave the same answers to 4,850 random requests. No test changed what it checks.
+
+## Three pieces of code, before and after
 
 **1. Litres that nobody needed** (`edit/engine/quantity-limit.ts`). `loadOf` asked for whole stops with their total litres, so the edit calculated totals only to throw them away. It now takes anything that has quantities.
 
@@ -228,7 +238,40 @@ if (this.moves.length === 0) this.phase = 'rebuild';
 if (this.phase === 'rebuild' && this.waiting().length === 0) this.phase = 'search';
 ```
 
+**3. What changed in a station** (`pages/admin/StationsPage.tsx`). The form kept 8 states, listed the old values once more by hand, and compared the tanks apart. A draft is now one value, and the old station goes through the same two functions as the typed one.
+
+Before:
+
+```ts
+const before: Record<string, unknown> = {
+  name: station.name,
+  region: station.region,
+  // … 4 more fields
+};
+const body: Record<string, unknown> = {};
+for (const [k, v] of Object.entries(values)) if (v !== before[k]) body[k] = v;
+const original = station.tanks.map((t) => ({
+  fuel_type_id: t.fuel_type_id,
+  // … 3 more fields
+}));
+if (JSON.stringify(tankBody()) !== JSON.stringify(original)) body['tanks'] = tankBody();
+```
+
+After:
+
+```ts
+const before: Record<string, unknown> = bodyOf(draftOf(station));
+return Object.fromEntries(
+  Object.entries(bodyOf(draft)).filter(
+    ([field, value]) => JSON.stringify(value) !== JSON.stringify(before[field]),
+  ),
+);
+```
+
 ## Seen, not changed
+
+- **"Reactivate" in the administration:** while one station is saved, the button of every station is disabled; on the page of the users, only the button of that user is.
+- **The pages of the stations and the users** still look alike in their first lines (the message, the open dialog). One shared part would need more options than it saves.
 
 - **A missing choice in a request** gives ERR-VAL-02 (wrong value) and not the error for a missing field: `isMissing` in `validation.ts`. It is already in the backlog.
 - **The database driver `pg`** warns, during the API tests, that a second query on a client that is still busy will be refused from version 9.

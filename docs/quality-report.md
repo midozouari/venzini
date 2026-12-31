@@ -11,7 +11,7 @@
 | API engines, lines | ≥ 80% | 98.6% to 100%, by engine folder | Yes |
 | Web app, lines (SDD 8.1) | ≥ 70% | 90.7% | Yes |
 | Complexity of a function | ≤ 10 | 10 in the API; **34 older functions above** (web, mock, sample data) | API yes, the rest no |
-| Duplication | < 3% | 0.94% | Yes |
+| Duplication | < 3% | 0.72% | Yes |
 | Known vulnerabilities, High or Critical | 0 | 0 | Yes |
 | Forecast error (MAPE) | ≤ 15% | 8.9% | Yes |
 
@@ -63,12 +63,11 @@ Istanbul, `pnpm test:cov`. The files are `coverage/coverage-summary.json` in eac
 ESLint rule `complexity`, limit 10 for each function (`pnpm lint`).
 
 - **API:** the highest is 10 (`apps/api/scripts/coverage-summary.mjs`, in the summary of the CI run). No exception.
-- **34 functions have an exception**, all written in the MVP: 19 in the pages and features of the web app, 6 in the mock, 8 in the sample data, 1 in the video script (`grep -rn "eslint-disable.*complexity"`). The highest are the mock's edit handler (43) and, in the product, `LineBandChart` and `Approvals` (29 each), the station form (28) and `Planner` (26).
-- **14 of the 19 in the web app have grown since the MVP**, `Planner` the most (18 to 26). An exception hides that, so the true values were measured with `npx eslint apps/web/src --no-inline-config`. To split them is in the [backlog](backlog.md).
+- **No function of the project is above 10, and no exception is left** (P8-T9). Before the Ponytail pass there were 34, the highest 43: see the [Ponytail report](ponytail-report.md).
 
 ## Duplication
 
-`pnpm dup` (jscpd): **819 of 86,871 lines, 0.94%**, in 89 places, tests included. SonarCloud counts 0.2% on the product code of `main`.
+`pnpm dup` (jscpd): **674 of 93,005 lines, 0.72%**, in 76 places, tests included. SonarCloud counts 0.2% on the product code of `main`.
 
 ## SonarCloud
 
@@ -79,7 +78,7 @@ Public measures of the project, 29 December 2026. **The gate passes on the pull 
 | What | Where | What it is |
 | --- | --- | --- |
 | 8 × S2871, `.sort()` without a compare function | Sample data (4), API (2), contracts (1), chart (1) | They sort IDs and dates, which the default order sorts correctly. In the backlog (CQ-P6-17) |
-| 2 × S9383, a promise nobody waits for | Login page, mock | In the backlog |
+| 2 × S9383, a promise nobody waits for | Login page, mock | Said in the code with `void` (P8-T9) |
 | 1 × S2068, a password in the code | `packages/sample-data/src/master.ts` | The public password of the demo, on purpose |
 
 ## Defects and their density
