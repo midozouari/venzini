@@ -132,7 +132,7 @@ Public measures of the project, 29 December 2026. **The gate passes on the pull 
 | Compatibility | Chrome, Firefox, Edge | 80 of 80 tests in each | CI, jobs E2E |
 | Interaction capability (usability) | Accessibility (Lighthouse, 4 pages) | 100 of 100 | CI, job E2E (Chrome) |
 | | Sentences under 25 words (TC-USE-02) | Checked by tests, except one refusal that can reach 33 words (ERR-PLAN-03, [backlog](backlog.md)); **the words still have to be read** | [list](usability/tc-use-02-sentences.md) |
-| | 4 of 5 people succeed (TC-USE-01) | **Not done yet** | [guide](usability/tc-use-01-guide.md) |
+| | 4 of 5 people succeed (TC-USE-01) | **Not done**: decided on 31 December 2026, a known limit; the guide and the sheets are ready | [guide](usability/tc-use-01-guide.md) |
 | Reliability | 4 hours without interruption | 0 restarts, 0 errors | [performance-report.md](performance-report.md) |
 | | Same data, same plan | 154 plans and 40 forecasts identical | `pnpm check:same` |
 | Security | 27 items | 7 fixed, 16 verified, 4 don't apply, 0 open | [security-report.md](security-report.md) |

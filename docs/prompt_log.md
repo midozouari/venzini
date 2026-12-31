@@ -5235,5 +5235,72 @@ Entry 149 – Room in nginx for a flood of 1,500 requests
   ```
 
 * What Claude Code gave back (1–2 lines): two settings in docker/web/nginx.conf: worker_connections 4096 (was 1024) and worker_rlimit_nofile 8192. The flood limit and the test did not change.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted as it is after a review
 * How I verified it (tests, manual trace, diff): the flood test alone, 10 times on the throwaway stack: 10 of 10 passed, no "worker_connections are not enough" and no "Too many open files" in the nginx log, and at most 31 MB of the 128 MB of the web container used.
+
+
+Entry 150 – Phase 8: everything measured before the Ponytail pass (P8-T9, part 1)
+
+* Prompt (exact):
+
+  ```text
+  Venzini, P8-T9 part 1: measure everything BEFORE the Ponytail pass. Direct build, no plan to approve. Follow rule 6 of CLAUDE.md.
+
+  Do NOT use the Ponytail skill in this build. Do not change any product code, test, fixture, migration, dependency or CI file. You only add one measuring script, one document, and small corrections in docs.
+
+  Read only: docs/phase-8-plan.md section 7; docs/usability/tc-use-02-sentences.md, the first 60 lines; packages/contracts/src/templates.ts, TPL-FC-31 to TPL-FC-38; and with grep, the lines about TC-USE-01 in docs/known-limits.md and docs/quality-report.md.
+
+  0. START
+  - Check that main is clean, up to date, at 13c6e10, and that its CI is green (gh run list). If not, stop and tell me.
+  - Create the branch ponytail-before from main.
+  - Create the annotated tag before-ponytail on 13c6e10 and push only that tag. It is our way back. Never move it.
+  - Run docker ps. If the web or api container of Venzini runs, or a dev server, tell me and wait: it would make the speed wrong. The database container may stay on. Never delete a volume, never reset my database, never open .env.
+
+  1. THE SCRIPT: scripts/measure-code.mjs
+  Node only, no new dependency. It reads the files known to Git (git ls-files) and prints one JSON, so that the same command can run again after Ponytail. For each part (each folder of apps/api/src, apps/web/src without the mock, the mock, packages/contracts, packages/sample-data, ml/src, API tests, web tests, e2e, perf and scripts) and in total, product code and test code apart:
+  - number of files;
+  - lines in total, and lines of code without empty lines and comments;
+  - characters, and an estimate of the tokens = characters / 4, called "estimate" everywhere.
+  Leave out: generated files, fixtures, JSON data, the model files, notebooks, ml/results, lockfiles, mockServiceWorker.js, and this script itself, so that it does not count in the comparison. Write the list of what is left out at the top of the script.
+  Also in the JSON: the direct dependencies of each package.json (product and dev apart).
+
+  2. THE MEASUREMENTS, on the code of 13c6e10
+  Write the exact command beside each number.
+  a. The script above.
+  b. Functions above complexity 10: ESLint with --no-inline-config, count only the rule "complexity". Give the number, and the list with file, function and value, highest first. For ml/src, use ruff rule C901 with a limit of 10 if ruff is already installed; if not, write "not measured".
+  c. Duplication: pnpm dup.
+  d. Size of the pages: pnpm build, then pnpm size.
+  e. Size of the Docker images: docker compose build, then the size of venzini-web, venzini-api, venzini-api-migrate and venzini-cert. Build only: do not start or restart any container.
+  f. Tests and coverage: take them from the CI run of 13c6e10 on main (CI #201), with its link: number of tests for each package, API tests, browser tests, demo, containers, Python, and the coverage of each package. Do not run the test suites on the laptop. Only if a number is really missing there, run the one command that gives it, once.
+  g. Speed of a plan: pnpm db:up if the database is off, then pnpm --filter @venzini/api perf:plans, 3 times, with nothing else running. Give the 3 results and the middle one. Write the computer, its processor, and that it is plugged in.
+  h. pnpm check:same, once: all 4 groups must be identical. If one differs, stop and tell me.
+  i. Graphify: graphify update . , then the number of files, points (nodes), links (edges), communities, and the import cycles it lists. Do not commit graphify-out.
+
+  3. THE DOCUMENT: docs/ponytail-report.md
+  Short. One table with the columns: what, command, before, after. "After" stays empty. Then the table by module, the list of the complex functions, and a line saying which commit and tag were measured. Write honestly what could not be measured. Add one line for it in docs/README.md.
+
+  4. THE SENTENCES I MUST READ
+  docs/usability/tc-use-02-sentences.md is out of date: it lists the catalogue tpl-1.7.0 and the code has tpl-1.8.0. Add TPL-FC-31 to TPL-FC-38 to the Forecast table, copied exactly from templates.ts with their number of words, and correct the version and the date. Then check that no other sentence of the catalogue, the messages or the pages is missing or different since that list was made; correct the list only. Mark the new lines "new", so I find them quickly. Change no sentence in the code.
+
+  5. THE TEST WITH 5 PEOPLE
+  I decided not to do TC-USE-01. In docs/known-limits.md and docs/quality-report.md, change "not done yet" to: not done, decided on 31 December 2026, a known limit; the guide and the sheets are ready. Never write that it passed. Keep the two files in docs/usability. Change nothing else in these documents.
+
+  6. THE LOG
+  docs/prompt_log.md, append only: in Entry 149, the "accepted" line becomes "accepted as it is after a review". Then Entry 150 with this prompt, exact.
+
+  7. THE END
+  - Run only pnpm lint, pnpm format:check and pnpm test:guard on the laptop. GitHub does the rest.
+  - gitleaks before EACH commit. No AI attribution anywhere.
+  - Push, open a pull request into main, do not merge.
+  - As soon as it is pushed, give me the report, without waiting for the checks. Then watch the checks (gh pr checks --watch) and tell me when they are all green, or show me the error and stop without fixing it.
+
+  If you are stuck for 30 minutes on one point, tell me on my phone and go on with the rest.
+
+  The report, short: the table of the numbers, what could not be measured, how many sentences were added or corrected, the tag, the link of the pull request, the state of my containers, what is not finished, and whether I can turn off the computer.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the tag before-ponytail on 13c6e10, scripts/measure-code.mjs, and docs/ponytail-report.md with the numbers before (81,508 lines of code, 34 complex functions, 0.96% duplicated, a plan in 646 ms, but between 404 and 657 ms over 6 runs). 8 sentences added to the list to read; TC-USE-01 written as not done, a known limit.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): each number comes from the command written beside it, on the code of 13c6e10, or from CI #201; check:same: 154 plans, 40 forecasts, 40 engine forecasts and 104 engine plans identical; the list of sentences compared by a script with the catalogue, the messages and the pages.
