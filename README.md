@@ -358,7 +358,7 @@ The project documents are in [docs/](docs/). [docs/README.md](docs/README.md) is
 - `Venzini 3 - SDD FV.pdf`: the Software Design Document (how it is built). Chapter 7 describes this MVP.
 - [installation-guide.md](docs/installation-guide.md), [known-limits.md](docs/known-limits.md) and [sdd-deviations.md](docs/sdd-deviations.md): how to install it, what version 1 does not do, and where it differs from the design.
 - [quality-report.md](docs/quality-report.md), [performance-report.md](docs/performance-report.md) and [security-report.md](docs/security-report.md): the measured results.
-- [usability/](docs/usability/): the sheets for the tests with people, and the sentences to read.
+- [usability/](docs/usability/): the sentences to read, and the demo flows to sign.
 - [backlog.md](docs/backlog.md): the product backlog (user stories and requirements, MVP or version 1).
 - [ai-usage-log.md](docs/ai-usage-log.md) and [prompt_log.md](docs/prompt_log.md): how AI was used, and every prompt of the build.
 
