@@ -1,6 +1,6 @@
 // Small pieces shared by the planner (UI-05) and approvals (UI-06).
 import { fillTemplate, RISK_ORDER, type PlanView, type Route, type Stop } from '@venzini/contracts';
-import { CircleSlash } from 'lucide-react';
+import { CircleHelp, CircleSlash } from 'lucide-react';
 import { useFuelName } from '@/api/hooks';
 import { RiskBadge } from '@/components/ui/risk-badge';
 import { formatDay, formatLitres } from '@/lib/format';
@@ -36,6 +36,13 @@ export function LitresLine({ stop, className }: { stop: Stop; className?: string
     </span>
   );
 }
+
+/** "? Uncertain forecast", small, in a line of details (FR-23). */
+export const UncertainMark = () => (
+  <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line-strong/70 px-2 py-0.5 font-semibold text-ink">
+    <CircleHelp aria-hidden className="size-3" /> Uncertain forecast
+  </span>
+);
 
 const DECISION = {
   pending: { label: 'Pending', className: 'border border-dashed border-line-strong/70 text-ink' },

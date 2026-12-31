@@ -27,7 +27,6 @@ import {
   ArrowRightLeft,
   ArrowUp,
   ChevronDown,
-  CircleHelp,
   GripVertical,
   Pencil,
 } from 'lucide-react';
@@ -47,7 +46,7 @@ import {
   routeTarget,
   type Highlight,
 } from './edit';
-import { DecisionChip, RouteSwatch } from './parts';
+import { DecisionChip, RouteSwatch, UncertainMark } from './parts';
 import { routeClass } from './route-color';
 import { StopKeyboardSensor } from './stop-keyboard-sensor';
 
@@ -551,11 +550,7 @@ function StopDetails({
         <span>Priority {s.priority_rank}</span>
         <span>Stockout in {lowerFirst(formatHours(s.hours_to_stockout))}</span>
         {s.wait_min > 0 ? <span>Waits {s.wait_min} min for the station to open</span> : null}
-        {s.uncertain ? (
-          <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line-strong/70 px-2 py-0.5 font-semibold text-ink">
-            <CircleHelp aria-hidden className="size-3" /> Uncertain forecast
-          </span>
-        ) : null}
+        {s.uncertain ? <UncertainMark /> : null}
         <DecisionChip status={s.decision_status} />
       </p>
       <ul className="mt-2.5 flex flex-col gap-1.5">

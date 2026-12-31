@@ -2,12 +2,11 @@
 // is decided knowingly: Approve (primary), Reject with ✕ (secondary, never red) and Adjust (opens
 // the planner on the station). Approve all and Reject all ask for confirmation. An overload
 // (RISK-01) blocks approval, and the screen says why and how to fix it.
-import type { PlanView, Route, Stop, StopDecisionResponse } from '@venzini/contracts';
+import type { PlanRisk, PlanView, Route, Stop, StopDecisionResponse } from '@venzini/contracts';
 import {
   ArrowRight,
   Check,
   ChevronDown,
-  CircleHelp,
   ClipboardList,
   Info,
   ShieldAlert,
@@ -33,13 +32,17 @@ import { Panel } from '@/components/ui/panel';
 import { RiskBadge } from '@/components/ui/risk-badge';
 import { EmptyState, LoadFailed, Skeleton } from '@/components/ui/states';
 import { findStop, overloads, routeKey } from '@/features/planner/edit';
-import { DecisionChip, LitresLine, RouteSwatch, UnservedList } from '@/features/planner/parts';
+import {
+  DecisionChip,
+  LitresLine,
+  RouteSwatch,
+  UncertainMark,
+  UnservedList,
+} from '@/features/planner/parts';
 import { HoursCountedFrom, PlanNoteList } from '@/features/planner/PlanNotes';
 import { formatDay, formatHours, formatTime, lowerFirst } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useDayStore } from '@/stores/day';
-
-const RISK_WORD = { high: 'high', medium: 'medium', low: 'low' } as const;
 
 type Lost = NonNullable<StopDecisionResponse['replan']>['no_longer_served'];
 type Result = {
@@ -48,7 +51,7 @@ type Result = {
   trips?: boolean;
   /** Approved deliveries that the plan made after a rejection no longer has. */
   lost?: Lost;
-} | null;
+};
 
 export function ApprovalsPage() {
   const day = useDayStore((s) => s.day);
@@ -86,34 +89,26 @@ export function ApprovalsPage() {
   );
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 29)
-function Approvals({ day, view }: { day: string; view: PlanView }) {
+/** The decisions being sent, their results, and the dialog that is open. */
+function useDecisions(day: string, view: PlanView) {
   const stopDecision = useStopDecision(day);
   const planDecision = usePlanDecision(day);
-  const [outcome, setResult] = useState<Result>(null);
+  const [outcome, setResult] = useState<Result | null>(null);
   // The station, not the stop: a new plan gives the stops new IDs.
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [rejectError, setRejectError] = useState<string | null>(null);
   const [all, setAll] = useState<'approve_all' | 'reject_all' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const stops = view.routes.flatMap((r) => r.stops);
-  const pending = stops.filter((s) => s.decision_status === 'pending');
-  const decided = view.plan.status === 'decided';
-  const blocking = overloads(view)[0];
-  const blockedStation = blocking
-    ? (findStop(view, blocking.affected.stops[0] ?? '')?.stop.station_id ??
-      view.routes.find((r) => r.route_id === blocking.affected.routes[0])?.stops[0]?.station_id)
-    : undefined;
-  const working = stopDecision.isPending || planDecision.isPending;
   const version = view.plan.version;
-  const rejectStop = pending.find((s) => s.station_id === rejecting);
-  // The error stays in the dialog with the note, unless there is nothing to reject any more.
-  const result: Result =
-    rejectError && !rejectStop ? { tone: 'alert', text: rejectError } : outcome;
   const closeReject = () => {
     setRejecting(null);
     setRejectError(null);
+  };
+
+  const dismiss = () => {
+    setResult(null);
+    closeReject();
   };
 
   const approve = (stop: Stop) => {
@@ -185,123 +180,57 @@ function Approvals({ day, view }: { day: string; view: PlanView }) {
     );
   };
 
+  const pending = view.routes
+    .flatMap((r) => r.stops)
+    .filter((s) => s.decision_status === 'pending');
+  const rejectStop = pending.find((s) => s.station_id === rejecting);
+  // The error stays in the dialog with the note, unless there is nothing to reject any more.
+  const result: Result | null =
+    rejectError && !rejectStop ? { tone: 'alert', text: rejectError } : outcome;
+
+  return {
+    pending,
+    /** The stop being decided. */
+    busy,
+    working: stopDecision.isPending || planDecision.isPending,
+    result,
+    dismiss,
+    approve,
+    rejectStop,
+    rejectError,
+    openReject: (stop: Stop) => setRejecting(stop.station_id),
+    closeReject,
+    reject,
+    all,
+    setAll,
+    decideAll,
+  };
+}
+
+function Approvals({ day, view }: { day: string; view: PlanView }) {
+  const decisions = useDecisions(day, view);
+  const { pending, working, result, rejectStop, all, setAll } = decisions;
+  const decided = view.plan.status === 'decided';
+  const blocking = overloads(view)[0];
+
   return (
     <div className="flex flex-col gap-[var(--vz-gap)]">
-      <Panel className="flex flex-wrap items-center gap-x-8 gap-y-4 px-6 py-5 animate-in fade-in-0 duration-200">
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-body font-semibold text-ink">
-            <Info aria-hidden className="size-4" />
-            Recommendations require manager approval
-          </p>
-          <p className="mt-1 text-caption text-muted">
-            {stops.length} recommended actions for {formatDay(day)} · {pending.length} pending ·
-            version {version}
-          </p>
-          <HoursCountedFrom day={day} />
-          <p
-            aria-label="Risk levels"
-            className="mt-2 flex items-center gap-2 text-caption text-muted"
-          >
-            Risk:
-            <RiskBadge level="high" />
-            <RiskBadge level="medium" />
-            <RiskBadge level="low" />
-          </p>
-        </div>
-        {!decided ? (
-          <div className="flex items-center gap-3">
-            <Button
-              variant="secondary"
-              disabled={pending.length === 0 || working}
-              onClick={() => setAll('reject_all')}
-            >
-              <X aria-hidden /> Reject all
-            </Button>
-            <Button
-              disabled={pending.length === 0 || working || !!blocking}
-              aria-describedby={blocking ? 'approval-blocked' : undefined}
-              onClick={() => setAll('approve_all')}
-            >
-              <Check aria-hidden /> Approve all
-            </Button>
-          </div>
-        ) : null}
-      </Panel>
+      <ReviewHeader
+        view={view}
+        pending={pending.length}
+        working={working}
+        blocked={!!blocking}
+        onDecideAll={setAll}
+      />
 
-      {blocking && !decided ? (
-        <div
-          id="approval-blocked"
-          role="alert"
-          className="flex items-start gap-3 rounded-panel border border-navy-900/30 bg-note-strong px-6 py-4 text-body text-ink shadow-float animate-in fade-in-0 slide-in-from-top-1 duration-200"
-        >
-          <ShieldAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">Approval is blocked. {blocking.reason}</p>
-            <p className="mt-0.5 text-caption text-muted">
-              Approve all and the approvals on this tanker stay off until the overload is gone. Move
-              a station back or to another tanker, lower a quantity, or reset to the optimal plan.
-            </p>
-          </div>
-          <Button asChild variant="secondary" size="sm">
-            <Link to={`/planner${blockedStation ? `?station=${blockedStation}` : ''}`}>
-              Fix in the planner <ArrowRight aria-hidden />
-            </Link>
-          </Button>
-        </div>
-      ) : null}
+      {blocking && !decided ? <OverloadNote view={view} risk={blocking} /> : null}
 
       {decided && !result ? (
         <Callout icon={Check} tone="strong" role="status">
-          Plan for {formatDay(day)} decided. The resources of the day are locked.{' '}
-          <Link to="/resources/trips" className="font-semibold underline underline-offset-2">
-            Go to trips
-          </Link>
+          Plan for {formatDay(day)} decided. The resources of the day are locked. <TripsLink />
         </Callout>
       ) : null}
-      {result ? (
-        <div
-          role={result.tone}
-          className="flex items-start gap-3 rounded-panel border border-navy-900/30 bg-note-strong px-6 py-4 text-body text-ink shadow-float animate-in fade-in-0 duration-200"
-        >
-          {result.tone === 'alert' ? (
-            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          ) : (
-            <Check aria-hidden className="mt-0.5 size-4 shrink-0" />
-          )}
-          <div className="min-w-0 flex-1">
-            {result.text}
-            {result.trips ? (
-              <>
-                {' '}
-                <Link to="/resources/trips" className="font-semibold underline underline-offset-2">
-                  Go to trips
-                </Link>
-              </>
-            ) : null}
-            {result.lost?.length ? (
-              <ul aria-label="No longer served" className="mt-2 flex flex-col gap-1.5">
-                {result.lost.map((l) => (
-                  <li key={l.station_id} className="flex items-center gap-2">
-                    <RiskBadge level={l.risk_level} />
-                    {l.station_id} was approved, but the new plan no longer serves it.
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            aria-label="Dismiss"
-            onClick={() => {
-              setResult(null);
-              closeReject();
-            }}
-            className="rounded-control p-0.5 text-muted hover:text-ink"
-          >
-            <X aria-hidden className="size-4" />
-          </button>
-        </div>
-      ) : null}
+      {result ? <ResultNote result={result} onDismiss={decisions.dismiss} /> : null}
 
       <div className="grid grid-cols-[minmax(0,1fr)_300px] items-start gap-[var(--vz-gap)]">
         <div className="flex flex-col gap-[var(--vz-gap)]">
@@ -313,10 +242,10 @@ function Approvals({ day, view }: { day: string; view: PlanView }) {
                 route={route}
                 view={view}
                 decided={decided}
-                busy={busy}
+                busy={decisions.busy}
                 working={working}
-                onApprove={approve}
-                onReject={(s) => setRejecting(s.station_id)}
+                onApprove={decisions.approve}
+                onReject={decisions.openReject}
               />
             ))}
         </div>
@@ -339,10 +268,10 @@ function Approvals({ day, view }: { day: string; view: PlanView }) {
           stop={rejectStop}
           day={day}
           routeEdits={view.plan.kind === 'edited'}
-          error={rejectError}
-          working={stopDecision.isPending}
-          onClose={closeReject}
-          onReject={(note) => reject(rejectStop, note)}
+          error={decisions.rejectError}
+          working={working}
+          onClose={decisions.closeReject}
+          onReject={(note) => decisions.reject(rejectStop, note)}
         />
       ) : null}
       {all ? (
@@ -351,11 +280,148 @@ function Approvals({ day, view }: { day: string; view: PlanView }) {
           count={pending.length}
           warnings={view.risks.length}
           day={day}
-          working={planDecision.isPending}
+          working={working}
           onClose={() => setAll(null)}
-          onConfirm={() => decideAll(all)}
+          onConfirm={() => decisions.decideAll(all)}
         />
       ) : null}
+    </div>
+  );
+}
+
+/** What is to decide, and the two buttons that decide everything at once (FR-80). */
+function ReviewHeader({
+  view,
+  pending,
+  working,
+  blocked,
+  onDecideAll,
+}: {
+  view: PlanView;
+  pending: number;
+  working: boolean;
+  blocked: boolean;
+  onDecideAll: (decision: 'approve_all' | 'reject_all') => void;
+}) {
+  const { delivery_day: day, status, version } = view.plan;
+  const actions = view.routes.reduce((sum, r) => sum + r.stops.length, 0);
+  return (
+    <Panel className="flex flex-wrap items-center gap-x-8 gap-y-4 px-6 py-5 animate-in fade-in-0 duration-200">
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-2 text-body font-semibold text-ink">
+          <Info aria-hidden className="size-4" />
+          Recommendations require manager approval
+        </p>
+        <p className="mt-1 text-caption text-muted">
+          {actions} recommended actions for {formatDay(day)} · {pending} pending · version {version}
+        </p>
+        <HoursCountedFrom day={day} />
+        <p
+          aria-label="Risk levels"
+          className="mt-2 flex items-center gap-2 text-caption text-muted"
+        >
+          Risk:
+          <RiskBadge level="high" />
+          <RiskBadge level="medium" />
+          <RiskBadge level="low" />
+        </p>
+      </div>
+      {status !== 'decided' ? (
+        <div className="flex items-center gap-3">
+          <Button
+            variant="secondary"
+            disabled={pending === 0 || working}
+            onClick={() => onDecideAll('reject_all')}
+          >
+            <X aria-hidden /> Reject all
+          </Button>
+          <Button
+            disabled={pending === 0 || working || blocked}
+            aria-describedby={blocked ? 'approval-blocked' : undefined}
+            onClick={() => onDecideAll('approve_all')}
+          >
+            <Check aria-hidden /> Approve all
+          </Button>
+        </div>
+      ) : null}
+    </Panel>
+  );
+}
+
+/** Where to fix an overload: the first stop it names, or the first one of its route. */
+function stationToFix(view: PlanView, risk: PlanRisk): string | undefined {
+  return (
+    findStop(view, risk.affected.stops[0] ?? '')?.stop.station_id ??
+    view.routes.find((r) => r.route_id === risk.affected.routes[0])?.stops[0]?.station_id
+  );
+}
+
+function OverloadNote({ view, risk }: { view: PlanView; risk: PlanRisk }) {
+  const station = stationToFix(view, risk);
+  return (
+    <div
+      id="approval-blocked"
+      role="alert"
+      className="flex items-start gap-3 rounded-panel border border-navy-900/30 bg-note-strong px-6 py-4 text-body text-ink shadow-float animate-in fade-in-0 slide-in-from-top-1 duration-200"
+    >
+      <ShieldAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">Approval is blocked. {risk.reason}</p>
+        <p className="mt-0.5 text-caption text-muted">
+          Approve all and the approvals on this tanker stay off until the overload is gone. Move a
+          station back or to another tanker, lower a quantity, or reset to the optimal plan.
+        </p>
+      </div>
+      <Button asChild variant="secondary" size="sm">
+        <Link to={`/planner${station ? `?station=${station}` : ''}`}>
+          Fix in the planner <ArrowRight aria-hidden />
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
+const TripsLink = () => (
+  <Link to="/resources/trips" className="font-semibold underline underline-offset-2">
+    Go to trips
+  </Link>
+);
+
+function ResultNote({ result, onDismiss }: { result: Result; onDismiss: () => void }) {
+  const Icon = result.tone === 'alert' ? TriangleAlert : Check;
+  return (
+    <div
+      role={result.tone}
+      className="flex items-start gap-3 rounded-panel border border-navy-900/30 bg-note-strong px-6 py-4 text-body text-ink shadow-float animate-in fade-in-0 duration-200"
+    >
+      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <div className="min-w-0 flex-1">
+        {result.text}
+        {result.trips ? (
+          <>
+            {' '}
+            <TripsLink />
+          </>
+        ) : null}
+        {result.lost?.length ? (
+          <ul aria-label="No longer served" className="mt-2 flex flex-col gap-1.5">
+            {result.lost.map((l) => (
+              <li key={l.station_id} className="flex items-center gap-2">
+                <RiskBadge level={l.risk_level} />
+                {l.station_id} was approved, but the new plan no longer serves it.
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      <button
+        type="button"
+        aria-label="Dismiss"
+        onClick={onDismiss}
+        className="rounded-control p-0.5 text-muted hover:text-ink"
+      >
+        <X aria-hidden className="size-4" />
+      </button>
     </div>
   );
 }
@@ -369,7 +435,7 @@ function replanSummary(r: StopDecisionResponse): string {
     served.length > 0
       ? `: ${served.join(', ')} ${served.length === 1 ? 'is' : 'are'} now served`
       : '';
-  return `${nd.station_id} is not dispatched (${RISK_WORD[nd.risk_level]} risk). A new optimal plan was made${servedText}. ${kept.length} ${kept.length === 1 ? 'approval' : 'approvals'} kept, ${back} returned to pending.`;
+  return `${nd.station_id} is not dispatched (${nd.risk_level} risk). A new optimal plan was made${servedText}. ${kept.length} ${kept.length === 1 ? 'approval' : 'approvals'} kept, ${back} returned to pending.`;
 }
 
 function RouteGroup({
@@ -426,7 +492,6 @@ function RouteGroup({
   );
 }
 
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (now 14)
 function ActionRow({
   stop: s,
   route,
@@ -450,7 +515,6 @@ function ActionRow({
 }) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
-  const fallback = view.fallback_forecast.find((f) => f.station_id === s.station_id);
   const isPending = s.decision_status === 'pending';
 
   return (
@@ -483,11 +547,7 @@ function ActionRow({
             <RiskBadge level={s.risk_level} className="py-0" />
             <LitresLine stop={s} className="text-ink" />
             <span>Arrives {formatTime(s.est_arrival)}</span>
-            {s.uncertain ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-line-strong/70 px-2 py-0.5 font-semibold text-ink">
-                <CircleHelp aria-hidden className="size-3" /> Uncertain forecast
-              </span>
-            ) : null}
+            {s.uncertain ? <UncertainMark /> : null}
           </p>
         </div>
         <span className="justify-self-start">
@@ -495,27 +555,14 @@ function ActionRow({
         </span>
         <div className="flex items-center justify-end gap-2">
           {isPending && !decided ? (
-            <>
-              <Button asChild variant="quiet" size="sm">
-                <Link to={`/planner?station=${s.station_id}`}>
-                  <SlidersHorizontal aria-hidden /> Adjust
-                  <span className="sr-only"> {s.station_id}</span>
-                </Link>
-              </Button>
-              <Button variant="secondary" size="sm" disabled={working} onClick={onReject}>
-                <X aria-hidden /> Reject<span className="sr-only"> {s.station_id}</span>
-              </Button>
-              <Button
-                size="sm"
-                disabled={working || blocked}
-                title={blocked ? `Blocked: ${route.tanker_id} is overloaded` : undefined}
-                onClick={onApprove}
-              >
-                <Check aria-hidden />
-                {busy ? 'Saving…' : 'Approve'}
-                <span className="sr-only"> {s.station_id}</span>
-              </Button>
-            </>
+            <ActionButtons
+              stationId={s.station_id}
+              overloaded={blocked ? route.tanker_id : null}
+              busy={busy}
+              working={working}
+              onApprove={onApprove}
+              onReject={onReject}
+            />
           ) : null}
         </div>
       </div>
@@ -524,20 +571,66 @@ function ActionRow({
           Approve is off: {route.tanker_id} is overloaded.
         </p>
       ) : null}
-      {open ? (
-        <div
-          id={detailsId}
-          className="mx-4 mb-3 rounded-control bg-cream px-4 py-3 text-caption text-ink animate-in fade-in-0 slide-in-from-top-1 duration-200"
-        >
-          <p>{s.reason}</p>
-          <p className="mt-1 text-muted">
-            Priority {s.priority_rank} · stockout in {lowerFirst(formatHours(s.hours_to_stockout))}
-            {s.wait_min > 0 ? ` · waits ${s.wait_min} min for the station to open` : ''}
-            {fallback ? ` · forecast confidence ${fallback.confidence}%` : ''}
-          </p>
-        </div>
-      ) : null}
+      {open ? <ActionDetails id={detailsId} stop={s} view={view} /> : null}
     </li>
+  );
+}
+
+/** Adjust, Reject and Approve of one action; `overloaded` names the tanker that blocks the approval. */
+function ActionButtons({
+  stationId,
+  overloaded,
+  busy,
+  working,
+  onApprove,
+  onReject,
+}: {
+  stationId: string;
+  overloaded: string | null;
+  busy: boolean;
+  working: boolean;
+  onApprove: () => void;
+  onReject: () => void;
+}) {
+  return (
+    <>
+      <Button asChild variant="quiet" size="sm">
+        <Link to={`/planner?station=${stationId}`}>
+          <SlidersHorizontal aria-hidden /> Adjust
+          <span className="sr-only"> {stationId}</span>
+        </Link>
+      </Button>
+      <Button variant="secondary" size="sm" disabled={working} onClick={onReject}>
+        <X aria-hidden /> Reject<span className="sr-only"> {stationId}</span>
+      </Button>
+      <Button
+        size="sm"
+        disabled={working || !!overloaded}
+        title={overloaded ? `Blocked: ${overloaded} is overloaded` : undefined}
+        onClick={onApprove}
+      >
+        <Check aria-hidden />
+        {busy ? 'Saving…' : 'Approve'}
+        <span className="sr-only"> {stationId}</span>
+      </Button>
+    </>
+  );
+}
+
+function ActionDetails({ id, stop: s, view }: { id: string; stop: Stop; view: PlanView }) {
+  const fallback = view.fallback_forecast.find((f) => f.station_id === s.station_id);
+  return (
+    <div
+      id={id}
+      className="mx-4 mb-3 rounded-control bg-cream px-4 py-3 text-caption text-ink animate-in fade-in-0 slide-in-from-top-1 duration-200"
+    >
+      <p>{s.reason}</p>
+      <p className="mt-1 text-muted">
+        Priority {s.priority_rank} · stockout in {lowerFirst(formatHours(s.hours_to_stockout))}
+        {s.wait_min > 0 ? ` · waits ${s.wait_min} min for the station to open` : ''}
+        {fallback ? ` · forecast confidence ${fallback.confidence}%` : ''}
+      </p>
+    </div>
   );
 }
 
@@ -567,7 +660,7 @@ function RejectDialog({
           Reject {stop.station_id} {stop.station_name}?
         </DialogTitle>
         <DialogDescription>
-          {stop.station_id} is {RISK_WORD[stop.risk_level]} risk: rejecting it leaves it unserved on{' '}
+          {stop.station_id} is {stop.risk_level} risk: rejecting it leaves it unserved on{' '}
           {formatDay(day)}. Venzini then makes a new optimal plan without it; approvals that stay
           the same are kept.
           {routeEdits ? ' The route changes of this plan (reorders and moves) are replaced.' : ''}
