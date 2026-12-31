@@ -5690,5 +5690,26 @@ Entry 156 – Release review: 20 findings fixed
   ```
 
 * What Claude Code gave back (1–2 lines): the 20 findings fixed, the 4 others in the backlog with their reason; three appendices for the report in `docs/report-drafts/` (36 error codes, 30 routes, 167 terms), with two corrections in the glossary; the three breaks measured again with the engine of the release (litres +10%: 2 of 3 gates fail; half band: 1; holidays: none, but 4 tests fail).
-* What I accepted / rejected / changed:
-* How I verified it (tests, manual trace, diff): lint, format, imports and types clean; 2,429 unit tests and 39 Python tests passed; `check:same` identical (154 plans, 40 forecasts, 40 engine forecasts, 104 engine plans); `pnpm install --frozen-lockfile`; `eval:business` gives the same TC-AI-05 numbers; the codes and the routes compared with `errors.ts` and `ENDPOINT_ACCESS`; gitleaks before each commit.
+* What I accepted / rejected / changed: "Very good." Then two messages (exact):
+
+  ```text
+  Very good. When all the checks of PR 47 are green, merge it into main with a regular merge commit. If one is red, do not merge and show me the error. Then in C:\Venzini: make sure no dev server runs, switch to main and pull. Tell me as soon as it is merged. Then watch the checks of main and tell me the result. Notify me on my phone both times.
+  ```
+
+  Result: not merged. The API check was red: one web test ("The route map > has a numbered marker…") did not find the route map after 5 seconds. Claude Code proposed to run the job again; refused, because the cause was known:
+
+  ```text
+  Do not run it again as it is: the cause is known, and it is in the test. @dnd-kit/core keeps a click listener on the document for 50 ms after a drop (core: setTimeout(this.documentListeners.removeAll, 50)) and stops every click meanwhile. The test before "The route map > has a numbered marker" ends just after a drop, so the first click of the next test, on "Generate plan", can be lost. Proof made on another machine: with 500 ms in place of 50, it fails 5 of 5; with the drag helper waiting until that listener is gone, it passes 5 of 5.
+
+  1. In apps/web/src/pages/planner/PlannerPage.test.tsx, at the end of the helper drag(), after the pointerUp: wait 100 ms inside act(), with a comment of one line that says why. The timer of the library is set first and is shorter, so it always runs first, also on a slow machine. Check that the two drag tests still check the same things. No product code, no other wait, no longer time limit.
+  2. Look for the same case in the other web tests that drop something: same correction, only if it exists.
+  3. Run this file 5 times, then lint and format for it.
+  4. Add this message and the result to the entry of this build in docs/prompt_log.md. gitleaks, one commit "test: the drag helper waits until the library lets clicks through again", no AI attribution, push to release-review.
+  5. Watch all the checks. If all are green, merge PR 47 into main with a regular merge commit. If one is red, do not merge and show me the error.
+  6. Then in C:\Venzini: switch to main and pull, tell me as soon as it is merged, then watch the checks of main and tell me the result.
+
+  Notify me on my phone when it is pushed, when it is merged, and when main is green.
+  ```
+
+  Result: the helper `drag()` waits 100 ms after the drop. The cause was confirmed in the code of the library. The two drag tests check the same things. The only other web test that drops something (`stop-keyboard-sensor.test.tsx`) uses the keyboard, which blocks no click: no change there.
+* How I verified it (tests, manual trace, diff): lint, format, imports and types clean; 2,429 unit tests and 39 Python tests passed; `check:same` identical (154 plans, 40 forecasts, 40 engine forecasts, 104 engine plans); `pnpm install --frozen-lockfile`; `eval:business` gives the same TC-AI-05 numbers; the codes and the routes compared with `errors.ts` and `ENDPOINT_ACCESS`; gitleaks before each commit. The drag helper: its file 5 times, 25 of 25 tests each time; lint, format and types clean.

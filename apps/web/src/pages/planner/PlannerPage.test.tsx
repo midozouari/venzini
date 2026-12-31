@@ -204,6 +204,8 @@ describe('Dragging a stop (FR-55, FR-56)', () => {
     fireEvent.pointerMove(document, { ...pointer, clientY: y });
     await waitFor(() => expect(onto).toHaveClass(/opacity-50|bg-navy-tint/));
     fireEvent.pointerUp(document, { ...pointer, clientY: y });
+    // After a drop, @dnd-kit/core stops every click on the page for 50 ms: the next test would lose its first one.
+    await act(() => new Promise((done) => setTimeout(done, 100)));
   }
   afterEach(() => vi.restoreAllMocks());
 
