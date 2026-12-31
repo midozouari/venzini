@@ -148,9 +148,9 @@ Every FR of the SRS, with its priority and where it stands. **Engine** means the
 
 **Closed in P8-T7 (P3 review, QA-P3-02): one unit test each** (`csrf.guard.spec.ts`, `session.guard.spec.ts`, `session.repository.spec.ts`). A few defensive branches are never taken by the tests: the absent-method and absent-IP fallbacks in `apps/api/src/core/security/csrf.guard.ts` and `apps/api/src/auth/session.guard.ts`, and the no-transaction default of `revokeAllForUser` in `apps/api/src/auth/session.repository.ts`. Add one unit case each (a request with no `ip`, a repository call without a transaction).
 
-**Open for Phase 8 (P5-T1).** Two circular imports in the API, found by a one-off `madge --circular` run (no cycle check runs in CI yet): `apps/api/src/auth/auth.service.ts` ↔ `apps/api/src/auth/session.service.ts`, and `apps/api/src/resources/resource.repository.ts` ↔ `apps/api/src/resources/resource-save.rules.ts`. Break them (for example, move the shared type or function into its own file), and add the cycle check to CI with the module-boundary rules below.
+**Closed in P8-T9 (P5-T1).** No circular import is left in the API, and `pnpm check:imports` fails on a new one.
 
-**Open for Phase 8 (P4-T1).** Module-boundary lint rules (SDD) not set up: no eslint-plugin-boundaries/madge. Add them, Phase 8.
+**Closed in P8-T9 (P4-T1).** `pnpm check:imports` fails on an import between API modules that is not in its list.
 
 **Watch (P4-T2).** auth-session.e2e-spec.ts failed once as a whole file in a full test:api run (Dec 2026), not reproduced in 5 runs; watch for it.
 
@@ -252,17 +252,17 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 
 **Open for Phase 8 (P5 review, SEC-P5-02).** API-19 has no minimum group size: if a warehouse ever served a single station with a tank of a fuel, its total would reveal that station's forecast to a dispatcher (D-17). Add a minimum group size, or a warning when a warehouse has only one station for a fuel (master data, API-P2). The seed has at least 6 stations per warehouse, so it cannot happen today (`docs/sdd-deviations.md`, P5-T8).
 
-**Open for Phase 8 (P5 review, CQ-P5-03).** Three helpers add days to a local date: `nextDay` in `apps/api/src/risk/risk.service.ts`, `addDays` in `apps/api/src/forecast/engine/stat/days.ts` and `addDays` in `apps/api/src/testing/forecast-engine-rules.ts`. Keep one, in `apps/api/src/data/dates.ts`. Not fixed in Phase 5: they give the same answer, and the change crosses the engine, the risk service and the test rules for no change in behaviour.
+**Closed in P8-T9, CQ-P5-03).:** one `addDays`, `localDate` and `firstForecastDay` in `apps/api/src/data/dates.ts`.
 
-**Open for P8-T9, Ponytail pass (P5 review, CQ-P5-05).** `gapShare` (`apps/api/src/forecast/engine/stat/confidence.ts`) is exported but used only by its test; `statistical-engine.ts` computes the same share inline. Use it there or stop exporting it. Not fixed in Phase 5: it is engine code with no change in behaviour, and it belongs with the P8-T9 engine clean-up above.
+**Closed in P8-T9, CQ-P5-05).:** the engine uses `gapShare`.
 
 **Watch (P5 review, CQ-P5-08).** `evaluate` in `apps/api/test/ai/forecast-evaluation.ts` is at complexity 10, the lint limit, with four nested loops. Split it (for example one function per held-back week) if it ever needs another condition. Not changed in Phase 5: it is test code and lint passes.
 
-**Open for Phase 8 (P4 review, CQ-P4-02).** Comments out of date: `apps/api/src/resources/resources.module.ts:15` lists P4-T1 to P4-T4 but not P4-T5 (API-P3 trips list); the JSDoc blocks at `apps/api/src/resources/resource.service.ts:40` and `:54` run past 100 columns. Add P4-T5 and re-wrap.
+**Closed in P8-T9, CQ-P4-02).:** the comments of the resources module are up to date.
 
-**Open for Phase 8 (P4 review, CQ-P4-03).** `DayQuery` (`packages/contracts/src/resources.ts:106`) checks the `:day` path value, not a query, and is identical to `PlanDayQuery` (`packages/contracts/src/plans.ts:156`). Keep one `DayParam` in `common.ts` for the path, `TripsQuery` and `PlanDayQuery` (optionally a `ZodParam` decorator).
+**Closed in P8-T9, CQ-P4-03).:** one `DayParam` in the contracts.
 
-**Open for Phase 8 (P4 review, CQ-P4-04).** The `TripRecord` test builder is copied in `apps/api/src/resources/trip.rules.spec.ts:29` and `trip.service.spec.ts:31` (a jscpd clone). Export one `tripRecord(over)` from `apps/api/src/testing/` (next to `sm-03.ts`) and use it in both.
+**Closed in P8-T9, CQ-P4-04).:** one `tripRecord` in `apps/api/src/testing/`.
 
 **Open for Phase 8 (P4 review, CQ-P4-05).** `apps/web/src/mocks/handlers/util.ts` now only re-exports `displayDay` from `@venzini/contracts`. Import it from the contracts in its importers and delete `util.ts`.
 
@@ -291,7 +291,7 @@ fc-stat-1.0.0 never uses them. Decide then whether they stay in the engine or mo
 1. `formatHours` (`apps/web/src/lib/format.ts`) rounds to the nearest hour, so a high-risk tank at 23.9 h shows "24 h". The screen must round hours down, like the API (to 0.1 h in hours_to_stockout), so a high-risk tank never shows 24 h.
 2. A station with one tank without a level or forecast (`data_available: true` and a `data_unavailable` item) shows its risk and "Tank level unknown." on that tank, but never the reason. `RiskList` and `StationDetails` only show the reason when `data_available` is false. Show the `data_unavailable` reason for any station listed there.
 
-**Open for Phase 8 (P5-T6).** SDD 5.4 dependency table: add RiskModule → ResourcesModule (ResourceService.latestVersion) and the plain read of the day's current plan status, with the module-boundary rules (docs/sdd-deviations.md, P5-T6).
+**Closed in P8-T9 (P5-T6).** The differences with the table of SDD 5.4 are in docs/sdd-deviations.md, P8-T9.
 
 **Dependency updates after Phase 4** (repo check, Dec 2026):
 
@@ -340,23 +340,23 @@ Never part of Venzini: price setting or equipment control; driver accounts or sc
 - **Closed in P8-T2, approvals no longer served (Phase 7, Build 4a):** the approvals page (`replanSummary` in `apps/web/src/pages/approvals/ApprovalsPage.tsx`) must show the new list `no_longer_served` of API-15, with the risk level. A quantity edit (API-13) has no such list in its answer: say it there too, or decide that the unserved list is enough.
 - **Closed in P8-T2, the history page (Phase 7, Build 4b):** the full entry of the API has more than the mock's (window, driver, trip, warehouse, fuel names, every trip of a whole plan). Decide what `EntryPanel` shows, and check its reading of both shapes (`compareSnapshots` in `apps/web/src/features/history/history.ts`).
 - **Later, the search of the history (Phase 7, Build 4b):** its time grows with the log (80 ms at 10,000 entries, limit 200 ms). Measure again above 20,000 entries.
-- **Phase 8, CQ-P6-04 with CQ-P5-03:** one `firstForecastDay`, with `addDays` and `localDate`, in `apps/api/src/data/dates.ts`, for `PlanService` and `RiskService`.
+- **Closed in P8-T9, CQ-P6-04 with CQ-P5-03:** one `firstForecastDay` in `apps/api/src/data/dates.ts`.
 - **Phase 8, CQ-P6-11 (rest):** move the refusals of the mock's API-11 handler into one function, so its complexity exception shrinks.
-- **Phase 8, CQ-P6-17 (rest):** a compare function for the `.sort()` calls of older files, `apps/api/src/data/engine/select-matrix.ts` included.
-- **P8-T9, CQ-P6-03:** move the moves of `local-search.ts` to `moves.ts` and name the states of `shakes`. The order of the random draws must not change; run the evaluation again.
-- **P8-T9, CQ-P6-10:** filter "requested litres above 0" once, in the `Network` constructor.
+- **Phase 8, CQ-P6-17 (rest):** a compare function for the `.sort()` calls of the web app, its mock and the browser tests. The API and the packages are done (P8-T9).
+- **Closed in P8-T9, CQ-P6-03:** the moves are in `moves.ts`, and the phases of a shake have names.
+- **Closed in P8-T9, CQ-P6-10:** filtered once, in `Network`.
 - **With the file splits, CQ-P6-12:** clearer names for `Trip`, `pair()`, `View`, `Network` and the three test kits.
 - **Later, QA-P6-06 (rest):** a test for missing unloading times (`planning-input.repository.ts`): the seed always has them, and the result is a safe 500.
 
 **Open after the Phase 7 review (Entry 131).** Findings left for later; details in `docs/reviews/phase-7/code-quality.md`.
 
 - **Phase 8, CQ-P7-02:** split the mock's API-13 handler and the `ImpactBar` component, and correct the numbers in their complexity comments.
-- **Phase 8, CQ-P7-04:** move the building of the log entries out of `decision.service.ts`.
-- **Phase 8, CQ-P7-05:** look up the fuel names in one place instead of seven.
-- **Phase 8, CQ-P7-06:** write "the shown total is the sum of the shown route costs" once for `stored-result.ts` and `plan-view.ts`; the validator keeps its own copy.
-- **Phase 8, CQ-P7-07:** one `tripKey`, `tankKey` in `stored-result.ts`, and one exported `NO_CONSTRAINTS`.
-- **Phase 8, CQ-P7-08:** one `loadsOf`, one `excessText` and one `timeOf` instead of the copies in the edit code.
+- **Closed in P8-T9, CQ-P7-04:** `apps/api/src/decision/log-entries.ts`.
+- **Closed in P8-T9, CQ-P7-05:** one `fuelNamer` in `apps/api/src/data/fuel-names.ts`.
+- **Closed in P8-T9, CQ-P7-06:** one `shownTotal`; the validator keeps its own copy.
+- **Closed in P8-T9, CQ-P7-07:** one `tripKey`, one `NO_CONSTRAINTS`, and `tankKey` in `stored-result.ts`.
+- **Closed in P8-T9, CQ-P7-08:** one `loadOf`, one `excessText` and one `timeOf`.
 - **Closed in P8-T1, CQ-P7-09:** the mock fills its edit sentences from the templates and finds an edit by its IDs, not by its text.
-- **Phase 8, CQ-P7-13:** clearer names for the fixed-litres rules of the engine, with P8-T9; run the evaluation again.
-- **Phase 8, CQ-P7-14:** split `plan-calls.ts` and `plan-edits.e2e-spec.ts`, and share the set-up of the migration tests.
+- **Closed in P8-T9, CQ-P7-13:** `wouldLoadHere` and `namedWarehouse`; the evaluation gives the same numbers.
+- **Closed in P8-T9, CQ-P7-14:** the set-up of the migration tests is shared; the long files stay whole, by decision of the user.
 - **Phase 8, found in P8-T1:** a missing value of a fixed list (`role` of API-04, `level` of API-19) answers ERR-VAL-02 "Invalid option: expected one of …" instead of ERR-VAL-01 "… is required" (SRS 14.2). Both sides do the same, and the screens always send a value. Fix in `isMissing` (`packages/contracts/src/validation.ts`).
