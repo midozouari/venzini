@@ -25,26 +25,26 @@ P8-T9 makes the code of Venzini smaller without changing what it does. This page
 | Docker image `venzini-api` | `docker compose build`, then `docker images` | 394 MB | 394 MB |
 | Docker image `venzini-api-migrate` | `docker compose build`, then `docker images` | 976 MB | 976 MB |
 | Docker image `venzini-cert` | `docker compose build`, then `docker images` | 22.8 MB | 22.8 MB |
-| Tests of `packages/contracts` | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 240 | |
-| Tests of `packages/sample-data` | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 119 | |
-| Tests of `packages/config` | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 2 | |
-| Tests of the web app | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 623 | |
-| Tests of the API: unit / with the database / together | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 1,412 / 1,729 / 3,141 | |
-| Tests of the agent guard | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 82 | |
-| Browser tests on the real API: Chrome / Firefox / Edge | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 81 / 81 / 81 | |
-| Accessibility test (Lighthouse), Chrome | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 1 | |
-| Browser tests of the demo, Chrome | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 88 | |
-| Tests of the containers | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 22 | |
-| Python tests | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 37 passed, 1 skipped | |
-| Coverage of `packages/contracts`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 92.64 / 86.13 / 93.29 | |
-| Coverage of `packages/sample-data`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 97.28 / 85.63 / 97.88 | |
-| Coverage of `apps/web`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 89.18 / 85.28 / 90.72 | |
-| Coverage of `apps/api`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 98.39 / 95.88 / 98.62 | |
-| A plan of the sample day through the API (SC-01), median | `pnpm --filter @venzini/api perf:plans`, 3 times | 646, 657, 513 ms: **646 ms** | |
-| The same, 95th percentile | `pnpm --filter @venzini/api perf:plans`, 3 times | 903, 802, 603 ms: **802 ms** | |
-| A plan of 100 stations, median | `pnpm --filter @venzini/api perf:plans`, 3 times | 849, 810, 715 ms: **810 ms** | |
-| The same, 95th percentile | `pnpm --filter @venzini/api perf:plans`, 3 times | 1,037, 1,038, 839 ms: **1,037 ms** | |
-| Reading a plan through the API, median | `pnpm --filter @venzini/api perf:plans`, 3 times | 42, 36, 25 ms: **36 ms** | |
+| Tests of `packages/contracts` | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 240 | 240 |
+| Tests of `packages/sample-data` | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 119 | 119 |
+| Tests of `packages/config` | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 2 | 2 |
+| Tests of the web app | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 623 | 623 |
+| Tests of the API: unit / with the database / together | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 1,412 / 1,729 / 3,141 | 1,413 / 1,729 / 3,142 |
+| Tests of the agent guard | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 82 | 82 |
+| Browser tests on the real API: Chrome / Firefox / Edge | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 81 / 81 / 81 | 81 / 81 / 81 |
+| Accessibility test (Lighthouse), Chrome | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 1 | 1 |
+| Browser tests of the demo, Chrome | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 88 | 88 |
+| Tests of the containers | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 22 | 22 |
+| Python tests | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093) | 37 passed, 1 skipped | 37 passed, 1 skipped |
+| Coverage of `packages/contracts`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 92.64 / 86.13 / 93.29 | 91.74 / 85.81 / 92.79 |
+| Coverage of `packages/sample-data`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 97.28 / 85.63 / 97.88 | 97.48 / 86.5 / 98.09 |
+| Coverage of `apps/web`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 89.18 / 85.28 / 90.72 | 89.74 / 85.3 / 91.37 |
+| Coverage of `apps/api`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 98.39 / 95.88 / 98.62 | 98.43 / 96.26 / 98.66 |
+| A plan of the sample day through the API (SC-01), median | `pnpm --filter @venzini/api perf:plans`, 3 times | 646, 657, 513 ms: **646 ms** | not measured |
+| The same, 95th percentile | `pnpm --filter @venzini/api perf:plans`, 3 times | 903, 802, 603 ms: **802 ms** | not measured |
+| A plan of 100 stations, median | `pnpm --filter @venzini/api perf:plans`, 3 times | 849, 810, 715 ms: **810 ms** | not measured |
+| The same, 95th percentile | `pnpm --filter @venzini/api perf:plans`, 3 times | 1,037, 1,038, 839 ms: **1,037 ms** | not measured |
+| Reading a plan through the API, median | `pnpm --filter @venzini/api perf:plans`, 3 times | 42, 36, 25 ms: **36 ms** | not measured |
 | Same plans and forecasts as the fingerprints | `pnpm check:same` | all 4 groups identical: 154 plans, 40 forecasts, 40 engine forecasts, 104 engine plans | the same 4 groups, identical |
 | Graphify: files / nodes / links / communities | `graphify update .` | 891 / 7,813 / 21,469 / 293 | 904 / 8,052 / 22,265 / 288 |
 | Graphify: import cycles | the same, in `GRAPH_REPORT.md` | 1, in the tests: `plan-calls.ts` and `route-cases.ts` of `apps/api/test/support` | none |
@@ -55,9 +55,14 @@ What went up, and why:
 - **Scripts (+99 lines):** the new check of the imports (77 lines), and the video script in named steps.
 - **Largest page (+0.9 kB, 6.9 kB under the limit):** the names and the properties of the new small parts of the planner.
 
+And one number went down: **the coverage of `packages/contracts`** (92.64% to 91.74% of the statements). 4 more statements stand there, such as the shared text order, and the tests that run them are those of the other modules.
+
+The tests and the coverage after come from [CI #211](https://github.com/midozouari/venzini/actions/runs/52914426674), all green.
+
 - **Tokens are an estimate:** characters / 4. "Lines of code" leaves out the empty lines and the comments.
 - **The speed** was measured on a Dell Vostro 15 3530, Intel Core i7-1355U (10 cores), 16 GB, Windows 11, "Balanced" power mode, plugged in. The three results of each line are the three runs, in order; the one in bold is the middle one. Nothing of the project ran beside it.
 - **The speed varies a lot on this laptop.** OneDrive used about one core in the background all the time. A first series of 3 runs, set aside because small file checks ran beside it, was faster: 529, 517 and 404 ms for the plan of the sample day, 762, 797 and 533 ms for 100 stations. So over the 6 runs the same code took 404 to 657 ms, and 533 to 849 ms. A difference inside these limits proves nothing. For a fair comparison, measure the tag `before-ponytail` again on the same day as the new code, with OneDrive paused.
+- **The speed after the pass is not measured yet.** On the day of the web part OneDrive stayed open, and it changes the result more than the code can. So the "Before" speeds above are still those of the first day, and nothing is said about a gain or a loss. To finish: close OneDrive, then run `pnpm --filter @venzini/api perf:plans` on the tag and on the new code in turn, three times each.
 
 ## The code by module
 
