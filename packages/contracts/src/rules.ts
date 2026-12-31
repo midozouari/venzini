@@ -83,7 +83,8 @@ export function increaseSeverity(pct: number): Severity {
   return 'high';
 }
 
-const RISK_ORDER: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 };
+/** The sort order of the risk levels: the most urgent first. */
+export const RISK_ORDER: Record<RiskLevel, number> = { high: 0, medium: 1, low: 2 };
 
 /** The higher of two risk levels (FR-47: a station takes its highest fuel risk). */
 export function highestRisk(levels: RiskLevel[]): RiskLevel {

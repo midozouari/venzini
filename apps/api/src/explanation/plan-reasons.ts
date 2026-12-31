@@ -10,7 +10,7 @@ import {
 } from '@venzini/contracts';
 
 /** Why a fuel is off the plan: the shape of the routing engine's reason. */
-export type UnservedCause =
+type UnservedCause =
   | { code: 'no_distance' }
   | { code: 'no_stock'; warehouseId: string | null }
   | { code: 'set_to_zero' }
@@ -109,16 +109,17 @@ export function warehouseFallbackReason(
   });
 }
 
+/** "a", "a and b", "a, b and c". */
+const listOf = (names: readonly string[], word: 'and' | 'or') =>
+  names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} ${word} ${names.at(-1)!}`;
+
 /** ERR-DATA-03 naming everything that is missing for the cost; null when nothing is (SDD 5.9.5). */
 export function costNote(missing: PlanNotes['cost_missing']): string | null {
   if (missing.length === 0) return null;
   const names = missing.map((m) =>
     m.what === 'fuel_price' ? 'fuel price' : `consumption of tanker ${m.tanker_id}`,
   );
-  const last = names.at(-1)!;
-  return formatMessage('ERR-DATA-03', {
-    missing: names.length === 1 ? last : `${names.slice(0, -1).join(', ')} and ${last}`,
-  });
+  return formatMessage('ERR-DATA-03', { missing: listOf(names, 'and') });
 }
 
 /** Data without which nothing can be planned: a database that was never filled (docs/known-limits.md). */
@@ -127,12 +128,11 @@ export type MissingData =
 
 /** The {missing} of ERR-PLAN-01 for such a database, all named: "no stations, warehouses or tankers". */
 export function missingDataText(missing: readonly MissingData[]): string {
-  const last = missing.at(-1)!;
-  return `no ${missing.length === 1 ? last : `${missing.slice(0, -1).join(', ')} or ${last}`}`;
+  return `no ${listOf(missing, 'or')}`;
 }
 
 /** What a plan misses (FR-39): the shape of the routing engine's preflight codes. */
-export type MissingForPlan = 'tankers' | 'drivers' | 'pairs' | 'stock' | 'pair_and_stock';
+type MissingForPlan = 'tankers' | 'drivers' | 'pairs' | 'stock' | 'pair_and_stock';
 
 /**
  * The {missing} of ERR-PLAN-01, every missing resource named. A missing stock names the fuel when only one

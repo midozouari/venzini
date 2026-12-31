@@ -10,6 +10,7 @@ import {
   highestRisk,
   increaseSeverity,
   latenessSeverity,
+  RISK_ORDER,
   riskLevelFromHours,
   round1,
   roundHalfEven,
@@ -172,13 +173,12 @@ export function stationRisk(
 
 /** Equation (16): rank stations that need fuel by (risk, carried over, hours, −quantity, distance, id). */
 export function priorityRanks(ctx: PlanContext): Map<string, number> {
-  const order = { high: 0, medium: 1, low: 2 } as const;
   const candidates = STATIONS.filter((s) => neededFuels(ctx, s.id).length > 0).map((s) => {
     const r = stationRisk(ctx, s.id);
     return {
       id: s.id,
       key: [
-        order[r.level],
+        RISK_ORDER[r.level],
         1,
         r.hours ?? Infinity,
         -sum(neededFuels(ctx, s.id).map((n) => n.litres)),

@@ -109,7 +109,6 @@ interface LimitFacts {
   maxL: number | null;
   binding: 'tanker' | 'tank' | 'warehouse' | 'unknown';
   tanker: { tankerId: string; capacityL: number; assignedOtherL: number; freeL: number };
-  tank: { freeL: number } | null;
   warehouse: { warehouseId: string; freeL: number };
 }
 

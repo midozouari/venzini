@@ -3,7 +3,7 @@ import type { Station } from '../data/data.types';
 import type { StationRiskInput } from './engine/risk-scorer';
 
 /** The level and the 7 forecast values of a tank; null = unknown (ERR-DATA-01). */
-export interface TankFacts {
+interface TankFacts {
   levelL: number | null;
   forecastL: readonly number[] | null;
 }
