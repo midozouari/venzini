@@ -1,10 +1,19 @@
 // API-06 to API-08 and API-P3: daily resources and trips (SDD 5.6.3).
 import { z } from 'zod';
-import { DriverRef, IsoDateTime, LocalDate, noNul, PageQuery, paginated, UserRef } from './common';
+import {
+  DayParam,
+  DriverRef,
+  IsoDateTime,
+  LocalDate,
+  noNul,
+  PageQuery,
+  paginated,
+  UserRef,
+} from './common';
 
-export const OpenTrip = z.object({ route_id: z.string(), delivery_day: LocalDate });
+const OpenTrip = z.object({ route_id: z.string(), delivery_day: LocalDate });
 
-export const ResourceTanker = z.object({
+const ResourceTanker = z.object({
   tanker_id: z.string(),
   capacity_l: z.number().int().positive(),
   compartments: z.array(z.number().int().positive()),
@@ -14,14 +23,14 @@ export const ResourceTanker = z.object({
   open_trip: OpenTrip.nullable(),
 });
 
-export const ResourceDriver = z.object({
+const ResourceDriver = z.object({
   driver_id: z.string(),
   full_name: z.string(),
   home_warehouse_id: z.string(),
   available: z.boolean(),
 });
 
-export const StockRow = z.object({
+const StockRow = z.object({
   warehouse_id: z.string(),
   fuel_type_id: z.string(),
   stock_l: z.number().int().min(0),
@@ -106,17 +115,15 @@ export type Trip = z.infer<typeof Trip>;
 export const TripList = paginated(Trip);
 export type TripList = z.infer<typeof TripList>;
 
-export const DayQuery = z.object({ day: LocalDate });
-
 /** API-P3 query: the delivery day and the page (SDD 5.6.1: page 1, page_size 50 by default, max 200). */
-export const TripsQuery = DayQuery.extend(PageQuery.shape);
+export const TripsQuery = DayParam.extend(PageQuery.shape);
 export type TripsQuery = z.infer<typeof TripsQuery>;
 
 /** Longest cancel reason (SDD API-08, TBL-19 cancel_reason varchar(200)). */
-export const CANCEL_REASON_MAX = 200;
+const CANCEL_REASON_MAX = 200;
 
 /** API-08 times: one or both; `cancel` is left out (it only picks this form, see UpdateTripRequest). */
-export const RecordTripTimesRequest = z
+const RecordTripTimesRequest = z
   .strictObject({
     cancel: z.undefined().optional(),
     actual_departure: IsoDateTime.optional(),
@@ -127,7 +134,7 @@ export const RecordTripTimesRequest = z
   });
 
 /** API-08 cancel, only while the trip is planned (SM-03); the reason is stored trimmed. */
-export const CancelTripRequest = z.strictObject({
+const CancelTripRequest = z.strictObject({
   cancel: z.literal(true),
   reason: noNul(
     z

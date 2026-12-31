@@ -2,11 +2,11 @@
 import type { RiskLevel, Severity } from './common';
 
 /** BR-26 (FR-24): high when time to stockout is under 24 h. */
-export const RISK_HIGH_BELOW_HOURS = 24;
+const RISK_HIGH_BELOW_HOURS = 24;
 /** BR-26 (FR-24): medium from 24 h to 72 h inclusive; low above. */
-export const RISK_MEDIUM_MAX_HOURS = 72;
+const RISK_MEDIUM_MAX_HOURS = 72;
 /** BR-27 (FR-23): a forecast is uncertain when its confidence is below 70%. */
-export const UNCERTAIN_BELOW_PCT = 70;
+const UNCERTAIN_BELOW_PCT = 70;
 /** FR-18: forecasts cover 7 days; day 1 is the day after the reference date. */
 export const FORECAST_DAYS = 7;
 /** FR-83, FR-19: sales days are counted over the last 28 days up to the reference date. */
@@ -16,11 +16,11 @@ export const MIN_SALES_DAYS = 14;
 /** FR-83: the confidence of a similar-stations forecast is capped at 60%. */
 export const SIMILAR_STATIONS_CONFIDENCE_CAP_PCT = 60;
 /** D-18, FR-63: lateness severity bands (minutes). */
-export const LATENESS_LOW_MAX_MIN = 60;
-export const LATENESS_MEDIUM_MAX_MIN = 180;
+const LATENESS_LOW_MAX_MIN = 60;
+const LATENESS_MEDIUM_MAX_MIN = 180;
 /** D-18, FR-63: distance, time and cost increase bands (%). */
-export const INCREASE_LOW_BELOW_PCT = 10;
-export const INCREASE_MEDIUM_MAX_PCT = 25;
+const INCREASE_LOW_BELOW_PCT = 10;
+const INCREASE_MEDIUM_MAX_PCT = 25;
 /** NFR-22: session idle limit and the warning shown before it (SRS 14.3). */
 export const SESSION_IDLE_MIN = 30;
 export const SESSION_WARNING_MIN = 2;

@@ -48,13 +48,12 @@ export type LocalEvent = z.infer<typeof LocalEvent>;
 export const EventValue = LocalEvent.omit({ date: true });
 
 /** Road distance and driving time from one point to another (TBL-25). */
-export const DistancePair = z.object({
+const DistancePair = z.object({
   from: z.string(),
   to: z.string(),
   km: z.number().positive(),
   minutes: z.number().int().positive(),
 });
-export type DistancePair = z.infer<typeof DistancePair>;
 
 /**
  * km and minutes for every ordered pair of the requested points (SDD 5.6.6). A point without a full set

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { IsoDateTime, LocalDate, RiskLevel } from './common';
 import { PlanStatus } from './plans';
 
-export const NetworkTank = z.object({
+const NetworkTank = z.object({
   fuel_type_id: z.string(),
   current_level_l: z.number().int().nullable(),
   capacity_l: z.number().int(),
@@ -13,7 +13,7 @@ export const NetworkTank = z.object({
   hours_to_stockout: z.number().nullable(),
 });
 
-export const NetworkStation = z.object({
+const NetworkStation = z.object({
   station_id: z.string(),
   name: z.string(),
   latitude: z.number(),

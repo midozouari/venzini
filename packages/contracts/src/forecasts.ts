@@ -58,7 +58,7 @@ export const ForecastQuery = z.object({
   ref_date: LocalDate.optional(),
 });
 
-export const TotalsLevel = z.enum(['network', 'warehouse']);
+const TotalsLevel = z.enum(['network', 'warehouse']);
 
 export const TotalsQuery = z.object({
   level: TotalsLevel,
@@ -66,7 +66,7 @@ export const TotalsQuery = z.object({
   warehouse: QueryId.optional(),
 });
 
-export const TotalsDay = z.object({
+const TotalsDay = z.object({
   date: LocalDate,
   total_l: z.number().int(),
   band_low: z.number().int(),

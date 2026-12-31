@@ -18,7 +18,7 @@ import {
 export const PlanLabel = z.enum(['as recommended', 'modified', 'not dispatched']);
 export type PlanLabel = z.infer<typeof PlanLabel>;
 
-export const DecisionTypeFilter = z.enum(['approved', 'rejected', 'modified', 'not_dispatched']);
+const DecisionTypeFilter = z.enum(['approved', 'rejected', 'modified', 'not_dispatched']);
 
 export const DecisionQuery = PageQuery.extend({
   from: LocalDate.optional(),

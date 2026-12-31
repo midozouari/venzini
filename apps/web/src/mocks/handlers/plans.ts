@@ -2,6 +2,7 @@
 // it returns the fixture plan, the scripted outcomes of SDD 7.2, or a simple generic answer
 // (stops renumbered, values unchanged).
 import {
+  DayParam,
   EditRequest,
   fillTemplate,
   FORECAST_DAYS,
@@ -9,7 +10,6 @@ import {
   formatNumber,
   GeneratePlanRequest,
   LimitsQuery,
-  PlanDayQuery,
   PlanDecisionRequest,
   StopDecisionRequest,
   type DecisionEntry,
@@ -393,7 +393,7 @@ export const planHandlers = [
   http.get(
     api('/plans'),
     endpoint('API-P2', ({ request }) => {
-      const q = readQuery(request, PlanDayQuery);
+      const q = readQuery(request, DayParam);
       if ('error' in q) return q.error;
       const dp = store.state.plans.get(q.data.day);
       return dp ? json(present(dp.current.view, q.data.day)) : fail('ERR-API-01'); // UI offers "Generate plan"

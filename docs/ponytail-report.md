@@ -149,3 +149,11 @@ The packages of Venzini itself (`@venzini/…`) are counted too.
 - **The 4 shell scripts of Docker** and the settings files are not in the lines of code. The script names the shell scripts in `codeOutsideTheParts`.
 - **Graphify** does not read the 12 SQL files, because a part of it is not installed. Its files also include documents, which change for other reasons than the code.
 - **The duplication** counts product and test code together. `scripts/measure-code.mjs` was added after these measures: it leaves itself out, but `pnpm dup` and Graphify will count it after.
+
+## The pass, module by module
+
+Lines of all the files of the module, counted by `node scripts/measure-code.mjs`, before and after its commit. After each module: types, lint, its tests, and `pnpm check:same` with the 4 groups identical.
+
+| Module | Lines before | Lines after | What went away |
+| --- | ---: | ---: | --- |
+| `packages/contracts` | 2,208 | 2,213 | `DayQuery` and `PlanDayQuery` are one `DayParam` (CQ-P4-03); 4 types nobody used; 27 schemas and constants used in one file only are no longer exported |

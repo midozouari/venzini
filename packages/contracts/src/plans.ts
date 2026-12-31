@@ -2,14 +2,13 @@
 import { z } from 'zod';
 import { DriverRef, Id, IsoDateTime, LocalDate, noNul, RiskLevel, Severity, Usd } from './common';
 
-export const PlanKind = z.enum(['optimal', 'edited']);
+const PlanKind = z.enum(['optimal', 'edited']);
 export const PlanStatus = z.enum(['draft', 'edited', 'partly_decided', 'decided']);
 export type PlanStatus = z.infer<typeof PlanStatus>;
-export const DecisionStatus = z.enum(['pending', 'approved', 'rejected']);
-export type DecisionStatus = z.infer<typeof DecisionStatus>;
+const DecisionStatus = z.enum(['pending', 'approved', 'rejected']);
 
 /** Route line color tokens (FR-53, SDD 5.12.4). */
-export const RouteColor = z.enum([
+const RouteColor = z.enum([
   'route-1',
   'route-2',
   'route-3',
@@ -20,14 +19,14 @@ export const RouteColor = z.enum([
   'route-8',
 ]);
 
-export const PlanTotals = z.object({
+const PlanTotals = z.object({
   km: z.number(),
   minutes: z.number().int(),
   litres: z.number().int(),
   cost_usd: Usd.nullable(),
 });
 
-export const StopQuantity = z.object({
+const StopQuantity = z.object({
   fuel_type_id: z.string(),
   recommended_l: z.number().int().min(0),
   final_l: z.number().int().min(0),
@@ -85,7 +84,7 @@ export const Route = z.object({
 });
 export type Route = z.infer<typeof Route>;
 
-export const Unserved = z.object({
+const Unserved = z.object({
   station_id: z.string(),
   fuel_type_id: z.string(),
   risk_level: RiskLevel,
@@ -93,7 +92,7 @@ export const Unserved = z.object({
   reason: z.string(),
 });
 
-export const RiskType = z.enum([
+const RiskType = z.enum([
   'RISK-01',
   'RISK-02',
   'RISK-03',
@@ -102,7 +101,6 @@ export const RiskType = z.enum([
   'RISK-06',
   'RISK-07',
 ]);
-export type RiskType = z.infer<typeof RiskType>;
 
 export const PlanRisk = z.object({
   risk_id: z.string(),
@@ -120,7 +118,7 @@ export const PlanRisk = z.object({
 export type PlanRisk = z.infer<typeof PlanRisk>;
 
 /** The edited plan against its optimal plan (FR-43). The cost fields are null without a cost (ERR-DATA-03). */
-export const Comparison = z.object({
+const Comparison = z.object({
   cost_optimal: Usd.nullable(),
   cost_new: Usd.nullable(),
   cost_diff: Usd.nullable(),
@@ -254,7 +252,6 @@ export const PlanView = z.object({
 export type PlanView = z.infer<typeof PlanView>;
 
 export const GeneratePlanRequest = z.strictObject({ delivery_day: LocalDate });
-export const PlanDayQuery = z.object({ day: LocalDate });
 
 const ExpectedVersion = z.number().int().min(1);
 const Position = z.number().int().min(1);
