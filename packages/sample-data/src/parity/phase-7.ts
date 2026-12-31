@@ -10,6 +10,17 @@
 // always be edited; 409 ERR-PLAN-04, because the mock knows the overloads of its scripted moves only (both sides
 // have their own test); 429 and 500.
 import type { PlanView } from '@venzini/contracts';
+import {
+  decided,
+  forbidden,
+  invalid,
+  missing,
+  noCsrf,
+  notFound,
+  ok,
+  unauthenticated,
+  type Outcome,
+} from './outcomes';
 import type { ParityCaller, ParityCase } from './phase-4';
 
 /** The statuses both sides can return. API-07 and API-11 are here only to make the plan and once it is decided. */
@@ -24,20 +35,7 @@ export const PHASE_7_STATUSES = {
   'API-18': [200, 401, 404],
 } as const;
 
-const ok = { status: 200 };
-const unauthenticated = { status: 401, code: 'ERR-AUTH-05' };
-const forbidden = { status: 403, code: 'ERR-AUTH-04' };
-const notFound = { status: 404, code: 'ERR-API-01' };
 const changed = { status: 409, code: 'ERR-API-03' };
-const decided = { status: 409, code: 'ERR-VAL-04' };
-const noCsrf = { status: 403, code: 'ERR-AUTH-06' };
-const invalid = (field: string, message?: string) => ({
-  status: 400,
-  code: 'ERR-VAL-02',
-  field,
-  ...(message ? { message } : {}),
-});
-const missing = (field: string) => ({ status: 400, code: 'ERR-VAL-01', field });
 
 type Route = PlanView['routes'][number];
 
@@ -59,7 +57,7 @@ const edit = (
   name: string,
   as: ParityCaller,
   bodyOf: (view: PlanView) => EditBody,
-  expect: ParityCase['expect'],
+  expect: Outcome,
   extra: Partial<ParityCase> & { planId?: (view: PlanView) => string } = {},
 ): ParityCase => {
   const { planId = (view) => view.plan.plan_id, ...rest } = extra;
@@ -119,7 +117,7 @@ const limits = (
   name: string,
   as: ParityCaller,
   query: (view: PlanView) => string,
-  expect: ParityCase['expect'],
+  expect: Outcome,
   planId: (view: PlanView) => string = (view) => view.plan.plan_id,
 ): ParityCase => ({
   name,
@@ -151,7 +149,7 @@ const decide = (
   name: string,
   as: ParityCaller,
   decision: 'approve' | 'reject' | 'approve_all' | 'reject_all',
-  expect: ParityCase['expect'],
+  expect: Outcome,
   {
     over = {},
     planId = (view) => view.plan.plan_id,
@@ -194,7 +192,7 @@ const refusedDecisions = (decision: 'approve' | 'approve_all'): ParityCase[] => 
 const history = (
   name: string,
   query: string,
-  expect: ParityCase['expect'] = ok,
+  expect: Outcome = ok,
   as: ParityCaller = 'manager',
 ): ParityCase => ({
   name,
@@ -210,11 +208,11 @@ const SAMPLE_ENTRY = '1b4e0361-207a-4e42-b04a-5c3954f967f1';
 const entry = (
   name: string,
   id: string,
-  expect: ParityCase['expect'] = ok,
+  expect: Outcome = ok,
   as: ParityCaller = 'manager',
 ): ParityCase => ({ ...history(name, `/${id}`, expect, as), endpoint: 'API-18' });
 
-const generate = (name: string, expect: ParityCase['expect']): ParityCase => ({
+const generate = (name: string, expect: Outcome): ParityCase => ({
   name,
   endpoint: 'API-11',
   as: 'manager',

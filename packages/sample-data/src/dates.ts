@@ -1,7 +1,7 @@
 // Date helpers. Delivery days are local dates in Africa/Tunis (SDD 6.5). Tunisia has used
 // UTC+01:00 all year since 2009 (no daylight saving), which the generator relies on.
 
-export const TUNIS_UTC_OFFSET_MIN = 60;
+const TUNIS_UTC_OFFSET_MIN = 60;
 
 const DAY_MS = 86_400_000;
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -47,11 +47,6 @@ export function monthOf(day: string): number {
 
 export function monthName(month: number): string {
   return MONTHS[month - 1] ?? '';
-}
-
-/** "2026-11-05" → "05 Nov 2026" (NFR-31). */
-export function displayDate(day: string): string {
-  return `${day.slice(8, 10)} ${monthName(monthOf(day)).slice(0, 3)} ${day.slice(0, 4)}`;
 }
 
 /** Minutes after local midnight of a delivery day → ISO instant in UTC. */

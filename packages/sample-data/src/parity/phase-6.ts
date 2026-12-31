@@ -4,6 +4,17 @@
 //
 // Not in the table, because one side cannot reach them with requests alone: 429 (the mock has no rate limit) and
 // 500. The 409 answers of a partly decided and of a decided day need a decision first: they are in phase-7.ts.
+import {
+  decided,
+  forbidden,
+  invalid,
+  missing,
+  noCsrf,
+  notFound,
+  ok,
+  unauthenticated,
+  type Outcome,
+} from './outcomes';
 import type { ParityCaller, ParityCase } from './phase-4';
 
 /**
@@ -23,21 +34,16 @@ const LAST_DAY = '2026-11-09';
 /** An allowed day without resources in the fixtures and the seed. */
 const EMPTY_DAY = '2026-11-04';
 
-const ok = { status: 200 };
-const unauthenticated = { status: 401, code: 'ERR-AUTH-05' };
-const forbidden = { status: 403, code: 'ERR-AUTH-04' };
-const notFound = { status: 404, code: 'ERR-API-01' };
-const invalid = { status: 400, code: 'ERR-VAL-02', field: 'delivery_day' };
-const outside = {
-  ...invalid,
-  message: 'Delivery day: must be between 03 Nov 2026 and 09 Nov 2026',
-};
+const outside = invalid(
+  'delivery_day',
+  'Delivery day: must be between 03 Nov 2026 and 09 Nov 2026',
+);
 
 const generate = (
   name: string,
   as: ParityCaller,
   body: unknown,
-  expect: ParityCase['expect'],
+  expect: Outcome,
   extra: Partial<ParityCase> = {},
 ): ParityCase => ({
   name,
@@ -55,11 +61,11 @@ const read = (
   name: string,
   as: ParityCaller,
   path: string,
-  expect: ParityCase['expect'],
+  expect: Outcome,
 ): ParityCase => ({ name, endpoint, as, method: 'GET', path, expect });
 
 /** The plan generated above: the two sides number it differently. */
-const thePlan = (name: string, as: ParityCaller, expect: ParityCase['expect']): ParityCase => ({
+const thePlan = (name: string, as: ParityCaller, expect: Outcome): ParityCase => ({
   ...read('API-12', name, as, '', expect),
   fromPlan: (view) => ({ path: `/plans/${view.plan.plan_id}` }),
 });
@@ -70,15 +76,14 @@ export const PHASE_6_CASES: readonly ParityCase[] = [
   generate('no session', 'none', first, unauthenticated),
   generate('dispatcher', 'dispatcher', first, forbidden),
   generate('admin', 'admin', first, forbidden),
+  generate('no CSRF header', 'manager', first, noCsrf, { csrf: false }),
+  generate('no day', 'manager', {}, missing('delivery_day')),
   generate(
-    'no CSRF header',
+    '31 Nov is not a date',
     'manager',
-    first,
-    { status: 403, code: 'ERR-AUTH-06' },
-    { csrf: false },
+    { delivery_day: '2026-11-31' },
+    invalid('delivery_day'),
   ),
-  generate('no day', 'manager', {}, { status: 400, code: 'ERR-VAL-01', field: 'delivery_day' }),
-  generate('31 Nov is not a date', 'manager', { delivery_day: '2026-11-31' }, invalid),
   generate('the day before the first', 'manager', { delivery_day: '2026-11-02' }, outside),
   generate('the day after the last', 'manager', { delivery_day: '2026-11-10' }, outside),
   generate('a decided past day', 'manager', { delivery_day: '2026-11-01' }, outside),
@@ -123,12 +128,8 @@ export const PHASE_6_CASES: readonly ParityCase[] = [
   read('API-P2', 'admin', 'admin', `/plans?day=${FIRST_DAY}`, forbidden),
   read('API-P2', 'the generated plan', 'manager', `/plans?day=${FIRST_DAY}`, ok),
   read('API-P2', 'a day without a plan', 'manager', `/plans?day=${LAST_DAY}`, notFound),
-  read('API-P2', 'no day', 'manager', '/plans', { status: 400, code: 'ERR-VAL-01', field: 'day' }),
-  read('API-P2', '30 Feb is not a date', 'manager', '/plans?day=2026-02-30', {
-    status: 400,
-    code: 'ERR-VAL-02',
-    field: 'day',
-  }),
+  read('API-P2', 'no day', 'manager', '/plans', missing('day')),
+  read('API-P2', '30 Feb is not a date', 'manager', '/plans?day=2026-02-30', invalid('day')),
 
   thePlan('no session', 'none', unauthenticated),
   thePlan('dispatcher', 'dispatcher', forbidden),
@@ -145,6 +146,6 @@ export const PHASE_6_CASES: readonly ParityCase[] = [
       path: `/trips/${view.routes[0]!.route_id}`,
       body: { actual_departure: '2026-11-01T05:00:00Z' },
     }),
-    expect: { status: 409, code: 'ERR-VAL-04' },
+    expect: decided,
   },
 ];

@@ -1,6 +1,6 @@
 // Scenario sets SC-01 to SC-08 (SRS 16.1, SDD 5.11.3 and 8.2) as overlays on the base data set (P2-T6).
 // Applied only when seeding an empty database. No scenario has a plan for the demo day: the manager makes it.
-import { fillTemplate, isUncertain } from '@venzini/contracts';
+import { fillTemplate, isUncertain, round2 } from '@venzini/contracts';
 import { REFERENCE_DATE } from '../master';
 import { addDays, dayRange } from '../dates';
 import type { Dataset } from './types';
@@ -166,7 +166,7 @@ function sc04(d: Dataset): Dataset {
       far.has(e.from_point_id) || far.has(e.to_point_id)
         ? {
             ...e,
-            km: Math.round(e.km * SC04_DETOUR * 100) / 100,
+            km: round2(e.km * SC04_DETOUR),
             minutes: Math.round(e.minutes * SC04_DETOUR),
           }
         : e,

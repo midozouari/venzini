@@ -1,18 +1,15 @@
 // The simulated road network of the sample data (SDD 5.9.9): seeded roads between the points. The
 // distance matrix itself (ALG-09, Floyd-Warshall, Equation 39 driving times and the rounding rule) is the
 // one implementation shared with the API, in @venzini/contracts (road-distance.ts).
-import { haversineKm, type Road, type RoadPoint, roadMinutes } from '@venzini/contracts';
+import { haversineKm, type Road, type RoadPoint, roadMinutes, round2 } from '@venzini/contracts';
 import type { Rng } from './prng';
 
 export type Point = RoadPoint;
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * Simulated roads: each point is linked to its 3 nearest neighbours; a road is longer than the
  * straight line by a seeded winding factor (1.15–1.40). Extra roads join any separate parts.
  */
-// eslint-disable-next-line complexity -- MVP baseline P2-T8 (13)
 export function buildRoads(points: Point[], rng: Rng, neighbours = 3): Road[] {
   const pairs = new Map<string, Road>();
   const addRoad = (a: Point, b: Point) => {
@@ -34,21 +31,19 @@ export function buildRoads(points: Point[], rng: Rng, neighbours = 3): Road[] {
 
   // Join separate parts of the network with their closest pair of points.
   for (;;) {
-    const parts = components(sorted, [...pairs.values()]);
-    if (parts.length <= 1) break;
-    const [first, ...others] = parts;
-    let best: [Point, Point, number] | null = null;
-    for (const p of first ?? [])
-      for (const part of others)
-        for (const q of part) {
-          const d = haversineKm(p, q);
-          if (!best || d < best[2]) best = [p, q, d];
-        }
-    if (!best) break;
-    addRoad(best[0], best[1]);
+    const [first, ...others] = components(sorted, [...pairs.values()]);
+    if (!first || others.length === 0) break;
+    addRoad(...closestPair(first, others.flat()));
   }
 
   return [...pairs.values()].sort((r, s) => (r.a + r.b).localeCompare(s.a + s.b));
+}
+
+function closestPair(from: Point[], to: Point[]): [Point, Point] {
+  let best: [Point, Point] = [from[0]!, to[0]!];
+  for (const p of from)
+    for (const q of to) if (haversineKm(p, q) < haversineKm(...best)) best = [p, q];
+  return best;
 }
 
 function components(points: Point[], roads: Road[]): Point[][] {

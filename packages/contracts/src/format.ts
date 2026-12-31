@@ -36,6 +36,17 @@ export function roundHalfEven(value: number, decimals: number): number {
   return rounded / factor;
 }
 
+/** Rounds to two decimals (half up). */
+export function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/** The order of a plain .sort() on texts, said out loud: by UTF-16 code unit, never by language. */
+export function compareText(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 /** Rounds to one decimal (half away from zero). */
 export function round1(n: number): number {
   return Math.round(n * 10) / 10;

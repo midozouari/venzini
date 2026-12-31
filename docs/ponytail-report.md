@@ -156,4 +156,5 @@ Lines of all the files of the module, counted by `node scripts/measure-code.mjs`
 
 | Module | Lines before | Lines after | What went away |
 | --- | ---: | ---: | --- |
-| `packages/contracts` | 2,208 | 2,213 | `DayQuery` and `PlanDayQuery` are one `DayParam` (CQ-P4-03); 4 types nobody used; 27 schemas and constants used in one file only are no longer exported |
+| `packages/contracts` | 2,208 | 2,213 | `DayQuery` and `PlanDayQuery` are one `DayParam` (CQ-P4-03); 4 types nobody used; 29 schemas and constants used in one file only are no longer exported |
+| `packages/sample-data` | 7,861 | 7,788 | No function above complexity 10 (8 before) and their 8 lint exceptions; two copies each of the driver pairing, the time to stockout, the unloading time, the trial of one more station and the weather types; the same expected outcomes written in 4 parity tables; exports nobody imports; one `round2` and one text order (`compareText`) in the contracts |

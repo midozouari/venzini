@@ -25,6 +25,10 @@ export type FuelId = (typeof FUEL_TYPES)[number]['fuel_type_id'];
 export const FUEL_IDS: FuelId[] = ['P95', 'DIESEL'];
 export const fuelName = (f: string) => FUEL_TYPES.find((t) => t.fuel_type_id === f)?.name ?? f;
 
+/** The key of a station's tank, also of its sales and its forecast. */
+export const tankKey = (station: string, fuel: string) => `${station}|${fuel}`;
+export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
 export const REGIONS = ['Tunis North', 'Tunis Centre', 'Tunis South'] as const;
 
 export const WAREHOUSES = [
@@ -33,7 +37,7 @@ export const WAREHOUSES = [
   { warehouse_id: 'WH-SUD', name: 'Mornag Depot', latitude: 36.69, longitude: 10.27 },
 ] as const;
 
-export type Size = 'S' | 'M' | 'L';
+type Size = 'S' | 'M' | 'L';
 
 /** Tank capacity, safety stock and base daily sales per size class and fuel. */
 export const SIZE_PROFILE: Record<
@@ -58,7 +62,7 @@ export const SIZE_PROFILE: Record<
  * Demo-day target per fuel: hours to stockout at the start of 03 Nov, or 'ok' when the tank needs
  * no delivery this week. 'none' marks the station whose tank levels are unknown (ERR-DATA-01).
  */
-export type Target = number | 'ok';
+type Target = number | 'ok';
 
 export interface StationSpec {
   id: string;
