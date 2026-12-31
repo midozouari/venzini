@@ -5639,5 +5639,56 @@ Entry 155 – P8-T10 step 1: the last review by the agents before the release
   ```
 
 * What Claude Code gave back (1–2 lines): the review of everything after Phase 8 (`docs/reviews/release/`): ready to merge, 0 blockers, 24 findings (6 should fix, 18 nice to have), most of them in documents and tests. Nothing was fixed.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: "Good review." 20 findings to fix on this branch; CQ-R-04, CQ-R-05, CQ-R-06 and SEC-R-02 go to the backlog, after the release.
 * How I verified it (tests, manual trace, diff): each "Should fix" checked in the code or measured in a copy outside the repository (range on the 340 chosen days, litres +10%, 2,222 rows with missing and extreme values against Python, the 28-day simulation again); gitleaks on the 63 commits and `pnpm audit`: nothing; CI of main green, 9 of 9 jobs.
+
+
+Entry 156 – Release review: 20 findings fixed
+
+* Prompt (exact):
+
+  ```text
+  Good review. Fix 20 findings on this branch: all except CQ-R-04, CQ-R-05, CQ-R-06 and SEC-R-02. These four go to docs/backlog.md as "after the release", each with its reason in one line. For SEC-R-02: a new update rule would open pull requests during the release; the alerts of GitHub already read ml/requirements.txt.
+
+  RULES
+  - Nothing changes for the user: no product code except the comment of CQ-R-01, no template, no rule, no model file, no notebook. pnpm check:same stays identical.
+  - The results of TC-AI-05 stay as they are. Only the explanation becomes more complete.
+  - History is not rewritten: prompt log, plans, old reviews.
+
+  1. THE THREE DRAFTERS, in ONE message, in parallel, while you go on
+  doodle, jingle and blocky each write one appendix of the report, only from the code and the documents of the repository. They return text, you save it unchanged except for errors, in docs/report-drafts/. Simple English, tables, no invented fact, nothing about how the work was done.
+  - doodle: appendix-error-codes.md. Every error and warning code: its message, when it appears, what the user can do.
+  - jingle: appendix-api-functions.md. Every API function: its number, method and address, what it does, which role may use it, the main errors.
+  - blocky: appendix-glossary.md. The technical words and abbreviations of the project, each explained in one or two simple sentences, in alphabetical order.
+  You check them against the code: the number of codes in errors.ts, the number of routes and their roles in the role table of the tests. No code or route may be missing.
+
+  2. TESTS AND EVALUATION
+  - QA-R-02: make the three breaks again with the engine of the release, in a temporary copy. Write the real numbers, also if a gate no longer catches one, and say what still catches it. The old numbers stay, marked as measured with fc-stat-1.0.0.
+  - QA-R-01: the real number, 59.4% to 79.4%, and what it was measured on.
+  - QA-R-03, QA-R-04 with the two lines you propose, and say that the average stock is the more neutral measure.
+  - QA-R-05: print the missing counts in eval:business and save the outputs of eval:business and eval:engines as files, so the document can be checked.
+  - QA-R-06, QA-R-07 (about 20 cases made by Python with missing and extreme values, and the two sentences of the model card), QA-R-08.
+    If the cases go in a new file, reference-cases.json does not change.
+
+  3. DOCUMENTS
+  - All the rows of the table in code-quality.md. Check each right word yourself before you write it. The numbers of tests: from your own last run after the new tests. Coverage: from the last green CI run, with its link. The next build checks these numbers one last time.
+  - SEC-R-01: the LightGBM alert in security-report, security-checklist, known-limits, backlog, and the warning in ml/README.md. SEC-R-03. SEC-R-04 with pnpm install --frozen-lockfile.
+  - docs/known-limits.md also says, in simple words, what TC-AI-05 showed: many more km than a simple rule, and why.
+  - docs/reviews/release/phase-review.md: add at the end which findings are fixed, with the commit, and which are left.
+
+  4. THE END
+  - Once, on the laptop: pnpm lint, format:check, check:imports, typecheck, pnpm test, check:same, and the Python tests. GitHub does the rest.
+  - docs/prompt_log.md: add this message, exact, to the entry of this build, and what came of it.
+  - gitleaks before EACH commit, no AI attribution, push, pull request into main, do not merge.
+  - Give me the report as soon as it is pushed. Then watch all the checks and tell me when they are green, or show me the error and stop.
+
+  If you are stuck for 30 minutes on one point, tell me on my phone and go on with the rest.
+
+  The report, short: each finding, fixed or left; the new numbers of QA-R-02; the three appendices with their number of rows; what you corrected in them; what is not finished; whether I can turn off the computer.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the 20 findings fixed, the 4 others in the backlog with their reason; three appendices for the report in `docs/report-drafts/` (36 error codes, 30 routes, 167 terms), with two corrections in the glossary; the three breaks measured again with the engine of the release (litres +10%: 2 of 3 gates fail; half band: 1; holidays: none, but 4 tests fail).
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): lint, format, imports and types clean; 2,429 unit tests and 39 Python tests passed; `check:same` identical (154 plans, 40 forecasts, 40 engine forecasts, 104 engine plans); `pnpm install --frozen-lockfile`; `eval:business` gives the same TC-AI-05 numbers; the codes and the routes compared with `errors.ts` and `ENDPOINT_ACCESS`; gitleaks before each commit.

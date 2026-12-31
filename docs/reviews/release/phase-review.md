@@ -114,3 +114,18 @@ These points of "What no agent could check" are now answered. None changes the v
 - **BG-02 in the SRS:** "Average litres above target stock level vs. baseline", as the simulation measures it.
 - **Pull request #13:** closed without a merge, so the line `docs/backlog.md:298` is no longer to do as written.
 - **The raw color in `PlanMap.tsx:13`:** older; it was already there at 251fd0c.
+
+## What was fixed (added by the main session, 31 December 2026)
+
+**20 of the 24 findings are fixed on the branch `release-review`:**
+
+| Commit | Findings |
+| ------ | -------- |
+| `7a53757` (tests, evaluation scripts, one comment) | QA-R-06, QA-R-08, CQ-R-01, CQ-R-03 |
+| `7a53757` and `0c43310` (test or script, then the text) | QA-R-05, QA-R-07 |
+| `0c43310` (documents and settings) | SEC-R-01 = CQ-R-08, SEC-R-03, SEC-R-04, QA-R-01, QA-R-02, QA-R-03, QA-R-04, CQ-R-02, CQ-R-07, CQ-R-09, CQ-R-10, CQ-R-11, CQ-R-12, CQ-R-13 |
+
+- **SEC-R-01:** the alert is now written in the documents. It stays open on GitHub, because LightGBM has no corrected version.
+- **QA-R-02:** the other two breaks are measured too. Band half as wide: the coverage gate fails. Holidays back in the baseline: no gate fails, 4 other tests do.
+
+**4 are left for after the release**, with their reasons in `docs/backlog.md`: SEC-R-02, CQ-R-04, CQ-R-05, CQ-R-06.
