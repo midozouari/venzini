@@ -22,6 +22,7 @@
     "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "db:check-seed": "tsx prisma/check-seed.ts",
     "backtest:forecast": "tsx test/backtest/run-forecast-backtest.ts",
+    "eval:business": "tsx test/ai/run-business-evaluation.ts",
     "eval:engines": "tsx test/ai/run-engine-comparison.ts",
     "eval:forecast": "tsx test/ai/run-ai-evaluation.ts",
     "eval:routing": "tsx test/ai/run-routing-evaluation.ts",
