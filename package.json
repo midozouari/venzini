@@ -33,6 +33,7 @@
     "test:api": "pnpm --filter @venzini/api test:api",
     "test:cov": "pnpm --filter @venzini/contracts test:cov && pnpm --filter @venzini/sample-data test:cov && pnpm --filter @venzini/web test:cov && pnpm --filter @venzini/api test:cov",
     "check:same": "pnpm --filter @venzini/api check:same",
+    "check:imports": "node scripts/check-imports.mjs",
     "size": "pnpm --filter @venzini/web size",
     "e2e": "pnpm --filter @venzini/e2e e2e",
     "e2e:real": "pnpm --filter @venzini/e2e e2e:real",
