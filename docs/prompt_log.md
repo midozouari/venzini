@@ -5302,5 +5302,94 @@ Entry 150 – Phase 8: everything measured before the Ponytail pass (P8-T9, part
   ```
 
 * What Claude Code gave back (1–2 lines): the tag before-ponytail on 13c6e10, scripts/measure-code.mjs, and docs/ponytail-report.md with the numbers before (81,508 lines of code, 34 complex functions, 0.96% duplicated, a plan in 646 ms, but between 404 and 657 ms over 6 runs). 8 sentences added to the list to read; TC-USE-01 written as not done, a known limit.
-* What I accepted / rejected / changed:
+* What I accepted / rejected / changed: accepted as it is after a review.
 * How I verified it (tests, manual trace, diff): each number comes from the command written beside it, on the code of 13c6e10, or from CI #201; check:same: 154 plans, 40 forecasts, 40 engine forecasts and 104 engine plans identical; the list of sentences compared by a script with the catalogue, the messages and the pages.
+
+
+Entry 151 – P8-T9 part 2: the Ponytail pass on the server side
+
+* Prompt (exact):
+
+  ```text
+  Venzini, P8-T9 part 2: the Ponytail pass on the server side. Direct build, no plan to approve. Follow rule 6 of CLAUDE.md. Use the Ponytail skill, level full: this is the moment it was kept for. Do not start other agents.
+
+  GOAL
+  Go through EVERY module listed below, not only the known items. Find what can be deleted, merged or made simpler: dead code, unused exports, copies, layers and options nobody uses, needless conversions. The app must behave exactly the same. Fewer lines is the result, not the aim: never delete useful comments, never squeeze several lines into one, never add an abstraction that is harder to read than the copies it replaces. If a module is already lean, say so and go on.
+
+  0. START
+  - git status must be clean. Create the branch optimize-ponytail from origin/ponytail-before (PR 43, commit 58e2241, being merged by another chat; that is normal). Check that main itself was green at 13c6e10. Never touch main or the tag before-ponytail.
+  - Database: pnpm db:up if it is off. Never delete a volume, never reset my database, never open .env.
+  - pnpm check:same once before any change: all 4 groups must be identical. If not, stop and tell me.
+
+  READ ONLY
+  - docs/phase-8-plan.md: section 7, and lines 25 to 42 of the tables in section 3.
+  - docs/backlog.md, by grep: P5-T1, P4-T1 (module rules), P5-T2/T3 (switches), CQ-P4-02 to 05, CQ-P5-03, CQ-P5-05, CQ-P6-03, CQ-P6-04, CQ-P6-10, CQ-P6-17, CQ-P7-04 to 08, CQ-P7-13, CQ-P7-14.
+  - The code of the module you are working on. Use graphify query to find who uses something.
+
+  NEVER CHANGE
+  - Field names, error codes, statuses and sentences of the contracts.
+  - The database, the Prisma schema, the migrations.
+  - The security logic: guards, roles, sessions, passwords, lockout, rate limits, headers, validation of requests, security logs. In auth and core, only dead code, exact copies and the circular import.
+  - The plan validator (routing/engine/validator): it keeps its own copies on purpose.
+  - The order of the random draws, random.ts, the seeds, the fixtures.
+  - ml/models, forecast/model/fc-ml-1.0.0.json, the notebooks, ml/results, the raw data.
+  - The order of calculations with decimals: a sum in another order can change the last digit.
+  - Error handling, time limits, transactions and locks.
+  If you see a problem in one of these, write it in the list "seen, not changed". Do not touch it.
+
+  THE MODULES, IN THIS ORDER, ONE COMMIT EACH
+  1. packages/contracts. DayQuery and PlanDayQuery become one DayParam (CQ-P4-03).
+  2. packages/sample-data, its 8 functions above complexity 10 included. Then generate the fixtures again: git diff must show no change in them.
+  3. apps/api/src/data and cost. One place for the dates: addDays, localDate, firstForecastDay (CQ-P5-03, CQ-P6-04).
+  4. forecast, with engine/stat, engine/ml, engine/auto. gapShare (CQ-P5-05). The switches that only the backtest uses move to the backtest if that is simpler; if not, they stay and you write why.
+  5. risk and explanation.
+  6. resources, its circular import included (CQ-P4-02, CQ-P4-04).
+  7. routing (CQ-P6-03, CQ-P6-10, CQ-P7-06, CQ-P7-07, CQ-P7-13). Only what keeps all the plans identical.
+  8. edit (CQ-P7-08).
+  9. decision (CQ-P7-04, CQ-P7-05).
+  10. admin, auth, core, and the files at the root of apps/api/src. The circular import between auth.service.ts and session.service.ts.
+  11. ml/src: only dead code and exact copies. No calculation changes, and no name used by a notebook changes, because the notebooks are not run again.
+  12. apps/api/test, apps/api/src/testing, apps/api/scripts and prisma scripts: the import cycle between plan-calls.ts and route-cases.ts, copies in the helpers, the set-up of the migration tests (CQ-P7-14). Do not split long test files.
+
+  SORTING (CQ-P6-17)
+  There are about 38 bare .sort() calls in the project. Here, only those of the modules above. The new compare function must give exactly the same order as the default one (compare with < and >). Do not use localeCompare where the result goes into a plan, a hash, a fixture or a stored value.
+
+  AFTER EACH MODULE, BEFORE ITS COMMIT
+  - Types and lint of the packages concerned, the unit tests of this module, and its API test files if its services changed.
+  - pnpm check:same: all 4 groups identical. For modules 11 and 12, only if API code changed. For module 11: the Python tests and ruff.
+  - One difference or one red test: undo the change that caused it. Never update a fingerprint, a snapshot, a pinned hash or an expected value. If a test needs another expected value, the code is wrong.
+  - No test is deleted, skipped or made easier. A test may only change its imports and names. If a test is an exact duplicate or tests something you removed, keep a list with the reason.
+  - gitleaks, then commit: "refactor: P8-T9 <module>: <what>". No AI attribution.
+  - Add one line for this module in docs/ponytail-report.md: lines before and after, what went away.
+  So I can stop you at any moment and keep the finished modules.
+
+  THE CHECK FOR LATER (P5-T1, P4-T1), after the modules
+  A small check, with no new dependency, that fails on a circular import in the product code or the test helpers of the API and the packages, and on an import between API modules that the real structure does not allow. Write the allowed imports from the code as it is now. Run it in CI inside an existing job, with one new step. Show once that it fails on a cycle made on purpose, then remove that cycle. The table of SDD 5.4 that no longer matches: one row in docs/sdd-deviations.md (backlog 32).
+
+  ALSO, IN ITS OWN COMMIT
+  - I canceled the test with 5 people (TC-USE-01). Remove its lines from docs/known-limits.md, docs/quality-report.md and docs/README.md, and delete docs/usability/tc-use-01-guide.md and tc-use-01-testers.md, with every link to them. In quality-report.md, "the three tests that need people" becomes the two that remain. Leave the history as it is: prompt log, plans, reviews, report notes. Write nowhere that this test passed or that every planned test was done.
+  - docs/backlog.md: close the items that are really finished, with one short line each.
+
+  THE END
+  - Once, on the laptop: pnpm lint, pnpm format:check, pnpm typecheck, pnpm test, pnpm check:same, and pnpm --filter @venzini/api eval:routing. Its quality numbers must equal docs/ai-evaluation.md; only the times may change. If three API unit files run out of time because everything runs together, run those files alone. GitHub does the API tests with the database, the browsers and Docker.
+  - docs/ponytail-report.md: the list "seen, not changed", and 2 real pieces of code, before and after, that show the gain best. Leave the "after" column empty: the next build fills it.
+  - docs/prompt_log.md, append only: the "accepted" line of Entry 150 is "accepted as it is after a review", then Entry 151 with this prompt, exact.
+  - Push. Open a DRAFT pull request from optimize-ponytail into main, titled "P8-T9 Ponytail pass". Do not merge: the web app comes on the same branch in the next build.
+  - Give me the report as soon as it is pushed. Then watch the checks (gh pr checks --watch) and tell me when all are green, or show me the error and stop without fixing it.
+
+  If you are stuck for 30 minutes on one point, tell me on my phone, leave that point as it was, and go on with the rest.
+
+  The report, short: a table by module (lines before, lines after, what went away), the result of check:same, the tests changed and why, what you left alone and why, "seen, not changed", the link of the pull request, what is not finished, and whether I can turn off the computer.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+  Then, during the work:
+
+  ```text
+  Go on with your work, this is only for the end. Before your final tests and your push: git fetch, then merge origin/ponytail-before into optimize-ponytail. It brings one small security fix, js-yaml 4.3.2 to 4.3.3, made by the other chat inside PR 43. Then run pnpm install. If that commit is not there yet, push without it and tell me: the Security check will fail for this reason only. In Entry 151 of the prompt log, add one line about this fix and copy this message.
+  ```
+
+* What Claude Code gave back (1–2 lines): the 12 modules made simpler, one commit each (129 lines fewer, 3 circular imports removed, the copies merged), a check of the imports in CI, the test with 5 people removed from the documents, the backlog updated, and a draft pull request. The security fix of the other chat (js-yaml 4.3.2 to 4.3.3) came in with a merge of `ponytail-before` before the final tests.
+* What I accepted / rejected / changed:
+* How I verified it (tests, manual trace, diff): after each module, its types, lint and tests, and `pnpm check:same` with the 4 groups identical; at the end lint, format, types, all the unit tests, `check:same` and `eval:routing` on the laptop; the import check failed on a cycle made on purpose, then passed without it.

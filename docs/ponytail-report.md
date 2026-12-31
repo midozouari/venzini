@@ -152,19 +152,76 @@ The packages of Venzini itself (`@venzini/…`) are counted too.
 
 ## The pass, module by module
 
-Lines of all the files of the module, counted by `node scripts/measure-code.mjs`, before and after its commit. After each module: types, lint, its tests, and `pnpm check:same` with the 4 groups identical.
+Lines of all the files of the module, counted by `node scripts/measure-code.mjs`: at the start of the pass, and just after the module's own commit. After each module: types, lint, its tests, and `pnpm check:same` with the 4 groups identical.
 
 | Module | Lines before | Lines after | What went away |
 | --- | ---: | ---: | --- |
 | `packages/contracts` | 2,208 | 2,213 | `DayQuery` and `PlanDayQuery` are one `DayParam` (CQ-P4-03); 4 types nobody used; 29 schemas and constants used in one file only are no longer exported |
-| `packages/sample-data` | 7,861 | 7,788 | No function above complexity 10 (8 before) and their 8 lint exceptions; two copies each of the driver pairing, the time to stockout, the unloading time, the trial of one more station and the weather types; the same expected outcomes written in 4 parity tables; exports nobody imports; one `round2` and one text order (`compareText`) in the contracts |
+| `packages/sample-data` | 7,861 | 7,811 | No function above complexity 10 (8 before) and their 8 lint exceptions; two copies each of the driver pairing, the time to stockout, the unloading time, the trial of one more station and the weather types; the same expected outcomes written in 4 parity tables; exports nobody imports; one `round2` and one text order (`compareText`) in the contracts |
 | `data` and `cost` | 1,124 | 1,120 | 3 copies of "add days to a day" and 2 of the date in Tunis are `addDays`, `localDate` and `firstForecastDay` in `data/dates.ts` (CQ-P5-03, CQ-P6-04); `dataUnavailable`, a reader no code called; `cost` was already lean |
 | `forecast` with its three engines | 2,997 | 2,992 | the engine uses `gapShare` instead of its own division (CQ-P5-05); 14 names no other file used are no longer exported; the copy of 12 fields before the insert. The switches that only the backtest uses stay: each is one branch in the middle of an equation, and moving them would need a second copy of the engine |
 | `risk` and `explanation` | 1,451 | 1,441 | the order high, medium, low is `RISK_ORDER` of the contracts, also for the sample data (3 copies); "a, b and c" is written once; a misplaced comment; 9 names no other file used are no longer exported |
-| `resources` | 1,080 | 1,073 | the circular import between the repository and the save rules (`VersionRows` is now where it is written); the stock sorted and listed for API-06 and API-09 is one function; the comments of CQ-P4-02; one `tripRecord` for two test files (CQ-P4-04) |
-| `routing` | 5,980 | 5,829 | the moves left `local-search.ts` for `moves.ts`, and `shakes` (null, a number or 0) is now a phase with a name (CQ-P6-03); "litres above 0" is filtered once in `Network` (CQ-P6-10); one shown total, one `tripKey`, one `NO_CONSTRAINTS` (CQ-P7-06, CQ-P7-07); `wouldLoadHere` and `namedWarehouse` say their rule (CQ-P7-13). The validator is untouched |
+| `resources` | 1,080 | 1,084 | the circular import between the repository and the save rules (`VersionRows` is now where it is written); the stock sorted and listed for API-06 and API-09 is one function; the comments of CQ-P4-02; one `tripRecord` for two test files (CQ-P4-04) |
+| `routing` | 5,980 | 6,002 | the moves left `local-search.ts` for `moves.ts`, and `shakes` (null, a number or 0) is now a phase with a name (CQ-P6-03); "litres above 0" is filtered once in `Network` (CQ-P6-10); one shown total, one `tripKey`, one `NO_CONSTRAINTS` (CQ-P7-06, CQ-P7-07); `wouldLoadHere` and `namedWarehouse` say their rule (CQ-P7-13). The validator is untouched |
 | `edit` | 981 | 966 | litres added to each stop only to throw them away again (2 copies: `loadOf` now takes any stop with quantities); `excessText` and `timeOf` are used by the edit and the decision (CQ-P7-08); one way to refuse a field |
-| `decision` | 1,031 | 963 | the building of the log entries left the service for `log-entries.ts`, a function without database (CQ-P7-04); 5 copies of the fuel name look-up became `fuelNamer` (CQ-P7-05) |
+| `decision` | 1,031 | 1,054 | the building of the log entries left the service for `log-entries.ts`, a function without database (CQ-P7-04); 5 copies of the fuel name look-up became `fuelNamer` (CQ-P7-05) |
 | `admin`, `auth`, `core` and the files at the root | 3,985 | 3,954 | the circular import between `auth.service.ts` and `session.service.ts` (`VerifiedUser` is now where a session starts); 2 copies of the test for a duplicate row; the port and the idle limit use `wholeNumber` like the other numbers; `StationValues` repeats no field; 12 names used in one file only are no longer exported |
 | `ml/src` | 2,462 | 2,456 | no dead code; 3 copies of the groups petrol, diesel and both, 2 of the chart with two bars per forecast, 2 of the layout of the files with test cases (the two committed files come out the same, byte for byte) |
 | the API tests, their helpers and the seed scripts | 36,914 | 36,834 | the import cycle between `plan-calls.ts` and `route-cases.ts` (the accounts are in `accounts.ts`); the set-up of two migration tests (CQ-P7-14), the refusals of the database (3 copies), the input of the two scripts on UK data, the median of the speed scripts (3 copies), 11 copies of the test password; the last bare `.sort()` of the API and the packages (CQ-P6-17); 27 names used in one file only are no longer exported |
+
+In all: 95,214 lines before, 95,085 after the 12 modules (129 fewer), then 77 more for the new check of the imports (`scripts/check-imports.mjs`). The code was already lean. The gain is in copies, circular imports and unused exports more than in lines. `routing`, `decision`, `resources` and `contracts` have a few lines more: a part moved to a file of its own, or a shared function came to them from another module.
+
+## Two pieces of code, before and after
+
+**1. Litres that nobody needed** (`edit/engine/quantity-limit.ts`). `loadOf` asked for whole stops with their total litres, so the edit calculated totals only to throw them away. It now takes anything that has quantities.
+
+Before:
+
+```ts
+const rest = route.stops.map((s) => {
+  const quantities = s.quantities.filter(
+    (q) => s.stationId !== stationId || q.fuelTypeId !== fuelTypeId,
+  );
+  return { ...s, quantities, litres: quantities.reduce((sum, q) => sum + q.litres, 0) };
+});
+const load = loadOf(rest).filter(([, litres]) => litres > 0);
+```
+
+After:
+
+```ts
+const load = loadOf(
+  route.stops.map((s) => ({
+    quantities: s.quantities.filter(
+      (q) => s.stationId !== stationId || q.fuelTypeId !== fuelTypeId,
+    ),
+  })),
+);
+```
+
+**2. A number with three meanings** (`routing/engine/local-search.ts`). `shakes` was null during the search, a number during a shake, and 0 while the plan was rebuilt. The phase now has a name. The plans are identical.
+
+Before:
+
+```ts
+private shakes: number | null = null;
+// …
+if (this.moves.length === 0) this.shakes = 0;
+if (this.shakes === 0 && this.waiting().length === 0) this.shakes = null;
+```
+
+After:
+
+```ts
+private phase: 'search' | 'shake' | 'rebuild' = 'search';
+private shakesLeft = 0;
+// …
+if (this.moves.length === 0) this.phase = 'rebuild';
+if (this.phase === 'rebuild' && this.waiting().length === 0) this.phase = 'search';
+```
+
+## Seen, not changed
+
+- **A missing choice in a request** gives ERR-VAL-02 (wrong value) and not the error for a missing field: `isMissing` in `validation.ts`. It is already in the backlog.
+- **The database driver `pg`** warns, during the API tests, that a second query on a client that is still busy will be refused from version 9.
+- **A newer `ruff`** than the one of the project gives 5 style remarks on `ml/`. The project's own version gives none.
