@@ -40,11 +40,11 @@ P8-T9 makes the code of Venzini smaller without changing what it does. This page
 | Coverage of `packages/sample-data`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 97.28 / 85.63 / 97.88 | 97.48 / 86.5 / 98.09 |
 | Coverage of `apps/web`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 89.18 / 85.28 / 90.72 | 89.74 / 85.3 / 91.37 |
 | Coverage of `apps/api`: statements / branches / lines, % | [CI #201](https://github.com/midozouari/venzini/actions/runs/52841407093), `pnpm test:cov` | 98.39 / 95.88 / 98.62 | 98.43 / 96.26 / 98.66 |
-| A plan of the sample day through the API (SC-01), median | `pnpm --filter @venzini/api perf:plans`, 3 times | 646, 657, 513 ms: **646 ms** | not measured |
-| The same, 95th percentile | `pnpm --filter @venzini/api perf:plans`, 3 times | 903, 802, 603 ms: **802 ms** | not measured |
-| A plan of 100 stations, median | `pnpm --filter @venzini/api perf:plans`, 3 times | 849, 810, 715 ms: **810 ms** | not measured |
-| The same, 95th percentile | `pnpm --filter @venzini/api perf:plans`, 3 times | 1,037, 1,038, 839 ms: **1,037 ms** | not measured |
-| Reading a plan through the API, median | `pnpm --filter @venzini/api perf:plans`, 3 times | 42, 36, 25 ms: **36 ms** | not measured |
+| A plan of the sample day through the API (SC-01), median | `pnpm --filter @venzini/api perf:plans`, 3 times | 431, 415, 386 ms: **415 ms** | 436, 449, 373 ms: **436 ms**, no measurable difference |
+| The same, 95th percentile | `pnpm --filter @venzini/api perf:plans`, 3 times | 592, 511, 636 ms: **592 ms** | 629, 544, 508 ms: **544 ms**, no measurable difference |
+| A plan of 100 stations, median | `pnpm --filter @venzini/api perf:plans`, 3 times | 505, 613, 488 ms: **505 ms** | 578, 717, 493 ms: **578 ms**, no measurable difference |
+| The same, 95th percentile | `pnpm --filter @venzini/api perf:plans`, 3 times | 697, 793, 712 ms: **712 ms** | 754, 814, 713 ms: **754 ms**, no measurable difference |
+| Reading a plan through the API, median | `pnpm --filter @venzini/api perf:plans`, 3 times | 21, 22, 20 ms: **21 ms** | 20, 20, 20 ms: **20 ms**, no measurable difference |
 | Same plans and forecasts as the fingerprints | `pnpm check:same` | all 4 groups identical: 154 plans, 40 forecasts, 40 engine forecasts, 104 engine plans | the same 4 groups, identical |
 | Graphify: files / nodes / links / communities | `graphify update .` | 891 / 7,813 / 21,469 / 293 | 904 / 8,052 / 22,265 / 288 |
 | Graphify: import cycles | the same, in `GRAPH_REPORT.md` | 1, in the tests: `plan-calls.ts` and `route-cases.ts` of `apps/api/test/support` | none |
@@ -60,9 +60,9 @@ And one number went down: **the coverage of `packages/contracts`** (92.64% to 91
 The tests and the coverage after come from [CI #211](https://github.com/midozouari/venzini/actions/runs/52914426674), all green.
 
 - **Tokens are an estimate:** characters / 4. "Lines of code" leaves out the empty lines and the comments.
-- **The speed** was measured on a Dell Vostro 15 3530, Intel Core i7-1355U (10 cores), 16 GB, Windows 11, "Balanced" power mode, plugged in. The three results of each line are the three runs, in order; the one in bold is the middle one. Nothing of the project ran beside it.
-- **The speed varies a lot on this laptop.** OneDrive used about one core in the background all the time. A first series of 3 runs, set aside because small file checks ran beside it, was faster: 529, 517 and 404 ms for the plan of the sample day, 762, 797 and 533 ms for 100 stations. So over the 6 runs the same code took 404 to 657 ms, and 533 to 849 ms. A difference inside these limits proves nothing. For a fair comparison, measure the tag `before-ponytail` again on the same day as the new code, with OneDrive paused.
-- **The speed after the pass is not measured yet.** On the day of the web part OneDrive stayed open, and it changes the result more than the code can. So the "Before" speeds above are still those of the first day, and nothing is said about a gain or a loss. To finish: close OneDrive, then run `pnpm --filter @venzini/api perf:plans` on the tag and on the new code in turn, three times each.
+- **The speed** was measured again for both columns on 31 December 2026, one run after the other: tag, new, tag, new, tag, new. The "Before" speeds of the first day are replaced: OneDrive used about one core that day, and they were slower for that reason alone (646 ms for the plan of the sample day, 415 ms now, with the same code). This time OneDrive was closed and nothing of the project ran beside it, except the idle development database. The three results are the three runs, in order; the one in bold is the middle one.
+- **The conditions:** Dell Vostro 15 3530, Intel Core i7-1355U (10 cores), 16 GB, Windows 11, "Balanced" power mode. Both used the same temporary database, in a container limited to 512 MB.
+- **No measurable difference:** on each of the 5 lines, the middle results before and after are closer to each other than two runs of the same code. One reserve: for 100 stations the new code was a little slower in each of the three pairs (73, 104 and 5 ms), while the same code varies by 125 ms (tag) and 224 ms (new). Three runs cannot tell whether that is chance; both stay far below the limit of 30 seconds.
 
 ## The code by module
 
