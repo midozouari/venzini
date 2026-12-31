@@ -5,13 +5,11 @@ weeks, Easter, the bank holidays of May and August, Christmas and the New Year. 
 everything the inputs are calculated from.
 """
 
-import json
-
 import pandas as pd
 
 from features import DAYS_AHEAD, FINAL, WINDOW, make_rows
 from paths import MODELS
-from saved_model import VERSION
+from saved_model import write_cases
 from split import load_calendar, load_uk
 from uk import SERIES
 
@@ -62,7 +60,5 @@ def cases():
 
 if __name__ == "__main__":
     all_cases = cases()
-    head = json.dumps({"version": VERSION, "inputs": FINAL}, indent=2)[:-2]
-    lines = ",\n".join("    " + json.dumps(case) for case in all_cases)
-    FILE.write_text(f'{head},\n  "cases": [\n{lines}\n  ]\n}}\n', "utf-8", newline="\n")
+    write_cases(FILE.name, FINAL, all_cases)
     print(len(all_cases), "cases,", sum(len(c["expected"]) for c in all_cases), "rows,", FILE.stat().st_size // 1000, "kB")

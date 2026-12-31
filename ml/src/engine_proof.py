@@ -19,6 +19,7 @@ matplotlib.use("Agg")  # no window: this is a script, not a notebook
 from final_charts import FORECASTS, grouped_bars
 from final_test import TEST, open_test
 from formula import engine_input
+from models import FUEL_GROUPS
 from paths import ML, PRIVATE, RESULTS
 from split import limits
 from steps import Steps
@@ -84,11 +85,8 @@ def scores(table, name):
     }
 
 
-FUELS = {"both": ["P95", "DIESEL"], "petrol": ["P95"], "diesel": ["DIESEL"]}
-
-
 def chart(errors):
-    table = pd.DataFrame({NAMES[n]: {k: errors[NAMES[n]][k]["MAPE"] for k in FUELS} for n in NAMES})
+    table = pd.DataFrame({NAMES[n]: {k: errors[NAMES[n]][k]["MAPE"] for k in FUEL_GROUPS} for n in NAMES})
     table.index = ["Both fuels", "Petrol", "Diesel"]
     grouped_bars(table, [FORECASTS[name] for name in table.columns], "35_engine_that_chooses", "The finished engine on UK sales of 2026", "MAPE, %", "{:.2f}")  # fmt: skip
 
@@ -96,7 +94,7 @@ def chart(errors):
 def main():
     uk = open_test()
     table = with_sales(run_engines(uk), uk)
-    of_fuel = {k: table[table["fuel_type_id"].isin(f)] for k, f in FUELS.items()}
+    of_fuel = {k: table[table["fuel_type_id"].isin(f)] for k, f in FUEL_GROUPS.items()}
     errors = {NAMES[n]: {k: scores(part, n) for k, part in of_fuel.items()} for n in NAMES}
     weeks = table[table["days_ahead"] == 1]
     days = [f"{d:%Y-%m-%d}" for d in (table["target_day"].min(), table["target_day"].max())]

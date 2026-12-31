@@ -49,6 +49,13 @@ def write_models(trees, inputs, adjustment, **about):
     (MODELS / f"{VERSION}.json").write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n", "utf-8", newline="\n")
 
 
+def write_cases(name, inputs, cases):
+    """A file of ml/models with one case per line."""
+    head = json.dumps({"version": VERSION, "inputs": inputs}, indent=2)[:-2]
+    lines = ",\n".join("    " + json.dumps(case) for case in cases)
+    (MODELS / name).write_text(f'{head},\n  "cases": [\n{lines}\n  ]\n}}\n', "utf-8", newline="\n")
+
+
 def write_reference_cases(rows, count=200, seed=42):
     """Real rows with their inputs and the exact outputs of the SAVED files, to check the TypeScript version."""
     model = SavedModel()
@@ -63,9 +70,7 @@ def write_reference_cases(rows, count=200, seed=42):
         }
         for i in range(count)
     ]
-    head = json.dumps({"version": VERSION, "inputs": model.inputs}, indent=2)[:-2]
-    lines = ",\n".join("    " + json.dumps(case) for case in cases)
-    (MODELS / "reference-cases.json").write_text(f'{head},\n  "cases": [\n{lines}\n  ]\n}}\n', "utf-8", newline="\n")
+    write_cases("reference-cases.json", model.inputs, cases)
     return cases
 
 

@@ -3,8 +3,8 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from charts import FUELS, GREY, LABEL, NAVY, _finish, _pairs
-from model_charts import _below
+from charts import FUELS, GREY, LABEL, NAVY, _finish
+from model_charts import _below, two_fuels  # noqa: F401 (notebook 5 takes two_fuels from here)
 
 # One colour per forecast, the same in every chart.
 FORECASTS = {
@@ -13,15 +13,6 @@ FORECASTS = {
     "Model (fc-ml-1.0.0)": NAVY,
     "Formula, version D": "#b8860b",
 }
-
-
-def two_fuels(table, file, title, down=-0.16):
-    """`table`: one row per forecast, columns P95 and DIESEL, MAPE."""
-    fig, ax = plt.subplots(figsize=(11, 4.4))
-    _pairs(ax, table[["P95", "DIESEL"]], [name.replace(" ", "\n", 1) for name in table.index], "{:.1f}")
-    ax.set_ylabel("MAPE, %")
-    _below(ax, 2, down)
-    _finish(fig, file, title)
 
 
 def histogram(percent, about, file, title, edge=30):
