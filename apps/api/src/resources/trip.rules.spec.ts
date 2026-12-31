@@ -10,6 +10,7 @@ import type { TripStatus, UpdateTripRequest } from '@venzini/contracts';
 import { describe, expect, it } from 'vitest';
 import { VenziniError } from '../core/errors/venzini-error';
 import { SM03_DEP, SM03_REQUESTS, SM03_RET, SM03_TABLE, type Sm03Request } from '../testing/sm-03';
+import { tripRecord } from '../testing/trip-record';
 import {
   checkApproved,
   nextTrip,
@@ -26,43 +27,19 @@ const plusS = (d: Date, s: number) => new Date(d.getTime() + s * 1000).toISOStri
 const DEP = SM03_DEP;
 const RET = SM03_RET;
 
-function trip(over: Partial<TripRecord> = {}): TripRecord {
-  return {
-    route_id: 'R-09',
-    plan_id: 'PL-2204',
-    delivery_day: '2026-11-01',
-    plan_status: 'decided',
-    plan_is_current: true,
-    approved_stops: 2,
-    trip_no: 1,
-    tanker_id: 'T-03',
-    driver_id: 'D-01',
-    driver_name: 'Sami B.',
-    home_warehouse_id: 'WH-RIV',
-    est_departure: at('2026-11-01T05:00:00.000Z'),
-    est_return: at('2026-11-01T13:00:00.000Z'), // 8 h 00 estimated
-    actual_departure: null,
-    actual_return: null,
-    trip_status: 'planned',
-    time_gap_min: null,
-    cancel_reason: null,
-    ...over,
-  };
-}
-
 /** A trip in the given state, with the times that state has. */
 function inState(status: TripStatus): TripRecord {
-  if (status === 'departed') return trip({ trip_status: status, actual_departure: at(DEP) });
+  if (status === 'departed') return tripRecord({ trip_status: status, actual_departure: at(DEP) });
   if (status === 'returned')
-    return trip({
+    return tripRecord({
       trip_status: status,
       actual_departure: at(DEP),
       actual_return: at(RET),
       time_gap_min: 45,
     });
   if (status === 'cancelled')
-    return trip({ trip_status: status, cancel_reason: 'Tanker breakdown' });
-  return trip();
+    return tripRecord({ trip_status: status, cancel_reason: 'Tanker breakdown' });
+  return tripRecord();
 }
 
 function errorOf(run: () => unknown): VenziniError {
@@ -91,7 +68,7 @@ describe('SM-03 state transition table (every state × every request)', () => {
   });
 
   it('cancel stores the reason and no times or gap', () => {
-    expect(nextTrip(trip(), REQUESTS.cancel, NOW)).toEqual({
+    expect(nextTrip(tripRecord(), REQUESTS.cancel, NOW)).toEqual({
       trip_status: 'cancelled',
       actual_departure: null,
       actual_return: null,
@@ -134,41 +111,43 @@ describe('time boundary values (fixed now = 02 Nov 2026 08:00 Tunis)', () => {
     ],
   ])('%s', (_case, body, refusedField) => {
     if (refusedField === null) {
-      expect(() => nextTrip(trip(), body, NOW)).not.toThrow();
+      expect(() => nextTrip(tripRecord(), body, NOW)).not.toThrow();
       return;
     }
-    const e = errorOf(() => nextTrip(trip(), body, NOW));
+    const e = errorOf(() => nextTrip(tripRecord(), body, NOW));
     expect([e.code, e.field]).toEqual(['ERR-VAL-02', refusedField]);
   });
 
   it('the rules name the field and the rule', () => {
     expect(
-      errorOf(() => nextTrip(trip(), { actual_departure: plusS(NOW, 1) }, NOW)).params,
+      errorOf(() => nextTrip(tripRecord(), { actual_departure: plusS(NOW, 1) }, NOW)).params,
     ).toEqual({
       field: 'Actual departure',
       rule: "can't be in the future",
     });
     expect(
-      errorOf(() => nextTrip(trip(), { actual_departure: DEP, actual_return: DEP }, NOW)).params,
+      errorOf(() => nextTrip(tripRecord(), { actual_departure: DEP, actual_return: DEP }, NOW))
+        .params,
     ).toEqual({ field: 'Actual return', rule: 'must be after the departure' });
     expect(
-      errorOf(() => nextTrip(trip(), { actual_departure: DEP, actual_return: plusS(NOW, 1) }, NOW))
-        .params,
+      errorOf(() =>
+        nextTrip(tripRecord(), { actual_departure: DEP, actual_return: plusS(NOW, 1) }, NOW),
+      ).params,
     ).toEqual({ field: 'Actual return', rule: "can't be in the future" });
-    expect(errorOf(() => nextTrip(trip(), { actual_return: RET }, NOW)).params).toEqual({
+    expect(errorOf(() => nextTrip(tripRecord(), { actual_return: RET }, NOW)).params).toEqual({
       field: 'Actual departure',
     });
   });
 
   it('a return is checked against the stored departure when none is sent', () => {
-    const departed = trip({ trip_status: 'departed', actual_departure: at(DEP) });
+    const departed = tripRecord({ trip_status: 'departed', actual_departure: at(DEP) });
     const e = errorOf(() => nextTrip(departed, { actual_return: DEP }, NOW));
     expect([e.code, e.field]).toEqual(['ERR-VAL-02', 'actual_return']);
   });
 
   it('there is no earliest allowed time (the documents name none)', () => {
     expect(
-      nextTrip(trip(), { actual_departure: '2020-01-01T00:00:00.000Z' }, NOW).trip_status,
+      nextTrip(tripRecord(), { actual_departure: '2020-01-01T00:00:00.000Z' }, NOW).trip_status,
     ).toBe('departed');
   });
 });
@@ -188,7 +167,7 @@ describe('FR-79 precondition decision table: current plan × plan status × appr
   ])(
     'current %s, plan %s with %i approved stop(s) → allowed %s',
     (plan_is_current, plan_status, approved_stops, allowed) => {
-      const run = () => checkApproved(trip({ plan_is_current, plan_status, approved_stops }));
+      const run = () => checkApproved(tripRecord({ plan_is_current, plan_status, approved_stops }));
       if (allowed) expect(run).not.toThrow();
       else {
         const e = errorOf(run);
@@ -202,9 +181,12 @@ describe('FR-84 gap', () => {
   const est = { departure: at('2026-11-01T05:00:00.000Z'), return: at('2026-11-01T13:00:00.000Z') };
 
   it('8 h 00 estimated, 8 h 45 actual → +45 min, +9.4 % (the FR-84 acceptance example)', () => {
-    const change = nextTrip(trip(), REQUESTS.both, NOW);
+    const change = nextTrip(tripRecord(), REQUESTS.both, NOW);
     expect(change.time_gap_min).toBe(45);
-    expect(toTrip({ ...trip(), ...change })).toMatchObject({ time_gap_min: 45, time_gap_pct: 9.4 });
+    expect(toTrip({ ...tripRecord(), ...change })).toMatchObject({
+      time_gap_min: 45,
+      time_gap_pct: 9.4,
+    });
   });
 
   it('an early return gives a negative gap: 6 h 20 estimated, 6 h 10 actual → −10 min, −2.6 %', () => {
@@ -232,14 +214,14 @@ describe('FR-84 gap', () => {
   });
 
   it('the gap uses the latest stored departure: a correction before the return counts', () => {
-    const departed = trip({ trip_status: 'departed', actual_departure: at(DEP) });
+    const departed = tripRecord({ trip_status: 'departed', actual_departure: at(DEP) });
     const corrected = nextTrip(departed, { actual_departure: '2026-11-01T05:30:00.000Z' }, NOW);
     const returned = nextTrip({ ...departed, ...corrected }, { actual_return: RET }, NOW);
     expect(returned.time_gap_min).toBe(15); // 8 h 15 actual
   });
 
   it('a correction and the return in one request: the gap uses the departure sent', () => {
-    const departed = trip({ trip_status: 'departed', actual_departure: at(DEP) });
+    const departed = tripRecord({ trip_status: 'departed', actual_departure: at(DEP) });
     const change = nextTrip(
       departed,
       { actual_departure: '2026-11-01T04:45:00.000Z', actual_return: RET },
@@ -276,7 +258,7 @@ describe('toTrip (the API-08 response)', () => {
   });
 
   it('a planned trip has no actual times and no gap', () => {
-    expect(toTrip(trip())).toMatchObject({
+    expect(toTrip(tripRecord())).toMatchObject({
       actual_departure: null,
       actual_return: null,
       time_gap_min: null,

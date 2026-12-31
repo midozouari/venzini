@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { VenziniError } from '../core/errors/venzini-error';
 import type { SessionUser } from '../core/security/session-user';
 import { FixedClock } from '../testing/fixed-clock';
+import { tripRecord } from '../testing/trip-record';
 import type { TripRepository } from './trip.repository';
 import type { TripRecord } from './trip.rules';
 import { TripService } from './trip.service';
@@ -22,30 +23,6 @@ const actor: SessionUser = {
   role: 'dispatcher',
   sessionId: 's-1',
 };
-
-function record(over: Partial<TripRecord> = {}): TripRecord {
-  return {
-    route_id: 'R-09',
-    plan_id: 'PL-2204',
-    delivery_day: '2026-11-01',
-    plan_status: 'decided',
-    plan_is_current: true,
-    approved_stops: 2,
-    trip_no: 1,
-    tanker_id: 'T-03',
-    driver_id: 'D-01',
-    driver_name: 'Sami B.',
-    home_warehouse_id: 'WH-RIV',
-    est_departure: new Date('2026-11-01T05:00:00.000Z'),
-    est_return: new Date('2026-11-01T13:00:00.000Z'),
-    actual_departure: null,
-    actual_return: null,
-    trip_status: 'planned',
-    time_gap_min: null,
-    cancel_reason: null,
-    ...over,
-  };
-}
 
 const calls: string[] = [];
 
@@ -95,7 +72,7 @@ beforeEach(() => {
 
 describe('TripService.update', () => {
   it('locks the trip row, then writes in the same transaction, with the dispatcher and the clock time', async () => {
-    const { repo, svc } = service(record());
+    const { repo, svc } = service(tripRecord());
     const trip = await svc.update('R-09', { actual_departure: '2026-11-01T05:10:00.000Z' }, actor);
 
     expect(calls).toEqual(['begin', 'lockTrip tx R-09', 'updateTrip tx', 'commit']);
@@ -112,7 +89,7 @@ describe('TripService.update', () => {
   });
 
   it('"now" is the clock\'s: a departure one second after it is refused', async () => {
-    const { repo, svc } = service(record());
+    const { repo, svc } = service(tripRecord());
     const e = await errorOf(
       svc.update('R-09', { actual_departure: '2026-11-02T07:00:01.000Z' }, actor),
     );
@@ -122,10 +99,10 @@ describe('TripService.update', () => {
 
   it.each([
     ['an unknown trip', null, 'ERR-API-01'],
-    ['a plan that is not decided', record({ plan_status: 'partly_decided' }), 'ERR-VAL-04'],
-    ['a decided plan that is not current', record({ plan_is_current: false }), 'ERR-VAL-04'],
-    ['no approved stop', record({ approved_stops: 0 }), 'ERR-VAL-04'],
-    ['a returned trip', record({ trip_status: 'returned' }), 'ERR-VAL-04'],
+    ['a plan that is not decided', tripRecord({ plan_status: 'partly_decided' }), 'ERR-VAL-04'],
+    ['a decided plan that is not current', tripRecord({ plan_is_current: false }), 'ERR-VAL-04'],
+    ['no approved stop', tripRecord({ approved_stops: 0 }), 'ERR-VAL-04'],
+    ['a returned trip', tripRecord({ trip_status: 'returned' }), 'ERR-VAL-04'],
   ])('%s → %s, nothing written', async (_case, trip, code) => {
     const { repo, svc } = service(trip);
     const e = await errorOf(
@@ -137,7 +114,7 @@ describe('TripService.update', () => {
   });
 
   it('the precondition comes before the time rules: undecided plan + future time → 409', async () => {
-    const { svc } = service(record({ plan_status: 'draft' }));
+    const { svc } = service(tripRecord({ plan_status: 'draft' }));
     const e = await errorOf(
       svc.update('R-09', { actual_departure: '2026-11-05T05:00:00.000Z' }, actor),
     );
@@ -145,7 +122,7 @@ describe('TripService.update', () => {
   });
 
   it('never takes the day lock (SDD 5.10.3): no SQL of its own on the transaction', async () => {
-    const { svc } = service(record());
+    const { svc } = service(tripRecord());
     await svc.update('R-09', { cancel: true, reason: 'Tanker breakdown' }, actor);
     await svc.update('R-09', { actual_departure: '2026-11-01T05:10:00.000Z' }, actor);
     expect(txSql).toEqual([]);
@@ -154,7 +131,7 @@ describe('TripService.update', () => {
 
 describe('TripService.list (API-P3)', () => {
   it('asks the repository for the page and maps each trip with the FR-84 gap %', async () => {
-    const returned = record({
+    const returned = tripRecord({
       trip_status: 'returned',
       actual_departure: new Date('2026-11-01T05:00:00.000Z'),
       actual_return: new Date('2026-11-01T13:45:00.000Z'),
