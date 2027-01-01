@@ -1,0 +1,48 @@
+@startuml sequence-approve-reject
+' Venzini 1.0 - SEQ-05 Approve or reject one action (SDD, Figure 20)
+autonumber
+actor Manager
+participant "Web app (approvals)" as W
+participant DecisionService as D
+participant PlanService as P
+participant ResourceService as R
+database Database as DB
+Manager -> W : Approve or reject a stop
+opt Reject
+  W --> Manager : Confirm with station risk
+end
+W -> D : POST /plans/{id}/stops/{stop}/decision
+D -> DB : BEGIN, advisory lock on the day, check version
+alt Approve, but this tanker is overloaded (RISK-01)
+  D -> DB : ROLLBACK
+  D --> W : 409 ERR-PLAN-04
+  W --> Manager : Approval blocked, risk shown
+else Approve
+  D -> DB : stop.decision_status = approved
+  D -> DB : Append decision_log_entry (snapshots)
+  opt Every action now decided
+    D -> DB : plan.status = decided
+    D -> R : lockDay(day)
+    R --> D : Day locked
+  end
+  D -> DB : COMMIT (status and log together)
+  D --> W : 200 stop and plan status
+  W --> Manager : Updated statuses
+else Reject
+  D -> DB : stop.decision_status = rejected + log entry
+  D -> P : replanWithout(plan, station)
+  alt No feasible plan
+    P --> D : Infeasible (blocking constraint)
+    D -> DB : ROLLBACK
+    D --> W : 422 ERR-PLAN-03
+    W --> Manager : Rejection not applied, previous plan kept
+  else New plan
+    P --> D : New optimal plan
+    D -> D : Keep approvals whose station, litres,\ntanker and arrival are unchanged
+    D -> DB : Save new current plan, others back to pending
+    D -> DB : COMMIT (status, log and new plan together)
+    D --> W : 200 stop, plan and re-plan summary
+    W --> Manager : Updated statuses, not-dispatched entry
+  end
+end
+@enduml

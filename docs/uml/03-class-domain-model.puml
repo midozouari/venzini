@@ -1,0 +1,92 @@
+@startuml class-domain-model
+' Venzini 1.0 - domain model (SDD, Figure 10)
+hide empty members
+class Tanker {
+  tanker_id: string
+  capacity_l: int
+}
+class Compartment {
+  position: int
+  size_l: int
+}
+class Warehouse {
+  warehouse_id: string
+  name: string
+}
+class Station {
+  station_id: string
+  name: string
+}
+class Tank {
+  fuel_type: FuelType
+  capacity_l: int
+  safety_stock_l: int
+  current_level_l: int
+}
+class Driver {
+  driver_id: string
+  full_name: string
+}
+class "Route (trip)" as Route {
+  route_id: string
+  trip_status: TripStatus
+}
+class "Stop (action)" as Stop {
+  stop_id: string
+  stop_order: int
+  decision_status: DecisionStatus
+  +approve()
+  +reject()
+}
+class StopQuantity {
+  fuel_type: FuelType
+  recommended_l: int
+  final_l: int
+}
+class Forecast {
+  reference_date: Date
+  overall_confidence: int
+  +isUncertain(): boolean
+}
+class ResourceVersion {
+  delivery_day: Date
+  version_no: int
+  locked: boolean
+}
+class Plan {
+  plan_id: string
+  delivery_day: Date
+  status: PlanStatus
+  version: int
+  +isDecided(): boolean
+  +approvalBlocked(): boolean
+}
+class DecisionLogEntry <<append-only>>
+class User {
+  login: string
+  role: Role
+}
+class PlanEdit
+class Risk {
+  severity: Severity
+  reason: string
+  +blocksApproval(): boolean
+}
+Tanker *-- "1..*" Compartment
+Station *-- "1..*" Tank
+Plan *-- "1..*" Route
+Route *-- "1..*" Stop
+Stop *-- "1..*" StopQuantity
+Plan *-- "0..*" Risk
+Plan *-- "0..*" PlanEdit
+Warehouse "1" -- "0..*" Tanker : home of
+Warehouse "1" -- "0..*" Driver : home of
+Warehouse "1" -- "0..*" Station : serves
+Tanker "1" -- "0..*" Route : used by
+Driver "1" -- "0..*" Route : drives
+Station "1" -- "0..*" Stop : delivery to
+Tank "1" -- "0..*" Forecast : forecast for
+ResourceVersion "1" -- "0..*" Plan : built from
+Plan "1" -- "0..*" DecisionLogEntry : decided in
+User "1" -- "0..*" DecisionLogEntry : decided by
+@enduml

@@ -1,0 +1,81 @@
+@startuml class-planning-modules
+' Venzini 1.0 - planning modules (SDD, Figure 8)
+hide empty members
+class ForecastService {
+  +forecast(station, fuel, refDate): Forecast
+  +totals(level, fuel, warehouse?): Totals
+}
+class RiskService {
+  +stationRisks(day): StationRisk[]
+  +network(day): NetworkView
+}
+class PlanService {
+  +generate(day, userId): Plan
+  +get(planId): PlanView
+  +replanWithout(planId, station): Plan
+  +replanWithQuantities(planId, q[]): Plan
+}
+class EditService {
+  +apply(planId, edit, version): EditResult
+  +limits(planId, stop, fuel): QuantityLimit
+}
+class CostCalculator {
+  +routeCost()
+  +planCost()
+}
+interface ForecastEngine {
+  +version: string
+  +run(input): ForecastResult
+}
+interface RiskScorer {
+  +timeToStockout()
+  +level()
+  +rank()
+}
+interface RoutePlanner {
+  +version: string
+  +solve(problem, limits): RoutingResult
+}
+interface EditAnalyzer {
+  +compare()
+  +risks()
+}
+class Explainer {
+  +fill(templateId, values): Sentence
+}
+class TemplateCatalog {
+  +version: string
+  +get(templateId): Template
+}
+class SimulatedForecastEngine
+class InsertionLocalSearchPlanner {
+  -seed: number
+  -timeLimitMs: 8000
+}
+class PlanValidator {
+  +check(plan, inputs): Violation[]
+}
+class TimeEstimator {
+  +schedule(route, windows, matrix): StopTimes
+}
+RiskService --> ForecastService
+PlanService --> RiskService
+EditService --> PlanService
+PlanService --> CostCalculator
+EditService --> CostCalculator
+ForecastService --> ForecastEngine
+RiskService --> RiskScorer
+PlanService --> RoutePlanner
+PlanService --> PlanValidator
+EditService --> EditAnalyzer
+EditService --> Explainer
+Explainer --> TemplateCatalog
+InsertionLocalSearchPlanner --> TimeEstimator
+ForecastEngine <|.. SimulatedForecastEngine
+RoutePlanner <|.. InsertionLocalSearchPlanner
+note bottom of SimulatedForecastEngine
+  The engine of the design. Version 1.0.0 replaced it
+  with a formula (fc-stat-1.0.0), a trained model (fc-ml-1.0.0)
+  and a chooser between them (fc-auto-1.0.0).
+end note
+@enduml

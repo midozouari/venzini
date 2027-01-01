@@ -1,0 +1,42 @@
+@startuml component-deployment
+' Venzini 1.0 - components and local deployment (SDD, Figures 5, 6 and 40; docker-compose.yml)
+left to right direction
+actor "User's browser" as B
+cloud "OpenStreetMap tiles" as OSM
+node "Docker Compose, one computer" {
+  component "web\n(nginx + React app)\nports 8080 and 8443" as WEB
+  component "cert\n(makes the local HTTPS certificate, runs once)" as CERT
+  component "migrate\n(tables and sample data, runs once)" as MIG
+  database "db\n(PostgreSQL 17)" as DB
+  package "api (NestJS)" {
+    [AuthModule] as AUTH
+    [AdminModule] as ADMIN
+    [ResourcesModule] as RES
+    [DecisionModule] as DEC
+    [ForecastModule] as FC
+    [RiskModule] as RISK
+    [RoutingModule] as ROUTE
+    [CostModule] as COST
+    [EditModule] as EDIT
+    [ExplanationModule] as EXPL
+    [DataModule] as DATA
+    [CoreModule] as CORE
+  }
+}
+B --> WEB : HTTP / HTTPS
+B --> OSM : map pictures
+WEB --> AUTH : /api/v1 (checked first)
+CERT ..> WEB : certificate
+MIG --> DB
+AUTH ..> CORE
+DEC --> ROUTE
+DEC --> RES
+EDIT --> ROUTE
+EDIT --> COST
+EDIT --> EXPL
+ROUTE --> RISK
+ROUTE --> COST
+RISK --> FC
+FC --> DATA
+DATA --> DB
+@enduml
