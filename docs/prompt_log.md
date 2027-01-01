@@ -5840,5 +5840,61 @@ Entry 158 – Build 7: the release of Venzini 1.0.0
   ```
 
 * What Claude Code gave back (1–2 lines): the tag `v1.0.0` on 8d90864, the 4 public images and the GitHub release; then the results of the full ZAP scan and of the short speed run in the reports, with the links of the images.
-* What I accepted / rejected / changed: (filled in with the next prompt)
+* What I accepted / rejected / changed: accepted as it is; pull request 49 merged. Two messages came before the next prompt (exact):
+
+  ```text
+  I merged pull request 49. In C:\Venzini: git checkout main, then git pull. Check that it is clean and up to date. Watch the CI on main, and tell me when it is green or if something is red. Change nothing else.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+  ```text
+  Yes, run only the failed ZAP job again on main, same commit. Change no file. Tell me the result. If it fails again, tell me why and change nothing without my yes.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
 * How I verified it (tests, manual trace, diff): the Release workflow green (run 53001666083); the images downloaded without a login and part D of the guide followed from the tag, with the three roles, a plan and an approved delivery; the files of the 21 parts of the ZAP scan read (run 52996852337: complete, only "Information", no 5xx); gitleaks on the whole history and before each commit.
+
+
+Entry 159 – The final documents
+
+* Prompt (exact):
+
+  ```text
+  Add my final documents to the repository. I put them in C:\Venzini\docs: the report "Venzini 4 - Backend Report FV.pdf", "Venzini - Final Presentation.pptx", "Venzini 5 - User Guide Methodology and AI Ethics FV.pdf", "Venzini - Academic Honesty Statement.pdf" and "Venzini UML sources.zip".
+
+  1. Check that main is up to date and that these files are the only changes. If one is missing or has another name, tell me. If a file is above 50 MB, stop and tell me its size: GitHub refuses files above 100 MB.
+  2. New branch final-documents. Unzip the UML sources into docs/uml/ (6 .puml files and 6 .png) and do not commit the zip.
+  3. Add them to the index docs/README.md and to section 9 of README.md, with one short line each. In the diagram finder, say that the PlantUML sources are in docs/uml/. Do not change the PDF, the presentation or the .puml files.
+  4. Follow rule 6 of CLAUDE.md. docs/prompt_log.md, append only: the "accepted" line of the last entry, my short messages that are missing, then the next entry with this prompt, exact.
+  5. Format check, gitleaks before the commit, no AI attribution, push, pull request into main, do not merge. The tag v1.0.0 does not move.
+  6. Watch the checks and tell me when I can merge.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): the backend report, the presentation, the user guide with the methodology and AI ethics, the honesty statement and the six UML diagrams (`docs/uml/`) in the repository, and their lines in the two indexes.
+* What I accepted / rejected / changed: pull request 50 refused, because its presentation was an old version with the speaker notes; the other files are kept.
+* How I verified it (tests, manual trace, diff): each file in Git compared with the original (same content); the text of the documents and the slides searched for private data; the target of every link of the two indexes found; format check and gitleaks before the commit.
+
+
+Entry 160 – The final documents, with the right presentation
+
+* Prompt (exact):
+
+  ```text
+  Do not use pull request 50: its presentation is an old version with my speaker notes. I replaced "Venzini - Final Presentation.pptx" in C:\Venzini\docs with the final one.
+
+  1. Check the new file: it is different from the one in pull request 50, no slide has speaker notes, and it is under 50 MB. Tell me the number of slides. If something is wrong, stop and tell me. Do not change the file.
+  2. New branch from main, final-documents-2, with the same content as pull request 50 but the new presentation. The old presentation must not be in any commit of this branch. Remove "and the speaker notes" from README.md and docs/README.md.
+  3. Follow rule 6 of CLAUDE.md, log this prompt in docs/prompt_log.md, gitleaks before the commit, no AI attribution. Push, pull request into main, do not merge.
+  4. Close pull request 50 and delete its branch. Delete "Venzini UML sources.zip" from C:\Venzini\docs.
+  5. Watch the checks and tell me when I can merge.
+
+  Notify me on my phone when you finish, when you stop, or when you need an answer from me.
+  ```
+
+* What Claude Code gave back (1–2 lines): a new branch from `main` with the same documents and the final presentation (50 slides, no speaker notes); pull request 50 closed.
+* What I accepted / rejected / changed: (filled in with the next prompt)
+* How I verified it (tests, manual trace, diff): the new presentation compared with the old one and searched for notes; the old one is in no commit of the branch; the other files compared with pull request 50; format check and gitleaks before the commit.

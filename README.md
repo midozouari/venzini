@@ -411,6 +411,11 @@ The project documents are in [docs/](docs/). [docs/README.md](docs/README.md) is
 - `Venzini 1 - Requirement Elicitation FV.pdf`: stakeholders, user needs, user stories and use cases.
 - `Venzini 2 - SRS FV.pdf`: the Software Requirements Specification (what the system must do).
 - `Venzini 3 - SDD FV.pdf`: the Software Design Document (how it is built). Chapter 7 describes this MVP.
+- [Venzini 4 - Backend Report FV.pdf](docs/Venzini%204%20-%20Backend%20Report%20FV.pdf): the final report: architecture, database, forecast, routes, approvals, security, tests, CI/CD and how AI was used.
+- [Venzini 5 - User Guide Methodology and AI Ethics FV.pdf](docs/Venzini%205%20-%20User%20Guide%20Methodology%20and%20AI%20Ethics%20FV.pdf): the way of working (Kanban), the guide for each role, and the reflection on AI and ethics.
+- [Venzini - Final Presentation.pptx](docs/Venzini%20-%20Final%20Presentation.pptx): the slides of the final presentation, with their videos. Download it to open it in PowerPoint.
+- [Venzini - Academic Honesty Statement.pdf](docs/Venzini%20-%20Academic%20Honesty%20Statement.pdf): the signed statement about the work and the use of AI.
+- [docs/uml/](docs/uml/): six UML diagrams, with their PlantUML sources.
 - [release-notes-1.0.0.md](docs/release-notes-1.0.0.md): what version 1.0.0 is, in one page.
 - [installation-guide.md](docs/installation-guide.md), [known-limits.md](docs/known-limits.md) and [sdd-deviations.md](docs/sdd-deviations.md): how to install it, what version 1 does not do, and where it differs from the design.
 - [quality-report.md](docs/quality-report.md), [performance-report.md](docs/performance-report.md) and [security-report.md](docs/security-report.md): the measured results.

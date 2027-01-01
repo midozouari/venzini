@@ -1,0 +1,36 @@
+@startuml use-case
+' Venzini 1.0 - use cases (Requirement Elicitation, Figure 3)
+left to right direction
+actor "Any user\n(abstract role)" as U
+actor "Operations manager" as M
+actor "Dispatcher" as D
+actor "System admin" as A
+M --|> U
+D --|> U
+A --|> U
+rectangle "Venzini system" {
+  usecase "UC-01 Log in" as UC1
+  usecase "UC-02 Upload resources" as UC2
+  usecase "UC-03 Monitor network" as UC3
+  usecase "UC-04 View station forecast" as UC4
+  usecase "UC-05 Generate delivery plan" as UC5
+  usecase "UC-06 Edit routes, quantities" as UC6
+  usecase "UC-07 Review and approve" as UC7
+  usecase "UC-08 View decision history\n(read-only)" as UC8
+  usecase "UC-09 Manage users" as UC9
+  usecase "UC-10 Record trip times" as UC10
+  usecase "UC-11 Manage stations" as UC11
+}
+U --> UC1
+U --> UC8
+M --> UC3
+M --> UC4
+M --> UC5
+M --> UC6
+M --> UC7
+M --> UC11
+D --> UC2
+D --> UC10
+A --> UC9
+A --> UC11
+@enduml
